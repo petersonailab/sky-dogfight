@@ -93,7 +93,7 @@ async def lock(b):
 
 
 async def phone(b):
-    ctx = await b.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=2, has_touch=True, is_mobile=True); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
+    ctx = await b.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=2, has_touch=True, is_mobile=True); await ctx.add_init_script('window.__PHONES__ = true'); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
     await pg.goto(URL); await pg.wait_for_function('window.__df && __df.Env.volReady', timeout=60000); await pg.evaluate(FLY, {'ac': 'su27', 'bots': 1}); wait = lambda ms: pg.evaluate(GW, ms / 1000)
     PUT = "() => { const d = window.__df, me = d.Game.me, b = d.Game.bots[0]; b.q.ident(); b.vel.copy(me.vel); b.speed = me.speed; b.invUntil = 0; me.wsel = 'ir'; b.pos.set(me.pos.x - 1300, me.pos.y + 250, me.pos.z - 1000); d.Input.syncAim(); }"
     await pg.evaluate(PUT); st = lambda: pg.evaluate("() => { const d = window.__df, me = d.Game.me; return { look: d.Input.look.on, tgt: !!d.Input.look.tgt, act: document.getElementById('tHms').classList.contains('act'), lock: me.lock.locked, off: me.hms ? Math.round(Math.acos(me.hms.dot(me.fwd(new d.V3()))) * 57.3) : -1, left: me.mI, roll: +me.ctrl.roll.toFixed(2) }; }")

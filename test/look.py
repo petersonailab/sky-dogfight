@@ -24,15 +24,16 @@ CLOCK = """(() => { let T = 0; const real = performance.now.bind(performance), r
   performance.now = () => (on ? T : real()); window.requestAnimationFrame = f => raf(t => { if (on) T += 1000 / 60; f(t); }); window.__clock = v => { if (v && !on) T = real(); on = v; }; })();"""
 SHOT = """async ([mode, ac, o, js]) => { const df = window.__df, D = Math.PI / 180, d = df.AC_BY_ID[ac] || df.UI.selectedFor('jet'), wait = f => new Promise(r => { const q = () => (f() ? r() : setTimeout(q, 40)); q(); }); window.__clock(false);
   df.CAM.update = window.__cam || (window.__cam = df.CAM.update); df.HUD.draw = window.__hud || (window.__hud = df.HUD.draw); if (df.Game.active) await df.UI.leave();
-  if (d.era === 'prop') df.UI.prefs.acProp = d.id; else df.UI.prefs.acJet = d.id; df.UI.setEra(d.era); if (o.sky) { df.Env.load(o.sky); await wait(() => df.Env.have === o.sky && !df.Env.jobs.length); }
-  if (!df.HD.off && !['idf', 'zero'].includes(d.id)) { df.HD.want(d.id, true); const t = Date.now(); await wait(() => (df.HD.models[d.id] && df.HD.models.missiles) || Date.now() - t > 15000); }
+  if (d.era === 'prop') df.UI.prefs.acProp = d.id; else df.UI.prefs.acJet = d.id; df.UI.setEra(d.era); const sky = async s => { df.Env.load(s); await wait(() => df.Env.have === s && !df.Env.jobs.length); }; if (mode === 'menu') await sky(o.sky || 'day');
+  // models arrive piece by piece, one per picture: tiny pictures while waiting for them
+  if (!df.HD.off && !['idf', 'zero'].includes(d.id)) { const g = df.GFX, k = [g.scale, g.ss, g.msaa]; g.scale = g.ss = 0.08; g.msaa = 0; df.HD.want(d.id, true); const t = Date.now(), m = () => df.HD.models[d.id]; await wait(() => (m() && df.HD.models.missiles) || Date.now() - t > 30000); await wait(() => { df.AO.step(60); return !m() || m().ao || df.R.direct || Date.now() - t > 40000; }); [g.scale, g.ss, g.msaa] = k; }
   if (mode === 'menu') { df.UI.dragging = true; df.UI.yaw = o.yaw === undefined ? 2.6 : o.yaw * D; if (js) new Function('df', js)(df); window.__clock(true); return; }
-  df.UI.prefs.pBots = mode === 'orbit' ? 0 : 3; df.UI.prefs.pMode = 'ffa'; document.getElementById('tabPractice').click(); document.getElementById('goBtn').click(); await wait(() => df.Game.active);
+  df.UI.prefs.pBots = mode === 'orbit' ? 0 : 3; df.UI.prefs.pMode = 'ffa'; document.getElementById('tabPractice').click(); document.getElementById('goBtn').click(); await wait(() => df.Game.active); await sky(o.sky || 'day');   // (the start of a round chooses a sky of its own)
   const G = df.Game, me = G.me; G.brains.clear(); G.damageLocal = () => {}; me.invUntil = 0; me.pos.set(500, 2300, 800); me.q.ident(); me.vel.set(0, 0, -me.speed); me.trails.length = 0; document.getElementById('ingame').style.display = mode === 'orbit' ? 'none' : '';
   G.bots.forEach((b, i) => { b.pos.set(500 + (i - 1) * 420, 2350 + i * 160, -900 - i * 900); b.q.ident(); b.vel.set(0, 0, -200); b.invUntil = 0; });
   df.Input.apply = pl => { const c = pl.ctrl; c.pitch = o.pull ? 1 : 0; c.roll = 0; c.yaw = 0; c.ab = !!o.ab; c.gun = !!o.gun; }; df.CAM.mode = mode === 'cockpit' ? 1 : 0;
   if (mode === 'orbit') { df.HUD.draw = () => df.HUD.clear(); df.CAM.update = () => { const C = df.R.cam, y = (o.yaw || 30) * D, p = (o.pitch === undefined ? 14 : o.pitch) * D, r = o.dist || 24; C.pos.set(me.pos.x + Math.sin(y) * Math.cos(p) * r, me.pos.y + Math.sin(p) * r, me.pos.z + Math.cos(y) * Math.cos(p) * r); C.fov = (o.fov || 40) * D; C.near = 0.3; C.far = 70000; C.ox = C.oy = 0; C.q.lookDir(new df.V3().subV(me.pos, C.pos).norm(), new df.V3(0, 1, 0)); }; }
-  if (js) await (new (Object.getPrototypeOf(async function () {}).constructor)('df', 'me', js))(df, me); df.AO.step(60); document.getElementById('toast').hidden = true; window.__clock(true); }"""
+  if (js) await (new (Object.getPrototypeOf(async function () {}).constructor)('df', 'me', js))(df, me); document.getElementById('toast').hidden = true; window.__clock(true); }"""
 
 
 async def main():

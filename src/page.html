@@ -23,6 +23,8 @@ body { background: var(--ink); color: var(--paper); font-family: var(--body); ov
 canvas#gl, canvas#hud { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 canvas#gl { z-index: 0; touch-action: none; }
 canvas#hud { z-index: 2; pointer-events: none; }
+#disp { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0.96; contain: strict; }
+#disp canvas { position: absolute; display: block; }
 body.flying canvas#gl { cursor: none; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -47,6 +49,14 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .boot div { width: min(320px, 70vw); height: 2px; background: rgba(255,255,255,0.13); margin: 10px auto 0; overflow: hidden; }
 .boot i { display: block; height: 100%; width: 5%; background: var(--amber); transition: width 0.5s ease; }
 .boot small { font-family: var(--mono); font-size: 11px; color: var(--faint); letter-spacing: 0.08em; }
+
+/* ---------- phones and tablets: not at the moment ---------- */
+.pconly { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: radial-gradient(120% 90% at 50% 40%, #0c1a26, #05090d 70%); display: grid; align-content: center; justify-items: center; gap: 13px; padding: 28px 24px; text-align: center; }
+.pconly > b { font-weight: 900; font-size: 32px; letter-spacing: 0.16em; text-indent: 0.16em; }
+.pconly > span { font-family: var(--display); letter-spacing: 0.4em; text-indent: 0.4em; color: var(--dim); font-size: 12px; margin-bottom: 14px; }
+.pconly h2 { margin: 0; font-size: 21px; font-weight: 900; letter-spacing: 0.08em; color: var(--amber); }
+.pconly p { margin: 0; max-width: 24em; font-size: 14px; line-height: 1.75; color: var(--dim); }
+.pconly code { font-family: var(--mono); font-size: 13px; color: var(--paper); background: var(--well); border: 1px solid var(--line-2); padding: 9px 13px; max-width: 100%; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 
 /* ---------- main menu ---------- */
 .menu { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-columns: minmax(300px, 348px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "brand brand" "form hangar"; gap: 14px 18px; padding: calc(var(--t) + 14px) calc(var(--r) + 18px) calc(var(--b) + 16px) calc(var(--l) + 18px); background: linear-gradient(rgba(3, 8, 12, 0.62), rgba(3, 8, 12, 0) 130px); }
@@ -163,6 +173,7 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .tag .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hud); box-shadow: 0 0 7px var(--hud); flex: none; }
 .tag .dot.warn { background: var(--amber); box-shadow: 0 0 7px var(--amber); }
 .tag .dim { color: var(--dim); }
+.tag .fps { font-family: var(--mono); color: var(--hud); min-width: 4.6em; text-align: right; }
 .tbtns { display: flex; gap: 6px; pointer-events: auto; }
 .tbtns .btn { background: rgba(6, 11, 16, 0.58); padding: 7px 12px; font-size: 12px; border-color: var(--line); }
 .toast { position: fixed; z-index: 7; left: 50%; top: calc(var(--t) + 104px); transform: translateX(-50%); max-width: calc(100% - 32px); background: rgba(6, 11, 16, 0.84); border: 1px solid var(--line); border-left: 2px solid var(--amber); padding: 9px 15px; font-size: 13.5px; pointer-events: none; }
@@ -252,14 +263,24 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 </style>
 
 <canvas id="gl" aria-label="空戰畫面"></canvas>
+<div id="disp" aria-hidden="true" hidden></div>
 <canvas id="hud" aria-hidden="true"></canvas>
 <div class="boot" id="boot"><b>蒼穹纏鬥</b><span>SKY DOGFIGHT</span><div><i id="bootBar"></i></div><small id="bootNote">正在準備天空…</small></div>
+
+<div class="pconly" id="pcOnly" hidden>
+  <b>蒼穹纏鬥</b><span>SKY DOGFIGHT</span>
+  <h2>請用電腦玩</h2>
+  <p>目前只開放電腦版，要用滑鼠和鍵盤操作。手機和平板暫時不能玩。</p>
+  <p>用電腦的 Chrome 或 Edge 打開這個網址：</p>
+  <code id="pcUrl"></code>
+  <button type="button" class="btn solid" id="pcCopy">複製網址</button>
+</div>
 
 <main id="menu" class="menu">
   <header class="brand">
     <h1>蒼穹纏鬥<span>SKY DOGFIGHT</span></h1>
     <p class="lede">挑一架真實戰機，把邀請連結傳給同學，在 20 × 20 公里的雲海上空纏鬥。</p>
-    <div class="top-btns"><button type="button" class="btn" id="helpBtn">操作方式</button><button type="button" class="btn" id="setBtn">設定</button></div>
+    <div class="top-btns"><button type="button" class="btn" id="fullBtn" hidden>全螢幕</button><button type="button" class="btn" id="helpBtn">操作方式</button><button type="button" class="btn" id="setBtn">設定</button></div>
   </header>
 
   <section class="hangar" aria-label="選擇戰機">
@@ -310,7 +331,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div id="ingame" hidden>
   <div class="topbar">
-    <div class="tag" id="roomTag"><span class="dot" id="netDot"></span><b id="roomCode">練習</b><span class="dim" id="roundInfo"></span></div>
+    <div class="tag" id="roomTag"><span class="dot" id="netDot"></span><b id="roomCode">練習</b><span class="dim" id="roundInfo"></span><span class="fps" id="fpsOut" hidden></span></div>
     <div class="tbtns"><button type="button" class="btn" id="inviteGame" hidden>邀請</button><button type="button" class="btn" id="boardBtn">計分</button><button type="button" class="btn" id="pauseBtn">選單</button></div>
   </div>
   <div class="toast" id="toast" hidden></div>
@@ -350,7 +371,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
           <div class="field"><span class="note">AI 數量／難度</span><div class="row" style="flex-wrap:wrap"><div class="stepper"><button type="button" id="rBotMinus" aria-label="減少 AI">−</button><output id="rBotOut">0</output><button type="button" id="rBotPlus" aria-label="增加 AI">＋</button></div><div class="seg" id="rDiff"><button type="button" data-v="0">新手</button><button type="button" data-v="1">普通</button><button type="button" data-v="2">王牌</button></div></div></div>
         </div>
       </div>
-      <div class="sheet-actions"><button type="button" class="btn solid" id="resumeBtn">繼續飛行</button><button type="button" class="btn" id="setBtn2">設定</button><button type="button" class="btn" id="helpBtn2">操作方式</button><button type="button" class="btn" id="leaveBtn">離開</button></div>
+      <div class="sheet-actions"><button type="button" class="btn solid" id="resumeBtn">繼續飛行</button><button type="button" class="btn" id="setBtn2">設定</button><button type="button" class="btn" id="helpBtn2">操作方式</button><button type="button" class="btn" id="fullBtn2" hidden>全螢幕</button><button type="button" class="btn" id="leaveBtn">離開</button></div>
     </div>
   </div>
 
@@ -375,7 +396,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
     <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 <!--VER--></i></h2>
-    <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button></div><p class="note" id="qualNote"></p></div>
+    <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
       <label class="field"><span class="note">滑鼠靈敏度</span><input type="range" class="range" id="sensIn" min="0.3" max="2.5" step="0.1"></label>
@@ -383,7 +404,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <div class="field"><span class="note">出擊時的視角</span><div class="seg" id="viewSeg"><button type="button" data-v="0">機外追蹤</button><button type="button" data-v="1">座艙</button></div></div>
       <label class="toggle"><input type="checkbox" id="invIn">反轉上下</label>
       <label class="toggle"><input type="checkbox" id="motionIn">減少畫面晃動</label>
-      <label class="toggle"><input type="checkbox" id="sayIn">語音警告（Pull up、Missile，僅電腦）</label>
+      <label class="toggle"><input type="checkbox" id="fpsIn">飛行時顯示幀數（FPS）</label>
+      <label class="toggle"><input type="checkbox" id="sayIn">語音警告（Pull up、Missile）</label>
     </div>
     <div class="sheet-actions"><button type="button" class="btn solid" id="setClose">完成</button></div>
   </div>
@@ -393,7 +415,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <h2><span id="helpTitle">操作方式</span><small>CONTROLS</small></h2>
     <dl class="keys" id="keysList">
-      <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（點畫面鎖定游標，Esc 放開）</dd>
+      <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（起飛後滑鼠會自動鎖定；沒有的話點一下畫面。Esc 放開並開選單）</dd>
       <dt><kbd>左鍵</kbd><kbd>F</kbd></dt><dd>機砲</dd>
       <dt><kbd>空白鍵</kbd></dt><dd>發射飛彈：先把目標放進虛線圈，等方框變成紅色菱形（LOCK）再發射</dd>
       <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭，飛機照原方向飛。看向敵機、把它放進虛線圈就能鎖定，不用轉機頭；放開後鎖定會再保留 3 秒</dd>
@@ -404,8 +426,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <dt><kbd>W</kbd><kbd>S</kbd><kbd>Shift</kbd></dt><dd>油門加減；按住 Shift 開後燃器（燃料用完要等回充）</dd>
       <dt><kbd>↑↓←→</kbd><kbd>A</kbd><kbd>D</kbd></dt><dd>直接操縱：↓ 拉起、↑ 推頭、←→ 滾轉；A／D 方向舵</dd>
       <dt><kbd>V</kbd><kbd>C</kbd></dt><dd>切換座艙視角／按住看後方</dd>
+      <dt><kbd>左下雷達</kbd></dt><dd>大的是從上面往下看的戰場：中間是你、上面是機頭方向，圓圈是 4、8、12 公里，紅色三角形是敵機（數字 23 代表高度 2300 公尺），黃線是飛彈。小的是雷達警告器：顯示哪個方向有敵機在照你，紅色就是被鎖定</dd>
       <dt><kbd>Tab</kbd><kbd>Esc</kbd><kbd>M</kbd></dt><dd>計分板／選單／靜音</dd>
-      <dt><kbd>手機</kbd></dt><dd>左半邊拖曳當搖桿，右邊按鈕開火。「頭瞄」鈕看向最近的敵機（再按一次回正），也可以在右半邊空白處拖曳轉頭；「視角」鈕切換座艙。建議橫放</dd>
     </dl>
     <div class="sheet-actions"><button type="button" class="btn solid" id="helpClose">關閉</button></div>
   </div>

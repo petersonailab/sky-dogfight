@@ -1,15 +1,28 @@
 // ===================== quality settings, environment data, sky + sea =====================
 // GFX: what each quality level draws. The level is the player's choice; the resolution inside a level follows the frame time.
 const GFX = {
-  q: 2, msaa: 4, scale: 1, min: 0.6, k: 1, cloudDiv: 4, cloudSteps: 72, shadow: 1024, bloom: 6, fxaa: false, volN: 256, hdPx: 5, dynamic: true,
+  q: 2, msaa: 4, scale: 1, ss: 1, min: 0.6, k: 1, cloudDiv: 4, cloudSteps: 72, shadow: 1024, bloom: 6, fxaa: false, volN: 256, hdPx: 5, dynamic: true,
   LV: {
-    1: { msaa: 0, scale: 1.25, min: 0.62, cloudDiv: 5, cloudSteps: 44, shadow: 768, bloom: 4, fxaa: true, volN: 192, hdPx: 34 },
-    2: { msaa: 4, scale: 1.5, min: 0.62, cloudDiv: 4, cloudSteps: 64, shadow: 1024, bloom: 5, fxaa: false, volN: 256, hdPx: 5 },
-    3: { msaa: 4, scale: 2, min: 0.8, cloudDiv: 3, cloudSteps: 92, shadow: 2048, bloom: 6, fxaa: false, volN: 256, hdPx: 3 },
+    1: { beams: false, msaa: 0, scale: 1.25, ss: 1, min: 0.62, cloudDiv: 5, cloudSteps: 44, shadow: 768, bloom: 4, fxaa: true, volN: 192, hdPx: 34 },
+    2: { beams: false, msaa: 4, scale: 1.5, ss: 1, min: 0.62, cloudDiv: 4, cloudSteps: 64, shadow: 1024, bloom: 5, fxaa: false, volN: 256, hdPx: 5 },
+    3: { msaa: 4, scale: 2, ss: 1, min: 0.8, cloudDiv: 3, cloudSteps: 92, shadow: 2048, bloom: 6, fxaa: false, volN: 256, hdPx: 3, beams: true },
+    4: { msaa: 4, scale: 2, ss: 1.5, min: 0.66, cloudDiv: 3.4, cloudSteps: 110, shadow: 2048, bloom: 7, fxaa: false, volN: 256, hdPx: 3, beams: true },
   },
   set(q) { this.q = this.LV[q] ? q : 2; Object.assign(this, this.LV[this.q]); this.ok = -1; this.bad = 9; this.probe = 0; this.capped = 0; this.slow = this.fast = 0; this.hold = 2; this.setLevel(1); },
-  // render scale: device pixels per CSS pixel, times the dynamic factor
-  current() { return Math.min(window.devicePixelRatio || 1, this.scale) * this.k; },
+  // render scale: device pixels per CSS pixel, times the dynamic factor. ss: draw more pixels than the screen has and average
+  // them ('極致'); never more than nine million pixels
+  current() { const d = window.devicePixelRatio || 1; return Math.min(Math.max(Math.min(d, this.scale), Math.min(d * this.ss, 2)), Math.sqrt(9e6 / (innerWidth * innerHeight || 1))) * this.k; },
+  // ---------- the graphics card ----------
+  card() { if (this.cardS === undefined) { let s = ''; try { const gl = R.gl, x = gl.getExtension('WEBGL_debug_renderer_info'); s = String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''); } catch (e) { /* hidden by the browser */ } this.cardS = s; } return this.cardS; },
+  // "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)" -> "NVIDIA GeForce RTX 3060"
+  cardName(s = this.card()) { const m = /^ANGLE \([^,]+, (.+?)(?:, [^,]*)?\)$/.exec(s); return (m ? m[1] : s).replace(/^ANGLE Metal Renderer: /, '').replace(/\(0x[0-9a-f]+\)/ig, '').replace(/ (Direct3D|OpenGL|Vulkan|vs_).*$/i, '').replace(/\((R|TM|C)\)/gi, '').replace(/\s+/g, ' ').trim(); },
+  // the level a computer starts with, by the name of its graphics card; what turns out too slow is lowered in flight
+  guess(s = this.card()) {
+    if (/swiftshader|llvmpipe|software|basic render/i.test(s)) return 1;
+    if (/\brtx\b|quadro|\bgtx\s?(9[678]|1[06]\d)0|\brx\s?\d{3,4}|radeon pro|\barc\b.*\b[ab]\d{3}|apple (m\d|gpu)/i.test(s)) return 3;
+    if (/intel.*\bu?hd graphics|intel.*\bhd\b/i.test(s)) return 1;
+    return 2;
+  },
   // workload inside a quality level, 1 = full .. 0 = lowest: first a little resolution, then multisampling is swapped for
   // the cheaper edge filter, then the rest of the resolution
   setLevel(l) {
@@ -22,7 +35,7 @@ const GFX = {
     if (!this.dynamic || dt <= 0 || dt > 0.5) return;
     this.ema += (dt - this.ema) * 0.08; this.hold = Math.max(0, this.hold - dt); this.bad += dt * 0.002;   // what was too much once may be fine later
     if (this.hold > 0 || (this.capped && this.ema < this.capped * 1.3)) return;
-    if (this.ema > 0.0225) { this.slow += dt; this.fast = 0; } else if (this.ema < 0.0172) { this.fast += dt; this.slow = 0; } else { this.slow = Math.max(0, this.slow - dt); this.fast = 0; }
+    if (this.ema > 0.0195) { this.slow += dt; this.fast = 0; } else if (this.ema < 0.0172) { this.fast += dt; this.slow = 0; } else { this.slow = Math.max(0, this.slow - dt); this.fast = 0; }
     if (this.slow > 1.2) {
       if (this.probe) { // already at the lowest: if that did not help, the graphics card is not what holds things up (30 Hz screen, busy processor)
         if (this.ema > this.probe * 0.9) { this.capped = this.ema; this.probe = 0; this.setLevel(this.back); return; }
@@ -46,7 +59,7 @@ const Env = {
   sunCol: new Float32Array([0.9, 0.8, 0.7]), ambU: new Float32Array(3), ambS: new Float32Array(3), ambD: new Float32Array(3), mie: new Float32Array([1.7, 1, 0.4]), seaRef: new Float32Array(3),
   bR: new Float32Array([5.802e-6, 13.558e-6, 33.1e-6]), skyA: new Float32Array([0, 1, 0, 0.02]), bM: new Float32Array([8e-6, 1 / 1300]), sunAz: new Float32Array([1, 0]),
   flashP: new Float32Array(8), flashC: new Float32Array(6), shSun: new Float32Array([1 / 32768, 0, 700, 1]), vb: new Float32Array([1 / 32768, 700, 1 / 2880, 3580]),
-  tex: {}, jobs: [], worker: null, fade: 0, probe: null, probeI: 0, probeT: -1,
+  tex: {}, jobs: [], pool: null, fade: 0, probe: null, probeI: 0, probeT: -1,
   // ---------- generation (worker, or in slices on the main thread) ----------
   init() {
     const blank = (r, g, b, a) => R.texture({ w: 1, h: 1, data: new Uint8Array([r, g, b, a]) });
@@ -65,10 +78,10 @@ const Env = {
     const S = typeof sel === 'number' ? SKIES[((sel % SKIES.length) + SKIES.length) % SKIES.length] : SKIES.find(s => s.id === sel) || SKIES[0];
     if (this.want === S.id) return; this.want = S.id;
     const el = S.sunEl * DEG, az = S.sunAz * DEG, sun = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
-    let atm = null;
-    this.job('atmosphere', { sunEl: S.sunEl, haze: S.haze }, r => { atm = r; if (!this.ready && this.want === S.id) this.apply(S, sun, atm, null); });
+    let atm = null, vol = null; const both = () => { if (this.want === S.id && atm && (vol || !this.ready)) this.apply(S, sun, atm, vol); };   // whichever comes first; a later sky switches when both are there
+    this.job('atmosphere', { sunEl: S.sunEl, haze: S.haze }, r => { atm = r; both(); });
     const n = GFX.volN; if (!this.detReady && R.gl2 && !R.direct) this.job('noise3', {}, r => { this.swap('det', { w: r.N, h: r.N, d: r.N, data: r.data, mips: true, repeat: true }); this.detReady = true; });
-    this.job('clouds', { N: R.direct ? 128 : n, NY: R.direct ? 32 : n / 4, seed: S.seed, cover: S.cover, sun }, r => { if (this.want === S.id) this.apply(S, sun, atm, r); });
+    this.job('clouds', { N: R.direct ? 128 : n, NY: R.direct ? 32 : n / 4, seed: S.seed, cover: S.cover, sun }, r => { vol = r; both(); });
   },
   apply(S, sun, atm, vol) {
     this.sky = S; this.sun.set(sun[0], sun[1], sun[2]); this.atm = atm; this.expo = S.expo; this.have = S.id;
@@ -90,22 +103,21 @@ const Env = {
       Clouds.changed();
     }
   },
+  // the jobs run side by side, one per processor core (up to four); without workers one after the other on the main thread
   job(fn, o, done) { this.jobs.push({ fn, o, done, sent: false }); this.pump(); },
   pump() {
-    if (this.busy || !this.jobs.length) return;
-    const J = this.jobs[0]; this.busy = true;
-    const finish = r => { this.jobs.shift(); this.busy = false; try { J.done(r); } catch (e) { console.error(e); } this.pump(); };
-    const inline = () => setTimeout(() => { if (!this.gen) this.gen = envGen(); finish(this.gen[J.fn](J.o)); }, 30);
-    if (this.worker === null) {
-      try {
-        const src = 'const G=(' + envGen.toString() + ')();onmessage=e=>{const r=G[e.data.fn](e.data.o),t=[];for(const k in r)if(r[k]&&r[k].buffer)t.push(r[k].buffer);postMessage(r,t);};';
-        const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); this.worker = new Worker(url);
-      } catch (e) { this.worker = false; }
+    const finish = (J, r) => { this.jobs.splice(this.jobs.indexOf(J), 1); try { J.done(r); } catch (e) { console.error(e); } this.pump(); };
+    if (this.pool === null) {
+      this.pool = []; const src = 'const G=(' + envGen.toString() + ')();onmessage=e=>{const r=G[e.data.fn](e.data.o),t=[];for(const k in r)if(r[k]&&r[k].buffer)t.push(r[k].buffer);postMessage(r,t);};';
+      try { const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); for (let i = 0; i < clamp((navigator.hardwareConcurrency || 2) - 1, 1, 4); i++) this.pool.push({ w: new Worker(url), J: null }); } catch (e) { this.pool = []; }
     }
-    if (!this.worker) { inline(); return; }
-    this.worker.onmessage = e => finish(e.data);
-    this.worker.onerror = e => { if (e.preventDefault) e.preventDefault(); this.worker = false; inline(); };   // e.g. workers from blobs are not allowed here
-    this.worker.postMessage({ fn: J.fn, o: J.o });
+    for (const P of this.pool) {
+      if (P.J) continue; const J = this.jobs.find(q => !q.sent); if (!J) return; J.sent = true; P.J = J;
+      P.w.onmessage = e => { P.J = null; finish(J, e.data); };
+      P.w.onerror = e => { if (e.preventDefault) e.preventDefault(); this.pool = []; for (const q of this.jobs) q.sent = false; this.pump(); };   // e.g. workers from blobs are not allowed here
+      P.w.postMessage({ fn: J.fn, o: J.o });
+    }
+    if (!this.pool.length && !this.inline && this.jobs.length) { this.inline = true; const J = this.jobs[0]; setTimeout(() => { if (!this.gen) this.gen = envGen(); const r = this.gen[J.fn](J.o); this.inline = false; finish(J, r); }, 30); }
   },
   // ---------- queries on the CPU copy ----------
   // cloud data at a world position: signed distance to the cloud surface (m, negative inside) and sunlight 0..1

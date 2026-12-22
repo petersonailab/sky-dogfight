@@ -58,6 +58,7 @@ void main() {
 const Cockpit = {
   cache: {}, tex: null, cell: 320, atlas: null, m: M4.create(), cvp: M4.create(), pose: new Q(), eye: new V3(), sway: new V3(), look: { y: 0, p: 0 },
   SLOT: { hsd: [0, 0], sms: [1, 0], rwr: [2, 0], eng: [3, 0], fcr: [0, 1], asi: [1, 1], alt: [2, 1], att: [3, 1], hdg: [0, 2], rpm: [1, 2], vsi: [2, 2], lights: [3, 2], ded: [3, 2.5] },
+  EVERY: { hsd: 60, fcr: 60, rwr: 90, sms: 180, eng: 130 },   // ms between two pictures of a display (dials: 45)
   // ---------- texture atlas: 4 x 4 cells, the last row holds the printed panel ----------
   initTex() {
     const gl = R.gl, C = this.cell = GFX.q === 1 ? 256 : 384, n = C * 4; if (this.tex) return; const cv = document.createElement('canvas'); cv.width = cv.height = n; 
@@ -89,14 +90,17 @@ const Cockpit = {
   uv(name, u, v) { const s = this.SLOT[name], half = name === 'lights' || name === 'ded'; return [(s[0] + 0.004 + u * 0.992) / 4, (s[1] + (0.004 + v * 0.992) * (half ? 0.5 : 1)) / 4]; },
   update(me, now) {
     this.initTex(); const gl = R.gl; gl.activeTexture(gl.TEXTURE0); const K = COCK[me.def.id] || COCK.f16, C = this.cell; this.reprint(!!K.prop);
-    // at most two displays are redrawn per frame, in turn, so the work is spread evenly
-    const L = K.prop ? ['asi', 'alt', 'att', 'hdg', 'rpm', 'vsi'] : ['hsd', 'sms', 'rwr', 'eng', 'fcr'].concat(K.dials ? ['asi', 'alt', 'att', 'hdg'] : []), first = this.type !== me.def.id; this.type = me.def.id; let left = first ? L.length : 2;
-    for (let i = 0; i < L.length && left > 0; i++) { const d = L[(this.turn = ((this.turn || 0) + 1) % L.length)], p = MFD.draw(d, C, now, K.prop || K.dials ? 45 : d === 'hsd' || d === 'fcr' ? 70 : 100); if (p.fresh) { this.put(d, p); left--; } }
-    this.lights(me, now, K, C);
+    // the display that has waited longest (measured by how often it should change) is redrawn, one per picture; needles two
+    const L = K.prop ? ['asi', 'alt', 'att', 'hdg', 'rpm', 'vsi'] : ['hsd', 'sms', 'rwr', 'eng', 'fcr'].concat(K.dials ? ['asi', 'alt', 'att', 'hdg'] : []), first = this.type !== me.def.id; this.type = me.def.id;
+    if (first) { for (const d of L) MFD.page(d, C).t = -1e9; this.lt = -1e9; }
+    for (let left = K.prop ? 2 : 1; left > 0; left--) {
+      let best = null, bk = 1; for (const d of L) { const k = (now - MFD.page(d, C).t) / (this.EVERY[d] || 45); if (k > bk) { bk = k; best = d; } }
+      const lk = (now - (this.lt || 0)) / 160; if (lk > bk) { this.lights(me, now, K, C); break; } if (!best) break; this.put(best, MFD.draw(best, C, now, 0));
+    }
   },
   // caution lights and the small text display under the HUD
   lights(me, now, K, C) {
-    if (now - (this.lt || 0) < 110) return; this.lt = now; const p = this.lp || (this.lp = { cv: document.createElement('canvas') }), h = C >> 1; if (p.cv.width !== C) { p.cv.width = p.cv.height = C; p.c = p.cv.getContext('2d'); } const c = p.c, k = C / 256, bl = Math.floor(now / 240) % 2 === 0; c.setTransform(k, 0, 0, k, 0, 0); c.fillStyle = '#030404'; c.fillRect(0, 0, 256, 256);
+    this.lt = now; const p = this.lp || (this.lp = { cv: document.createElement('canvas') }), h = C >> 1; if (p.cv.width !== C) { p.cv.width = p.cv.height = C; p.c = p.cv.getContext('2d'); } const c = p.c, k = C / 256, bl = Math.floor(now / 240) % 2 === 0; c.setTransform(k, 0, 0, k, 0, 0); c.fillStyle = '#030404'; c.fillRect(0, 0, 256, 256);
     const inc = HUD.incoming(me).n, lk = HUD.lockedBy(me), hp = me.hp / me.st.hp, L = [['MISSILE', inc && bl, '#ff3a22'], ['LOCK', lk === 2, '#ff3a22'], ['SPIKE', lk === 1, '#ffc02e'], ['MASTER CAUTION', hp < 0.6 && (hp >= 0.3 || bl), '#ffc02e'], ['ENG FIRE', hp < 0.3 && bl, '#ff3a22'], ['A/B', me.abOn, '#59ff8a'], ['LOW SPD', me.speed < me.perf.vs * 1.08, '#ffc02e'], ['ALT LOW', me.pos.y < 250 && bl, '#ff3a22']];
     c.textAlign = 'center'; c.textBaseline = 'middle'; L.forEach(([s, on, col], i) => { const x = 3 + (i % 4) * 63.5, y = 4 + (i >> 2) * 61; c.fillStyle = on ? col : '#0c0f10'; c.fillRect(x, y, 59, 56); c.fillStyle = on ? '#170400' : '#33383a'; c.font = '700 15px "Saira Condensed", "Arial Narrow", sans-serif'; const w = s.split(' '); w.forEach((q, j) => c.fillText(q, x + 29.5, y + 28.5 + (j - (w.length - 1) / 2) * 17)); });
     const n = this.dp || (this.dp = new Pen(c)); n.c = c; n.gl = 0; const w = me.curW(), t = new Date(); n.begin().t(' STPT  1  ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ':' + String(t.getSeconds()).padStart(2, '0'), 10, 146, 11).t('ALT ' + String(Math.round(me.pos.y)).padStart(5, ' ') + '  SPD ' + Math.round(me.speed * 3.6), 10, 172, 11).t((w ? w.m.short.replace(/[^A-Z0-9.\- ]/gi, '') + '  X' + me.mslLeft(w.m.type) : 'GUN ' + Math.floor(me.ammo)), 10, 198, 11).t('FLR ' + (me.perf.flareCd > 0 ? (me.flareCdT > 0 ? me.flareCdT.toFixed(1) : 'RDY') : '-') + '  HULL ' + Math.round(hp * 100) + '%', 10, 224, 11).end('#5dff8f', 1.8);

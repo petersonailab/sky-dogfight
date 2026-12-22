@@ -39,7 +39,7 @@ def check(name, ok, st=None):
 
 
 async def touch_tests(b):
-    ctx = await b.new_context(viewport={'width': 932, 'height': 430}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    ctx = await b.new_context(viewport={'width': 932, 'height': 430}, device_scale_factor=2, has_touch=True, is_mobile=True); await ctx.add_init_script('window.__PHONES__ = true')
     pg = await ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.goto(URL); await pg.wait_for_function('window.__df && __df.Env.ready', timeout=60000); await pg.evaluate(NODRAW)

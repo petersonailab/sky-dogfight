@@ -13,7 +13,7 @@ const UI = {
       era: S.era === 'prop' ? 'prop' : 'jet', tab: S.tab === 'practice' ? 'practice' : 'online',
       code: Net.cleanCode(S.code) || Net.newCode(),
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse',
-      quality: [1, 2, 3].includes(S.quality) ? S.quality : (matchMedia('(pointer: coarse)').matches ? 1 : 2), reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
+      quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
       view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false,
     };
@@ -82,6 +82,9 @@ const UI = {
     const sheet = (ov, open, close) => { const el = $(ov), set = on => { el.hidden = !on; if (on && Input.releaseLock) Input.releaseLock(); }; open.forEach(b => $(b).addEventListener('click', () => { set(true); AU.click(); })); $(close).addEventListener('click', () => set(false)); el.addEventListener('pointerdown', e => { if (e.target === el) set(false); }); return set; };
     this.sheets = [sheet('setOv', ['setBtn', 'setBtn2'], 'setClose'), sheet('helpOv', ['helpBtn', 'helpBtn2'], 'helpClose')];
     window.addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (!$('setOv').hidden || !$('helpOv').hidden) { this.sheets.forEach(f => f(false)); e.stopImmediatePropagation(); } }, true);
+    const fpsIn = $('fpsIn'); fpsIn.checked = P.fps; fpsIn.addEventListener('change', () => { P.fps = fpsIn.checked; this.save(); });
+    if (document.fullscreenEnabled) for (const id of ['fullBtn', 'fullBtn2']) { $(id).hidden = false; $(id).addEventListener('click', () => this.toggleFull()); }
+    document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; for (const id of ['fullBtn', 'fullBtn2']) $(id).textContent = on ? '離開全螢幕' : '全螢幕'; if (!on && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); });
     const sayIn = $('sayIn'); sayIn.checked = P.say; AU.say = P.say; sayIn.addEventListener('change', () => { P.say = AU.say = sayIn.checked; this.save(); });
     this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; this.save(); });
@@ -98,6 +101,12 @@ const UI = {
     FX.budget = P.quality === 1 ? 0.5 : 1;
     this.qualNote(); this.renderRooms(); this.netStatus();
   },
+  // the level chosen by hand, or what suits the graphics card. gq marks settings made since the game looks at the card: older
+  // ones are only ever raised, and not if the game itself had to go down to the lowest level
+  startLevel(S) {
+    const q = [1, 2, 3, 4].includes(S.quality) ? S.quality : 0; if (q && (S.autoQ === false || S.gq || q === 1 || window.__DF_TEST__)) return q;
+    const g = window.__DF_TEST__ ? 2 : GFX.guess(); return Math.max(q, g);
+  },
   // phones: keeps the buttons on the right clear of the bar at the top. pad: width they take up (the HUD stays out of it);
   // notch: what the camera cut-out takes on the left and on the right
   pad: 232, notch: [0, 0],
@@ -110,9 +119,15 @@ const UI = {
     const top = $('pauseBtn').getBoundingClientRect().bottom + 8, k = clamp((innerHeight - top) / (innerHeight - $('tView').getBoundingClientRect().top), 0.6, 1);
     if (k < 1) p.style.transform = `scale(${k.toFixed(3)})`; this.pad = innerWidth - p.querySelector('.thr').getBoundingClientRect().left + 4;
   },
-  qualNote() { document.body.classList.toggle('lite', this.prefs.quality === 1); const el = $('qualNote'); if (el) el.textContent = ['', '手機和較舊的電腦適用：精細模型只用在近距離的飛機，雲和特效比較省。', '一般電腦適用。畫面不順時會自動微調解析度。', '有獨立顯示卡的電腦適用：最高解析度、最細的雲和陰影。'][this.prefs.quality] || ''; },
+  qualNote() { document.body.classList.toggle('lite', this.prefs.quality === 1); const el = $('qualNote'); if (el) el.textContent = ['', '沒有獨立顯示卡或較舊的電腦適用：精細模型只用在近距離的飛機，雲和特效比較省。', '一般電腦適用。畫面不順時會自動微調解析度。', '有獨立顯示卡的電腦適用：螢幕的完整解析度、更細的雲和陰影。', '高階顯示卡適用：用 1.5 倍解析度計算再縮小，邊緣最平滑、雲最細。'][this.prefs.quality] || ''; this.cardNote(); },
+  // graphics card, picture rate and size: a player who reports a problem can read it off here
+  cardNote() { const el = $('cardNote'); if (el) el.textContent = `顯示卡：${GFX.cardName() || '瀏覽器沒有提供'}${this.rate ? `・目前每秒 ${this.rate} 幀` : ''}・畫面 ${R.W} × ${R.H}`; },
+  // the resolution that ran smoothly the last time on this computer is where the next visit starts
+  recall() { const l = this.prefs.lvl; if (Array.isArray(l) && l[0] === GFX.q && l[1] >= 0 && l[1] < 1) GFX.setLevel(l[1]); },
+  // pictures per second, counted twice a second
+  count(now) { this.fN = (this.fN || 0) + 1; const t = now - (this.fT || 0); if (t < 500) return; if (Game.active && GFX.dynamic) { const l = Math.round(GFX.level * 20) / 20, o = this.prefs.lvl; if (!o || o[0] !== GFX.q || o[1] !== l) { this.prefs.lvl = [GFX.q, l]; this.save(); } } this.rate = t < 2000 ? Math.round(this.fN * 1000 / t) : 0; this.fT = now; this.fN = 0; if (!$('setOv').hidden) this.cardNote(); const o = $('fpsOut'); if (Game.active && this.prefs.fps && this.rate) { o.textContent = this.rate + ' FPS'; o.hidden = false; } else if (!o.hidden) o.hidden = true; },
   // called when even the lowest resolution of this level is too slow
-  lowerQuality() { const P = this.prefs; if (!P.autoQ || P.quality <= 1) return; P.quality--; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; $('qualSeg')._set(String(P.quality)); this.qualNote(); this.save(); this.toast('為了保持順暢，畫質已自動調成「' + ['', '流暢', '標準'][P.quality] + '」，可以在設定裡改回來。'); },
+  lowerQuality() { const P = this.prefs; if (!P.autoQ || P.quality <= 1) return; P.quality--; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; $('qualSeg')._set(String(P.quality)); this.qualNote(); this.save(); this.toast('為了保持順暢，畫質已自動調成「' + ['', '流暢', '標準', '精緻'][P.quality] + '」，可以在設定裡改回來。'); },
   boot(p, note) { const b = $('bootBar'); if (b) b.style.width = Math.round(p * 100) + '%'; if (note && $('bootNote')) $('bootNote').textContent = note; if (p >= 1) $('boot').classList.add('done'); },
   save() { const P = this.prefs; Store.write(Object.assign({}, P)); },
   seg(id, val, cb) {
@@ -255,7 +270,8 @@ const UI = {
     this.paused = false; this.overShown = false; this.autoGo = true; CAM.mode = this.prefs.view;
     $('touch').hidden = !Input.touch; this.fit();
     this.netStatus(); this.refreshInfo(true);
-    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '點一下畫面鎖定滑鼠，飛機會跟著準星轉向。空白鍵發射飛彈，按住右鍵用頭瞄轉頭看。' : '方向鍵操縱，F 機砲，空白鍵發射飛彈，按住 R 用頭瞄看最近的敵機。');
+    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '移動滑鼠控制方向，飛機會跟著準星轉向。空白鍵發射飛彈，按住右鍵用頭瞄轉頭看，Esc 開選單。' : '方向鍵操縱，F 機砲，空白鍵發射飛彈，按住 R 用頭瞄看最近的敵機。');
+    Input.capture();
     if (Input.touch && innerHeight > innerWidth) $('rotateHint').hidden = false;
   },
   async leave() {
@@ -275,7 +291,15 @@ const UI = {
     this.paused = open;
     $('pauseOv').hidden = !open;
     if (!open && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (!open) Input.capture();
     if (open) { Input.releaseLock(); this.refreshPause(); this.renderChips($('pauseChips'), Game.rules.era, true); $('swapNote').textContent = '下次出擊時換上'; }
+  },
+  // full screen; where the browser allows it, Esc then opens the flight menu instead of leaving full screen (hold it to leave)
+  async toggleFull() {
+    try {
+      if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {});
+    } catch (e) { this.toast('瀏覽器不允許，請按 F11 切換全螢幕。'); }
   },
   canEditRules() { return Game.kind === 'practice' || (Game.kind === 'online' && Net.isHost(performance.now())); },
   refreshPause() {

@@ -146,7 +146,7 @@ const R = {
       this.ext.inst = gl.getExtension('ANGLE_instanced_arrays'); this.ext.deriv = gl.getExtension('OES_standard_derivatives');
     }
     const A = this.ext.aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
-    this.maxAniso = A ? Math.min(8, gl.getParameter(A.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
+    this.maxAniso = A ? Math.min(16, gl.getParameter(A.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
     this.maxSamples = this.gl2 ? gl.getParameter(gl.MAX_SAMPLES) : 0;
     this.fsTri = this.mesh(new Float32Array([-1, -1, 3, -1, -1, 3]), 'p2');
     this.white = this.texture({ w: 1, h: 1, data: new Uint8Array([255, 255, 255, 255]) });
@@ -160,7 +160,9 @@ const R = {
   // everything is compiled at once so the driver can work in parallel; the link result is only looked at on first use
   compile() { for (const k in SH) { if ((SH[k].hdr && this.direct) || SH[k].lazy) continue; this.P[k] = this.program(k, SH[k]); } for (const k in this.P) this.ready(this.P[k]); },
   // programs that are rarely needed are compiled on first use
-  get(name) { let p = this.P[name]; if (!p) { p = this.P[name] = this.program(name, SH[name]); this.ready(p); } return p; },
+  get(name) { let p = this.P[name]; if (!p) p = this.P[name] = this.program(name, SH[name]); if (!p.ready) this.ready(p); return p; },
+  // starts them in the background; true once all of them are done
+  prepare() { let all = true; const X = this.ext.par === undefined ? (this.ext.par = this.gl.getExtension('KHR_parallel_shader_compile')) : this.ext.par; for (const k in SH) { if (!SH[k].lazy || (SH[k].hdr && this.direct)) continue; let p = this.P[k]; if (!p) { p = this.P[k] = this.program(k, SH[k]); p.t0 = performance.now(); } if (!p.ready && (X ? !this.gl.getProgramParameter(p.p, X.COMPLETION_STATUS_KHR) : performance.now() - p.t0 < 2500)) all = false; } return all; },
   program(name, S) {
     const gl = this.gl, def = (this.direct ? '' : '#define HDR 1\n') + (S.def || '');
     const mk = (type, src) => { const s = gl.createShader(type), vs = type === gl.VERTEX_SHADER;
@@ -289,14 +291,14 @@ const R = {
     const cssW = Math.max(1, window.innerWidth), cssH = Math.max(1, window.innerHeight);
     const W = Math.max(16, Math.round(cssW * scale)), H = Math.max(16, Math.round(cssH * scale));
     this.cssW = cssW; this.cssH = cssH; this.dpr = scale;
-    // the canvas itself never exceeds the display's own resolution; the scene buffer may be smaller (Post sharpens it)
+    // the canvas itself never exceeds the display's own resolution; the scene buffer may be smaller (Post sharpens it) or larger (Post averages it)
     const dpr = Math.min(window.devicePixelRatio || 1, this.direct && !this.gl2 ? scale : Math.max(scale, 1)), cw = Math.round(cssW * dpr), ch = Math.round(cssH * dpr);
     if (this.cv.width !== cw || this.cv.height !== ch) { this.cv.width = cw; this.cv.height = ch; }
     this.W = this.gl2 ? W : cw; this.H = this.gl2 ? H : ch;
     if (this.gl2) this.sceneTargets();
   },
   sceneTargets() {
-    const s = Math.min(GFX.msaa, this.maxSamples), S = this.scene;
+    const s = Math.min(GFX.msaa, this.maxSamples, this.W * this.H > 6.2e6 ? 2 : 8), S = this.scene;   // very large pictures: fewer samples, or the memory runs out
     if (S && S.w === this.W && S.h === this.H && this.samples === s) return;
     this.free(this.scene); this.free(this.ms); this.ms = null; this.samples = s;
     const fmt = this.noHdr ? 'rgba8' : 'f16';
