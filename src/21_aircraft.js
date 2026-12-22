@@ -3,36 +3,46 @@
 // After building, everything is shifted so the model's local forward is -Z.
 
 // ---------- missiles ----------
-// speed km/h, lock range km, angles in degrees, times in seconds.
-// fov0: the target has to be inside this cone (half-angle) to START a lock;
-// fov1: while locking / locked the target has to stay inside this cone.
-// lockTr: [km, s, km, s] — lock time that grows with range (between the two points, held outside them).
-// Lock ranges by rule: every radar missile 11.5 km, every short-range IR missile 5 km.
+// Damage, lock range, lock time and lock cones: arcade figures (first table the user supplied; every radar missile locks at
+// 11.5 km, every short-range IR missile at 5 km). Everything else follows the user's second table (War Thunder values):
+//   mach   top speed; accT: s from launch speed to top speed (burn time of the first motor stage)
+//   g      overload, turned into a fixed turn rate: 30 G (AIM-9M) = 15 degrees per second, the others in proportion
+//   prox   m from the skin of the aircraft at which it goes off; far: km it can fly at most
+//   fov    view of an infrared seeker; the cone to START a lock (fov0, half-angle) is twice that
+//   gim    how far the seeker can look to the side: in flight it loses the target beyond, and it is the limit of the helmet sight
+//   decoy  chance that one set of flares draws it away (from the kind of flare protection in the table; radar missiles 50 %)
+// fov1: while locking / locked the target has to stay inside this cone. lockTr: [km, s, km, s] - lock time that grows with range.
 const LOCK_RAD = 11.5, LOCK_IR_SHORT = 5.0;
 const MISSILES = {
-  aim120: { name: 'AIM-120 AMRAAM', short: 'AIM-120', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, spd: 4680, accT: 1.0, turn: 15, blast: 20, fov0: 6, fov1: 23, lockT: 1.5, shape: 'rad' },
-  aim9m: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, spd: 3402, accT: 0.6, turn: 15, blast: 11, fov0: 7, fov1: 15, lockT: 1.3, shape: 'ir' },
-  aim54: { name: 'AIM-54 Phoenix', short: 'AIM-54', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, spd: 6120, accT: 1.5, turn: 15, blast: 20, fov0: 5, fov1: 34, lockT: 1.5, shape: 'big' },
-  meteor: { name: 'Meteor', short: 'METEOR', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, spd: 5400, accT: 1.0, turn: 15, blast: 20, fov0: 6, fov1: 35, lockT: 1.5, shape: 'rad' },
-  irist: { name: 'IRIS-T', short: 'IRIS-T', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 131, spd: 3402, accT: 0.6, turn: 15, blast: 11, fov0: 7, fov1: 15, lockT: 1.3, shape: 'ir' },
-  r27r: { name: 'R-27R Alamo', short: 'R-27R', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 149, spd: 4914, accT: 1.0, turn: 15, blast: 15, fov0: 5, fov1: 10, lockT: 1.0, shape: 'rad' },
-  r73: { name: 'R-73 Archer', short: 'R-73', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, spd: 3402, accT: 0.6, turn: 15, blast: 11, fov0: 7, fov1: 15, lockT: 1.3, shape: 'ir' },
-  s530d: { name: 'Super 530D', short: 'S530D', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 167, spd: 4914, accT: 1.0, turn: 15, blast: 15, fov0: 7, fov1: 7, lockT: 0.6, shape: 'rad' },
-  magic: { name: 'R.550 Magic', short: 'MAGIC', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 140, spd: 3402, accT: 0.6, turn: 15, blast: 11, fov0: 7, fov1: 15, lockT: 1.3, shape: 'ir' },
-  // Rafale: medium-range IR missile, much more agile than the others; lock time grows with range
-  micair: { name: 'MICA IR', short: 'MICA IR', type: 'ir', cls: '中程', lock: 11.5, dmg: 152, spd: 4914, accT: 1.0, turn: 47, blast: 16, fov0: 10, fov1: 20, lockT: 1.1, lockTr: [2, 1.1, 7, 2.0], shape: 'rad' },
-  r77: { name: 'R-77 Adder', short: 'R-77', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, spd: 4680, accT: 1.0, turn: 15, blast: 20, fov0: 5, fov1: 20, lockT: 1.6, shape: 'rad' },
-  aim7: { name: 'AIM-7 Sparrow', short: 'AIM-7', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 162, spd: 6084, accT: 1.0, turn: 15, blast: 15, fov0: 4, fov1: 9, lockT: 1.0, shape: 'rad' },
-  // the F-15's Sidewinders come with their own figures (less damage, smaller blast than the F-16's)
-  aim9m15: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 121, spd: 3402, accT: 0.6, turn: 15, blast: 10, fov0: 7, fov1: 15, lockT: 1.3, shape: 'ir' },
-  // MiG-21 weapons: estimated in the same style (no figures were supplied for them)
-  r3r: { name: 'R-3R', short: 'R-3R', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 125, spd: 3960, accT: 1.0, turn: 15, blast: 12, fov0: 5, fov1: 9, lockT: 1.2, shape: 'rad', est: true },
-  r60: { name: 'R-60', short: 'R-60', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 118, spd: 3060, accT: 0.5, turn: 15, blast: 9, fov0: 7, fov1: 15, lockT: 1.2, shape: 'ir', est: true },
+  aim120: { name: 'AIM-120C-5 AMRAAM', short: 'AIM-120', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, lockT: 1.5, fov0: 6, fov1: 23, mach: 4.4, g: 35, accT: 7.75, prox: 12, gim: 55, far: 120, shape: 'rad' },
+  aim9m: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, lockT: 1.3, fov: 3.6, fov1: 15, mach: 2.5, g: 30, accT: 5.3, prox: 5, gim: 45, far: 18, decoy: 0.55, thin: true, shape: 'ir' },
+  aim54: { name: 'AIM-54C Phoenix', short: 'AIM-54', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, lockT: 1.5, fov0: 5, fov1: 34, mach: 5.7, g: 25, accT: 27.8, prox: 17, gim: 60, far: 185, shape: 'big' },
+  // not in the second table: all of its figures are the first ones (blast: m from the middle of the aircraft)
+  meteor: { name: 'Meteor', short: 'METEOR', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, lockT: 1.5, fov0: 6, fov1: 35, spd: 5400, turn: 15, accT: 1.0, blast: 20, gim: 70, shape: 'rad' },
+  irist: { name: 'IRIS-T', short: 'IRIS-T', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 131, lockT: 1.3, fov: 5, fov1: 15, mach: 3, g: 50, accT: 5, prox: 6, gim: 90, far: 25, decoy: 0.3, shape: 'ir' },
+  r27r: { name: 'R-27R Alamo', short: 'R-27R', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 149, lockT: 1.0, fov0: 5, fov1: 10, mach: 3.5, g: 35, accT: 6, prox: 8, gim: 55, far: 55, shape: 'rad' },
+  r73: { name: 'R-73 Archer', short: 'R-73', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, lockT: 1.3, fov: 4.5, fov1: 15, mach: 2.5, g: 60, accT: 4.8, prox: 6, gim: 75, far: 25, decoy: 0.55, shape: 'ir' },
+  s530d: { name: 'Super 530D', short: 'S530D', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 167, lockT: 0.6, fov0: 7, fov1: 7, mach: 5, g: 30, accT: 2, prox: 8, gim: 55, far: 40, shape: 'rad' },
+  magic: { name: 'R.550 Magic 2', short: 'MAGIC', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 140, lockT: 1.3, fov: 2.4, fov1: 15, mach: 3, g: 35, accT: 2, prox: 8, gim: 45, far: 18, decoy: 0.55, shape: 'ir' },
+  micair: { name: 'MICA IR', short: 'MICA IR', type: 'ir', cls: '中程', lock: 11.5, dmg: 152, lockT: 1.1, lockTr: [2, 1.1, 7, 2.0], fov: 5, fov1: 20, mach: 4.5, g: 50, accT: 3.5, prox: 12, gim: 60, far: 60, decoy: 0.3, shape: 'rad' },
+  r77: { name: 'R-77 Adder', short: 'R-77', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, lockT: 1.6, fov0: 5, fov1: 20, mach: 4, g: 50, accT: 6, prox: 10, gim: 55, far: 80, shape: 'rad' },
+  aim7: { name: 'AIM-7M Sparrow', short: 'AIM-7', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 162, lockT: 1.0, fov0: 4, fov1: 9, mach: 4, g: 25, accT: 4.5, prox: 8, gim: 60, far: 70, shape: 'rad' },
+  // the F-15's Sidewinders do less damage than the F-16's
+  aim9m15: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 121, lockT: 1.3, fov: 3.6, fov1: 15, mach: 2.5, g: 30, accT: 5.3, prox: 5, gim: 45, far: 18, decoy: 0.55, thin: true, shape: 'ir' },
+  // MiG-21 weapons: damage and lock times are estimates (no figures were supplied for them)
+  r3r: { name: 'R-3R', short: 'R-3R', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 125, lockT: 1.2, fov0: 5, fov1: 9, mach: 1.7, g: 11, accT: 2.2, prox: 5, gim: 30, far: 11, shape: 'rad', est: true },
+  r60: { name: 'R-60M', short: 'R-60', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 118, lockT: 1.2, fov: 5, fov1: 15, mach: 2.5, g: 30, accT: 3, prox: 3, gim: 45, far: 16, decoy: 0.85, shape: 'ir', est: true },
 };
 for (const id in MISSILES) {
   const m = MISSILES[id];
-  m.id = id; m.v = m.spd / 3.6; m.range = m.lock * 1000; m.turnR = m.turn * DEG; m.fov0R = m.fov0 * DEG; m.fov1R = m.fov1 * DEG;
+  m.id = id; if (m.mach) m.spd = Math.round(m.mach * 1224); else m.mach = m.spd / 1224; if (m.g) m.turn = m.g * 0.5; if (m.fov) m.fov0 = m.fov * 2; if (!m.decoy) m.decoy = 0.5;
+  m.v = m.spd / 3.6; m.range = m.lock * 1000; m.turnR = m.turn * DEG; m.fov0R = m.fov0 * DEG; m.fov1R = m.fov1 * DEG; m.gimR = m.gim * DEG;
   m.life = m.range / m.v * 1.6 + m.accT + 2.5;
+}
+// seconds a missile takes for `dist` metres: steady acceleration to its top speed, then constant speed
+function flightTime(M, v0, dist) {
+  const a = Math.max(1, (M.v - v0) / M.accT), s = (v0 + M.v) / 2 * M.accT;
+  return dist <= s ? (Math.sqrt(v0 * v0 + 2 * a * dist) - v0) / a : M.accT + (dist - s) / M.v;
 }
 // seconds to lock a target `dist` metres away
 function lockTime(m, dist) {
@@ -163,7 +173,7 @@ const AC_DEFS = [
   },
   {
     id: 'f14', era: 'jet', name: 'F-14A 雄貓', en: 'F-14A TOMCAT', country: '美國', first: 1970, len: 19.1, span: 19.55,
-    gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈速度最快、彈體最大。',
+    gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大，但加速很慢，適合從遠處發射。',
     paint: { pattern: 0, top: '#b3b2a9', bot: '#e3e3dc', c2: '#b3b2a9', c3: '#b3b2a9', scale: 0.3, rad: '#c9c8bf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
     st: { hp: 251, vab: 1240, vmax: 739, vtab: 580, vt: 431, vc: 666, vr: 180, vs: 288, vcl: 496, aab: 41, acc: 25, wb: 36, wh: 14, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
@@ -321,7 +331,7 @@ const AC_DEFS = [
   },
   {
     id: 'rafale', era: 'jet', name: '陣風 F3-R', en: 'RAFALE F3-R', country: '法國', first: 1986, len: 15.27, span: 10.9,
-    gun: 'GIAT 30M791 30 mm 機砲', note: '法國的鴨翼三角翼雙發戰機。全掛 8 枚 MICA IR 紅外線飛彈：中程也能鎖定（11.5 公里），彈體轉向 47°/秒，又急又準。',
+    gun: 'GIAT 30M791 30 mm 機砲', note: '法國的鴨翼三角翼雙發戰機。全掛 8 枚 MICA IR 紅外線飛彈：中程也能鎖定（11.5 公里），轉向靈活，也不容易被熱焰彈騙走。',
     // dark grey like the hi-detail textures, darker radome, gold-tinted canopy
     paint: { pattern: 0, top: '#4c5257', bot: '#40454a', c2: '#4c5257', c3: '#4c5257', scale: 0.3, rad: '#35393c', radZ: 2.0, glass: '#6e5a36', metal: 0.07, gloss: 0.34 },
     // GIAT 30: 24 rounds/s, 365 damage/s; overheats after 2.55 s of fire, cools 21 %/s, 4.76 s to recover
