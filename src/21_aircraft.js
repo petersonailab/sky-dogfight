@@ -770,7 +770,7 @@ function acModel(def) {
   let m = AC_MODELS[def.id];
   if (m) return m;
   // types without a hi-detail file (or when those cannot be loaded) get the fine version with a drawn skin
-  const own = typeof HD === 'undefined' ? false : HD.off || HD_IDS.indexOf(def.id) < 0;
+  const own = typeof HD === 'undefined' ? false : HD.off || HD.own[def.id] || HD_IDS.indexOf(def.id) < 0;
   m = buildAircraftModel(def, own);
   m.mesh = R.mesh(m.data, 'plane'); m.mesh.glass = m.nOpaque;
   m.paint = paintUniforms(def, m.shift); if (own && typeof Skins !== 'undefined') m.paint.skin = Skins.make(def, m);

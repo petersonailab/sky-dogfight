@@ -39,6 +39,7 @@
   - `python3 test/reloadtest.py`：飛彈補充與熱焰彈冷卻；`python3 test/guntest.py`：機砲過熱、MICA 鎖定時間、雷達與鎖定距離；`python3 test/evade.py [net]`：三九機動（含真實飛行模型）和熱焰彈齊射，`net` 是兩人連線；`python3 test/inputtest.py`：手機搖桿與按鈕（多指觸控、手指滑出、被系統取消）和各種滑鼠滾輪換彈
   - `python3 test/hmstest.py [keys] [lock] [phone]`：頭瞄、自由視角和按鍵；每架噴射機的鎖定角度與側向命中；手機的頭瞄鈕和右半邊拖曳（測試瀏覽器真的鎖定滑鼠後會慢到不能用、還會送出亂跳的移動，所以只確認一次，之後用假的）
   - `python3 test/pctest.py [mouse] [settings] [fit]`：電腦專用的部分（滑鼠鎖定、設定、全螢幕、自動選畫質、各種視窗大小的儀表排版）；`python3 test/pconly.py`：哪些裝置能玩、哪些被擋
+  - `python3 test/hdload.py`：精細模型的下載（慢速、斷線、沒回應、檔案不見、第二次打開）；`python3 test/webkit.py`：在 WebKit（Safari 的核心，使用者用 Mac）載入、飛行、進座艙，安裝方法寫在檔案開頭。**改了載入、貼圖或 WebGL 的寫法，兩種核心都要測**
   - `python3 test/soak.py 45 jet [畫質 1-4]`（或 `prop`）：會畫圖的 AI 實戰，快速換回合（換天空）、切換座艙和頭瞄，抓腳本錯誤和 WebGL 錯誤
   - 外觀截圖：`test/hdview.py <stores|flames|prop|propfront|close> <機型…>`、`test/hdsurf2.py`（舵面）、`test/mslfly.py`（飛行中的飛彈）、`test/procshots.py`（程式模型）、`test/hdshots.py`（機庫）
   - `test/perfhd.py`：精細模型與程式模型的畫面時間比較
@@ -65,6 +66,7 @@
 - 著色器迴圈裡取貼圖一律用 `textureLod`（Windows 的 D3D 編譯器不接受迴圈裡的自動 mip）；頂點和片段著色器不要共用同名 uniform；`//` 註解不要寫在同一行程式碼的中間。
 - 畫質四級在 `GFX.LV`（4「極致」的 `ss` 是超取樣倍數，`Post` 的 `uSS` 負責平均）；第一次打開時由 `GFX.guess()` 依顯示卡名稱選（`UI.startLevel`，不會蓋過玩家自己選的）。`GFX.tick` 依幀時間調整解析度，降了沒有變快就還原（代表瓶頸不在顯示卡）；找到的解析度記在 `prefs.lvl`，下次從那裡開始。
 - 光束（`SH.ray`、`Post.beams`）只有「精緻」以上，而且太陽被雲或飛機遮住時才明顯。
+- **模型檔的下載**（`HD.file`）：GitHub Pages 每次發布都把所有檔案標成新的，所以模型檔另外存在瀏覽器的 Cache Storage（`skydogfight-models`），名稱帶內容指紋，`build.py` 會把 `models/*.bin` 的指紋和大小填進 `HD_FILES`；改了模型檔要重新 `build.py`。選單裡看著的機型（`HD.top`）優先下載和上傳，斷線自動重試，等待時顯示進度（`UI.modelNote`）並改用細緻版替代模型（`HD.stand`）。失敗原因看得到：「設定」的顯示卡那一行有「精細模型 n／14」和錯誤。
 - **不要讓畫面頓一下**：載入的模型每幀只交給顯示卡一小塊（`HD.turn`／`pulse`，大貼圖切成條）；環境遮蔽的結果用 fence 等好了才讀（`AO.fetch`）；只有飛行時才用到的著色器和座艙，在選單時先對著空的範圍畫一次（`Main.rehearse`）；座艙儀表每幀最多上傳一張（`Cockpit.EVERY`）。新增只在飛行中出現的著色器時，記得加進 `rehearse`。
 - 天空、海浪、雲由最多四個 Web Worker 同時計算（`Env.pool`），完成的先後不固定。
 

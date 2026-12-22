@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Concatenate src/*.js into the artifact page and test harnesses."""
-import glob, hashlib, os, sys
+import glob, hashlib, json, os, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -33,9 +33,20 @@ def build_gallery():
     with open(os.path.join(ROOT, 'test', 'gallery.html'), 'w', encoding='utf-8') as f:
         f.write(html)
 
+def model_files():
+    out = {}
+    for p in sorted(glob.glob(os.path.join(ROOT, 'models', '*.bin'))):
+        with open(p, 'rb') as f:
+            b = f.read()
+        out[os.path.basename(p)[:-4]] = [hashlib.sha1(b).hexdigest()[:8], len(b)]
+    return out
+
 def build_game():
     page = read('src/page.html')
     js = js_bundle(src_files())
+    # the browser keeps model files under their fingerprint, so an update of the game does not download them again
+    assert js.count('const HD_FILES = {};') == 1
+    js = js.replace('const HD_FILES = {};', 'const HD_FILES = ' + json.dumps(model_files(), separators=(',', ':')) + ';')
     # version shown in the settings and in the flight menu: changes with every change of the sources, so a player can tell
     # whether the phone still shows an old copy
     ver = hashlib.sha1((page + js).encode()).hexdigest()[:5]

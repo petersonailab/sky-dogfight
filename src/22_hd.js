@@ -21,6 +21,8 @@ const HD_CREDIT = {
 const HD_MAT = { def: [0.05, 0.42, 0.006, 1], f22: [0.35, 0.5, 0.004, 1], missiles: [0.05, 0.55, 0, 0.9], mig21: [0.6, 0.6, 0.005, 1], p51: [0.55, 0.6, 0.004, 1] };
 // corrections to the nozzle data stored in the files: centre and radius (Su-27), flat two-dimensional nozzles (F-22)
 const HD_FLAME = { su27: f => ({ p: [f.p[0], 0.06, f.p[2]], r: 0.38 }), f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
+// fingerprint and size of each file in models/, filled in by build.py
+const HD_FILES = {};
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -34,47 +36,81 @@ const HD = {
   // at the '流暢' (smooth) setting only the types that are close enough to matter are loaded, with smaller textures
   lite() { return this.off; },
   get(id) { return this.lite() ? null : (this.models[id] || null); },
-  // ask for a model; `first` puts it at the front of the queue
+  // ask for a model; `first`: the player is looking at this type or flying it, so it goes before all others
   want(id, first) {
-    if (this.lite() || !this.ready || HD_IDS.indexOf(id) < 0 || this.state[id]) {
-      if (first && this.state[id] === 'queued') { this.queue.splice(this.queue.indexOf(id), 1); this.queue.unshift(id); }
-      return;
-    }
+    if (this.lite() || !this.ready || HD_IDS.indexOf(id) < 0) return; if (first) this.top = id;
+    const s = this.state[id]; if (first && (s === 'failed' || s === 'waiting')) { this.tries[id] = 0; this.state[id] = ''; }   // chosen again: another chance right away
+    else if (s) { if (first && s === 'queued') { this.queue.splice(this.queue.indexOf(id), 1); this.queue.unshift(id); this.pump(); } return; }
     this.state[id] = 'queued';
     if (first) this.queue.unshift(id); else this.queue.push(id);
     this.pump();
   },
   wantAll(firstId) { if (firstId) this.want(firstId, true); this.want('missiles'); if (GFX.q > 1) for (const id of HD_IDS) this.want(id); },
+  // two at a time in the background; the type in view does not have to wait for them, nor they for it
   pump() {
-    while (this.busy < 2 && this.queue.length) {
-      const id = this.queue.shift();
-      this.state[id] = 'loading'; this.busy++;
-      this.load(id).then(() => { this.state[id] = 'ready'; }, e => { this.state[id] = 'failed'; this.fails = (this.fails || 0) + 1; if (!this.off && this.fails > 1 && !Object.keys(this.models).length) this.fallback(); if (!this.warned) { this.warned = true; console.info('hi-detail models unavailable, using procedural ones', e && e.message); } })
-        .finally(() => { this.busy--; this.pump(); });
+    while (this.queue.length && this.busy < (this.queue[0] === this.top ? 4 : this.state[this.top] === 'loading' ? 3 : 2)) {
+      const id = this.queue.shift(); this.state[id] = 'loading'; this.busy++;
+      Promise.race([this.load(id), this.watch(id)]).then(() => { this.state[id] = 'ready'; }, e => this.trouble(id, e)).finally(() => { this.busy--; this.pump(); });
     }
+  },
+  // Should a file have arrived and yet not turn into a model (more than twenty seconds and three hundred pictures): once more,
+  // the plain way, everything in one go
+  watch(id) {
+    return new Promise((ok, no) => { let t = 0, f = 0; const q = setInterval(() => {
+      if (this.state[id] !== 'loading') { clearInterval(q); return; } const now = performance.now(); if (!t || (this.got[id] || 0) < 1) { t = now; f = R.frame; return; }
+      if (now - t > 20000 && R.frame - f > 300) { clearInterval(q); this.plain = true; while (this.gate.length) this.gate.shift()[1](); no(new Error('stuck')); } }, 1000); });
+  },
+  // a broken connection is tried again a few times; files that are not there (Claude artifact, file://) are given up at once
+  trouble(id, e) {
+    const m = String((e && e.message) || e), n = this.tries[id] = (this.tries[id] || 0) + 1; this.error = id + ': ' + m;
+    if (n < 5 && /^http/.test(location.protocol) && (!window.claude || window.__HD_BASE__) && !/HTTP 4|model file|indices/.test(m)) {
+      this.state[id] = 'waiting'; setTimeout(() => { if (this.state[id] === 'waiting') { this.state[id] = ''; this.want(id, id === this.top); } }, [0, 1, 3, 8, 20][n] * 1000); return;
+    }
+    this.state[id] = 'failed'; this.fails = (this.fails || 0) + 1; if (!this.off && this.fails > 1 && !Object.keys(this.models).length) this.fallback(); else this.stand(id);
+    if (!this.warned) { this.warned = true; console.info('hi-detail models unavailable, using procedural ones', m); }
   },
   // the files cannot be read here (e.g. inside a Claude artifact): build the finer versions of the coded models instead
   fallback() {
     this.off = true; this.queue.length = 0; for (const k in AC_MODELS) delete AC_MODELS[k];
     for (const p of Game.planes.concat(UI.hangarPlane || [])) { p.hd = null; p.siKey = ''; p.setAircraft(p.def); }
   },
+  // the same for a single type whose file is late or missing
+  own: {},
+  stand(id) { if (this.own[id] || !AC_BY_ID[id]) return; this.own[id] = true; delete AC_MODELS[id]; for (const p of Game.planes.concat(UI.hangarPlane || [])) if (p.def.id === id) { p.siKey = ''; p.setAircraft(p.def); } },
+  // Model files stay in a store of their own in the browser, under a name with the fingerprint of their content. (The web
+  // server marks every file as new with each release of the game: without this, all 13 MB would come over the line again.)
+  async file(id) {
+    const F = HD_FILES[id], url = this.base + id + '.bin' + (F ? '?v=' + F[0] : ''); let C = null; this.got[id] = 0;
+    try { C = F && window.caches ? await caches.open('skydogfight-models') : null; const r = C && await C.match(url), b = r && await r.arrayBuffer(); if (b && b.byteLength === F[1]) { this.got[id] = 1; return b; } } catch (e) { C = null; }   // not allowed here (embedded pages)
+    const stop = new AbortController(); let t = 0, buf; const alive = () => { clearTimeout(t); t = setTimeout(() => stop.abort(), 12000); }; alive();   // nothing for twelve seconds: start over
+    try {
+      const res = await fetch(url, { signal: stop.signal, priority: id === this.top ? 'high' : 'low' }); if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (res.body && res.body.getReader) {
+        const rd = res.body.getReader(), P = []; let k = 0; for (;;) { const q = await rd.read(); if (q.done) break; alive(); P.push(q.value); k += q.value.length; if (F) this.got[id] = Math.min(1, k / F[1]); }
+        const u = new Uint8Array(k); k = 0; for (const q of P) { u.set(q, k); k += q.length; } buf = u.buffer;
+      } else buf = await res.arrayBuffer();
+    } finally { clearTimeout(t); }
+    this.got[id] = 1; if (C && buf.byteLength === F[1]) C.put(url, new Response(buf)).then(() => C.keys()).then(K => Promise.all(K.filter(q => q.url.includes('/' + id + '.bin') && !q.url.endsWith(F[0])).map(q => C.delete(q)))).catch(() => {});   // and the older version of the file goes
+    return buf;
+  },
+  top: '', got: {}, tries: {}, error: '', plain: false,
   // Everything a model hands over to the graphics card goes through here, one piece per picture: a model that arrives in the
-  // middle of a fight must not make the game stutter. pulse() is called once per picture.
+  // middle of a fight must not make the game stutter. pulse() is called once per picture; the type in view goes first, and in
+  // the menu, where a short pause does no harm, there is more at a time.
   gate: [],
-  turn() { return new Promise(r => this.gate.push(r)); },
-  pulse() { const g = this.gate.shift(); if (g) g(); },
+  turn(id) { return this.plain ? Promise.resolve() : new Promise(r => this.gate.push([id, r])); },
+  share(id) { return Game.active ? 6e5 : id === this.top ? 4.2e6 : 1e6; },   // pixels per piece
+  pulse() { for (let n = Game.active ? 1 : 3; n > 0 && this.gate.length; n--) this.gate.splice(Math.max(0, this.gate.findIndex(g => g[0] === this.top)), 1)[0][1](); },
   // big pictures are cut into strips of about a million pixels
   async strips(im) {
-    if (!R.gl2 || im.width * im.height <= 1.5e6 || typeof createImageBitmap !== 'function') return [im]; const n = Math.ceil(im.width * im.height / 1.1e6), h = Math.ceil(im.height / n), out = [];
-    for (let y = 0; y < im.height; y += h) out.push(await createImageBitmap(im, 0, y, im.width, Math.min(h, im.height - y))); if (im.close) im.close(); return out;
+    if (!R.gl2 || this.plain || im.width * im.height <= 1.5e6 || typeof createImageBitmap !== 'function') return [im]; const n = Math.ceil(im.width * im.height / 1.1e6), h = Math.ceil(im.height / n), out = [];
+    try { for (let y = 0; y < im.height; y += h) out.push(await createImageBitmap(im, 0, y, im.width, Math.min(h, im.height - y))); } catch (e) { return [im]; } if (im.close) im.close(); return out;
   },
   // '流暢': textures above 1024 px are halved to save memory
   shrink(im) { if (GFX.q > 1 || im.width <= 1024) return im; const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); if (im.close) im.close(); return c; },
   async load(id) {
     if (location.protocol === 'file:') throw new Error('file://');
-    const res = await fetch(this.base + id + '.bin');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const buf = await res.arrayBuffer();
+    const buf = await this.file(id);
     const dv = new DataView(buf);
     if (dv.getUint32(0, true) !== 0x314d4453) throw new Error('bad model file'); // 'SDM1'
     const hl = dv.getUint32(4, true);
@@ -83,15 +119,15 @@ const HD = {
     if (H.idx32 && !this.ext32) throw new Error('32-bit indices unsupported');
     // textures first (decoding is async), then the GPU buffers in one go
     const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' })).then(im => (t.nearest ? [im] : this.strips(this.shrink(im))))));
-    const gl = R.gl; await this.turn();
+    const gl = R.gl; await this.turn(id);
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, base, H.vbytes), gl.STATIC_DRAW);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, H.idx32 ? new Uint32Array(buf, base + H.ioff, H.ni) : new Uint16Array(buf, base + H.ioff, H.ni), gl.STATIC_DRAW);
-    const tex = []; let free = 6e5;   // pixels that may still go with this picture
+    const tex = []; let free = this.share(id);   // pixels that may still go with this picture
     for (let i = 0; i < imgs.length; i++) {
       const P = imgs[i], t = gl.createTexture(), nearest = !!H.tex[i].nearest, W2 = P[0].width, H2 = P.reduce((s, p) => s + p.height, 0); let y = 0;
       for (const im of P) {
-        if (free <= 0) { await this.turn(); free = 6e5; } free -= im.width * im.height; const h = im.height; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        if (free <= 0) { await this.turn(id); free = this.share(id); } free -= im.width * im.height; const h = im.height; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         if (P.length === 1) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
         else { if (!y) gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(W2, H2))) + 1, gl.RGBA8, W2, H2); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, im); }
         y += h; if (im.close) im.close();
@@ -108,7 +144,7 @@ const HD = {
       }
       tex.push(t);
     }
-    await this.turn();
+    if (Game.active) await this.turn(id);
     const M = H.meta;
     // metalness, smoothness, relief taken from the texture (m), brightness of the paint
     const mats = HD_MAT[id] || HD_MAT.def;
