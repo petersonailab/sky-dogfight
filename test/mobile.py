@@ -7,7 +7,7 @@ ARGS = ["--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-bl
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=ARGS)
-        ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, is_mobile=True); await ctx.add_init_script('window.__PHONES__ = true')
         pg = await ctx.new_page()
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))

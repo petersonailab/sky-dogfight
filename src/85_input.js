@@ -1,7 +1,17 @@
 // ===================== input + camera =====================
+// The game is for computers at the moment: phones and tablets (anything without a mouse) see a note instead of the game, see
+// Main.boot. The touch controls are still here and in the tests; `const PHONES = true` lets these devices in again.
+const PHONES = !!(window.__DF_TEST__ && window.__PHONES__);
+const TOUCH_ONLY = (() => {
+  try {
+    const ua = navigator.userAgent, D = navigator.userAgentData, q = s => matchMedia(s).matches;
+    if (/iPhone|iPod|iPad|Android|Windows Phone/i.test(ua) || (D && D.mobile) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return true;   // iPads call themselves Macs
+    return q('(pointer: coarse)') && !q('(any-pointer: fine)');   // a phone asking for the desktop site, a tablet without a mouse; laptops with a touch screen have a touchpad
+  } catch (e) { return false; }
+})();
 const Input = {
   keys: Object.create(null), mx: 0, my: 0, mouseIn: false, lmb: false, rmb: false,
-  locked: false, lockFailed: false, aimYaw: 0, aimPitch: 0, aimDir: new V3(0, 0, -1), aimInit: false,
+  locked: false, lockFailed: false, hadLock: false, waitLock: 0, autoLock: !window.__DF_TEST__, aimYaw: 0, aimPitch: 0, aimDir: new V3(0, 0, -1), aimInit: false,
   touch: false, stick: { on: false, id: 0, ox: 0, oy: 0, x: 0, y: 0 }, tGun: false, tAB: false, thrT: 0.85,
   edge: Object.create(null), scheme: 'mouse', wheelT: -1e9, wheelDone: false, wheelEdge: false,
   // free look with the helmet sight. dir: line of sight (world); tgt: enemy the head follows by itself; dx, dy: mouse or
@@ -36,7 +46,7 @@ const Input = {
       if (!Game.active || UI.paused) return;
       AU.init();
       if (e.button === 0) this.lmb = true; else if (e.button === 2) this.rmb = true; else return;
-      if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock();
+      if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock(true);
     });
     window.addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; if (e.button === 2) this.rmb = false; });
     window.addEventListener('contextmenu', e => { if (e.target === cv || (Game.active && !UI.paused)) e.preventDefault(); });
@@ -53,18 +63,26 @@ const Input = {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === cv;
-      if (this.locked) this.syncAim(); else this.rmb = false;
+      if (this.locked) { this.hadLock = true; this.waitLock = 0; this.ask = null; this.syncAim(); } else this.rmb = false;
       if (was && !this.locked && Game.active && !UI.paused) UI.togglePause(true);
     });
-    document.addEventListener('pointerlockerror', () => { this.lockFailed = true; });
+    document.addEventListener('pointerlockerror', () => this.lockRefused());
     this.initTouch();
   },
-  requestLock() {
-    try {
-      const r = R.cv.requestPointerLock && R.cv.requestPointerLock();
-      if (r && r.catch) r.catch(() => { this.lockFailed = true; });
-    } catch (e) { this.lockFailed = true; }
+  // Captures the mouse. click: asked for by a click on the picture. After Esc the browser refuses for about a second, so a
+  // refusal is followed by a few more tries; the game only gives up on capturing (and follows the visible cursor instead)
+  // where a click has never been able to do it, as in embedded pages.
+  requestLock(click, n = 0) {
+    this.ask = { click: !!click, n };
+    try { const r = R.cv.requestPointerLock(); if (r && r.catch) r.catch(() => this.lockRefused()); } catch (e) { this.lockRefused(); }
   },
+  lockRefused() { // reported twice by some browsers (event and promise)
+    const a = this.ask; if (!a) return; this.ask = null;
+    if (a.n < 4 && Game.active && !UI.paused && !this.locked) setTimeout(() => { if (Game.active && !UI.paused && !this.locked && !this.ask) this.requestLock(a.click, a.n + 1); }, 450);
+    else { this.waitLock = 0; if (a.click && !this.hadLock) this.lockFailed = true; else if (!this.locked && Game.active && !UI.paused) UI.toast('點一下畫面鎖定滑鼠'); }
+  },
+  // take-off, or back from the menu: capture the mouse without another click; until then the aircraft flies straight on
+  capture() { if (!this.autoLock || this.scheme !== 'mouse' || this.touch || this.locked || this.lockFailed) return; this.waitLock = performance.now() + 2600; this.requestLock(false); },
   releaseLock() { if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { /* ignore */ } } },
   syncAim() {
     const pl = Game.me; if (!pl) return;
@@ -101,6 +119,7 @@ const Input = {
         const cp = Math.cos(this.aimPitch);
         dir = this.aimDir.set(-Math.sin(this.aimYaw) * cp, Math.sin(this.aimPitch), -Math.cos(this.aimYaw) * cp);
       } else if (this.look.on) dir = this.aimDir;   // looking around: keep the course
+      else if (now < this.waitLock) dir = null;   // the mouse is about to be captured
       else if (this.mouseIn) {
         dir = this.cursorRay(this.mx, this.my, this.aimDir);
       }
@@ -172,9 +191,8 @@ const Input = {
     return out.set(dx / l, dy / l, dz / l);
   },
   initTouch() {
-    const coarse = matchMedia('(pointer: coarse)').matches;
-    this.touch = coarse;
-    if (coarse) this.scheme = 'touch';
+    this.touch = PHONES && TOUCH_ONLY; if (!this.touch) return;
+    this.scheme = 'touch';
     const area = $('stickArea'), knob = $('stickKnob'), base = $('stickBase');
     if (!area) return;
     const S = this.stick;

@@ -10,7 +10,7 @@ async def main():
     out = sys.argv[3] if len(sys.argv) > 3 else 'menu'
     async with async_playwright() as p:
         b = await p.chromium.launch(args=ARGS)
-        ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=1, has_touch=(w < 700), is_mobile=(w < 700))
+        ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=1, has_touch=(w < 700), is_mobile=(w < 700)); await ctx.add_init_script('window.__PHONES__ = true')
         pg = await ctx.new_page()
         logs = []
         pg.on('console', lambda m: logs.append(m.type + ': ' + m.text) if m.type in ('error','warning') else None)

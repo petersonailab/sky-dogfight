@@ -58,7 +58,17 @@ const HD = {
     this.off = true; this.queue.length = 0; for (const k in AC_MODELS) delete AC_MODELS[k];
     for (const p of Game.planes.concat(UI.hangarPlane || [])) { p.hd = null; p.siKey = ''; p.setAircraft(p.def); }
   },
-  // phones: textures above 1024 px are halved to save memory
+  // Everything a model hands over to the graphics card goes through here, one piece per picture: a model that arrives in the
+  // middle of a fight must not make the game stutter. pulse() is called once per picture.
+  gate: [],
+  turn() { return new Promise(r => this.gate.push(r)); },
+  pulse() { const g = this.gate.shift(); if (g) g(); },
+  // big pictures are cut into strips of about a million pixels
+  async strips(im) {
+    if (!R.gl2 || im.width * im.height <= 1.5e6 || typeof createImageBitmap !== 'function') return [im]; const n = Math.ceil(im.width * im.height / 1.1e6), h = Math.ceil(im.height / n), out = [];
+    for (let y = 0; y < im.height; y += h) out.push(await createImageBitmap(im, 0, y, im.width, Math.min(h, im.height - y))); if (im.close) im.close(); return out;
+  },
+  // '流暢': textures above 1024 px are halved to save memory
   shrink(im) { if (GFX.q > 1 || im.width <= 1024) return im; const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); if (im.close) im.close(); return c; },
   async load(id) {
     if (location.protocol === 'file:') throw new Error('file://');
@@ -72,15 +82,20 @@ const HD = {
     const base = 8 + hl;
     if (H.idx32 && !this.ext32) throw new Error('32-bit indices unsupported');
     // textures first (decoding is async), then the GPU buffers in one go
-    const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' })).then(im => (t.nearest ? im : this.shrink(im)))));
-    const gl = R.gl; gl.activeTexture(gl.TEXTURE0);
+    const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' })).then(im => (t.nearest ? [im] : this.strips(this.shrink(im))))));
+    const gl = R.gl; await this.turn();
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, base, H.vbytes), gl.STATIC_DRAW);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, H.idx32 ? new Uint32Array(buf, base + H.ioff, H.ni) : new Uint16Array(buf, base + H.ioff, H.ni), gl.STATIC_DRAW);
-    const tex = imgs.map((im, i) => {
-      const t = gl.createTexture(), nearest = !!H.tex[i].nearest; gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+    const tex = []; let free = 6e5;   // pixels that may still go with this picture
+    for (let i = 0; i < imgs.length; i++) {
+      const P = imgs[i], t = gl.createTexture(), nearest = !!H.tex[i].nearest, W2 = P[0].width, H2 = P.reduce((s, p) => s + p.height, 0); let y = 0;
+      for (const im of P) {
+        if (free <= 0) { await this.turn(); free = 6e5; } free -= im.width * im.height; const h = im.height; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        if (P.length === 1) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+        else { if (!y) gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(W2, H2))) + 1, gl.RGBA8, W2, H2); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, im); }
+        y += h; if (im.close) im.close();
+      }
       if (nearest) { // colour palette: every cell must keep its exact colour at any distance
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -91,9 +106,9 @@ const HD = {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
         if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, this.maxAniso);
       }
-      if (im.close) im.close();
-      return t;
-    });
+      tex.push(t);
+    }
+    await this.turn();
     const M = H.meta;
     // metalness, smoothness, relief taken from the texture (m), brightness of the paint
     const mats = HD_MAT[id] || HD_MAT.def;

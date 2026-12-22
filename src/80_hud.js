@@ -1,13 +1,13 @@
 // ===================== head-up display =====================
 // Jets: flight symbology in the style of a real fighter HUD (speed / altitude / heading tapes, pitch ladder, flight path
 // marker, target box, launch zone, gun funnel). In the cockpit it sits on the HUD glass; outside it floats over the scene
-// with two displays in the corners. Piston fighters get a reflector sight and round dials instead.
+// with displays in the corners. Piston fighters get a reflector sight and round dials instead.
 const HUDG = { w: Math.tan(17 * DEG), up: Math.tan(12 * DEG), dn: Math.tan(10.5 * DEG) }; // half size of the HUD glass (tangents), shared with the cockpit model
 const HUD = {
   cv: null, c: null, W: 0, H: 0, dpr: 1, hitT: -1e9, hurts: [], pen: null, u: 1, gMax: 1,
   col: '#5cff95', foe: '#ff6f5f', ally: '#7cc0ff', warn: '#ffcf4a', font: '"B612 Mono", ui-monospace, Menlo, monospace', cjk: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
   tmp: { x: 0, y: 0, w: 0, on: false }, tmp2: { x: 0, y: 0, w: 0, on: false },
-  init(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.pen = new Pen(this.c); },
+  init(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.pen = new Pen(this.c); this.disp = $('disp'); },
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), W = window.innerWidth, H = window.innerHeight;
     if (this.cv.width !== Math.round(W * dpr) || this.cv.height !== Math.round(H * dpr)) { this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); }
@@ -15,6 +15,8 @@ const HUD = {
   },
   hitMark(now) { this.hitT = now; },
   hurt(from, now) { if (from) this.hurts.push({ p: from.clone(), t: now }); if (this.hurts.length > 6) this.hurts.shift(); },
+  // nothing to show (menu)
+  off() { this.clear(); this.disp.hidden = true; },
   clear() { this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.c.globalAlpha = 1; this.c.clearRect(0, 0, this.W, this.H); },
   // normal lettering (names, Chinese)
   text(s, x, y, size, color, align = 'left', weight = 500) {
@@ -26,14 +28,16 @@ const HUD = {
   // compatibility for simple shapes: one path, outlined
   stroke(color, w = 1.6) { this.pen.end(color, w, 0.35); },
   draw(now, dt) {
-    this.clear();
+    this.clear(); this.shown = false; this.all(now, dt); if (this.disp.hidden === this.shown) this.disp.hidden = !this.shown;
+  },
+  all(now, dt) {
     const G = Game, me = G.me; if (!me || !G.active) return;
     const W = this.W, H = this.H, small = this.small = Input.touch || W < 760 || H < 480, prop = !!me.st.prop; this.prop = prop;
-    this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.3); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
+    this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.75); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
     this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive; this.eyes = Input.look.on && me.alive;
-    this.warns = [];
+    this.warns = []; if (me.alive) this.frame(me);
     this.drawTargets(now, small);
-    if (me.alive) { this.frame(me); if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); } else AU.setLock(0);
+    if (me.alive) { if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); } else AU.setLock(0);
     if (me.alive && !this.inside) this.corners(me, now, small);
     this.drawFeed(now, small);
     this.drawHurts(now);
@@ -194,20 +198,35 @@ const HUD = {
     const tx = ok ? '保持住！' : '三九機動：轉彎，讓紅箭頭進入綠色弧線', fs = small ? 11.5 : 14 * u; c.font = `700 ${fs}px ${this.cjk}`; if (small) ty = y + r + 14; else if (this.inside) ty = this.H * 0.235 - 29 * u; const tw = c.measureText(tx).width + 20; c.fillStyle = ok ? 'rgba(10,70,36,0.72)' : 'rgba(4,16,10,0.6)'; c.fillRect(x - tw / 2, ty - fs * 0.85, tw, fs * 1.75); c.fillStyle = ok ? '#ffffff' : this.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tx, x, ty + 0.5);
   },
   // ---------- corner displays (outside view) ----------
-  bezel(x, y, s, img) { // a display in its frame with the row of keys on each side
-    const c = this.c, b = s * 0.075, g = c.createLinearGradient(x, y, x, y + s); g.addColorStop(0, '#30353a'); g.addColorStop(0.5, '#1d2125'); g.addColorStop(1, '#121517'); c.fillStyle = g; c.beginPath(); c.roundRect ? c.roundRect(x, y, s, s, s * 0.05) : c.rect(x, y, s, s); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = 1; c.stroke();
-    c.fillStyle = '#454b51'; for (let i = 0; i < 5; i++) { const q = s * (0.21 + i * 0.145), k = s * 0.055, t = b * 0.5; c.fillRect(x + q - k / 2, y + b * 0.24, k, t); c.fillRect(x + q - k / 2, y + s - b * 0.74, k, t); c.fillRect(x + b * 0.24, y + q - k / 2, t, k); c.fillRect(x + s - b * 0.74, y + q - k / 2, t, k); }
-    c.drawImage(img, x + b, y + b, s - 2 * b, s - 2 * b); const q = c.createLinearGradient(x, y, x + s, y + s); q.addColorStop(0, 'rgba(255,255,255,0.07)'); q.addColorStop(0.45, 'rgba(255,255,255,0.012)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(x + b, y + b, s - 2 * b, s - 2 * b);
-  },
+  // Every display is an element of its own in front of the HUD. The browser keeps it on the screen, so it only costs
+  // something when its page is redrawn; its frame is drawn once.
   corners(me, now, small) {
-    const c = this.c, W = this.W, H = this.H, u = this.u, px = s => Math.min(512, Math.round(s * this.dpr / 16) * 16);
-    if (small) { // phones: a round scope top left, one status line at the bottom
-      const s = clamp(H * 0.27, 84, 132), y = 56, x = 14 + UI.notch[0]; MFD.palette(this.prop); if (this.prop) { const q = MFD.draw('spot', px(s * 1.15), now, 90); c.drawImage(q.cv, x - s * 0.05, y - s * 0.05, s * 1.12, s * 1.12); this.status(me, small, u); return; } const p = MFD.draw('hsd', px(s * 1.3), now, 110); c.save(); c.beginPath(); c.arc(x + s / 2, y + s / 2, s / 2, 0, TAU); c.clip(); c.globalAlpha = 0.86; c.drawImage(p.cv, x - s * 0.11, y - s * 0.24, s * 1.22, s * 1.22); c.restore(); this.pen.begin().arc(x + s / 2, y + s / 2, s / 2).end(MFD.DIM, 1.5); this.status(me, small, u); return;
+    const c = this.c, W = this.W, H = this.H, u = this.u;
+    if (small) { // very small windows (and phones): a round scope top left, one status line at the bottom
+      const px = s => Math.min(512, Math.round(s * this.dpr / 16) * 16), s = clamp(H * 0.27, 84, 132), y = 56, x = 14 + UI.notch[0]; MFD.palette(this.prop); if (this.prop) { const q = MFD.draw('spot', px(s * 1.15), now, 90); c.drawImage(q.cv, x - s * 0.05, y - s * 0.05, s * 1.12, s * 1.12); this.status(me, small, u); return; } const p = MFD.draw('hsd', px(s * 1.3), now, 110); c.save(); c.beginPath(); c.arc(x + s / 2, y + s / 2, s / 2, 0, TAU); c.clip(); c.globalAlpha = 0.86; c.drawImage(p.cv, x - s * 0.11, y - s * 0.24, s * 1.22, s * 1.22); c.restore(); this.pen.begin().arc(x + s / 2, y + s / 2, s / 2).end(MFD.DIM, 1.5); this.status(me, small, u); return;
     }
-    const s = 216 * u, y = H - s - 16; c.globalAlpha = 0.95; if (!this.prop) this.bezel(14, y, s, MFD.draw('hsd', px(s), now).cv); else c.drawImage(MFD.draw('spot', px(s), now, 60).cv, 16, H - s * 0.94 - 14, s * 0.94, s * 0.94);
-    if (this.prop) { const q = 118 * u; ['asi', 'alt', 'att'].forEach((d, i) => { const p = MFD.draw(d, px(q), now, 50); c.drawImage(p.cv, 26 + s + i * (q + 6), H - q - 14, q, q); }); }
-    else { const q = 116 * u; this.bezel(24 + s, H - q - 16, q, MFD.draw('rwr', px(q), now, 70).cv); const e = 150 * u; this.bezel(W - s - 14, y, s, MFD.draw('sms', px(s), now).cv); this.bezel(W - s - 24 - e, H - e - 16, e, MFD.draw('eng', px(e), now, 90).cv); }
-    c.globalAlpha = 1; this.status(me, small, u);
+    // the two radar pictures on the left are the big ones; they stay clear of the status line in the middle
+    const k = clamp((W / 2 - 185 * u - 54) / (490 * u), 0.7, 1), s = 300 * u * k, q = 190 * u * k, t = 216 * u, e = 150 * u;
+    if (this.prop) { const d = s * 0.94, g = Math.min(118 * u, (W / 2 - 105 * u - 40 - d) / 3 - 6); this.panels([['spot', 16, H - d - 14, d, 50]].concat(['asi', 'alt', 'att'].map((n, i) => [n, 26 + d + i * (g + 6), H - g - 14, g, 45])), now, false); }
+    else this.panels([['hsd', 14, H - s - 16, s, 40], ['rwr', 24 + s, H - q - 16, q, 50], ['sms', W - t - 14, H - t - 16, t, 110], ['eng', W - t - 24 - e, H - e - 16, e, 90]], now, true);
+    this.status(me, small, u);
+  },
+  // L: [page, x, y, size, ms between two pictures]; at most two pages are redrawn per frame
+  panels(L, now, frames) {
+    const D = this.disp, key = L.map(a => a[0] + Math.round(a[1]) + ',' + Math.round(a[2]) + ',' + Math.round(a[3])).join(';') + this.dpr, P = L.map(a => { const s = Math.round(a[3]), b = frames ? Math.round(s * 0.075) : 0; return { n: a[0], x: Math.round(a[1]), y: Math.round(a[2]), s, b, px: Math.min(900, Math.round((s - 2 * b) * this.dpr)), every: a[4] }; });
+    if (this.dispKey !== key) {
+      this.dispKey = key; D.textContent = ''; const put = (cv, x, y, s) => { cv.style.cssText = `left:${x}px;top:${y}px;width:${s}px;height:${s}px`; D.appendChild(cv); };
+      for (const p of P) { put(MFD.page(p.n, p.px).cv, p.x + p.b, p.y + p.b, p.s - 2 * p.b); if (frames) put(this.bezel(p.s, p.b), p.x, p.y, p.s); }
+    }
+    let left = 2; for (let i = 0; i < P.length && left; i++) { const p = P[(this.dispI = ((this.dispI || 0) + 1) % P.length)]; if (MFD.draw(p.n, p.px, now, p.every).t === now) left--; }
+    this.shown = true;
+  },
+  // the frame of a display with its row of keys on each side, a hole in the middle and a sheen on the glass
+  bezel(s, b) {
+    const cv = document.createElement('canvas'), n = Math.round(s * this.dpr), c = cv.getContext('2d'); cv.width = cv.height = n; c.scale(n / s, n / s);
+    const g = c.createLinearGradient(0, 0, 0, s); g.addColorStop(0, '#30353a'); g.addColorStop(0.5, '#1d2125'); g.addColorStop(1, '#121517'); c.fillStyle = g; c.beginPath(); if (c.roundRect) c.roundRect(0.5, 0.5, s - 1, s - 1, s * 0.05); else c.rect(0.5, 0.5, s - 1, s - 1); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = 1; c.stroke();
+    c.fillStyle = '#454b51'; for (let i = 0; i < 5; i++) { const q = s * (0.21 + i * 0.145), k = s * 0.055, t = b * 0.5; c.fillRect(q - k / 2, b * 0.24, k, t); c.fillRect(q - k / 2, s - b * 0.74, k, t); c.fillRect(b * 0.24, q - k / 2, t, k); c.fillRect(s - b * 0.74, q - k / 2, t, k); }
+    c.clearRect(b, b, s - 2 * b, s - 2 * b); const q = c.createLinearGradient(0, 0, s, s); q.addColorStop(0, 'rgba(255,255,255,0.07)'); q.addColorStop(0.45, 'rgba(255,255,255,0.012)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(b, b, s - 2 * b, s - 2 * b); return cv;
   },
   // compact line: hull, gun, missiles, flares
   status(me, small, u) {
@@ -251,8 +270,9 @@ const HUD = {
     return out;
   },
   // ---------- targets (helmet display: visible in every direction) ----------
+  // first all the boxes, then the lettering, which looks for a free place next to its box
   drawTargets(now, small) {
-    const c = this.c, me = Game.me, P = this.tmp, n = this.pen, u = this.u, offs = [];
+    const c = this.c, me = Game.me, P = this.tmp, n = this.pen, u = this.u, offs = [], seen = [], busy = this.busy = [];
     for (const t of Game.planes) {
       if (t === me || !t.alive || t.wreck) continue;
       const ally = me.team && t.team === me.team;
@@ -262,21 +282,44 @@ const HUD = {
       if (!R.project(t.pos, P) || !P.on) { if (!ally) offs.push([t, dist]); continue; }
       const px = Math.max(9 * u, t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx), s = Math.min(px, 64 * u), x = P.x, y = P.y, lk = me.alive && me.lock.t === t, k = s * 0.42; n.begin();
       if (ally) n.arc(x, y, s * 0.9); else if (lk && me.lock.locked) n.box(x - s, y - s, s * 2, s * 2); else n.p(x - s, y - s + k, x - s, y - s, x - s + k, y - s).p(x + s - k, y - s, x + s, y - s, x + s, y - s + k).p(x + s, y + s - k, x + s, y + s, x + s - k, y + s).p(x - s + k, y + s, x - s, y + s, x - s, y + s - k);
-      n.end(col, 1.5, 0.35);
-      if (dist < 20000) {
-        if (t.invUntil > now) this.text('重生保護', x, y + s + (small ? 24 : 38), 10, 'rgba(255,255,255,0.8)', 'center', 500);
-        this.text(t.name, x, y - s - 11, small ? 10.5 : 12, col, 'center', 600);
-        const v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1); this.fig(dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km', x, y + s + 11, small ? 10 : 11, col); if (!ally && !small && dist < 12500) this.fig(t.def.en.replace(/^EUROFIGHTER /, '').replace(/^(MIRAGE|BF) (\S+).*/, '$1 $2').replace(/^(?!MIRAGE|BF)(\S+).*/, '$1') + ' ' + (vc >= 0 ? '+' : '−') + Math.abs(Math.round(vc * 3.6)), x, y + s + 25, 10, col);
-        const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!ally && t.local && hp < 1 && dist < 6000) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - s, y - s - 4, s * 2, 2.5); c.fillStyle = col; c.fillRect(x - s, y - s - 4, s * 2 * hp, 2.5); }
-      }
+      n.end(col, 1.5, 0.35); busy.push([x - s, y - s, x + s, y + s]);
+      if (dist < 20000) { seen.push({ t, ally, col, dist, x, y, s, lk }); const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!ally && t.local && hp < 1 && dist < 6000) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - s, y - s - 4, s * 2, 2.5); c.fillStyle = col; c.fillRect(x - s, y - s - 4, s * 2 * hp, 2.5); } }
       if (lk) {
-        const L = me.lock; if (L.locked) { const r = s + 11 * u; n.begin().p(x, y - r, x + r, y, x, y + r, x - r, y, x, y - r).end(this.foe, 2.3, 0.35); n.begin().t(L.w ? L.w.short.replace(/[^A-Z0-9.\- ]/gi, '') : '', x + r + 5, y - 7 * u, 8.6 * u).t('LOCK', x + r + 5, y + 7 * u, 8.6 * u).end(this.foe, 1.4, 0.4); AU.setLock(2, L.w && L.w.type); }
+        const L = me.lock; if (L.locked) { const r = s + 11 * u, tx = L.w ? L.w.short.replace(/[^A-Z0-9.\- ]/gi, '') : ''; n.begin().p(x, y - r, x + r, y, x, y + r, x - r, y, x, y - r).end(this.foe, 2.3, 0.35); n.begin().t(tx, x + r + 5, y - 7 * u, 8.6 * u).t('LOCK', x + r + 5, y + 7 * u, 8.6 * u).end(this.foe, 1.4, 0.4); busy.push([x - r, y - r, x + r, y + r], [x + r + 3, y - 13 * u, x + r + 7 + n.width(tx, 8.6 * u), y + 13 * u]); AU.setLock(2, L.w && L.w.type); }
         else { const r = lerp(s + 62 * u, s + 11 * u, L.p), a = now * 0.0016; n.begin(); for (let i = 0; i < 4; i++) n.arc(x, y, r, a + i * Math.PI / 2, a + i * Math.PI / 2 + 1.05); n.end(this.warn, 1.8, 0.3); n.begin().arc(x, y, s + 7 * u, -Math.PI / 2, -Math.PI / 2 + TAU * L.p).end(this.warn, 2.2); AU.setLock(1, L.w && L.w.type); }
       }
     }
     if (!me.lock.t || !me.alive) AU.setLock(0);
+    this.labels(seen, me, now, small);
     offs.sort((a, b) => a[1] - b[1]);
     offs.slice(0, 4).forEach(([t, d]) => this.edgeArrow(t.pos, me.lock.t === t ? this.warn : this.foe, 10 * u, now, false, d));
+  },
+  // Name, distance, type and closing speed of the aircraft in view. Places in order of preference: name above and figures below the
+  // box, everything to the right, to the left, above, below. The nearest ones choose first; a place that was good on the last
+  // picture is kept, so that nothing jumps about. Where nothing is free the figures are left out, except for the target of the lock.
+  labels(seen, me, now, small) {
+    const F = this.F, u = this.u, k = small ? 0.9 : clamp(u, 0.95, 1.35), busy = this.busy, c = this.c, f1 = 12 * k, f2 = 11 * k, f3 = 10 * k, lh = 13.5 * k;
+    if (F && me.alive && !small) { // the scales and figures of the HUD
+      const h = (this.inside ? 74 : 104) * F.u, w = 80 * F.u; if (!this.inside || this.nose) busy.push([F.x - F.w - w, F.y - h, F.x - F.w + 4, F.y + h], [F.x + F.w - 34 * F.u, F.y - h, F.x + F.w + w, F.y + h]); { const y = F.y - F.h + (this.inside ? 26 * F.u : 10); if (!this.inside || this.nose) busy.push([F.x - 154 * F.u, y - 22 * F.u, F.x + 154 * F.u, y + 29 * F.u]); }
+      if (me.lock.t && !this.eyes) busy.push([F.x - 36 * F.u, F.y - (this.inside ? 68 : 110) * F.u, F.x + 36 * F.u, F.y - (this.inside ? 48 : 86) * F.u]);
+    }
+    const W1 = this.tw || (this.tw = new Map()), width = (s, font) => { const q = font + s; let w = W1.get(q); if (w === undefined) { if (W1.size > 600) W1.clear(); c.font = font; w = c.measureText(s).width; W1.set(q, w); } return w; };
+    const A = `600 ${f1.toFixed(1)}px ${this.cjk}`, B = `400 ${f2.toFixed(1)}px ${this.font}`, C = `400 ${f3.toFixed(1)}px ${this.font}`, hit = r => { let a = 0; for (const b of busy) { const x = Math.min(r[2], b[2]) - Math.max(r[0], b[0]), y = Math.min(r[3], b[3]) - Math.max(r[1], b[1]); if (x > 0 && y > 0) a += x * y; } if (r[0] < 4 || r[2] > this.W - 4 || r[1] < 50) a += 400; return a; };
+    seen.sort((a, b) => (b.lk - a.lk) || a.dist - b.dist);
+    for (const q of seen) {
+      const { t, x, y, s } = q, v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1);
+      const L = [[t.name, A, f1], [q.dist < 1000 ? Math.round(q.dist) + ' m' : (q.dist / 1000).toFixed(1) + ' km', B, f2]]; if (t.invUntil > now) L.push(['重生保護', A, f1]);
+      else if (!q.ally && !small && q.dist < 12500) L.push([(t.tag || (t.tag = {}))[t.def.id] || (t.tag[t.def.id] = t.def.en.replace(/^EUROFIGHTER /, '').replace(/^(MIRAGE|BF) (\S+).*/, '$1 $2').replace(/^(?!MIRAGE|BF)(\S+).*/, '$1')), C, f3, ' ' + (vc >= 0 ? '+' : '−') + Math.abs(Math.round(vc * 3.6))]);
+      for (const l of L) l.w = width(l[0], l[1]) + (l[3] ? l[3].length * width('0', l[1]) : 0);
+      const wa = L[0].w, wb = Math.max(...L.slice(1).map(l => l.w)), wm = Math.max(wa, wb), n = L.length, g = s + 7 * k, mid = y - (n - 1) * lh / 2;
+      // rectangles taken by each place, and where its first line goes
+      const at = i => (i === 0 ? [[x - wa / 2, y - s - 4 - lh, x + wa / 2, y - s - 3], [x - wb / 2, y + s + 3, x + wb / 2, y + s + 3 + (n - 1) * lh]] : i === 1 ? [[x + g, mid - lh / 2, x + g + wm, mid + (n - 0.5) * lh]] : i === 2 ? [[x - g - wm, mid - lh / 2, x - g, mid + (n - 0.5) * lh]] : i === 3 ? [[x - wm / 2, y - s - 4 - n * lh, x + wm / 2, y - s - 4]] : [[x - wm / 2, y + s + 4, x + wm / 2, y + s + 4 + n * lh]]);
+      let best = 0, ba = 1e9; for (const i of [t.lab || 0, 0, 1, 2, 3, 4]) { let a = 0; for (const r of at(i)) a += hit(r); if (a < ba) { ba = a; best = i; } if (!a) break; }
+      t.lab = best; const bare = ba > 60 * k * k && !q.lk, R2 = at(best); for (const r of bare && !best ? R2.slice(0, 1) : R2) busy.push(r);
+      const al = best === 1 ? 'left' : best === 2 ? 'right' : 'center', X = best === 1 ? x + g : best === 2 ? x - g : x, y0 = best === 0 ? y - s - 3 - lh / 2 : best === 3 ? y - s - 4 - (n - 0.5) * lh : best === 4 ? y + s + 4 + lh / 2 : mid;
+      c.textAlign = al; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,8,14,0.66)'; c.lineWidth = 2.6 * k; c.fillStyle = q.col;
+      for (let i = 0; i < (bare ? 1 : n); i++) { const l = L[i], tx = l[0] + (l[3] || ''), Y = best === 0 && i ? y + s + 3 + (i - 0.5) * lh : y0 + i * lh; c.font = l[1]; c.strokeText(tx, X, Y); c.fillText(tx, X, Y); }
+    }
   },
   edgeArrow(p, color, size, now, urgent, dist) {
     const c = this.c, W = this.W, H = this.H, v = _b.subV(p, R.cam.pos).irot(R.cam.q); let ax = v.x, ay = -v.y; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;

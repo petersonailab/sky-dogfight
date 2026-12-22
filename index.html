@@ -32,6 +32,8 @@ body { background: var(--ink); color: var(--paper); font-family: var(--body); ov
 canvas#gl, canvas#hud { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 canvas#gl { z-index: 0; touch-action: none; }
 canvas#hud { z-index: 2; pointer-events: none; }
+#disp { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0.96; contain: strict; }
+#disp canvas { position: absolute; display: block; }
 body.flying canvas#gl { cursor: none; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -56,6 +58,14 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .boot div { width: min(320px, 70vw); height: 2px; background: rgba(255,255,255,0.13); margin: 10px auto 0; overflow: hidden; }
 .boot i { display: block; height: 100%; width: 5%; background: var(--amber); transition: width 0.5s ease; }
 .boot small { font-family: var(--mono); font-size: 11px; color: var(--faint); letter-spacing: 0.08em; }
+
+/* ---------- phones and tablets: not at the moment ---------- */
+.pconly { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: radial-gradient(120% 90% at 50% 40%, #0c1a26, #05090d 70%); display: grid; align-content: center; justify-items: center; gap: 13px; padding: 28px 24px; text-align: center; }
+.pconly > b { font-weight: 900; font-size: 32px; letter-spacing: 0.16em; text-indent: 0.16em; }
+.pconly > span { font-family: var(--display); letter-spacing: 0.4em; text-indent: 0.4em; color: var(--dim); font-size: 12px; margin-bottom: 14px; }
+.pconly h2 { margin: 0; font-size: 21px; font-weight: 900; letter-spacing: 0.08em; color: var(--amber); }
+.pconly p { margin: 0; max-width: 24em; font-size: 14px; line-height: 1.75; color: var(--dim); }
+.pconly code { font-family: var(--mono); font-size: 13px; color: var(--paper); background: var(--well); border: 1px solid var(--line-2); padding: 9px 13px; max-width: 100%; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 
 /* ---------- main menu ---------- */
 .menu { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-columns: minmax(300px, 348px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "brand brand" "form hangar"; gap: 14px 18px; padding: calc(var(--t) + 14px) calc(var(--r) + 18px) calc(var(--b) + 16px) calc(var(--l) + 18px); background: linear-gradient(rgba(3, 8, 12, 0.62), rgba(3, 8, 12, 0) 130px); }
@@ -172,6 +182,7 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .tag .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hud); box-shadow: 0 0 7px var(--hud); flex: none; }
 .tag .dot.warn { background: var(--amber); box-shadow: 0 0 7px var(--amber); }
 .tag .dim { color: var(--dim); }
+.tag .fps { font-family: var(--mono); color: var(--hud); min-width: 4.6em; text-align: right; }
 .tbtns { display: flex; gap: 6px; pointer-events: auto; }
 .tbtns .btn { background: rgba(6, 11, 16, 0.58); padding: 7px 12px; font-size: 12px; border-color: var(--line); }
 .toast { position: fixed; z-index: 7; left: 50%; top: calc(var(--t) + 104px); transform: translateX(-50%); max-width: calc(100% - 32px); background: rgba(6, 11, 16, 0.84); border: 1px solid var(--line); border-left: 2px solid var(--amber); padding: 9px 15px; font-size: 13.5px; pointer-events: none; }
@@ -263,14 +274,24 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 <body>
 
 <canvas id="gl" aria-label="空戰畫面"></canvas>
+<div id="disp" aria-hidden="true" hidden></div>
 <canvas id="hud" aria-hidden="true"></canvas>
 <div class="boot" id="boot"><b>蒼穹纏鬥</b><span>SKY DOGFIGHT</span><div><i id="bootBar"></i></div><small id="bootNote">正在準備天空…</small></div>
+
+<div class="pconly" id="pcOnly" hidden>
+  <b>蒼穹纏鬥</b><span>SKY DOGFIGHT</span>
+  <h2>請用電腦玩</h2>
+  <p>目前只開放電腦版，要用滑鼠和鍵盤操作。手機和平板暫時不能玩。</p>
+  <p>用電腦的 Chrome 或 Edge 打開這個網址：</p>
+  <code id="pcUrl"></code>
+  <button type="button" class="btn solid" id="pcCopy">複製網址</button>
+</div>
 
 <main id="menu" class="menu">
   <header class="brand">
     <h1>蒼穹纏鬥<span>SKY DOGFIGHT</span></h1>
     <p class="lede">挑一架真實戰機，把邀請連結傳給同學，在 20 × 20 公里的雲海上空纏鬥。</p>
-    <div class="top-btns"><button type="button" class="btn" id="helpBtn">操作方式</button><button type="button" class="btn" id="setBtn">設定</button></div>
+    <div class="top-btns"><button type="button" class="btn" id="fullBtn" hidden>全螢幕</button><button type="button" class="btn" id="helpBtn">操作方式</button><button type="button" class="btn" id="setBtn">設定</button></div>
   </header>
 
   <section class="hangar" aria-label="選擇戰機">
@@ -321,7 +342,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div id="ingame" hidden>
   <div class="topbar">
-    <div class="tag" id="roomTag"><span class="dot" id="netDot"></span><b id="roomCode">練習</b><span class="dim" id="roundInfo"></span></div>
+    <div class="tag" id="roomTag"><span class="dot" id="netDot"></span><b id="roomCode">練習</b><span class="dim" id="roundInfo"></span><span class="fps" id="fpsOut" hidden></span></div>
     <div class="tbtns"><button type="button" class="btn" id="inviteGame" hidden>邀請</button><button type="button" class="btn" id="boardBtn">計分</button><button type="button" class="btn" id="pauseBtn">選單</button></div>
   </div>
   <div class="toast" id="toast" hidden></div>
@@ -348,7 +369,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 3c379</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 c228f</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -361,7 +382,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
           <div class="field"><span class="note">AI 數量／難度</span><div class="row" style="flex-wrap:wrap"><div class="stepper"><button type="button" id="rBotMinus" aria-label="減少 AI">−</button><output id="rBotOut">0</output><button type="button" id="rBotPlus" aria-label="增加 AI">＋</button></div><div class="seg" id="rDiff"><button type="button" data-v="0">新手</button><button type="button" data-v="1">普通</button><button type="button" data-v="2">王牌</button></div></div></div>
         </div>
       </div>
-      <div class="sheet-actions"><button type="button" class="btn solid" id="resumeBtn">繼續飛行</button><button type="button" class="btn" id="setBtn2">設定</button><button type="button" class="btn" id="helpBtn2">操作方式</button><button type="button" class="btn" id="leaveBtn">離開</button></div>
+      <div class="sheet-actions"><button type="button" class="btn solid" id="resumeBtn">繼續飛行</button><button type="button" class="btn" id="setBtn2">設定</button><button type="button" class="btn" id="helpBtn2">操作方式</button><button type="button" class="btn" id="fullBtn2" hidden>全螢幕</button><button type="button" class="btn" id="leaveBtn">離開</button></div>
     </div>
   </div>
 
@@ -385,8 +406,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 3c379</i></h2>
-    <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button></div><p class="note" id="qualNote"></p></div>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 c228f</i></h2>
+    <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
       <label class="field"><span class="note">滑鼠靈敏度</span><input type="range" class="range" id="sensIn" min="0.3" max="2.5" step="0.1"></label>
@@ -394,7 +415,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <div class="field"><span class="note">出擊時的視角</span><div class="seg" id="viewSeg"><button type="button" data-v="0">機外追蹤</button><button type="button" data-v="1">座艙</button></div></div>
       <label class="toggle"><input type="checkbox" id="invIn">反轉上下</label>
       <label class="toggle"><input type="checkbox" id="motionIn">減少畫面晃動</label>
-      <label class="toggle"><input type="checkbox" id="sayIn">語音警告（Pull up、Missile，僅電腦）</label>
+      <label class="toggle"><input type="checkbox" id="fpsIn">飛行時顯示幀數（FPS）</label>
+      <label class="toggle"><input type="checkbox" id="sayIn">語音警告（Pull up、Missile）</label>
     </div>
     <div class="sheet-actions"><button type="button" class="btn solid" id="setClose">完成</button></div>
   </div>
@@ -404,7 +426,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <h2><span id="helpTitle">操作方式</span><small>CONTROLS</small></h2>
     <dl class="keys" id="keysList">
-      <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（點畫面鎖定游標，Esc 放開）</dd>
+      <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（起飛後滑鼠會自動鎖定；沒有的話點一下畫面。Esc 放開並開選單）</dd>
       <dt><kbd>左鍵</kbd><kbd>F</kbd></dt><dd>機砲</dd>
       <dt><kbd>空白鍵</kbd></dt><dd>發射飛彈：先把目標放進虛線圈，等方框變成紅色菱形（LOCK）再發射</dd>
       <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭，飛機照原方向飛。看向敵機、把它放進虛線圈就能鎖定，不用轉機頭；放開後鎖定會再保留 3 秒</dd>
@@ -415,8 +437,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <dt><kbd>W</kbd><kbd>S</kbd><kbd>Shift</kbd></dt><dd>油門加減；按住 Shift 開後燃器（燃料用完要等回充）</dd>
       <dt><kbd>↑↓←→</kbd><kbd>A</kbd><kbd>D</kbd></dt><dd>直接操縱：↓ 拉起、↑ 推頭、←→ 滾轉；A／D 方向舵</dd>
       <dt><kbd>V</kbd><kbd>C</kbd></dt><dd>切換座艙視角／按住看後方</dd>
+      <dt><kbd>左下雷達</kbd></dt><dd>大的是從上面往下看的戰場：中間是你、上面是機頭方向，圓圈是 4、8、12 公里，紅色三角形是敵機（數字 23 代表高度 2300 公尺），黃線是飛彈。小的是雷達警告器：顯示哪個方向有敵機在照你，紅色就是被鎖定</dd>
       <dt><kbd>Tab</kbd><kbd>Esc</kbd><kbd>M</kbd></dt><dd>計分板／選單／靜音</dd>
-      <dt><kbd>手機</kbd></dt><dd>左半邊拖曳當搖桿，右邊按鈕開火。「頭瞄」鈕看向最近的敵機（再按一次回正），也可以在右半邊空白處拖曳轉頭；「視角」鈕切換座艙。建議橫放</dd>
     </dl>
     <div class="sheet-actions"><button type="button" class="btn solid" id="helpClose">關閉</button></div>
   </div>
@@ -784,7 +806,7 @@ const R = {
       this.ext.inst = gl.getExtension('ANGLE_instanced_arrays'); this.ext.deriv = gl.getExtension('OES_standard_derivatives');
     }
     const A = this.ext.aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
-    this.maxAniso = A ? Math.min(8, gl.getParameter(A.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
+    this.maxAniso = A ? Math.min(16, gl.getParameter(A.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
     this.maxSamples = this.gl2 ? gl.getParameter(gl.MAX_SAMPLES) : 0;
     this.fsTri = this.mesh(new Float32Array([-1, -1, 3, -1, -1, 3]), 'p2');
     this.white = this.texture({ w: 1, h: 1, data: new Uint8Array([255, 255, 255, 255]) });
@@ -798,7 +820,9 @@ const R = {
   // everything is compiled at once so the driver can work in parallel; the link result is only looked at on first use
   compile() { for (const k in SH) { if ((SH[k].hdr && this.direct) || SH[k].lazy) continue; this.P[k] = this.program(k, SH[k]); } for (const k in this.P) this.ready(this.P[k]); },
   // programs that are rarely needed are compiled on first use
-  get(name) { let p = this.P[name]; if (!p) { p = this.P[name] = this.program(name, SH[name]); this.ready(p); } return p; },
+  get(name) { let p = this.P[name]; if (!p) p = this.P[name] = this.program(name, SH[name]); if (!p.ready) this.ready(p); return p; },
+  // starts them in the background; true once all of them are done
+  prepare() { let all = true; const X = this.ext.par === undefined ? (this.ext.par = this.gl.getExtension('KHR_parallel_shader_compile')) : this.ext.par; for (const k in SH) { if (!SH[k].lazy || (SH[k].hdr && this.direct)) continue; let p = this.P[k]; if (!p) { p = this.P[k] = this.program(k, SH[k]); p.t0 = performance.now(); } if (!p.ready && (X ? !this.gl.getProgramParameter(p.p, X.COMPLETION_STATUS_KHR) : performance.now() - p.t0 < 2500)) all = false; } return all; },
   program(name, S) {
     const gl = this.gl, def = (this.direct ? '' : '#define HDR 1\n') + (S.def || '');
     const mk = (type, src) => { const s = gl.createShader(type), vs = type === gl.VERTEX_SHADER;
@@ -927,14 +951,14 @@ const R = {
     const cssW = Math.max(1, window.innerWidth), cssH = Math.max(1, window.innerHeight);
     const W = Math.max(16, Math.round(cssW * scale)), H = Math.max(16, Math.round(cssH * scale));
     this.cssW = cssW; this.cssH = cssH; this.dpr = scale;
-    // the canvas itself never exceeds the display's own resolution; the scene buffer may be smaller (Post sharpens it)
+    // the canvas itself never exceeds the display's own resolution; the scene buffer may be smaller (Post sharpens it) or larger (Post averages it)
     const dpr = Math.min(window.devicePixelRatio || 1, this.direct && !this.gl2 ? scale : Math.max(scale, 1)), cw = Math.round(cssW * dpr), ch = Math.round(cssH * dpr);
     if (this.cv.width !== cw || this.cv.height !== ch) { this.cv.width = cw; this.cv.height = ch; }
     this.W = this.gl2 ? W : cw; this.H = this.gl2 ? H : ch;
     if (this.gl2) this.sceneTargets();
   },
   sceneTargets() {
-    const s = Math.min(GFX.msaa, this.maxSamples), S = this.scene;
+    const s = Math.min(GFX.msaa, this.maxSamples, this.W * this.H > 6.2e6 ? 2 : 8), S = this.scene;   // very large pictures: fewer samples, or the memory runs out
     if (S && S.w === this.W && S.h === this.H && this.samples === s) return;
     this.free(this.scene); this.free(this.ms); this.ms = null; this.samples = s;
     const fmt = this.noHdr ? 'rgba8' : 'f16';
@@ -1257,15 +1281,28 @@ function envGen() {
 // ===================== quality settings, environment data, sky + sea =====================
 // GFX: what each quality level draws. The level is the player's choice; the resolution inside a level follows the frame time.
 const GFX = {
-  q: 2, msaa: 4, scale: 1, min: 0.6, k: 1, cloudDiv: 4, cloudSteps: 72, shadow: 1024, bloom: 6, fxaa: false, volN: 256, hdPx: 5, dynamic: true,
+  q: 2, msaa: 4, scale: 1, ss: 1, min: 0.6, k: 1, cloudDiv: 4, cloudSteps: 72, shadow: 1024, bloom: 6, fxaa: false, volN: 256, hdPx: 5, dynamic: true,
   LV: {
-    1: { msaa: 0, scale: 1.25, min: 0.62, cloudDiv: 5, cloudSteps: 44, shadow: 768, bloom: 4, fxaa: true, volN: 192, hdPx: 34 },
-    2: { msaa: 4, scale: 1.5, min: 0.62, cloudDiv: 4, cloudSteps: 64, shadow: 1024, bloom: 5, fxaa: false, volN: 256, hdPx: 5 },
-    3: { msaa: 4, scale: 2, min: 0.8, cloudDiv: 3, cloudSteps: 92, shadow: 2048, bloom: 6, fxaa: false, volN: 256, hdPx: 3 },
+    1: { beams: false, msaa: 0, scale: 1.25, ss: 1, min: 0.62, cloudDiv: 5, cloudSteps: 44, shadow: 768, bloom: 4, fxaa: true, volN: 192, hdPx: 34 },
+    2: { beams: false, msaa: 4, scale: 1.5, ss: 1, min: 0.62, cloudDiv: 4, cloudSteps: 64, shadow: 1024, bloom: 5, fxaa: false, volN: 256, hdPx: 5 },
+    3: { msaa: 4, scale: 2, ss: 1, min: 0.8, cloudDiv: 3, cloudSteps: 92, shadow: 2048, bloom: 6, fxaa: false, volN: 256, hdPx: 3, beams: true },
+    4: { msaa: 4, scale: 2, ss: 1.5, min: 0.66, cloudDiv: 3.4, cloudSteps: 110, shadow: 2048, bloom: 7, fxaa: false, volN: 256, hdPx: 3, beams: true },
   },
   set(q) { this.q = this.LV[q] ? q : 2; Object.assign(this, this.LV[this.q]); this.ok = -1; this.bad = 9; this.probe = 0; this.capped = 0; this.slow = this.fast = 0; this.hold = 2; this.setLevel(1); },
-  // render scale: device pixels per CSS pixel, times the dynamic factor
-  current() { return Math.min(window.devicePixelRatio || 1, this.scale) * this.k; },
+  // render scale: device pixels per CSS pixel, times the dynamic factor. ss: draw more pixels than the screen has and average
+  // them ('極致'); never more than nine million pixels
+  current() { const d = window.devicePixelRatio || 1; return Math.min(Math.max(Math.min(d, this.scale), Math.min(d * this.ss, 2)), Math.sqrt(9e6 / (innerWidth * innerHeight || 1))) * this.k; },
+  // ---------- the graphics card ----------
+  card() { if (this.cardS === undefined) { let s = ''; try { const gl = R.gl, x = gl.getExtension('WEBGL_debug_renderer_info'); s = String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''); } catch (e) { /* hidden by the browser */ } this.cardS = s; } return this.cardS; },
+  // "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)" -> "NVIDIA GeForce RTX 3060"
+  cardName(s = this.card()) { const m = /^ANGLE \([^,]+, (.+?)(?:, [^,]*)?\)$/.exec(s); return (m ? m[1] : s).replace(/^ANGLE Metal Renderer: /, '').replace(/\(0x[0-9a-f]+\)/ig, '').replace(/ (Direct3D|OpenGL|Vulkan|vs_).*$/i, '').replace(/\((R|TM|C)\)/gi, '').replace(/\s+/g, ' ').trim(); },
+  // the level a computer starts with, by the name of its graphics card; what turns out too slow is lowered in flight
+  guess(s = this.card()) {
+    if (/swiftshader|llvmpipe|software|basic render/i.test(s)) return 1;
+    if (/\brtx\b|quadro|\bgtx\s?(9[678]|1[06]\d)0|\brx\s?\d{3,4}|radeon pro|\barc\b.*\b[ab]\d{3}|apple (m\d|gpu)/i.test(s)) return 3;
+    if (/intel.*\bu?hd graphics|intel.*\bhd\b/i.test(s)) return 1;
+    return 2;
+  },
   // workload inside a quality level, 1 = full .. 0 = lowest: first a little resolution, then multisampling is swapped for
   // the cheaper edge filter, then the rest of the resolution
   setLevel(l) {
@@ -1278,7 +1315,7 @@ const GFX = {
     if (!this.dynamic || dt <= 0 || dt > 0.5) return;
     this.ema += (dt - this.ema) * 0.08; this.hold = Math.max(0, this.hold - dt); this.bad += dt * 0.002;   // what was too much once may be fine later
     if (this.hold > 0 || (this.capped && this.ema < this.capped * 1.3)) return;
-    if (this.ema > 0.0225) { this.slow += dt; this.fast = 0; } else if (this.ema < 0.0172) { this.fast += dt; this.slow = 0; } else { this.slow = Math.max(0, this.slow - dt); this.fast = 0; }
+    if (this.ema > 0.0195) { this.slow += dt; this.fast = 0; } else if (this.ema < 0.0172) { this.fast += dt; this.slow = 0; } else { this.slow = Math.max(0, this.slow - dt); this.fast = 0; }
     if (this.slow > 1.2) {
       if (this.probe) { // already at the lowest: if that did not help, the graphics card is not what holds things up (30 Hz screen, busy processor)
         if (this.ema > this.probe * 0.9) { this.capped = this.ema; this.probe = 0; this.setLevel(this.back); return; }
@@ -1302,7 +1339,7 @@ const Env = {
   sunCol: new Float32Array([0.9, 0.8, 0.7]), ambU: new Float32Array(3), ambS: new Float32Array(3), ambD: new Float32Array(3), mie: new Float32Array([1.7, 1, 0.4]), seaRef: new Float32Array(3),
   bR: new Float32Array([5.802e-6, 13.558e-6, 33.1e-6]), skyA: new Float32Array([0, 1, 0, 0.02]), bM: new Float32Array([8e-6, 1 / 1300]), sunAz: new Float32Array([1, 0]),
   flashP: new Float32Array(8), flashC: new Float32Array(6), shSun: new Float32Array([1 / 32768, 0, 700, 1]), vb: new Float32Array([1 / 32768, 700, 1 / 2880, 3580]),
-  tex: {}, jobs: [], worker: null, fade: 0, probe: null, probeI: 0, probeT: -1,
+  tex: {}, jobs: [], pool: null, fade: 0, probe: null, probeI: 0, probeT: -1,
   // ---------- generation (worker, or in slices on the main thread) ----------
   init() {
     const blank = (r, g, b, a) => R.texture({ w: 1, h: 1, data: new Uint8Array([r, g, b, a]) });
@@ -1321,10 +1358,10 @@ const Env = {
     const S = typeof sel === 'number' ? SKIES[((sel % SKIES.length) + SKIES.length) % SKIES.length] : SKIES.find(s => s.id === sel) || SKIES[0];
     if (this.want === S.id) return; this.want = S.id;
     const el = S.sunEl * DEG, az = S.sunAz * DEG, sun = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
-    let atm = null;
-    this.job('atmosphere', { sunEl: S.sunEl, haze: S.haze }, r => { atm = r; if (!this.ready && this.want === S.id) this.apply(S, sun, atm, null); });
+    let atm = null, vol = null; const both = () => { if (this.want === S.id && atm && (vol || !this.ready)) this.apply(S, sun, atm, vol); };   // whichever comes first; a later sky switches when both are there
+    this.job('atmosphere', { sunEl: S.sunEl, haze: S.haze }, r => { atm = r; both(); });
     const n = GFX.volN; if (!this.detReady && R.gl2 && !R.direct) this.job('noise3', {}, r => { this.swap('det', { w: r.N, h: r.N, d: r.N, data: r.data, mips: true, repeat: true }); this.detReady = true; });
-    this.job('clouds', { N: R.direct ? 128 : n, NY: R.direct ? 32 : n / 4, seed: S.seed, cover: S.cover, sun }, r => { if (this.want === S.id) this.apply(S, sun, atm, r); });
+    this.job('clouds', { N: R.direct ? 128 : n, NY: R.direct ? 32 : n / 4, seed: S.seed, cover: S.cover, sun }, r => { vol = r; both(); });
   },
   apply(S, sun, atm, vol) {
     this.sky = S; this.sun.set(sun[0], sun[1], sun[2]); this.atm = atm; this.expo = S.expo; this.have = S.id;
@@ -1346,22 +1383,21 @@ const Env = {
       Clouds.changed();
     }
   },
+  // the jobs run side by side, one per processor core (up to four); without workers one after the other on the main thread
   job(fn, o, done) { this.jobs.push({ fn, o, done, sent: false }); this.pump(); },
   pump() {
-    if (this.busy || !this.jobs.length) return;
-    const J = this.jobs[0]; this.busy = true;
-    const finish = r => { this.jobs.shift(); this.busy = false; try { J.done(r); } catch (e) { console.error(e); } this.pump(); };
-    const inline = () => setTimeout(() => { if (!this.gen) this.gen = envGen(); finish(this.gen[J.fn](J.o)); }, 30);
-    if (this.worker === null) {
-      try {
-        const src = 'const G=(' + envGen.toString() + ')();onmessage=e=>{const r=G[e.data.fn](e.data.o),t=[];for(const k in r)if(r[k]&&r[k].buffer)t.push(r[k].buffer);postMessage(r,t);};';
-        const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); this.worker = new Worker(url);
-      } catch (e) { this.worker = false; }
+    const finish = (J, r) => { this.jobs.splice(this.jobs.indexOf(J), 1); try { J.done(r); } catch (e) { console.error(e); } this.pump(); };
+    if (this.pool === null) {
+      this.pool = []; const src = 'const G=(' + envGen.toString() + ')();onmessage=e=>{const r=G[e.data.fn](e.data.o),t=[];for(const k in r)if(r[k]&&r[k].buffer)t.push(r[k].buffer);postMessage(r,t);};';
+      try { const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); for (let i = 0; i < clamp((navigator.hardwareConcurrency || 2) - 1, 1, 4); i++) this.pool.push({ w: new Worker(url), J: null }); } catch (e) { this.pool = []; }
     }
-    if (!this.worker) { inline(); return; }
-    this.worker.onmessage = e => finish(e.data);
-    this.worker.onerror = e => { if (e.preventDefault) e.preventDefault(); this.worker = false; inline(); };   // e.g. workers from blobs are not allowed here
-    this.worker.postMessage({ fn: J.fn, o: J.o });
+    for (const P of this.pool) {
+      if (P.J) continue; const J = this.jobs.find(q => !q.sent); if (!J) return; J.sent = true; P.J = J;
+      P.w.onmessage = e => { P.J = null; finish(J, e.data); };
+      P.w.onerror = e => { if (e.preventDefault) e.preventDefault(); this.pool = []; for (const q of this.jobs) q.sent = false; this.pump(); };   // e.g. workers from blobs are not allowed here
+      P.w.postMessage({ fn: J.fn, o: J.o });
+    }
+    if (!this.pool.length && !this.inline && this.jobs.length) { this.inline = true; const J = this.jobs[0]; setTimeout(() => { if (!this.gen) this.gen = envGen(); const r = this.gen[J.fn](J.o); this.inline = false; finish(J, r); }, 30); }
   },
   // ---------- queries on the CPU copy ----------
   // cloud data at a world position: signed distance to the cloud surface (m, negative inside) and sunlight 0..1
@@ -1714,12 +1750,22 @@ void main() { vec2 p = uPxl; vec3 s = texture2D(uA, vUV).rgb * 4.0;
   s += (texture2D(uA, vUV + vec2(p.x, 0.0)).rgb + texture2D(uA, vUV - vec2(p.x, 0.0)).rgb + texture2D(uA, vUV + vec2(0.0, p.y)).rgb + texture2D(uA, vUV - vec2(0.0, p.y)).rgb) * 2.0;
   s += texture2D(uA, vUV + p).rgb + texture2D(uA, vUV - p).rgb + texture2D(uA, vUV + vec2(p.x, -p.y)).rgb + texture2D(uA, vUV + vec2(-p.x, p.y)).rgb;
   gl_FragColor = vec4(s * uW / 16.0, 1.0); }` };
+// Sunbeams past the edges of clouds and aircraft: the light around the sun, where nothing is in front of it, smeared away from the sun in two
+// passes of ten samples each. uRay: sun (0..1 of the picture), length of the smear, 1 = first pass (reads the scene)
+SH.ray = { hdr: true, lazy: true, vs: FS_VS, fs: `varying vec2 vUV; uniform sampler2D uA; uniform sampler2D uCloudC; uniform vec4 uRay; uniform vec2 uAsp;
+void main() {
+  vec2 d = (uRay.xy - vUV) * uRay.z * 0.1, p = vUV + d * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec3 s = vec3(0.0); float w = 1.0, n = 0.0;
+  for (int i = 0; i < 10; i++) {
+    if (uRay.w > 0.5) { vec4 t = textureLod(uA, p, 0.0); vec2 q = (p - uRay.xy) * vec2(uAsp.x / uAsp.y, 1.0); s += min(t.rgb, vec3(3.0)) * (w * step(5.0e4, t.a) * textureLod(uCloudC, p, 0.0).a * exp(-dot(q, q) * 7.0)); }
+    else s += textureLod(uA, p, 0.0).rgb * w;
+    n += w; w *= 0.93; p += d; }
+  gl_FragColor = vec4(s / n, 1.0); }` };
 // final picture. The vertex shader looks up how much of the sun is visible (clouds, aircraft in front of it).
 SH.final = { hdr: true, vs: `attribute vec2 aPos; varying vec2 vUV; varying vec4 vSun; uniform vec4 uSunP; uniform sampler2D uA; uniform sampler2D uCloudC; uniform vec2 uAsp;
 void main() { vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); float v = 0.0;
   if (uSunP.z > 0.0) { for (int i = 0; i < 9; i++) { vec2 o = vec2(float(i % 3) - 1.0, float(i / 3) - 1.0) * 0.006; vec2 q = uSunP.xy + o * vec2(uAsp.y / uAsp.x, 1.0); if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) v += step(5.0e4, textureLod(uA, q, 0.0).a) * pow(textureLod(uCloudC, q, 0.0).a, 2.0) / 9.0; } }
   vSun = vec4(uSunP.xy, v * uSunP.z, uSunP.w); }`,
-  fs: GLSL_OUT + `varying vec2 vUV; varying vec4 vSun; uniform sampler2D uA; uniform sampler2D uB; uniform vec2 uAsp; uniform vec4 uLens; uniform vec4 uHurt; uniform float uTime; uniform vec3 uSunCol; uniform vec4 uHeat[2]; uniform vec2 uInvRes;
+  fs: GLSL_OUT + `varying vec2 vUV; varying vec4 vSun; uniform sampler2D uA; uniform sampler2D uB; uniform vec2 uAsp; uniform vec4 uLens; uniform vec4 uHurt; uniform float uTime; uniform vec3 uSunCol; uniform vec4 uHeat[2]; uniform vec2 uInvRes; uniform vec2 uSS; uniform sampler2D uC; uniform float uRays;
 // uLens: bloom amount, vignette, lens ghosts, grain; uHurt: damage colour strength, grey-out (high G), tunnel vision, saturation
 float disc(vec2 p, float r, float e) { return smoothstep(r, r - e, length(p)); }
 float rnd2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -1728,8 +1774,13 @@ void main() {
   for (int i = 0; i < 2; i++) if (uHeat[i].w > 0.0) { // hot air behind the nozzles
     vec2 q = (vUV - uHeat[i].xy) * as; float r = length(q) / uHeat[i].w, k = exp(-r * r * 2.0) * uHeat[i].z; vec2 w = vUV * as * (3.0 / uHeat[i].w);
     uv += vec2(sin(w.y * 7.0 + uTime * 21.0) + sin(w.y * 13.0 - uTime * 33.0 + w.x * 5.0), cos(w.x * 9.0 - uTime * 27.0)) * k * uHeat[i].w * 0.009; }
-  vec3 c = texture2D(uA, uv).rgb;
+  vec3 c;
+  if (uSS.x > 0.0) { // more pixels than the screen has: four samples per screen pixel, bright ones weighted down so that edges stay smooth
+    vec3 a = texture2D(uA, uv + uSS).rgb, b = texture2D(uA, uv - uSS).rgb, d = texture2D(uA, uv + vec2(uSS.x, -uSS.y)).rgb, e = texture2D(uA, uv + vec2(-uSS.x, uSS.y)).rgb;
+    vec4 w = 1.0 / (1.0 + vec4(max(a.r, max(a.g, a.b)), max(b.r, max(b.g, b.b)), max(d.r, max(d.g, d.b)), max(e.r, max(e.g, e.b)))); c = (a * w.x + b * w.y + d * w.z + e * w.w) / (w.x + w.y + w.z + w.w); }
+  else c = texture2D(uA, uv).rgb;
   c += texture2D(uB, vUV).rgb * uLens.x;
+  if (uRays > 0.0) c += texture2D(uC, vUV).rgb * (uRays * (1.0 - 0.9 * vSun.z));   // hardly any while the sun is in the clear: then its glare is enough
   // glare of the sun in the lens: a wide veil and a few faint reflections along the line through the picture centre
   if (vSun.z > 0.001) {
     vec2 p = (vUV - vSun.xy) * as; float r = length(p); vec3 sc = uSunCol / max(uSunCol.r, 0.2);
@@ -1775,6 +1826,14 @@ const Post = {
       for (let i = 0; i < n; i++) this.chain.push(R.target(Math.max(2, w0 >> i), Math.max(2, h0 >> i), { fmt: 'f16' }));
     }
   },
+  // sunbeams at a quarter of the resolution, only while the sun is in the picture or just outside; returns their strength
+  beams(S, sp) {
+    if (!GFX.beams) return 0; const k = sp[0] < -8 ? 0 : 0.55 * smooth(0.95, 0.55, Math.max(Math.abs(sp[0] - 0.5), Math.abs(sp[1] - 0.5))); if (k < 0.01) return 0;
+    const gl = R.gl, w = Math.max(2, R.W >> 2), h = Math.max(2, R.H >> 2); if (!this.ray || this.ray[0].w !== w || this.ray[0].h !== h) { if (this.ray) this.ray.forEach(t => R.free(t)); this.ray = [0, 1].map(() => R.target(w, h, { fmt: 'f16' })); }
+    const p = R.use(R.get('ray')); gl.uniform2f(p.u.uAsp, R.W, R.H);
+    for (let i = 0; i < 2; i++) { R.bindTarget(this.ray[i]); R.bindTex(9, i ? this.ray[0].tex[0] : S); gl.uniform4f(p.u.uRay, sp[0], sp[1], i ? 0.075 : 0.75, i ? 0 : 1); R.full(p); }
+    return k;
+  },
   run() {
     const gl = R.gl; if (!R.gl2) return;
     R.resolve(); const S = R.scene.tex[0];
@@ -1789,12 +1848,12 @@ const Post = {
     // where the sun is in the picture
     const m = R.cam.vp, s = Env.sun, w = m[3] * s.x + m[7] * s.y + m[11] * s.z, sp = this.sp;
     sp[0] = w > 0 ? (m[0] * s.x + m[4] * s.y + m[8] * s.z) / w * 0.5 + 0.5 : -9; sp[1] = w > 0 ? (m[1] * s.x + m[5] * s.y + m[9] * s.z) / w * 0.5 + 0.5 : -9; sp[2] = w > 0 && Math.abs(sp[0] - 0.5) < 0.6 && Math.abs(sp[1] - 0.5) < 0.6 ? 1 : 0; sp[3] = 0;
-    const two = GFX.fxaa || R.W < R.cv.width - 1;
+    const beams = this.beams(S, sp), two = GFX.fxaa || R.W < R.cv.width - 1;
     if (two && (!this.ldr || this.ldr.w !== R.W || this.ldr.h !== R.H)) { R.free(this.ldr); this.ldr = R.target(R.W, R.H, { fmt: 'rgba8' }); }
     p = R.use(R.P.final); R.bindTarget(two ? this.ldr : null);
-    R.bindTex(9, S); R.bindTex(10, C[0].tex[0]);
+    R.bindTex(9, S); R.bindTex(10, C[0].tex[0]); if (beams) R.bindTex(11, this.ray[1].tex[0]); gl.uniform1f(p.u.uRays, beams);
     const L = this.lens, H = this.hp; L[0] = 0.085; L[1] = this.vign; L[2] = this.ghosts; L[3] = 0.012; H[0] = this.hurt; H[1] = this.grey; H[2] = this.tunnel; H[3] = this.sat;
-    gl.uniform4fv(p.u.uLens, L); gl.uniform4fv(p.u.uHurt, H); gl.uniform4fv(p.u.uSunP, sp); gl.uniform2f(p.u.uAsp, R.W, R.H); gl.uniform4fv(p.u.uHeat, this.heat); R.full(p);
+    gl.uniform4fv(p.u.uLens, L); gl.uniform4fv(p.u.uHurt, H); gl.uniform4fv(p.u.uSunP, sp); gl.uniform2f(p.u.uAsp, R.W, R.H); gl.uniform4fv(p.u.uHeat, this.heat); { const q = R.W > R.cv.width * 1.12 ? 0.25 : 0; gl.uniform2f(p.u.uSS, q / R.cv.width, q / R.cv.height); } R.full(p);
     if (two) { p = R.use(R.P.fxaa); R.bindTarget(null); R.bindTex(9, this.ldr.tex[0]); gl.uniform2f(p.u.uPxl, 1 / R.W, 1 / R.H); gl.uniform2f(p.u.uOpt, GFX.fxaa ? 1 : 0, R.W < R.cv.width - 1 ? 0.13 : 0.05); R.full(p); }
     gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0);
   },
@@ -2291,6 +2350,7 @@ const AO = {
   step(budget) {
     if (R.direct) return; const gl = R.gl;
     if (!this.cur) { this.cur = this.q.shift(); if (!this.cur) return; const c = this.cur; c.i = 0; c.w = 256; c.h = Math.ceil(c.n / 256); c.acc = R.target(c.w, c.h, { fmt: 'f16', nearest: true }); R.bindTarget(c.acc); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (!this.z) this.z = depthTarget(512); }
+    if (this.cur.sync) { this.fetch(this.cur); return; }
     const D = this.dirs || (this.dirs = Array.from({ length: 56 }, (_, i) => { const y = 1 - 2 * (i + 0.5) / 56, a = i * 2.39996323, r = Math.sqrt(1 - y * y); return new V3(Math.cos(a) * r, y, Math.sin(a) * r); })), c = this.cur;
     for (let k = 0; k < budget && c.i < D.length; k++, c.i++) {
       const d = D[(c.i * 23) % 56]; SHQ.lookDir(SHD.copy(d).scale(-1), Math.abs(d.y) > 0.95 ? _shX : _shY); M4.view(SHV, SHQ, ZERO3); SHP.fill(0); SHP[0] = SHP[5] = 1 / c.r; SHP[10] = -1 / (c.r * 1.2); SHP[15] = 1; M4.mul(SHM, SHP, SHV);
@@ -2300,12 +2360,17 @@ const AO = {
     }
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
     if (c.i >= D.length) {
-      const px = new Float32Array(c.w * c.h * 4), out = new Uint8Array(c.n); R.bindTarget(c.acc); gl.readPixels(0, 0, c.w, c.h, gl.RGBA, gl.FLOAT, px);
-      for (let i = 0; i < c.n; i++) { const w = px[i * 4 + 1]; const v = w > 0 ? px[i * 4] / w : 1; out[i] = Math.round(clamp(0.12 + 0.94 * Math.pow(v, 0.9), 0, 1) * 255); }
-      if (c.smooth) c.smooth(out);
-      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); c.done(b); R.free(c.acc); this.cur = null;
+      c.pbo = gl.createBuffer(); R.bindTarget(c.acc); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, c.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, c.w * c.h * 16, gl.STREAM_READ); gl.readPixels(0, 0, c.w, c.h, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      c.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.cur = null; gl.activeTexture(gl.TEXTURE0);
+  },
+  // looks in once per picture; asking for the result before it is ready would stop the game until the card has caught up
+  fetch(c) {
+    const gl = R.gl; if (gl.clientWaitSync(c.sync, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(c.sync);
+    const px = new Float32Array(c.w * c.h * 4), out = new Uint8Array(c.n); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, c.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(c.pbo);
+    for (let i = 0; i < c.n; i++) { const w = px[i * 4 + 1]; const v = w > 0 ? px[i * 4] / w : 1; out[i] = Math.round(clamp(0.12 + 0.94 * Math.pow(v, 0.9), 0, 1) * 255); }
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); c.done(b); R.free(c.acc); this.cur = null;
   },
   plane(mesh, radius) { const look = { bones: null, firedR: 99, firedI: 99 }; this.add({ n: mesh.n, r: radius * 1.02, depth: vp => depthPlane(mesh, IDENT, look, vp), bind: p => R.bind(p, mesh), done: b => { mesh.ao = b; } }); },
   model(m, bones) { const look = { hdBones: bones, firedR: 99, firedI: 99 }; this.add({ hd: true, n: m.nv, r: m.radius * 1.02, depth: vp => depthHD(m, IDENT, look, vp), bind: p => { R.gl.uniform3fv(p.u.uPC, m.pc); R.gl.uniform3fv(p.u.uPH, m.ph); R.hdBind(p, m); }, done: b => { m.ao = b; } }); },
@@ -3415,7 +3480,17 @@ const HD = {
     this.off = true; this.queue.length = 0; for (const k in AC_MODELS) delete AC_MODELS[k];
     for (const p of Game.planes.concat(UI.hangarPlane || [])) { p.hd = null; p.siKey = ''; p.setAircraft(p.def); }
   },
-  // phones: textures above 1024 px are halved to save memory
+  // Everything a model hands over to the graphics card goes through here, one piece per picture: a model that arrives in the
+  // middle of a fight must not make the game stutter. pulse() is called once per picture.
+  gate: [],
+  turn() { return new Promise(r => this.gate.push(r)); },
+  pulse() { const g = this.gate.shift(); if (g) g(); },
+  // big pictures are cut into strips of about a million pixels
+  async strips(im) {
+    if (!R.gl2 || im.width * im.height <= 1.5e6 || typeof createImageBitmap !== 'function') return [im]; const n = Math.ceil(im.width * im.height / 1.1e6), h = Math.ceil(im.height / n), out = [];
+    for (let y = 0; y < im.height; y += h) out.push(await createImageBitmap(im, 0, y, im.width, Math.min(h, im.height - y))); if (im.close) im.close(); return out;
+  },
+  // '流暢': textures above 1024 px are halved to save memory
   shrink(im) { if (GFX.q > 1 || im.width <= 1024) return im; const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); if (im.close) im.close(); return c; },
   async load(id) {
     if (location.protocol === 'file:') throw new Error('file://');
@@ -3429,15 +3504,20 @@ const HD = {
     const base = 8 + hl;
     if (H.idx32 && !this.ext32) throw new Error('32-bit indices unsupported');
     // textures first (decoding is async), then the GPU buffers in one go
-    const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' })).then(im => (t.nearest ? im : this.shrink(im)))));
-    const gl = R.gl; gl.activeTexture(gl.TEXTURE0);
+    const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' })).then(im => (t.nearest ? [im] : this.strips(this.shrink(im))))));
+    const gl = R.gl; await this.turn();
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, base, H.vbytes), gl.STATIC_DRAW);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, H.idx32 ? new Uint32Array(buf, base + H.ioff, H.ni) : new Uint16Array(buf, base + H.ioff, H.ni), gl.STATIC_DRAW);
-    const tex = imgs.map((im, i) => {
-      const t = gl.createTexture(), nearest = !!H.tex[i].nearest; gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+    const tex = []; let free = 6e5;   // pixels that may still go with this picture
+    for (let i = 0; i < imgs.length; i++) {
+      const P = imgs[i], t = gl.createTexture(), nearest = !!H.tex[i].nearest, W2 = P[0].width, H2 = P.reduce((s, p) => s + p.height, 0); let y = 0;
+      for (const im of P) {
+        if (free <= 0) { await this.turn(); free = 6e5; } free -= im.width * im.height; const h = im.height; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        if (P.length === 1) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+        else { if (!y) gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(W2, H2))) + 1, gl.RGBA8, W2, H2); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, im); }
+        y += h; if (im.close) im.close();
+      }
       if (nearest) { // colour palette: every cell must keep its exact colour at any distance
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -3448,9 +3528,9 @@ const HD = {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
         if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, this.maxAniso);
       }
-      if (im.close) im.close();
-      return t;
-    });
+      tex.push(t);
+    }
+    await this.turn();
     const M = H.meta;
     // metalness, smoothness, relief taken from the texture (m), brightness of the paint
     const mats = HD_MAT[id] || HD_MAT.def;
@@ -5864,20 +5944,21 @@ const MFD = {
   },
   // things another aircraft shows on a tactical display: hostile = pointed, friendly = round
   contact(n, x, y, rel, hostile, s) { if (hostile) { const c = Math.cos(rel), q = Math.sin(rel), R2 = (u, v) => [x + u * c - v * q, y + u * q + v * c], a = R2(0, -s * 1.5), b = R2(s, s * 0.8), d = R2(-s, s * 0.8); n.p(a[0], a[1], b[0], b[1], d[0], d[1], a[0], a[1]); } else { n.arc(x, y, s); n.l(x, y, x + Math.sin(rel) * s * 2.2, y - Math.cos(rel) * s * 2.2); } },
-  // horizontal situation display: the world from above, nose up
+  // horizontal situation display: the world from above, nose up. The scale is stretched near the middle, where the fights are:
+  // 4 km sit at half of the radius, and the rings carry their distance
   hsd(c, n, S, me, now) {
-    const G = this.G, P = me.perf, range = 12000, cx = S / 2, cy = 164, k = 132 / range, f = me.fwd(_a), yaw = Math.atan2(f.x, -f.z), cs = Math.cos(yaw), sn = Math.sin(yaw);
-    const to = p => { const dx = p.x - me.pos.x, dz = p.z - me.pos.z; return [cx + (dx * cs + dz * sn) * k, cy + (-dx * sn + dz * cs) * k]; };
+    const G = this.G, P = me.perf, range = 12000, cx = S / 2, cy = 164, rr = d => 132 * Math.pow(Math.min(3, d / range), 0.62), f = me.fwd(_a), yaw = Math.atan2(f.x, -f.z), cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const to = p => { const dx = p.x - me.pos.x, dz = p.z - me.pos.z; const d = Math.hypot(dx, dz) || 1, k = rr(d) / d; return [cx + (dx * cs + dz * sn) * k, cy + (-dx * sn + dz * cs) * k]; };
     c.save(); c.beginPath(); c.rect(6, 22, S - 12, S - 40); c.clip();
-    n.begin().arc(cx, cy, 44).arc(cx, cy, 88).arc(cx, cy, 132).end('rgba(77,255,134,0.3)', 1);
+    n.begin().arc(cx, cy, rr(4000)).arc(cx, cy, rr(8000)).arc(cx, cy, 132).end('rgba(77,255,134,0.3)', 1);
     if (P.radar) { // antenna scan limits and the sweeping beam
-      const r = P.radar * k; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, -Math.PI / 2 - P.scan, -Math.PI / 2 + P.scan); c.closePath(); c.fillStyle = 'rgba(77,255,134,0.055)'; c.fill();
+      const r = rr(P.radar); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, -Math.PI / 2 - P.scan, -Math.PI / 2 + P.scan); c.closePath(); c.fillStyle = 'rgba(77,255,134,0.055)'; c.fill();
       const t = (now / 1400) % 2, a = -Math.PI / 2 + P.scan * (t < 1 ? t * 2 - 1 : 3 - t * 2); n.begin().l(cx, cy, cx + Math.cos(a) * r, cy + Math.sin(a) * r).end('rgba(77,255,134,0.35)', 1.5);
       n.begin().l(cx, cy, cx + Math.cos(-Math.PI / 2 - P.scan) * r, cy + Math.sin(-Math.PI / 2 - P.scan) * r).l(cx, cy, cx + Math.cos(-Math.PI / 2 + P.scan) * r, cy + Math.sin(-Math.PI / 2 + P.scan) * r).end(this.DIM, 1);
     }
-    if (me.hms) { const a = Math.atan2(me.hms.x, -me.hms.z) - yaw, r = HMS.see * k; n.begin().l(cx + Math.sin(a) * 12, cy - Math.cos(a) * 12, cx + Math.sin(a) * r, cy - Math.cos(a) * r).arc(cx + Math.sin(a) * (r + 4), cy - Math.cos(a) * (r + 4), 4).end(this.C, 1.5); }   // where the helmet points
-    c.setLineDash([3, 4]); n.begin().arc(cx, cy, P.detect * k).end(this.DIM, 1); c.setLineDash([7, 5]);
-    const B = WORLD.B, q = [[-B, -B], [B, -B], [B, B], [-B, B]].map(a => to({ x: a[0], z: a[1] })); n.begin().p(q[0][0], q[0][1], q[1][0], q[1][1], q[2][0], q[2][1], q[3][0], q[3][1], q[0][0], q[0][1]).end('rgba(255,216,77,0.75)', 1.2); c.setLineDash([]);
+    if (me.hms) { const a = Math.atan2(me.hms.x, -me.hms.z) - yaw, r = rr(HMS.see); n.begin().l(cx + Math.sin(a) * 12, cy - Math.cos(a) * 12, cx + Math.sin(a) * r, cy - Math.cos(a) * r).arc(cx + Math.sin(a) * (r + 4), cy - Math.cos(a) * (r + 4), 4).end(this.C, 1.5); }   // where the helmet points
+    c.setLineDash([3, 4]); n.begin().arc(cx, cy, rr(P.detect)).end(this.DIM, 1); c.setLineDash([7, 5]);
+    const B = WORLD.B, q = []; for (const [x0, z0, x1, z1] of [[-B, -B, B, -B], [B, -B, B, B], [B, B, -B, B], [-B, B, -B, -B]]) for (let i = 0; i < 16; i++) q.push(...to({ x: lerp(x0, x1, i / 16), z: lerp(z0, z1, i / 16) })); n.begin().p(...q, q[0], q[1]).end('rgba(255,216,77,0.75)', 1.2); c.setLineDash([]);
     for (const t of Game.planes) {
       if (t === me || !t.alive || t.wreck) continue; const ally = me.team && t.team === me.team; if (!ally && !W.detects(me, t)) continue;
       const [x, y] = to(t.pos), tf = t.fwd(_b), rel = Math.atan2(tf.x, -tf.z) - yaw, col = ally ? this.C : this.RED, lk = me.lock.t === t;
@@ -5887,7 +5968,7 @@ const MFD = {
     for (const m of W.missiles) { if (!m.alive) continue; const [x, y] = to(m.pos), a = Math.atan2(m.vel.x, -m.vel.z) - yaw; n.begin().l(x, y, x - Math.sin(a) * 7, y + Math.cos(a) * 7).end(m.ownerKey === me.key ? this.C : this.Y, 2); }
     n.begin().p(cx, cy - 8, cx, cy + 7).l(cx - 8, cy, cx + 8, cy).l(cx - 4, cy + 7, cx + 4, cy + 7).end(this.W, 1.6); c.restore();
     const hd = ((yaw * RAD) + 360) % 360, big = 'NESW', tick = n.begin(); for (let d = 0; d < 360; d += 30) { const a = (d - hd - 90) * DEG, x = cx + Math.cos(a) * 132, y = cy + Math.sin(a) * 132; if (y < 30 || y > S - 24 || x < 12 || x > S - 12) continue; tick.t(d % 90 ? d / 10 : big[d / 90], x, y, 7.5, 'center'); } n.end(G, 1.1);
-    n.begin().t('HSD', 20, 12, 9).t('12 KM', S - 18, 12, 9, 'right').t('4', cx + 47, cy - 6, 6.5).t('8', cx + 91, cy - 6, 6.5).end(G, 1.2); n.begin().t(String(Math.round(hd) % 360).padStart(3, '0'), cx, 14, 11, 'center').box(cx - 19, 5, 38, 17).end(this.W, 1.3);
+    n.begin().t('HSD', 20, 12, 9).t('12 KM', S - 18, 12, 9, 'right').t('4', cx + rr(4000) + 3, cy - 6, 6.5).t('8', cx + rr(8000) + 3, cy - 6, 6.5).end(G, 1.2); n.begin().t(String(Math.round(hd) % 360).padStart(3, '0'), cx, 14, 11, 'center').box(cx - 19, 5, 38, 17).end(this.W, 1.3);
     n.begin().t('DCPL', 20, S - 9, 7.5).t('NORM', cx, S - 9, 7.5, 'center').t('FREEZE', S - 18, S - 9, 7.5, 'right').end(this.DIM, 1);
   },
   // fire-control radar: bearing across, range up (the classic B-scope)
@@ -6034,6 +6115,7 @@ void main() {
 const Cockpit = {
   cache: {}, tex: null, cell: 320, atlas: null, m: M4.create(), cvp: M4.create(), pose: new Q(), eye: new V3(), sway: new V3(), look: { y: 0, p: 0 },
   SLOT: { hsd: [0, 0], sms: [1, 0], rwr: [2, 0], eng: [3, 0], fcr: [0, 1], asi: [1, 1], alt: [2, 1], att: [3, 1], hdg: [0, 2], rpm: [1, 2], vsi: [2, 2], lights: [3, 2], ded: [3, 2.5] },
+  EVERY: { hsd: 60, fcr: 60, rwr: 90, sms: 180, eng: 130 },   // ms between two pictures of a display (dials: 45)
   // ---------- texture atlas: 4 x 4 cells, the last row holds the printed panel ----------
   initTex() {
     const gl = R.gl, C = this.cell = GFX.q === 1 ? 256 : 384, n = C * 4; if (this.tex) return; const cv = document.createElement('canvas'); cv.width = cv.height = n; 
@@ -6065,14 +6147,17 @@ const Cockpit = {
   uv(name, u, v) { const s = this.SLOT[name], half = name === 'lights' || name === 'ded'; return [(s[0] + 0.004 + u * 0.992) / 4, (s[1] + (0.004 + v * 0.992) * (half ? 0.5 : 1)) / 4]; },
   update(me, now) {
     this.initTex(); const gl = R.gl; gl.activeTexture(gl.TEXTURE0); const K = COCK[me.def.id] || COCK.f16, C = this.cell; this.reprint(!!K.prop);
-    // at most two displays are redrawn per frame, in turn, so the work is spread evenly
-    const L = K.prop ? ['asi', 'alt', 'att', 'hdg', 'rpm', 'vsi'] : ['hsd', 'sms', 'rwr', 'eng', 'fcr'].concat(K.dials ? ['asi', 'alt', 'att', 'hdg'] : []), first = this.type !== me.def.id; this.type = me.def.id; let left = first ? L.length : 2;
-    for (let i = 0; i < L.length && left > 0; i++) { const d = L[(this.turn = ((this.turn || 0) + 1) % L.length)], p = MFD.draw(d, C, now, K.prop || K.dials ? 45 : d === 'hsd' || d === 'fcr' ? 70 : 100); if (p.fresh) { this.put(d, p); left--; } }
-    this.lights(me, now, K, C);
+    // the display that has waited longest (measured by how often it should change) is redrawn, one per picture; needles two
+    const L = K.prop ? ['asi', 'alt', 'att', 'hdg', 'rpm', 'vsi'] : ['hsd', 'sms', 'rwr', 'eng', 'fcr'].concat(K.dials ? ['asi', 'alt', 'att', 'hdg'] : []), first = this.type !== me.def.id; this.type = me.def.id;
+    if (first) { for (const d of L) MFD.page(d, C).t = -1e9; this.lt = -1e9; }
+    for (let left = K.prop ? 2 : 1; left > 0; left--) {
+      let best = null, bk = 1; for (const d of L) { const k = (now - MFD.page(d, C).t) / (this.EVERY[d] || 45); if (k > bk) { bk = k; best = d; } }
+      const lk = (now - (this.lt || 0)) / 160; if (lk > bk) { this.lights(me, now, K, C); break; } if (!best) break; this.put(best, MFD.draw(best, C, now, 0));
+    }
   },
   // caution lights and the small text display under the HUD
   lights(me, now, K, C) {
-    if (now - (this.lt || 0) < 110) return; this.lt = now; const p = this.lp || (this.lp = { cv: document.createElement('canvas') }), h = C >> 1; if (p.cv.width !== C) { p.cv.width = p.cv.height = C; p.c = p.cv.getContext('2d'); } const c = p.c, k = C / 256, bl = Math.floor(now / 240) % 2 === 0; c.setTransform(k, 0, 0, k, 0, 0); c.fillStyle = '#030404'; c.fillRect(0, 0, 256, 256);
+    this.lt = now; const p = this.lp || (this.lp = { cv: document.createElement('canvas') }), h = C >> 1; if (p.cv.width !== C) { p.cv.width = p.cv.height = C; p.c = p.cv.getContext('2d'); } const c = p.c, k = C / 256, bl = Math.floor(now / 240) % 2 === 0; c.setTransform(k, 0, 0, k, 0, 0); c.fillStyle = '#030404'; c.fillRect(0, 0, 256, 256);
     const inc = HUD.incoming(me).n, lk = HUD.lockedBy(me), hp = me.hp / me.st.hp, L = [['MISSILE', inc && bl, '#ff3a22'], ['LOCK', lk === 2, '#ff3a22'], ['SPIKE', lk === 1, '#ffc02e'], ['MASTER CAUTION', hp < 0.6 && (hp >= 0.3 || bl), '#ffc02e'], ['ENG FIRE', hp < 0.3 && bl, '#ff3a22'], ['A/B', me.abOn, '#59ff8a'], ['LOW SPD', me.speed < me.perf.vs * 1.08, '#ffc02e'], ['ALT LOW', me.pos.y < 250 && bl, '#ff3a22']];
     c.textAlign = 'center'; c.textBaseline = 'middle'; L.forEach(([s, on, col], i) => { const x = 3 + (i % 4) * 63.5, y = 4 + (i >> 2) * 61; c.fillStyle = on ? col : '#0c0f10'; c.fillRect(x, y, 59, 56); c.fillStyle = on ? '#170400' : '#33383a'; c.font = '700 15px "Saira Condensed", "Arial Narrow", sans-serif'; const w = s.split(' '); w.forEach((q, j) => c.fillText(q, x + 29.5, y + 28.5 + (j - (w.length - 1) / 2) * 17)); });
     const n = this.dp || (this.dp = new Pen(c)); n.c = c; n.gl = 0; const w = me.curW(), t = new Date(); n.begin().t(' STPT  1  ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ':' + String(t.getSeconds()).padStart(2, '0'), 10, 146, 11).t('ALT ' + String(Math.round(me.pos.y)).padStart(5, ' ') + '  SPD ' + Math.round(me.speed * 3.6), 10, 172, 11).t((w ? w.m.short.replace(/[^A-Z0-9.\- ]/gi, '') + '  X' + me.mslLeft(w.m.type) : 'GUN ' + Math.floor(me.ammo)), 10, 198, 11).t('FLR ' + (me.perf.flareCd > 0 ? (me.flareCdT > 0 ? me.flareCdT.toFixed(1) : 'RDY') : '-') + '  HULL ' + Math.round(hp * 100) + '%', 10, 224, 11).end('#5dff8f', 1.8);
@@ -6185,13 +6270,13 @@ const Cockpit = {
 // ===================== head-up display =====================
 // Jets: flight symbology in the style of a real fighter HUD (speed / altitude / heading tapes, pitch ladder, flight path
 // marker, target box, launch zone, gun funnel). In the cockpit it sits on the HUD glass; outside it floats over the scene
-// with two displays in the corners. Piston fighters get a reflector sight and round dials instead.
+// with displays in the corners. Piston fighters get a reflector sight and round dials instead.
 const HUDG = { w: Math.tan(17 * DEG), up: Math.tan(12 * DEG), dn: Math.tan(10.5 * DEG) }; // half size of the HUD glass (tangents), shared with the cockpit model
 const HUD = {
   cv: null, c: null, W: 0, H: 0, dpr: 1, hitT: -1e9, hurts: [], pen: null, u: 1, gMax: 1,
   col: '#5cff95', foe: '#ff6f5f', ally: '#7cc0ff', warn: '#ffcf4a', font: '"B612 Mono", ui-monospace, Menlo, monospace', cjk: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
   tmp: { x: 0, y: 0, w: 0, on: false }, tmp2: { x: 0, y: 0, w: 0, on: false },
-  init(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.pen = new Pen(this.c); },
+  init(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.pen = new Pen(this.c); this.disp = $('disp'); },
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), W = window.innerWidth, H = window.innerHeight;
     if (this.cv.width !== Math.round(W * dpr) || this.cv.height !== Math.round(H * dpr)) { this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); }
@@ -6199,6 +6284,8 @@ const HUD = {
   },
   hitMark(now) { this.hitT = now; },
   hurt(from, now) { if (from) this.hurts.push({ p: from.clone(), t: now }); if (this.hurts.length > 6) this.hurts.shift(); },
+  // nothing to show (menu)
+  off() { this.clear(); this.disp.hidden = true; },
   clear() { this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.c.globalAlpha = 1; this.c.clearRect(0, 0, this.W, this.H); },
   // normal lettering (names, Chinese)
   text(s, x, y, size, color, align = 'left', weight = 500) {
@@ -6210,14 +6297,16 @@ const HUD = {
   // compatibility for simple shapes: one path, outlined
   stroke(color, w = 1.6) { this.pen.end(color, w, 0.35); },
   draw(now, dt) {
-    this.clear();
+    this.clear(); this.shown = false; this.all(now, dt); if (this.disp.hidden === this.shown) this.disp.hidden = !this.shown;
+  },
+  all(now, dt) {
     const G = Game, me = G.me; if (!me || !G.active) return;
     const W = this.W, H = this.H, small = this.small = Input.touch || W < 760 || H < 480, prop = !!me.st.prop; this.prop = prop;
-    this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.3); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
+    this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.75); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
     this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive; this.eyes = Input.look.on && me.alive;
-    this.warns = [];
+    this.warns = []; if (me.alive) this.frame(me);
     this.drawTargets(now, small);
-    if (me.alive) { this.frame(me); if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); } else AU.setLock(0);
+    if (me.alive) { if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); } else AU.setLock(0);
     if (me.alive && !this.inside) this.corners(me, now, small);
     this.drawFeed(now, small);
     this.drawHurts(now);
@@ -6378,20 +6467,35 @@ const HUD = {
     const tx = ok ? '保持住！' : '三九機動：轉彎，讓紅箭頭進入綠色弧線', fs = small ? 11.5 : 14 * u; c.font = `700 ${fs}px ${this.cjk}`; if (small) ty = y + r + 14; else if (this.inside) ty = this.H * 0.235 - 29 * u; const tw = c.measureText(tx).width + 20; c.fillStyle = ok ? 'rgba(10,70,36,0.72)' : 'rgba(4,16,10,0.6)'; c.fillRect(x - tw / 2, ty - fs * 0.85, tw, fs * 1.75); c.fillStyle = ok ? '#ffffff' : this.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tx, x, ty + 0.5);
   },
   // ---------- corner displays (outside view) ----------
-  bezel(x, y, s, img) { // a display in its frame with the row of keys on each side
-    const c = this.c, b = s * 0.075, g = c.createLinearGradient(x, y, x, y + s); g.addColorStop(0, '#30353a'); g.addColorStop(0.5, '#1d2125'); g.addColorStop(1, '#121517'); c.fillStyle = g; c.beginPath(); c.roundRect ? c.roundRect(x, y, s, s, s * 0.05) : c.rect(x, y, s, s); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = 1; c.stroke();
-    c.fillStyle = '#454b51'; for (let i = 0; i < 5; i++) { const q = s * (0.21 + i * 0.145), k = s * 0.055, t = b * 0.5; c.fillRect(x + q - k / 2, y + b * 0.24, k, t); c.fillRect(x + q - k / 2, y + s - b * 0.74, k, t); c.fillRect(x + b * 0.24, y + q - k / 2, t, k); c.fillRect(x + s - b * 0.74, y + q - k / 2, t, k); }
-    c.drawImage(img, x + b, y + b, s - 2 * b, s - 2 * b); const q = c.createLinearGradient(x, y, x + s, y + s); q.addColorStop(0, 'rgba(255,255,255,0.07)'); q.addColorStop(0.45, 'rgba(255,255,255,0.012)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(x + b, y + b, s - 2 * b, s - 2 * b);
-  },
+  // Every display is an element of its own in front of the HUD. The browser keeps it on the screen, so it only costs
+  // something when its page is redrawn; its frame is drawn once.
   corners(me, now, small) {
-    const c = this.c, W = this.W, H = this.H, u = this.u, px = s => Math.min(512, Math.round(s * this.dpr / 16) * 16);
-    if (small) { // phones: a round scope top left, one status line at the bottom
-      const s = clamp(H * 0.27, 84, 132), y = 56, x = 14 + UI.notch[0]; MFD.palette(this.prop); if (this.prop) { const q = MFD.draw('spot', px(s * 1.15), now, 90); c.drawImage(q.cv, x - s * 0.05, y - s * 0.05, s * 1.12, s * 1.12); this.status(me, small, u); return; } const p = MFD.draw('hsd', px(s * 1.3), now, 110); c.save(); c.beginPath(); c.arc(x + s / 2, y + s / 2, s / 2, 0, TAU); c.clip(); c.globalAlpha = 0.86; c.drawImage(p.cv, x - s * 0.11, y - s * 0.24, s * 1.22, s * 1.22); c.restore(); this.pen.begin().arc(x + s / 2, y + s / 2, s / 2).end(MFD.DIM, 1.5); this.status(me, small, u); return;
+    const c = this.c, W = this.W, H = this.H, u = this.u;
+    if (small) { // very small windows (and phones): a round scope top left, one status line at the bottom
+      const px = s => Math.min(512, Math.round(s * this.dpr / 16) * 16), s = clamp(H * 0.27, 84, 132), y = 56, x = 14 + UI.notch[0]; MFD.palette(this.prop); if (this.prop) { const q = MFD.draw('spot', px(s * 1.15), now, 90); c.drawImage(q.cv, x - s * 0.05, y - s * 0.05, s * 1.12, s * 1.12); this.status(me, small, u); return; } const p = MFD.draw('hsd', px(s * 1.3), now, 110); c.save(); c.beginPath(); c.arc(x + s / 2, y + s / 2, s / 2, 0, TAU); c.clip(); c.globalAlpha = 0.86; c.drawImage(p.cv, x - s * 0.11, y - s * 0.24, s * 1.22, s * 1.22); c.restore(); this.pen.begin().arc(x + s / 2, y + s / 2, s / 2).end(MFD.DIM, 1.5); this.status(me, small, u); return;
     }
-    const s = 216 * u, y = H - s - 16; c.globalAlpha = 0.95; if (!this.prop) this.bezel(14, y, s, MFD.draw('hsd', px(s), now).cv); else c.drawImage(MFD.draw('spot', px(s), now, 60).cv, 16, H - s * 0.94 - 14, s * 0.94, s * 0.94);
-    if (this.prop) { const q = 118 * u; ['asi', 'alt', 'att'].forEach((d, i) => { const p = MFD.draw(d, px(q), now, 50); c.drawImage(p.cv, 26 + s + i * (q + 6), H - q - 14, q, q); }); }
-    else { const q = 116 * u; this.bezel(24 + s, H - q - 16, q, MFD.draw('rwr', px(q), now, 70).cv); const e = 150 * u; this.bezel(W - s - 14, y, s, MFD.draw('sms', px(s), now).cv); this.bezel(W - s - 24 - e, H - e - 16, e, MFD.draw('eng', px(e), now, 90).cv); }
-    c.globalAlpha = 1; this.status(me, small, u);
+    // the two radar pictures on the left are the big ones; they stay clear of the status line in the middle
+    const k = clamp((W / 2 - 185 * u - 54) / (490 * u), 0.7, 1), s = 300 * u * k, q = 190 * u * k, t = 216 * u, e = 150 * u;
+    if (this.prop) { const d = s * 0.94, g = Math.min(118 * u, (W / 2 - 105 * u - 40 - d) / 3 - 6); this.panels([['spot', 16, H - d - 14, d, 50]].concat(['asi', 'alt', 'att'].map((n, i) => [n, 26 + d + i * (g + 6), H - g - 14, g, 45])), now, false); }
+    else this.panels([['hsd', 14, H - s - 16, s, 40], ['rwr', 24 + s, H - q - 16, q, 50], ['sms', W - t - 14, H - t - 16, t, 110], ['eng', W - t - 24 - e, H - e - 16, e, 90]], now, true);
+    this.status(me, small, u);
+  },
+  // L: [page, x, y, size, ms between two pictures]; at most two pages are redrawn per frame
+  panels(L, now, frames) {
+    const D = this.disp, key = L.map(a => a[0] + Math.round(a[1]) + ',' + Math.round(a[2]) + ',' + Math.round(a[3])).join(';') + this.dpr, P = L.map(a => { const s = Math.round(a[3]), b = frames ? Math.round(s * 0.075) : 0; return { n: a[0], x: Math.round(a[1]), y: Math.round(a[2]), s, b, px: Math.min(900, Math.round((s - 2 * b) * this.dpr)), every: a[4] }; });
+    if (this.dispKey !== key) {
+      this.dispKey = key; D.textContent = ''; const put = (cv, x, y, s) => { cv.style.cssText = `left:${x}px;top:${y}px;width:${s}px;height:${s}px`; D.appendChild(cv); };
+      for (const p of P) { put(MFD.page(p.n, p.px).cv, p.x + p.b, p.y + p.b, p.s - 2 * p.b); if (frames) put(this.bezel(p.s, p.b), p.x, p.y, p.s); }
+    }
+    let left = 2; for (let i = 0; i < P.length && left; i++) { const p = P[(this.dispI = ((this.dispI || 0) + 1) % P.length)]; if (MFD.draw(p.n, p.px, now, p.every).t === now) left--; }
+    this.shown = true;
+  },
+  // the frame of a display with its row of keys on each side, a hole in the middle and a sheen on the glass
+  bezel(s, b) {
+    const cv = document.createElement('canvas'), n = Math.round(s * this.dpr), c = cv.getContext('2d'); cv.width = cv.height = n; c.scale(n / s, n / s);
+    const g = c.createLinearGradient(0, 0, 0, s); g.addColorStop(0, '#30353a'); g.addColorStop(0.5, '#1d2125'); g.addColorStop(1, '#121517'); c.fillStyle = g; c.beginPath(); if (c.roundRect) c.roundRect(0.5, 0.5, s - 1, s - 1, s * 0.05); else c.rect(0.5, 0.5, s - 1, s - 1); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = 1; c.stroke();
+    c.fillStyle = '#454b51'; for (let i = 0; i < 5; i++) { const q = s * (0.21 + i * 0.145), k = s * 0.055, t = b * 0.5; c.fillRect(q - k / 2, b * 0.24, k, t); c.fillRect(q - k / 2, s - b * 0.74, k, t); c.fillRect(b * 0.24, q - k / 2, t, k); c.fillRect(s - b * 0.74, q - k / 2, t, k); }
+    c.clearRect(b, b, s - 2 * b, s - 2 * b); const q = c.createLinearGradient(0, 0, s, s); q.addColorStop(0, 'rgba(255,255,255,0.07)'); q.addColorStop(0.45, 'rgba(255,255,255,0.012)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(b, b, s - 2 * b, s - 2 * b); return cv;
   },
   // compact line: hull, gun, missiles, flares
   status(me, small, u) {
@@ -6435,8 +6539,9 @@ const HUD = {
     return out;
   },
   // ---------- targets (helmet display: visible in every direction) ----------
+  // first all the boxes, then the lettering, which looks for a free place next to its box
   drawTargets(now, small) {
-    const c = this.c, me = Game.me, P = this.tmp, n = this.pen, u = this.u, offs = [];
+    const c = this.c, me = Game.me, P = this.tmp, n = this.pen, u = this.u, offs = [], seen = [], busy = this.busy = [];
     for (const t of Game.planes) {
       if (t === me || !t.alive || t.wreck) continue;
       const ally = me.team && t.team === me.team;
@@ -6446,21 +6551,44 @@ const HUD = {
       if (!R.project(t.pos, P) || !P.on) { if (!ally) offs.push([t, dist]); continue; }
       const px = Math.max(9 * u, t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx), s = Math.min(px, 64 * u), x = P.x, y = P.y, lk = me.alive && me.lock.t === t, k = s * 0.42; n.begin();
       if (ally) n.arc(x, y, s * 0.9); else if (lk && me.lock.locked) n.box(x - s, y - s, s * 2, s * 2); else n.p(x - s, y - s + k, x - s, y - s, x - s + k, y - s).p(x + s - k, y - s, x + s, y - s, x + s, y - s + k).p(x + s, y + s - k, x + s, y + s, x + s - k, y + s).p(x - s + k, y + s, x - s, y + s, x - s, y + s - k);
-      n.end(col, 1.5, 0.35);
-      if (dist < 20000) {
-        if (t.invUntil > now) this.text('重生保護', x, y + s + (small ? 24 : 38), 10, 'rgba(255,255,255,0.8)', 'center', 500);
-        this.text(t.name, x, y - s - 11, small ? 10.5 : 12, col, 'center', 600);
-        const v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1); this.fig(dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km', x, y + s + 11, small ? 10 : 11, col); if (!ally && !small && dist < 12500) this.fig(t.def.en.replace(/^EUROFIGHTER /, '').replace(/^(MIRAGE|BF) (\S+).*/, '$1 $2').replace(/^(?!MIRAGE|BF)(\S+).*/, '$1') + ' ' + (vc >= 0 ? '+' : '−') + Math.abs(Math.round(vc * 3.6)), x, y + s + 25, 10, col);
-        const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!ally && t.local && hp < 1 && dist < 6000) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - s, y - s - 4, s * 2, 2.5); c.fillStyle = col; c.fillRect(x - s, y - s - 4, s * 2 * hp, 2.5); }
-      }
+      n.end(col, 1.5, 0.35); busy.push([x - s, y - s, x + s, y + s]);
+      if (dist < 20000) { seen.push({ t, ally, col, dist, x, y, s, lk }); const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!ally && t.local && hp < 1 && dist < 6000) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - s, y - s - 4, s * 2, 2.5); c.fillStyle = col; c.fillRect(x - s, y - s - 4, s * 2 * hp, 2.5); } }
       if (lk) {
-        const L = me.lock; if (L.locked) { const r = s + 11 * u; n.begin().p(x, y - r, x + r, y, x, y + r, x - r, y, x, y - r).end(this.foe, 2.3, 0.35); n.begin().t(L.w ? L.w.short.replace(/[^A-Z0-9.\- ]/gi, '') : '', x + r + 5, y - 7 * u, 8.6 * u).t('LOCK', x + r + 5, y + 7 * u, 8.6 * u).end(this.foe, 1.4, 0.4); AU.setLock(2, L.w && L.w.type); }
+        const L = me.lock; if (L.locked) { const r = s + 11 * u, tx = L.w ? L.w.short.replace(/[^A-Z0-9.\- ]/gi, '') : ''; n.begin().p(x, y - r, x + r, y, x, y + r, x - r, y, x, y - r).end(this.foe, 2.3, 0.35); n.begin().t(tx, x + r + 5, y - 7 * u, 8.6 * u).t('LOCK', x + r + 5, y + 7 * u, 8.6 * u).end(this.foe, 1.4, 0.4); busy.push([x - r, y - r, x + r, y + r], [x + r + 3, y - 13 * u, x + r + 7 + n.width(tx, 8.6 * u), y + 13 * u]); AU.setLock(2, L.w && L.w.type); }
         else { const r = lerp(s + 62 * u, s + 11 * u, L.p), a = now * 0.0016; n.begin(); for (let i = 0; i < 4; i++) n.arc(x, y, r, a + i * Math.PI / 2, a + i * Math.PI / 2 + 1.05); n.end(this.warn, 1.8, 0.3); n.begin().arc(x, y, s + 7 * u, -Math.PI / 2, -Math.PI / 2 + TAU * L.p).end(this.warn, 2.2); AU.setLock(1, L.w && L.w.type); }
       }
     }
     if (!me.lock.t || !me.alive) AU.setLock(0);
+    this.labels(seen, me, now, small);
     offs.sort((a, b) => a[1] - b[1]);
     offs.slice(0, 4).forEach(([t, d]) => this.edgeArrow(t.pos, me.lock.t === t ? this.warn : this.foe, 10 * u, now, false, d));
+  },
+  // Name, distance, type and closing speed of the aircraft in view. Places in order of preference: name above and figures below the
+  // box, everything to the right, to the left, above, below. The nearest ones choose first; a place that was good on the last
+  // picture is kept, so that nothing jumps about. Where nothing is free the figures are left out, except for the target of the lock.
+  labels(seen, me, now, small) {
+    const F = this.F, u = this.u, k = small ? 0.9 : clamp(u, 0.95, 1.35), busy = this.busy, c = this.c, f1 = 12 * k, f2 = 11 * k, f3 = 10 * k, lh = 13.5 * k;
+    if (F && me.alive && !small) { // the scales and figures of the HUD
+      const h = (this.inside ? 74 : 104) * F.u, w = 80 * F.u; if (!this.inside || this.nose) busy.push([F.x - F.w - w, F.y - h, F.x - F.w + 4, F.y + h], [F.x + F.w - 34 * F.u, F.y - h, F.x + F.w + w, F.y + h]); { const y = F.y - F.h + (this.inside ? 26 * F.u : 10); if (!this.inside || this.nose) busy.push([F.x - 154 * F.u, y - 22 * F.u, F.x + 154 * F.u, y + 29 * F.u]); }
+      if (me.lock.t && !this.eyes) busy.push([F.x - 36 * F.u, F.y - (this.inside ? 68 : 110) * F.u, F.x + 36 * F.u, F.y - (this.inside ? 48 : 86) * F.u]);
+    }
+    const W1 = this.tw || (this.tw = new Map()), width = (s, font) => { const q = font + s; let w = W1.get(q); if (w === undefined) { if (W1.size > 600) W1.clear(); c.font = font; w = c.measureText(s).width; W1.set(q, w); } return w; };
+    const A = `600 ${f1.toFixed(1)}px ${this.cjk}`, B = `400 ${f2.toFixed(1)}px ${this.font}`, C = `400 ${f3.toFixed(1)}px ${this.font}`, hit = r => { let a = 0; for (const b of busy) { const x = Math.min(r[2], b[2]) - Math.max(r[0], b[0]), y = Math.min(r[3], b[3]) - Math.max(r[1], b[1]); if (x > 0 && y > 0) a += x * y; } if (r[0] < 4 || r[2] > this.W - 4 || r[1] < 50) a += 400; return a; };
+    seen.sort((a, b) => (b.lk - a.lk) || a.dist - b.dist);
+    for (const q of seen) {
+      const { t, x, y, s } = q, v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1);
+      const L = [[t.name, A, f1], [q.dist < 1000 ? Math.round(q.dist) + ' m' : (q.dist / 1000).toFixed(1) + ' km', B, f2]]; if (t.invUntil > now) L.push(['重生保護', A, f1]);
+      else if (!q.ally && !small && q.dist < 12500) L.push([(t.tag || (t.tag = {}))[t.def.id] || (t.tag[t.def.id] = t.def.en.replace(/^EUROFIGHTER /, '').replace(/^(MIRAGE|BF) (\S+).*/, '$1 $2').replace(/^(?!MIRAGE|BF)(\S+).*/, '$1')), C, f3, ' ' + (vc >= 0 ? '+' : '−') + Math.abs(Math.round(vc * 3.6))]);
+      for (const l of L) l.w = width(l[0], l[1]) + (l[3] ? l[3].length * width('0', l[1]) : 0);
+      const wa = L[0].w, wb = Math.max(...L.slice(1).map(l => l.w)), wm = Math.max(wa, wb), n = L.length, g = s + 7 * k, mid = y - (n - 1) * lh / 2;
+      // rectangles taken by each place, and where its first line goes
+      const at = i => (i === 0 ? [[x - wa / 2, y - s - 4 - lh, x + wa / 2, y - s - 3], [x - wb / 2, y + s + 3, x + wb / 2, y + s + 3 + (n - 1) * lh]] : i === 1 ? [[x + g, mid - lh / 2, x + g + wm, mid + (n - 0.5) * lh]] : i === 2 ? [[x - g - wm, mid - lh / 2, x - g, mid + (n - 0.5) * lh]] : i === 3 ? [[x - wm / 2, y - s - 4 - n * lh, x + wm / 2, y - s - 4]] : [[x - wm / 2, y + s + 4, x + wm / 2, y + s + 4 + n * lh]]);
+      let best = 0, ba = 1e9; for (const i of [t.lab || 0, 0, 1, 2, 3, 4]) { let a = 0; for (const r of at(i)) a += hit(r); if (a < ba) { ba = a; best = i; } if (!a) break; }
+      t.lab = best; const bare = ba > 60 * k * k && !q.lk, R2 = at(best); for (const r of bare && !best ? R2.slice(0, 1) : R2) busy.push(r);
+      const al = best === 1 ? 'left' : best === 2 ? 'right' : 'center', X = best === 1 ? x + g : best === 2 ? x - g : x, y0 = best === 0 ? y - s - 3 - lh / 2 : best === 3 ? y - s - 4 - (n - 0.5) * lh : best === 4 ? y + s + 4 + lh / 2 : mid;
+      c.textAlign = al; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,8,14,0.66)'; c.lineWidth = 2.6 * k; c.fillStyle = q.col;
+      for (let i = 0; i < (bare ? 1 : n); i++) { const l = L[i], tx = l[0] + (l[3] || ''), Y = best === 0 && i ? y + s + 3 + (i - 0.5) * lh : y0 + i * lh; c.font = l[1]; c.strokeText(tx, X, Y); c.fillText(tx, X, Y); }
+    }
   },
   edgeArrow(p, color, size, now, urgent, dist) {
     const c = this.c, W = this.W, H = this.H, v = _b.subV(p, R.cam.pos).irot(R.cam.q); let ax = v.x, ay = -v.y; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
@@ -6486,9 +6614,19 @@ const HUD = {
 
 // ---- 85_input.js ----
 // ===================== input + camera =====================
+// The game is for computers at the moment: phones and tablets (anything without a mouse) see a note instead of the game, see
+// Main.boot. The touch controls are still here and in the tests; `const PHONES = true` lets these devices in again.
+const PHONES = !!(window.__DF_TEST__ && window.__PHONES__);
+const TOUCH_ONLY = (() => {
+  try {
+    const ua = navigator.userAgent, D = navigator.userAgentData, q = s => matchMedia(s).matches;
+    if (/iPhone|iPod|iPad|Android|Windows Phone/i.test(ua) || (D && D.mobile) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return true;   // iPads call themselves Macs
+    return q('(pointer: coarse)') && !q('(any-pointer: fine)');   // a phone asking for the desktop site, a tablet without a mouse; laptops with a touch screen have a touchpad
+  } catch (e) { return false; }
+})();
 const Input = {
   keys: Object.create(null), mx: 0, my: 0, mouseIn: false, lmb: false, rmb: false,
-  locked: false, lockFailed: false, aimYaw: 0, aimPitch: 0, aimDir: new V3(0, 0, -1), aimInit: false,
+  locked: false, lockFailed: false, hadLock: false, waitLock: 0, autoLock: !window.__DF_TEST__, aimYaw: 0, aimPitch: 0, aimDir: new V3(0, 0, -1), aimInit: false,
   touch: false, stick: { on: false, id: 0, ox: 0, oy: 0, x: 0, y: 0 }, tGun: false, tAB: false, thrT: 0.85,
   edge: Object.create(null), scheme: 'mouse', wheelT: -1e9, wheelDone: false, wheelEdge: false,
   // free look with the helmet sight. dir: line of sight (world); tgt: enemy the head follows by itself; dx, dy: mouse or
@@ -6523,7 +6661,7 @@ const Input = {
       if (!Game.active || UI.paused) return;
       AU.init();
       if (e.button === 0) this.lmb = true; else if (e.button === 2) this.rmb = true; else return;
-      if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock();
+      if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock(true);
     });
     window.addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; if (e.button === 2) this.rmb = false; });
     window.addEventListener('contextmenu', e => { if (e.target === cv || (Game.active && !UI.paused)) e.preventDefault(); });
@@ -6540,18 +6678,26 @@ const Input = {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === cv;
-      if (this.locked) this.syncAim(); else this.rmb = false;
+      if (this.locked) { this.hadLock = true; this.waitLock = 0; this.ask = null; this.syncAim(); } else this.rmb = false;
       if (was && !this.locked && Game.active && !UI.paused) UI.togglePause(true);
     });
-    document.addEventListener('pointerlockerror', () => { this.lockFailed = true; });
+    document.addEventListener('pointerlockerror', () => this.lockRefused());
     this.initTouch();
   },
-  requestLock() {
-    try {
-      const r = R.cv.requestPointerLock && R.cv.requestPointerLock();
-      if (r && r.catch) r.catch(() => { this.lockFailed = true; });
-    } catch (e) { this.lockFailed = true; }
+  // Captures the mouse. click: asked for by a click on the picture. After Esc the browser refuses for about a second, so a
+  // refusal is followed by a few more tries; the game only gives up on capturing (and follows the visible cursor instead)
+  // where a click has never been able to do it, as in embedded pages.
+  requestLock(click, n = 0) {
+    this.ask = { click: !!click, n };
+    try { const r = R.cv.requestPointerLock(); if (r && r.catch) r.catch(() => this.lockRefused()); } catch (e) { this.lockRefused(); }
   },
+  lockRefused() { // reported twice by some browsers (event and promise)
+    const a = this.ask; if (!a) return; this.ask = null;
+    if (a.n < 4 && Game.active && !UI.paused && !this.locked) setTimeout(() => { if (Game.active && !UI.paused && !this.locked && !this.ask) this.requestLock(a.click, a.n + 1); }, 450);
+    else { this.waitLock = 0; if (a.click && !this.hadLock) this.lockFailed = true; else if (!this.locked && Game.active && !UI.paused) UI.toast('點一下畫面鎖定滑鼠'); }
+  },
+  // take-off, or back from the menu: capture the mouse without another click; until then the aircraft flies straight on
+  capture() { if (!this.autoLock || this.scheme !== 'mouse' || this.touch || this.locked || this.lockFailed) return; this.waitLock = performance.now() + 2600; this.requestLock(false); },
   releaseLock() { if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { /* ignore */ } } },
   syncAim() {
     const pl = Game.me; if (!pl) return;
@@ -6588,6 +6734,7 @@ const Input = {
         const cp = Math.cos(this.aimPitch);
         dir = this.aimDir.set(-Math.sin(this.aimYaw) * cp, Math.sin(this.aimPitch), -Math.cos(this.aimYaw) * cp);
       } else if (this.look.on) dir = this.aimDir;   // looking around: keep the course
+      else if (now < this.waitLock) dir = null;   // the mouse is about to be captured
       else if (this.mouseIn) {
         dir = this.cursorRay(this.mx, this.my, this.aimDir);
       }
@@ -6659,9 +6806,8 @@ const Input = {
     return out.set(dx / l, dy / l, dz / l);
   },
   initTouch() {
-    const coarse = matchMedia('(pointer: coarse)').matches;
-    this.touch = coarse;
-    if (coarse) this.scheme = 'touch';
+    this.touch = PHONES && TOUCH_ONLY; if (!this.touch) return;
+    this.scheme = 'touch';
     const area = $('stickArea'), knob = $('stickKnob'), base = $('stickBase');
     if (!area) return;
     const S = this.stick;
@@ -6839,7 +6985,7 @@ const UI = {
       era: S.era === 'prop' ? 'prop' : 'jet', tab: S.tab === 'practice' ? 'practice' : 'online',
       code: Net.cleanCode(S.code) || Net.newCode(),
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse',
-      quality: [1, 2, 3].includes(S.quality) ? S.quality : (matchMedia('(pointer: coarse)').matches ? 1 : 2), reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
+      quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
       view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false,
     };
@@ -6908,6 +7054,9 @@ const UI = {
     const sheet = (ov, open, close) => { const el = $(ov), set = on => { el.hidden = !on; if (on && Input.releaseLock) Input.releaseLock(); }; open.forEach(b => $(b).addEventListener('click', () => { set(true); AU.click(); })); $(close).addEventListener('click', () => set(false)); el.addEventListener('pointerdown', e => { if (e.target === el) set(false); }); return set; };
     this.sheets = [sheet('setOv', ['setBtn', 'setBtn2'], 'setClose'), sheet('helpOv', ['helpBtn', 'helpBtn2'], 'helpClose')];
     window.addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (!$('setOv').hidden || !$('helpOv').hidden) { this.sheets.forEach(f => f(false)); e.stopImmediatePropagation(); } }, true);
+    const fpsIn = $('fpsIn'); fpsIn.checked = P.fps; fpsIn.addEventListener('change', () => { P.fps = fpsIn.checked; this.save(); });
+    if (document.fullscreenEnabled) for (const id of ['fullBtn', 'fullBtn2']) { $(id).hidden = false; $(id).addEventListener('click', () => this.toggleFull()); }
+    document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; for (const id of ['fullBtn', 'fullBtn2']) $(id).textContent = on ? '離開全螢幕' : '全螢幕'; if (!on && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); });
     const sayIn = $('sayIn'); sayIn.checked = P.say; AU.say = P.say; sayIn.addEventListener('change', () => { P.say = AU.say = sayIn.checked; this.save(); });
     this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; this.save(); });
@@ -6924,6 +7073,12 @@ const UI = {
     FX.budget = P.quality === 1 ? 0.5 : 1;
     this.qualNote(); this.renderRooms(); this.netStatus();
   },
+  // the level chosen by hand, or what suits the graphics card. gq marks settings made since the game looks at the card: older
+  // ones are only ever raised, and not if the game itself had to go down to the lowest level
+  startLevel(S) {
+    const q = [1, 2, 3, 4].includes(S.quality) ? S.quality : 0; if (q && (S.autoQ === false || S.gq || q === 1 || window.__DF_TEST__)) return q;
+    const g = window.__DF_TEST__ ? 2 : GFX.guess(); return Math.max(q, g);
+  },
   // phones: keeps the buttons on the right clear of the bar at the top. pad: width they take up (the HUD stays out of it);
   // notch: what the camera cut-out takes on the left and on the right
   pad: 232, notch: [0, 0],
@@ -6936,9 +7091,15 @@ const UI = {
     const top = $('pauseBtn').getBoundingClientRect().bottom + 8, k = clamp((innerHeight - top) / (innerHeight - $('tView').getBoundingClientRect().top), 0.6, 1);
     if (k < 1) p.style.transform = `scale(${k.toFixed(3)})`; this.pad = innerWidth - p.querySelector('.thr').getBoundingClientRect().left + 4;
   },
-  qualNote() { document.body.classList.toggle('lite', this.prefs.quality === 1); const el = $('qualNote'); if (el) el.textContent = ['', '手機和較舊的電腦適用：精細模型只用在近距離的飛機，雲和特效比較省。', '一般電腦適用。畫面不順時會自動微調解析度。', '有獨立顯示卡的電腦適用：最高解析度、最細的雲和陰影。'][this.prefs.quality] || ''; },
+  qualNote() { document.body.classList.toggle('lite', this.prefs.quality === 1); const el = $('qualNote'); if (el) el.textContent = ['', '沒有獨立顯示卡或較舊的電腦適用：精細模型只用在近距離的飛機，雲和特效比較省。', '一般電腦適用。畫面不順時會自動微調解析度。', '有獨立顯示卡的電腦適用：螢幕的完整解析度、更細的雲和陰影。', '高階顯示卡適用：用 1.5 倍解析度計算再縮小，邊緣最平滑、雲最細。'][this.prefs.quality] || ''; this.cardNote(); },
+  // graphics card, picture rate and size: a player who reports a problem can read it off here
+  cardNote() { const el = $('cardNote'); if (el) el.textContent = `顯示卡：${GFX.cardName() || '瀏覽器沒有提供'}${this.rate ? `・目前每秒 ${this.rate} 幀` : ''}・畫面 ${R.W} × ${R.H}`; },
+  // the resolution that ran smoothly the last time on this computer is where the next visit starts
+  recall() { const l = this.prefs.lvl; if (Array.isArray(l) && l[0] === GFX.q && l[1] >= 0 && l[1] < 1) GFX.setLevel(l[1]); },
+  // pictures per second, counted twice a second
+  count(now) { this.fN = (this.fN || 0) + 1; const t = now - (this.fT || 0); if (t < 500) return; if (Game.active && GFX.dynamic) { const l = Math.round(GFX.level * 20) / 20, o = this.prefs.lvl; if (!o || o[0] !== GFX.q || o[1] !== l) { this.prefs.lvl = [GFX.q, l]; this.save(); } } this.rate = t < 2000 ? Math.round(this.fN * 1000 / t) : 0; this.fT = now; this.fN = 0; if (!$('setOv').hidden) this.cardNote(); const o = $('fpsOut'); if (Game.active && this.prefs.fps && this.rate) { o.textContent = this.rate + ' FPS'; o.hidden = false; } else if (!o.hidden) o.hidden = true; },
   // called when even the lowest resolution of this level is too slow
-  lowerQuality() { const P = this.prefs; if (!P.autoQ || P.quality <= 1) return; P.quality--; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; $('qualSeg')._set(String(P.quality)); this.qualNote(); this.save(); this.toast('為了保持順暢，畫質已自動調成「' + ['', '流暢', '標準'][P.quality] + '」，可以在設定裡改回來。'); },
+  lowerQuality() { const P = this.prefs; if (!P.autoQ || P.quality <= 1) return; P.quality--; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; $('qualSeg')._set(String(P.quality)); this.qualNote(); this.save(); this.toast('為了保持順暢，畫質已自動調成「' + ['', '流暢', '標準', '精緻'][P.quality] + '」，可以在設定裡改回來。'); },
   boot(p, note) { const b = $('bootBar'); if (b) b.style.width = Math.round(p * 100) + '%'; if (note && $('bootNote')) $('bootNote').textContent = note; if (p >= 1) $('boot').classList.add('done'); },
   save() { const P = this.prefs; Store.write(Object.assign({}, P)); },
   seg(id, val, cb) {
@@ -7081,7 +7242,8 @@ const UI = {
     this.paused = false; this.overShown = false; this.autoGo = true; CAM.mode = this.prefs.view;
     $('touch').hidden = !Input.touch; this.fit();
     this.netStatus(); this.refreshInfo(true);
-    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '點一下畫面鎖定滑鼠，飛機會跟著準星轉向。空白鍵發射飛彈，按住右鍵用頭瞄轉頭看。' : '方向鍵操縱，F 機砲，空白鍵發射飛彈，按住 R 用頭瞄看最近的敵機。');
+    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '移動滑鼠控制方向，飛機會跟著準星轉向。空白鍵發射飛彈，按住右鍵用頭瞄轉頭看，Esc 開選單。' : '方向鍵操縱，F 機砲，空白鍵發射飛彈，按住 R 用頭瞄看最近的敵機。');
+    Input.capture();
     if (Input.touch && innerHeight > innerWidth) $('rotateHint').hidden = false;
   },
   async leave() {
@@ -7101,7 +7263,15 @@ const UI = {
     this.paused = open;
     $('pauseOv').hidden = !open;
     if (!open && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (!open) Input.capture();
     if (open) { Input.releaseLock(); this.refreshPause(); this.renderChips($('pauseChips'), Game.rules.era, true); $('swapNote').textContent = '下次出擊時換上'; }
+  },
+  // full screen; where the browser allows it, Esc then opens the flight menu instead of leaving full screen (hold it to leave)
+  async toggleFull() {
+    try {
+      if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {});
+    } catch (e) { this.toast('瀏覽器不允許，請按 F11 切換全螢幕。'); }
   },
   canEditRules() { return Game.kind === 'practice' || (Game.kind === 'online' && Net.isHost(performance.now())); },
   refreshPause() {
@@ -7238,6 +7408,7 @@ const Main = {
   last: 0, booted: false, hiddenTimer: 0,
   boot(hot) {
     if (this.booted) return; this.booted = true;
+    if (TOUCH_ONLY && !PHONES) { this.noPhones(); return; }
     const cv = $('gl');
     if (!R.init(cv)) {
       const m = $('menu'); const p = document.createElement('p'); p.className = 'note err'; p.style.padding = '16px';
@@ -7247,7 +7418,7 @@ const Main = {
     HUD.init($('hud'));
     HD.init();
     buildSharedMeshes(); FX.init(); FXQ.init();
-    UI.init(hot); GFX.set(UI.prefs.quality); Env.init(); Env.load(0);
+    UI.init(hot); GFX.set(UI.prefs.quality); UI.recall(); Env.init(); Env.load(0);
     Input.init();
     UI.updateHangarPlane(); UI.yaw = 2.4;
     Net.init();
@@ -7258,13 +7429,17 @@ const Main = {
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
     if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow, BEAM };
   },
+  // phones and tablets: a note with the address, nothing else is loaded
+  noPhones() {
+    const url = location.origin + location.pathname + location.hash, b = $('pcCopy'); $('pcUrl').textContent = url.replace(/^https?:\/\//, ''); $('pcOnly').hidden = false; $('menu').hidden = true; $('boot').hidden = true;
+    b.addEventListener('click', async () => { let ok = true; try { await navigator.clipboard.writeText(url); } catch (e) { try { const r = document.createRange(), s = getSelection(); r.selectNodeContents($('pcUrl')); s.removeAllRanges(); s.addRange(r); ok = document.execCommand('copy'); } catch (e2) { ok = false; } } b.textContent = ok ? '已複製，傳到電腦打開' : '請長按上面的網址複製'; });
+  },
   frame() {
     if (R.lost) return;
     requestAnimationFrame(t => this.frame(t));
-    if (this.ready && !Game.active && GFX.q === 1 && (this.half = !this.half)) return;   // phones: the menu runs at half rate to save the battery
     const now = performance.now();
     const raw = (now - this.last) / 1000, dt = clamp(raw, 0, 0.1); this.last = now;
-    R.time = now / 1000;
+    R.time = now / 1000; HD.pulse(); UI.count(now);
     GFX.tick(document.hidden || !this.ready ? 0 : raw);
     R.resize(GFX.current()); HUD.resize();
     if (!this.ready) { // the picture is shown as soon as the sky exists; the clouds form a moment later
@@ -7273,7 +7448,7 @@ const Main = {
     }
     try {
       if (Game.active) this.flight(dt, now);
-      else { UI.renderHangar(now, dt); HUD.clear(); }
+      else { UI.renderHangar(now, dt); HUD.off(); if (this.ready) this.rehearse(UI.hangarPlane, now); }
     } catch (e) { console.error(e); }
   },
   flight(dt, now) {
@@ -7288,11 +7463,28 @@ const Main = {
       if (me && me.alive) this.mist(me, dt);
     }
     Input.updateLook(me, dt); CAM.update(dt, now);
-    this.renderWorld(now);
+    this.renderWorld(now); if (me && me.alive && this.done !== me.def.id && CAM.mode !== 1) this.rehearse(me, now);
     HUD.draw(now, dt);
     this.strain(me, dt, now);
     if (me && !frozen) { AU.frame(me, me.alive, CAM.mode === 1 && me.alive); if (me.alive && me.g > 13) AU.voice('overg', now); } else AU.engine();
     UI.tick(now);
+  },
+  // Things that only show up in flight (cockpit, smoke, tracers, cannon fire) are drawn once in the menu, into nothing: the
+  // graphics driver finishes its preparations at the first use, which would otherwise be a visible hitch in the air. For a
+  // type that was not chosen in the menu (swapped in flight, or take-off right away) it happens in the first moments of the flight.
+  rehearse(pl, now) {
+    const menu = !Game.active;
+    if (R.direct || !pl || !pl.model || this.done === pl.def.id || !Env.volReady || !R.prepare() || (!pl.hd && HD.state[pl.def.id] && !/ready|failed/.test(HD.state[pl.def.id]))) return;
+    if (!Cockpit.cache[pl.def.id]) { Cockpit.get(pl.def.id); return; } if (!Cockpit.tex) { Cockpit.initTex(); return; }   // one step per picture
+    this.done = pl.def.id; const gl = R.gl; gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 0, 0);
+    try {
+      Shadow.begin(); Cockpit.shadow(pl); pl.look.sh = pl.mslLook.sh = null; if (Shadow.on) pl.castShadow(); Shadow.end(); R.bindScene(); Cockpit.draw(pl, now);
+      const c = this.cut || (this.cut = new Float32Array(4)); c[0] = R.cam.pos.x; c[1] = R.cam.pos.y; c[2] = R.cam.pos.z; c[3] = 1.75; pl.look.cut = pl.mslLook.cut = c; pl.drawBody(true); pl.look.cut = pl.mslLook.cut = null;
+      if (menu) { const p = pl.pos, t = Trails.start({ life: 1, w0: 1, w1: 1, r: 1, g: 1, b: 1, a: 1, gap: 1 }); for (let i = 0; i < 3; i++) Trails.add(t, p.x, p.y, p.z + i * 5); for (let k = 0; k < 4; k++) FX.emit(p.x, p.y, p.z, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, k);
+      FXQ.begin(); FXQ.quad(p.x, p.y, p.z, p.x, p.y, p.z + 1, 1, 1, 1, 1, 1); FXQ.end(); FX.draw(); FXQ.draw(); FX.clear(); }
+      Cockpit.drawGlass(pl);
+    } catch (e) { console.error(e); }
+    gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.cur = null; gl.activeTexture(gl.TEXTURE0); gl.depthRange(0, 1); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); R.blend(null); Cockpit.type = '';
   },
   // inside a cloud: shreds of mist rush past, so the speed can still be felt
   mist(me, dt) {

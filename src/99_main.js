@@ -3,6 +3,7 @@ const Main = {
   last: 0, booted: false, hiddenTimer: 0,
   boot(hot) {
     if (this.booted) return; this.booted = true;
+    if (TOUCH_ONLY && !PHONES) { this.noPhones(); return; }
     const cv = $('gl');
     if (!R.init(cv)) {
       const m = $('menu'); const p = document.createElement('p'); p.className = 'note err'; p.style.padding = '16px';
@@ -12,7 +13,7 @@ const Main = {
     HUD.init($('hud'));
     HD.init();
     buildSharedMeshes(); FX.init(); FXQ.init();
-    UI.init(hot); GFX.set(UI.prefs.quality); Env.init(); Env.load(0);
+    UI.init(hot); GFX.set(UI.prefs.quality); UI.recall(); Env.init(); Env.load(0);
     Input.init();
     UI.updateHangarPlane(); UI.yaw = 2.4;
     Net.init();
@@ -23,13 +24,17 @@ const Main = {
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
     if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow, BEAM };
   },
+  // phones and tablets: a note with the address, nothing else is loaded
+  noPhones() {
+    const url = location.origin + location.pathname + location.hash, b = $('pcCopy'); $('pcUrl').textContent = url.replace(/^https?:\/\//, ''); $('pcOnly').hidden = false; $('menu').hidden = true; $('boot').hidden = true;
+    b.addEventListener('click', async () => { let ok = true; try { await navigator.clipboard.writeText(url); } catch (e) { try { const r = document.createRange(), s = getSelection(); r.selectNodeContents($('pcUrl')); s.removeAllRanges(); s.addRange(r); ok = document.execCommand('copy'); } catch (e2) { ok = false; } } b.textContent = ok ? '已複製，傳到電腦打開' : '請長按上面的網址複製'; });
+  },
   frame() {
     if (R.lost) return;
     requestAnimationFrame(t => this.frame(t));
-    if (this.ready && !Game.active && GFX.q === 1 && (this.half = !this.half)) return;   // phones: the menu runs at half rate to save the battery
     const now = performance.now();
     const raw = (now - this.last) / 1000, dt = clamp(raw, 0, 0.1); this.last = now;
-    R.time = now / 1000;
+    R.time = now / 1000; HD.pulse(); UI.count(now);
     GFX.tick(document.hidden || !this.ready ? 0 : raw);
     R.resize(GFX.current()); HUD.resize();
     if (!this.ready) { // the picture is shown as soon as the sky exists; the clouds form a moment later
@@ -38,7 +43,7 @@ const Main = {
     }
     try {
       if (Game.active) this.flight(dt, now);
-      else { UI.renderHangar(now, dt); HUD.clear(); }
+      else { UI.renderHangar(now, dt); HUD.off(); if (this.ready) this.rehearse(UI.hangarPlane, now); }
     } catch (e) { console.error(e); }
   },
   flight(dt, now) {
@@ -53,11 +58,28 @@ const Main = {
       if (me && me.alive) this.mist(me, dt);
     }
     Input.updateLook(me, dt); CAM.update(dt, now);
-    this.renderWorld(now);
+    this.renderWorld(now); if (me && me.alive && this.done !== me.def.id && CAM.mode !== 1) this.rehearse(me, now);
     HUD.draw(now, dt);
     this.strain(me, dt, now);
     if (me && !frozen) { AU.frame(me, me.alive, CAM.mode === 1 && me.alive); if (me.alive && me.g > 13) AU.voice('overg', now); } else AU.engine();
     UI.tick(now);
+  },
+  // Things that only show up in flight (cockpit, smoke, tracers, cannon fire) are drawn once in the menu, into nothing: the
+  // graphics driver finishes its preparations at the first use, which would otherwise be a visible hitch in the air. For a
+  // type that was not chosen in the menu (swapped in flight, or take-off right away) it happens in the first moments of the flight.
+  rehearse(pl, now) {
+    const menu = !Game.active;
+    if (R.direct || !pl || !pl.model || this.done === pl.def.id || !Env.volReady || !R.prepare() || (!pl.hd && HD.state[pl.def.id] && !/ready|failed/.test(HD.state[pl.def.id]))) return;
+    if (!Cockpit.cache[pl.def.id]) { Cockpit.get(pl.def.id); return; } if (!Cockpit.tex) { Cockpit.initTex(); return; }   // one step per picture
+    this.done = pl.def.id; const gl = R.gl; gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 0, 0);
+    try {
+      Shadow.begin(); Cockpit.shadow(pl); pl.look.sh = pl.mslLook.sh = null; if (Shadow.on) pl.castShadow(); Shadow.end(); R.bindScene(); Cockpit.draw(pl, now);
+      const c = this.cut || (this.cut = new Float32Array(4)); c[0] = R.cam.pos.x; c[1] = R.cam.pos.y; c[2] = R.cam.pos.z; c[3] = 1.75; pl.look.cut = pl.mslLook.cut = c; pl.drawBody(true); pl.look.cut = pl.mslLook.cut = null;
+      if (menu) { const p = pl.pos, t = Trails.start({ life: 1, w0: 1, w1: 1, r: 1, g: 1, b: 1, a: 1, gap: 1 }); for (let i = 0; i < 3; i++) Trails.add(t, p.x, p.y, p.z + i * 5); for (let k = 0; k < 4; k++) FX.emit(p.x, p.y, p.z, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, k);
+      FXQ.begin(); FXQ.quad(p.x, p.y, p.z, p.x, p.y, p.z + 1, 1, 1, 1, 1, 1); FXQ.end(); FX.draw(); FXQ.draw(); FX.clear(); }
+      Cockpit.drawGlass(pl);
+    } catch (e) { console.error(e); }
+    gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.cur = null; gl.activeTexture(gl.TEXTURE0); gl.depthRange(0, 1); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); R.blend(null); Cockpit.type = '';
   },
   // inside a cloud: shreds of mist rush past, so the speed can still be felt
   mist(me, dt) {

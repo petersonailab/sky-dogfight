@@ -69,20 +69,21 @@ const MFD = {
   },
   // things another aircraft shows on a tactical display: hostile = pointed, friendly = round
   contact(n, x, y, rel, hostile, s) { if (hostile) { const c = Math.cos(rel), q = Math.sin(rel), R2 = (u, v) => [x + u * c - v * q, y + u * q + v * c], a = R2(0, -s * 1.5), b = R2(s, s * 0.8), d = R2(-s, s * 0.8); n.p(a[0], a[1], b[0], b[1], d[0], d[1], a[0], a[1]); } else { n.arc(x, y, s); n.l(x, y, x + Math.sin(rel) * s * 2.2, y - Math.cos(rel) * s * 2.2); } },
-  // horizontal situation display: the world from above, nose up
+  // horizontal situation display: the world from above, nose up. The scale is stretched near the middle, where the fights are:
+  // 4 km sit at half of the radius, and the rings carry their distance
   hsd(c, n, S, me, now) {
-    const G = this.G, P = me.perf, range = 12000, cx = S / 2, cy = 164, k = 132 / range, f = me.fwd(_a), yaw = Math.atan2(f.x, -f.z), cs = Math.cos(yaw), sn = Math.sin(yaw);
-    const to = p => { const dx = p.x - me.pos.x, dz = p.z - me.pos.z; return [cx + (dx * cs + dz * sn) * k, cy + (-dx * sn + dz * cs) * k]; };
+    const G = this.G, P = me.perf, range = 12000, cx = S / 2, cy = 164, rr = d => 132 * Math.pow(Math.min(3, d / range), 0.62), f = me.fwd(_a), yaw = Math.atan2(f.x, -f.z), cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const to = p => { const dx = p.x - me.pos.x, dz = p.z - me.pos.z; const d = Math.hypot(dx, dz) || 1, k = rr(d) / d; return [cx + (dx * cs + dz * sn) * k, cy + (-dx * sn + dz * cs) * k]; };
     c.save(); c.beginPath(); c.rect(6, 22, S - 12, S - 40); c.clip();
-    n.begin().arc(cx, cy, 44).arc(cx, cy, 88).arc(cx, cy, 132).end('rgba(77,255,134,0.3)', 1);
+    n.begin().arc(cx, cy, rr(4000)).arc(cx, cy, rr(8000)).arc(cx, cy, 132).end('rgba(77,255,134,0.3)', 1);
     if (P.radar) { // antenna scan limits and the sweeping beam
-      const r = P.radar * k; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, -Math.PI / 2 - P.scan, -Math.PI / 2 + P.scan); c.closePath(); c.fillStyle = 'rgba(77,255,134,0.055)'; c.fill();
+      const r = rr(P.radar); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, -Math.PI / 2 - P.scan, -Math.PI / 2 + P.scan); c.closePath(); c.fillStyle = 'rgba(77,255,134,0.055)'; c.fill();
       const t = (now / 1400) % 2, a = -Math.PI / 2 + P.scan * (t < 1 ? t * 2 - 1 : 3 - t * 2); n.begin().l(cx, cy, cx + Math.cos(a) * r, cy + Math.sin(a) * r).end('rgba(77,255,134,0.35)', 1.5);
       n.begin().l(cx, cy, cx + Math.cos(-Math.PI / 2 - P.scan) * r, cy + Math.sin(-Math.PI / 2 - P.scan) * r).l(cx, cy, cx + Math.cos(-Math.PI / 2 + P.scan) * r, cy + Math.sin(-Math.PI / 2 + P.scan) * r).end(this.DIM, 1);
     }
-    if (me.hms) { const a = Math.atan2(me.hms.x, -me.hms.z) - yaw, r = HMS.see * k; n.begin().l(cx + Math.sin(a) * 12, cy - Math.cos(a) * 12, cx + Math.sin(a) * r, cy - Math.cos(a) * r).arc(cx + Math.sin(a) * (r + 4), cy - Math.cos(a) * (r + 4), 4).end(this.C, 1.5); }   // where the helmet points
-    c.setLineDash([3, 4]); n.begin().arc(cx, cy, P.detect * k).end(this.DIM, 1); c.setLineDash([7, 5]);
-    const B = WORLD.B, q = [[-B, -B], [B, -B], [B, B], [-B, B]].map(a => to({ x: a[0], z: a[1] })); n.begin().p(q[0][0], q[0][1], q[1][0], q[1][1], q[2][0], q[2][1], q[3][0], q[3][1], q[0][0], q[0][1]).end('rgba(255,216,77,0.75)', 1.2); c.setLineDash([]);
+    if (me.hms) { const a = Math.atan2(me.hms.x, -me.hms.z) - yaw, r = rr(HMS.see); n.begin().l(cx + Math.sin(a) * 12, cy - Math.cos(a) * 12, cx + Math.sin(a) * r, cy - Math.cos(a) * r).arc(cx + Math.sin(a) * (r + 4), cy - Math.cos(a) * (r + 4), 4).end(this.C, 1.5); }   // where the helmet points
+    c.setLineDash([3, 4]); n.begin().arc(cx, cy, rr(P.detect)).end(this.DIM, 1); c.setLineDash([7, 5]);
+    const B = WORLD.B, q = []; for (const [x0, z0, x1, z1] of [[-B, -B, B, -B], [B, -B, B, B], [B, B, -B, B], [-B, B, -B, -B]]) for (let i = 0; i < 16; i++) q.push(...to({ x: lerp(x0, x1, i / 16), z: lerp(z0, z1, i / 16) })); n.begin().p(...q, q[0], q[1]).end('rgba(255,216,77,0.75)', 1.2); c.setLineDash([]);
     for (const t of Game.planes) {
       if (t === me || !t.alive || t.wreck) continue; const ally = me.team && t.team === me.team; if (!ally && !W.detects(me, t)) continue;
       const [x, y] = to(t.pos), tf = t.fwd(_b), rel = Math.atan2(tf.x, -tf.z) - yaw, col = ally ? this.C : this.RED, lk = me.lock.t === t;
@@ -92,7 +93,7 @@ const MFD = {
     for (const m of W.missiles) { if (!m.alive) continue; const [x, y] = to(m.pos), a = Math.atan2(m.vel.x, -m.vel.z) - yaw; n.begin().l(x, y, x - Math.sin(a) * 7, y + Math.cos(a) * 7).end(m.ownerKey === me.key ? this.C : this.Y, 2); }
     n.begin().p(cx, cy - 8, cx, cy + 7).l(cx - 8, cy, cx + 8, cy).l(cx - 4, cy + 7, cx + 4, cy + 7).end(this.W, 1.6); c.restore();
     const hd = ((yaw * RAD) + 360) % 360, big = 'NESW', tick = n.begin(); for (let d = 0; d < 360; d += 30) { const a = (d - hd - 90) * DEG, x = cx + Math.cos(a) * 132, y = cy + Math.sin(a) * 132; if (y < 30 || y > S - 24 || x < 12 || x > S - 12) continue; tick.t(d % 90 ? d / 10 : big[d / 90], x, y, 7.5, 'center'); } n.end(G, 1.1);
-    n.begin().t('HSD', 20, 12, 9).t('12 KM', S - 18, 12, 9, 'right').t('4', cx + 47, cy - 6, 6.5).t('8', cx + 91, cy - 6, 6.5).end(G, 1.2); n.begin().t(String(Math.round(hd) % 360).padStart(3, '0'), cx, 14, 11, 'center').box(cx - 19, 5, 38, 17).end(this.W, 1.3);
+    n.begin().t('HSD', 20, 12, 9).t('12 KM', S - 18, 12, 9, 'right').t('4', cx + rr(4000) + 3, cy - 6, 6.5).t('8', cx + rr(8000) + 3, cy - 6, 6.5).end(G, 1.2); n.begin().t(String(Math.round(hd) % 360).padStart(3, '0'), cx, 14, 11, 'center').box(cx - 19, 5, 38, 17).end(this.W, 1.3);
     n.begin().t('DCPL', 20, S - 9, 7.5).t('NORM', cx, S - 9, 7.5, 'center').t('FREEZE', S - 18, S - 9, 7.5, 'right').end(this.DIM, 1);
   },
   // fire-control radar: bearing across, range up (the classic B-scope)

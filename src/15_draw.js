@@ -488,6 +488,7 @@ const AO = {
   step(budget) {
     if (R.direct) return; const gl = R.gl;
     if (!this.cur) { this.cur = this.q.shift(); if (!this.cur) return; const c = this.cur; c.i = 0; c.w = 256; c.h = Math.ceil(c.n / 256); c.acc = R.target(c.w, c.h, { fmt: 'f16', nearest: true }); R.bindTarget(c.acc); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (!this.z) this.z = depthTarget(512); }
+    if (this.cur.sync) { this.fetch(this.cur); return; }
     const D = this.dirs || (this.dirs = Array.from({ length: 56 }, (_, i) => { const y = 1 - 2 * (i + 0.5) / 56, a = i * 2.39996323, r = Math.sqrt(1 - y * y); return new V3(Math.cos(a) * r, y, Math.sin(a) * r); })), c = this.cur;
     for (let k = 0; k < budget && c.i < D.length; k++, c.i++) {
       const d = D[(c.i * 23) % 56]; SHQ.lookDir(SHD.copy(d).scale(-1), Math.abs(d.y) > 0.95 ? _shX : _shY); M4.view(SHV, SHQ, ZERO3); SHP.fill(0); SHP[0] = SHP[5] = 1 / c.r; SHP[10] = -1 / (c.r * 1.2); SHP[15] = 1; M4.mul(SHM, SHP, SHV);
@@ -497,12 +498,17 @@ const AO = {
     }
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
     if (c.i >= D.length) {
-      const px = new Float32Array(c.w * c.h * 4), out = new Uint8Array(c.n); R.bindTarget(c.acc); gl.readPixels(0, 0, c.w, c.h, gl.RGBA, gl.FLOAT, px);
-      for (let i = 0; i < c.n; i++) { const w = px[i * 4 + 1]; const v = w > 0 ? px[i * 4] / w : 1; out[i] = Math.round(clamp(0.12 + 0.94 * Math.pow(v, 0.9), 0, 1) * 255); }
-      if (c.smooth) c.smooth(out);
-      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); c.done(b); R.free(c.acc); this.cur = null;
+      c.pbo = gl.createBuffer(); R.bindTarget(c.acc); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, c.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, c.w * c.h * 16, gl.STREAM_READ); gl.readPixels(0, 0, c.w, c.h, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      c.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.cur = null; gl.activeTexture(gl.TEXTURE0);
+  },
+  // looks in once per picture; asking for the result before it is ready would stop the game until the card has caught up
+  fetch(c) {
+    const gl = R.gl; if (gl.clientWaitSync(c.sync, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(c.sync);
+    const px = new Float32Array(c.w * c.h * 4), out = new Uint8Array(c.n); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, c.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(c.pbo);
+    for (let i = 0; i < c.n; i++) { const w = px[i * 4 + 1]; const v = w > 0 ? px[i * 4] / w : 1; out[i] = Math.round(clamp(0.12 + 0.94 * Math.pow(v, 0.9), 0, 1) * 255); }
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); c.done(b); R.free(c.acc); this.cur = null;
   },
   plane(mesh, radius) { const look = { bones: null, firedR: 99, firedI: 99 }; this.add({ n: mesh.n, r: radius * 1.02, depth: vp => depthPlane(mesh, IDENT, look, vp), bind: p => R.bind(p, mesh), done: b => { mesh.ao = b; } }); },
   model(m, bones) { const look = { hdBones: bones, firedR: 99, firedI: 99 }; this.add({ hd: true, n: m.nv, r: m.radius * 1.02, depth: vp => depthHD(m, IDENT, look, vp), bind: p => { R.gl.uniform3fv(p.u.uPC, m.pc); R.gl.uniform3fv(p.u.uPH, m.ph); R.hdBind(p, m); }, done: b => { m.ao = b; } }); },
