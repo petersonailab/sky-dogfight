@@ -2,6 +2,13 @@
 const MSL_DROP = 0.2;          // s of free fall after release before the motor lights
 const MSL_GIMBAL = 70 * DEG;   // seeker loses the target beyond this angle off the missile's axis
 const PN_N = 4;                // proportional-navigation constant
+// Helmet sight: while the pilot looks around (pl.hms = line of sight), the lock cone of the missile table sits around the
+// eyes instead of the nose. `ir`: how far off the nose an infrared missile may be locked (radar missiles: as far as the
+// radar scans); `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
+// eyes went back to the front; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view;
+// `slew`, `slewT`: a missile fired sideways with this sight first swings round to the target (rad/s, for at most so many
+// seconds), then flies as in the table; ordinary launches are untouched.
+const HMS = { ir: 60 * DEG, hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG, slew: 130 * DEG, slewT: 1.0 };
 const _w1 = new V3(), _w2 = new V3(), _w3 = new V3(), _w4 = new V3(), _w5 = new V3(), _w6 = new V3();
 
 const W = {
@@ -103,39 +110,52 @@ const W = {
   detects(pl, t) {
     const P = pl.perf, d = _w1.subV(t.pos, pl.pos), dist = d.len();
     if (dist <= P.detect) return true;
+    if (pl.hms && dist <= HMS.see && Math.acos(clamp(d.dot(pl.hms) / (dist || 1), -1, 1)) <= HMS.eye) return true;
     if (!P.radar || dist > P.radar) return false;
     return Math.acos(clamp(d.dot(pl.fwd(_w2)) / (dist || 1), -1, 1)) <= P.scan;
   },
-  offAngle(pl, t) {
+  // angle between the target and the nose, or another direction seen from the aircraft
+  offAngle(pl, t, dir) {
     const d = _w1.subV(t.pos, pl.pos), dist = d.len();
-    return Math.acos(clamp(d.dot(pl.fwd(_w2)) / (dist || 1), -1, 1));
+    return Math.acos(clamp(d.dot(dir || pl.fwd(_w2)) / (dist || 1), -1, 1));
   },
+  // how far off the nose the helmet sight can lock with this missile
+  hmsLimit(pl, M) { return M.type === 'ir' ? HMS.ir : Math.min(HMS.ir, pl.perf.scan); },
   // ---------- lock-on ----------
   updateLock(pl, dt, now) {
-    const L = pl.lock, w = pl.curW();
-    if (!pl.alive || !w || pl.mslLeft(w.m.type) <= 0) { L.t = null; L.p = 0; L.locked = false; L.w = w ? w.m : null; return; }
+    const L = pl.lock, w = pl.curW(), eyes = pl.hms, set = (t, hms) => { L.t = t; L.p = 0; L.locked = false; L.hms = hms; };
+    if (!pl.alive || !w || pl.mslLeft(w.m.type) <= 0) { set(null, false); L.w = w ? w.m : null; return; }
     const M = w.m;
-    if (L.w !== M) { L.t = null; L.p = 0; L.locked = false; L.w = M; }
+    if (L.w !== M) { set(null, false); L.w = M; }
+    L.keep = eyes ? HMS.keep : Math.max(0, L.keep - dt);
     if (L.t) {
       const t = L.t;
       let ok = t.alive && !t.wreck && !(pl.team && t.team === pl.team) && Game.byKey.get(t.key) === t;
-      if (ok) { const dist = t.pos.dist(pl.pos); ok = dist <= M.range && dist > 150 && this.offAngle(pl, t) <= M.fov1R && this.detects(pl, t); }
-      if (!ok) { L.t = null; L.p = 0; L.locked = false; }
-    }
-    if (!L.t) {
-      let best = null, bs = 1e9;
-      for (const t of Game.planes) {
-        if (t === pl || !t.alive || t.wreck || (pl.team && t.team === pl.team)) continue;
-        const dist = t.pos.dist(pl.pos);
-        if (dist > M.range || dist < 150) continue;
-        const ang = this.offAngle(pl, t);
-        if (ang > M.fov0R || !this.detects(pl, t)) continue;
-        const sc = ang + dist / M.range * 0.05;
-        if (sc < bs) { bs = sc; best = t; }
+      if (ok) {
+        const dist = t.pos.dist(pl.pos), off = this.offAngle(pl, t), side = off <= this.hmsLimit(pl, M) + HMS.slack;
+        const seen = !!eyes && side && this.offAngle(pl, t, eyes) <= HMS.hold, kept = L.hms && L.locked && L.keep > 0 && side;
+        ok = dist <= M.range && dist > 150 && (off <= M.fov1R || seen || kept) && (this.detects(pl, t) || (L.hms && dist <= HMS.see));
+        if (seen) L.hms = true;
+        else if (ok && eyes) { const q = this.pickLock(pl, M, eyes); if (q) set(q, true); }   // looking at somebody else: the eyes decide
       }
-      if (best) { L.t = best; L.p = 0; L.locked = false; }
+      if (!ok) set(null, false);
     }
+    if (!L.t) { const t = this.pickLock(pl, M, eyes); if (t) set(t, !!eyes); }
     if (L.t) { L.p = Math.min(1, L.p + dt / lockTime(M, L.t.pos.dist(pl.pos))); L.locked = L.p >= 1; }
+  },
+  // the aircraft closest to the middle of the lock cone (around the nose, or around the pilot's eyes)
+  pickLock(pl, M, eyes) {
+    let best = null, bs = 1e9; const lim = eyes ? this.hmsLimit(pl, M) : 0;
+    for (const t of Game.planes) {
+      if (t === pl || !t.alive || t.wreck || (pl.team && t.team === pl.team)) continue;
+      const dist = t.pos.dist(pl.pos);
+      if (dist > M.range || dist < 150) continue;
+      const ang = this.offAngle(pl, t, eyes);
+      if (ang > M.fov0R || (eyes && this.offAngle(pl, t) > lim) || !this.detects(pl, t)) continue;
+      const sc = ang + dist / M.range * 0.05;
+      if (sc < bs) { bs = sc; best = t; }
+    }
+    return best;
   },
   // ---------- missiles ----------
   fire(pl, now) {
@@ -152,7 +172,8 @@ const W = {
     const down = pl.up(_b).scale(-8);
     const tgt = pl.lock.locked && pl.lock.w === M ? pl.lock.t : null;
     const ms = { id: ++this.mid, key: Net.myPeer + ':' + this.mid, owner: pl, ownerKey: pl.key, ownerIdx: pl.idx, local: true, def: M,
-      pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, alive: true, q: new Q().copy(pl.q), team: pl.team };
+      pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, alive: true, q: new Q().copy(pl.q), team: pl.team,
+      slew: tgt && pl.lock.hms && this.offAngle(pl, tgt) > M.fov0R ? HMS.slewT : 0 };
     this.missiles.push(ms);
     if (pl.mslLeft(type) <= 0) { const other = type === 'ir' ? 'rad' : 'ir'; if (pl.mslLeft(other) > 0) pl.wsel = other; }
     if (pl === Game.me) AU.launch(); else if (Game.view) AU.boom(pl.pos.dist(Game.view.pos) * 3, false);
@@ -202,9 +223,12 @@ const W = {
     const vdir = _w3.copy(m.vel).norm();
     const T = m.target;
     if (T && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
-      const r = _w4.subV(T.pos, m.pos), rl = r.len() || 1;
-      if (Math.acos(clamp(r.dot(vdir) / rl, -1, 1)) > MSL_GIMBAL) m.target = null;
-      else {
+      const r = _w4.subV(T.pos, m.pos), rl = r.len() || 1, off = Math.acos(clamp(r.dot(vdir) / rl, -1, 1));
+      if (off > (m.slew > 0 ? 110 * DEG : MSL_GIMBAL)) m.target = null;
+      else if (m.slew > 0) { // fired to the side: swing round to a point ahead of the target while still slow
+        m.slew -= dt; r.addS(T.vel, rl / D.v).norm(); const a = Math.acos(clamp(r.dot(vdir), -1, 1)), s = Math.min(a, HMS.slew * dt), up = _w5.copy(r).addS(vdir, -r.dot(vdir)), l = up.len();
+        if (l > 1e-6) vdir.scale(Math.cos(s)).addS(up, Math.sin(s) / l).norm(); if (a - s < 2 * DEG) m.slew = 0;
+      } else {
         const vr = _w5.subV(T.vel, m.vel);
         const los = _w6.crossV(r, vr).scale(1 / Math.max(rl * rl, 1));
         const acc = _w5.crossV(los, m.vel).scale(PN_N);

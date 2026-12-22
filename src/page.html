@@ -205,17 +205,19 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 /* touch controls */
 .touch { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
 #stickArea { position: absolute; left: 0; bottom: 0; width: 46%; height: 70%; pointer-events: auto; touch-action: none; }
+#lookArea { position: absolute; right: 0; top: calc(var(--t) + 58px); bottom: 0; width: 54%; pointer-events: auto; touch-action: none; }
 #stickBase { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 1.5px solid rgba(214,232,240,0.42); background: radial-gradient(circle, rgba(8,14,20,0.12) 30%, rgba(8,14,20,0.42)); pointer-events: none; }
 #stickBase::before, #stickBase::after { content: ""; position: absolute; background: rgba(214,232,240,0.28); } #stickBase::before { left: 50%; top: 8px; bottom: 8px; width: 1px; } #stickBase::after { top: 50%; left: 8px; right: 8px; height: 1px; }
 #stickKnob { position: absolute; z-index: 1; left: 36px; top: 36px; width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #7d8a92, #2c353c 62%, #161c21); box-shadow: 0 4px 10px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.35); }
 .tbtn { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 1.5px solid rgba(214,232,240,0.42); background: radial-gradient(circle at 40% 30%, rgba(60,74,84,0.55), rgba(8,14,20,0.6)); color: var(--paper); font-weight: 700; font-size: 12.5px; letter-spacing: 0.06em; padding: 0; }
-.tbtn.on { background: rgba(255,180,60,0.55); border-color: var(--amber); }
+.tbtn.on, .tbtn.act { background: rgba(255,180,60,0.55); border-color: var(--amber); }
 #tGun { right: calc(var(--r) + 22px); bottom: calc(var(--b) + 26px); width: 86px; height: 86px; border-color: rgba(255,99,83,0.85); background: radial-gradient(circle at 40% 30%, rgba(190,50,42,0.62), rgba(60,8,6,0.62)); font-size: 14px; }
 #tMsl { right: calc(var(--r) + 122px); bottom: calc(var(--b) + 22px); width: 64px; height: 64px; }
 #tFlare { right: calc(var(--r) + 34px); bottom: calc(var(--b) + 130px); width: 58px; height: 58px; }
 #tAB { right: calc(var(--r) + 112px); bottom: calc(var(--b) + 104px); width: 56px; height: 56px; }
 #tSwap { right: calc(var(--r) + 40px); bottom: calc(var(--b) + 200px); width: 48px; height: 48px; font-size: 11.5px; }
-#tView { right: calc(var(--r) + 106px); bottom: calc(var(--b) + 178px); width: 44px; height: 44px; font-size: 11.5px; }
+#tView { right: calc(var(--r) + 106px); bottom: calc(var(--b) + 241px); width: 44px; height: 44px; font-size: 11.5px; }
+#tHms { right: calc(var(--r) + 101px); bottom: calc(var(--b) + 177px); width: 54px; height: 54px; border-color: rgba(92,255,149,0.75); }
 .thr { position: absolute; right: calc(var(--r) + 198px); bottom: calc(var(--b) + 30px); pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--dim); }
 .thr input { writing-mode: vertical-lr; direction: rtl; width: 30px; height: 104px; accent-color: var(--amber); }
 .rotate-hint { position: fixed; z-index: 9; left: 16px; right: 16px; bottom: calc(var(--b) + 16px); text-align: center; font-size: 12px; color: var(--paper); text-shadow: 0 1px 5px #000; pointer-events: none; margin: 0; }
@@ -351,12 +353,14 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="touch" id="touch" hidden>
     <div id="stickArea"></div>
+    <div id="lookArea"></div>
     <div id="stickBase" hidden><div id="stickKnob"></div></div>
     <button type="button" class="tbtn" id="tGun">機砲</button>
     <button type="button" class="tbtn" id="tMsl">飛彈</button>
     <button type="button" class="tbtn" id="tFlare">熱焰</button>
     <button type="button" class="tbtn" id="tSwap">換彈</button>
     <button type="button" class="tbtn" id="tView">視角</button>
+    <button type="button" class="tbtn" id="tHms" aria-pressed="false" aria-label="頭瞄：看向最近的敵機">頭瞄</button>
     <button type="button" class="tbtn" id="tAB">後燃</button>
     <label class="thr"><input type="range" id="tThr" min="15" max="100" value="85" aria-label="油門">油門</label>
   </div>
@@ -385,15 +389,17 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
     <h2><span id="helpTitle">操作方式</span><small>CONTROLS</small></h2>
     <dl class="keys" id="keysList">
       <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（點畫面鎖定游標，Esc 放開）</dd>
-      <dt><kbd>左鍵</kbd><kbd>空白鍵</kbd></dt><dd>機砲</dd>
-      <dt><kbd>右鍵</kbd><kbd>F</kbd></dt><dd>發射飛彈：先把目標放進虛線圈，等方框變成紅色菱形（LOCK）再發射</dd>
+      <dt><kbd>左鍵</kbd><kbd>F</kbd></dt><dd>機砲</dd>
+      <dt><kbd>空白鍵</kbd></dt><dd>發射飛彈：先把目標放進虛線圈，等方框變成紅色菱形（LOCK）再發射</dd>
+      <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭，飛機照原方向飛。看向敵機、把它放進虛線圈就能鎖定，不用轉機頭；放開後鎖定會再保留 3 秒</dd>
+      <dt><kbd>R</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）</dd>
       <dt><kbd>Q</kbd><kbd>滾輪</kbd></dt><dd>切換雷達彈（遠）和紅外線彈（近）</dd>
       <dt><kbd>E</kbd></dt><dd>熱焰彈：有冷卻時間，等飛彈快打到再放最有效</dd>
       <dt><kbd>W</kbd><kbd>S</kbd><kbd>Shift</kbd></dt><dd>油門加減；按住 Shift 開後燃器（燃料用完要等回充）</dd>
       <dt><kbd>↑↓←→</kbd><kbd>A</kbd><kbd>D</kbd></dt><dd>直接操縱：↓ 拉起、↑ 推頭、←→ 滾轉；A／D 方向舵</dd>
       <dt><kbd>V</kbd><kbd>C</kbd></dt><dd>切換座艙視角／按住看後方</dd>
       <dt><kbd>Tab</kbd><kbd>Esc</kbd><kbd>M</kbd></dt><dd>計分板／選單／靜音</dd>
-      <dt><kbd>手機</kbd></dt><dd>左半邊拖曳當搖桿，右邊按鈕開火，「視角」鈕切換座艙；建議橫放</dd>
+      <dt><kbd>手機</kbd></dt><dd>左半邊拖曳當搖桿，右邊按鈕開火。「頭瞄」鈕看向最近的敵機（再按一次回正），也可以在右半邊空白處拖曳轉頭；「視角」鈕切換座艙。建議橫放</dd>
     </dl>
     <div class="sheet-actions"><button type="button" class="btn solid" id="helpClose">關閉</button></div>
   </div>

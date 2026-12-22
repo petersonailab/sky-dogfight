@@ -10,7 +10,7 @@ const COCK = {
   m2000: { bow: 1, col: [0.075, 0.08, 0.086], mfd: 2, dials: 0, ped: 1 }, idf: { bow: 1, col: [0.08, 0.085, 0.09], mfd: 2, ped: 1 }, mig21: { bow: 2, col: [0.085, 0.3, 0.27], mfd: 1, dials: 1 },
   p51: { prop: 1, col: [0.022, 0.023, 0.022], side: [0.13, 0.17, 0.085], frame: 1 }, spit: { prop: 1, col: [0.022, 0.022, 0.022], side: [0.2, 0.28, 0.17], frame: 1 }, bf109: { prop: 1, col: [0.045, 0.048, 0.05], side: [0.06, 0.063, 0.066], frame: 2 }, zero: { prop: 1, col: [0.024, 0.026, 0.028], side: [0.15, 0.185, 0.07], frame: 2 },
 };
-// materials: 0 soft black, 1 panel paint, 2 black plastic, 3 worn metal, 4 lit display, 5 printed panel, 6 rubber, 7 side wall paint
+// materials: 0 soft black, 1 panel paint, 2 black plastic, 3 worn metal, 4 lit display, 5 printed panel, 6 rubber, 7 side wall paint, 8 cloth
 SH.cock = {
   def: '#define SHADOWS 1\n',
   vs: `attribute vec3 aPos; attribute vec3 aNor; attribute vec2 aUV; attribute float aMat; uniform mat4 uModel; uniform mat4 uCVP; varying vec3 vW; varying vec3 vN; varying vec3 vO; varying vec2 vUV; varying float vM;
@@ -25,7 +25,8 @@ void main() {
   else if (m < 4.5) { vec3 t = texture2D(uTex, vUV).rgb; emi = t * t * uGlow; base = vec3(0.004); rough = 0.1; }
   else if (m < 5.5) { vec4 t = texture2D(uTex, vUV); base = mix(uPaint * (0.9 + 0.2 * g), t.rgb * t.rgb, t.a); emi = t.rgb * t.a * 0.0022; rough = 0.5; }
   else if (m < 6.5) { base = vec3(0.02); rough = 0.75; }
-  else { base = uSide * (0.82 + 0.36 * g); rough = 0.5 + 0.15 * g; float w = smoothstep(0.82, 0.96, vn(vO.yz * 190.0) * 0.5 + g * 0.5); base = mix(base, vec3(0.3, 0.3, 0.29), w * 0.4); }
+  else if (m < 7.5) { base = uSide * (0.82 + 0.36 * g); rough = 0.5 + 0.15 * g; float w = smoothstep(0.82, 0.96, vn(vO.yz * 190.0) * 0.5 + g * 0.5); base = mix(base, vec3(0.3, 0.3, 0.29), w * 0.4); }
+  else { base = vec3(0.075, 0.08, 0.05) * (0.7 + 0.6 * vn(vec2(vO.x * 60.0 + vO.y * 31.0, vO.z * 26.0))) * (0.85 + 0.3 * vn(vO.xz * 900.0)); rough = 0.88; }
   float ao = mix(0.2, 1.0, smoothstep(-0.62, -0.02, vO.y)) * (0.55 + 0.45 * smoothstep(-0.9, 0.4, N.y + 0.2)); float sh = sunShadow(vW, N);
   vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.06, 0.95), ao, sh) + emi;
   gl_FragColor = outSolid(c, 1.0);
@@ -133,10 +134,15 @@ const Cockpit = {
     // side consoles and cockpit walls
     for (const s of [1, -1]) {
       mat = 7; sheet(10, 6, (u, v) => { const z = -1.15 + u * 2.1, y = -0.2 - v * 0.75; return [s * (eyeW - 0.05 * v * v) * (s > 0 ? 1 : 1), y, s > 0 ? z : -0.2 - (z + 0.2)]; });
-      mat = 5; for (let i = 0; i < 5; i++) { const z = -0.5 + i * 0.17; plate([s * 0.34, -0.47, z], [0.078 * s, 0, 0], [0, 0, -0.082 * s], (u, v) => [((i * 3 + (s > 0 ? 1 : 4)) % 8 + u) / 8, 0.75 + ((i % 2) + v) * 0.125]); }
+      mat = 5; for (let i = 0; i < 5; i++) { const z = -0.5 + i * 0.17; plate([s * 0.34, -0.47, z], [0.078, 0, 0], [0, 0, -0.082], (u, v) => [((i * 3 + (s > 0 ? 1 : 4)) % 8 + u) / 8, 0.75 + ((i % 2) + v) * 0.125]); }
       mat = 1; box([s * 0.262, -0.6, -0.12], 0.012, 0.27, 0.95, 0.003); mat = 6; { const P = []; for (let i = 0; i <= 26; i++) { const t = i / 26, z = -1.62 + t * 2.7, f = clamp((z + 1.62) / 1.05, 0, 1); P.push([s * eyeW * Math.sqrt(1 - (1 - f) * (1 - f)), -0.195 + 0.012 * t, z]); } tube(P, 0.017, 0.014, 8, [0, 1, 0]); }
       mat = 2; for (const [z, y, h, d] of [[-0.62, -0.3, 0.09, 0.16], [-0.34, -0.31, 0.075, 0.2], [-0.02, -0.3, 0.1, 0.24]]) box([s * 0.435, y, z], 0.03, h, d, 0.006); mat = 3; tube([[s * 0.42, -0.27, -0.5], [s * 0.4, -0.26, -0.42], [s * 0.4, -0.26, -0.3], [s * 0.42, -0.27, -0.22]], 0.006, 0.006, 8, [0, 1, 0]);
     }
+    // what the pilot sees looking down: floor, seat, own legs, control stick (at the side in fly-by-wire types)
+    { mat = 2; plate([0, -0.94, -0.1], [0.45, 0, 0], [0, 0, -1.15], null); plate([0, -0.6, -1.12], [0.46, 0, 0], [0, 0.42, 0], null); plate([0, -0.52, 0.5], [-0.46, 0, 0], [0, 0.44, 0], null); mat = 6; box([0, -0.72, 0.06], 0.42, 0.16, 0.52, 0.03); mat = 0; box([0, -0.633, 0.02], 0.36, 0.05, 0.44, 0.022);
+      for (const s of [1, -1]) { mat = 8; tube([[s * 0.085, -0.54, 0.16], [s * 0.1, -0.535, 0.02], [s * 0.125, -0.52, -0.16], [s * 0.145, -0.505, -0.33], [s * 0.15, -0.52, -0.41], [s * 0.148, -0.58, -0.46], [s * 0.14, -0.72, -0.53], [s * 0.13, -0.86, -0.6]], 0.075, 0.07, 14, [0, 1, 0]); mat = 0; box([s * 0.13, -0.885, -0.66], 0.095, 0.1, 0.25, 0.03); mat = 2; box([s * 0.2, -0.5, -0.17], 0.035, 0.075, 0.11, 0.012, [s * 0.97, 0.24, 0], [-0.24 * s, 0.97, 0]); }
+      mat = 8; tube([[0, -0.53, 0.2], [0, -0.45, 0.17], [0, -0.33, 0.19]], 0.17, 0.115, 16, [0, 0, 1]); mat = 0; for (const s of [1, -1]) tube([[s * 0.075, -0.22, 0.12], [s * 0.07, -0.36, 0.062], [s * 0.05, -0.47, 0.045]], 0.02, 0.005, 8, [0, 0, 1]); mat = 3; box([0, -0.47, 0.043], 0.06, 0.045, 0.016, 0.005);
+      const side = ['f16', 'f22', 'rafale'].includes(id), sx = side ? 0.3 : 0, sz = side ? -0.27 : -0.3, y1 = side ? -0.36 : -0.4; mat = 6; tube([[sx, side ? -0.47 : -0.92, sz - (side ? 0 : 0.05)], [sx, y1 - 0.09, sz]], 0.013, 0.013, 10, [0, 0, 1]); mat = 2; tube([[sx, y1 - 0.1, sz], [sx, y1 - 0.05, sz + 0.004], [sx, y1, sz - 0.006], [sx, y1 + 0.03, sz - 0.018]], 0.019, 0.024, 12, [0, 0, 1]); mat = 3; for (const q of [-0.007, 0.007]) tube([[sx + q, y1 + 0.03, sz - 0.014], [sx + q, y1 + 0.038, sz - 0.013]], 0.004, 0.004, 8, [0, 0, 1]); }
     // head rest of the ejection seat (seen when looking back)
     mat = 6; box([0, -0.33, 0.27], 0.34, 0.52, 0.12, 0.03); mat = 2; box([0, -0.36, 0.36], 0.46, 0.62, 0.1, 0.02); mat = 1; for (const s of [1, -1]) box([s * 0.215, -0.2, 0.35], 0.03, 0.36, 0.09, 0.008);
     // canopy frames

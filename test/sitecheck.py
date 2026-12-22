@@ -26,7 +26,7 @@ async def main():
                     print('   note @10.5s:', await pg.text_content('#netNote'), '| go disabled:', await pg.is_disabled('#goBtn'))
                     await pg.click('#tabPractice'); await pg.click('#goBtn'); await pg.wait_for_timeout(2500)
                     await pg.screenshot(path=f'{SHOTS}/site_practice.png')
-                    print('   practice running:', await pg.is_visible('#ingame'), '| info:', await pg.text_content('#roundInfo'))
+                    print('   practice running:', await pg.evaluate("!document.getElementById('ingame').hidden"), '| info:', await pg.text_content('#roundInfo'))
                 else:
                     print('   code field:', await pg.input_value('#codeIn'))
                     await pg.screenshot(path=f'{SHOTS}/site_menu.png')
