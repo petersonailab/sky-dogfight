@@ -608,21 +608,37 @@ function buildStores(list) {
 }
 
 // ---- builder context exposed to the definitions ----
-function buildAircraftModel(def) {
-  const b = new MB();
-  const meta = { bones: [null], guns: [], flames: [], tips: [], nR: 0, nI: 0, pylR: [], pylI: [], props: [], stores: [] };
+function buildAircraftModel(def, fine) {
+  const b = new MB(fine);
+  const meta = { fine: !!fine, wings: [], fins: [], bodies: [], bones: [null], guns: [], flames: [], tips: [], nR: 0, nI: 0, pylR: [], pylI: [], props: [], stores: [] };
   const a = {
     b, meta,
     mat(m) { b.mat = m; },
-    body(st, o = {}) { b.mat = MAT.PAINT; b.loft(st, Object.assign({ seg: 22 }, o)); },
+    body(st, o = {}) { meta.bodies.push({ st, x: 0 }); b.mat = MAT.PAINT; b.loft(st, Object.assign({ seg: 22 }, o)); },
     loft(st, o = {}) { const m = b.mat; b.mat = o.mat === undefined ? MAT.PAINT : o.mat; b.loft(st, o); b.mat = m; },
-    wing(secs, o = {}) { b.mat = MAT.PAINT; b.wing(secs, o); },
-    fin(secs, o = {}) { b.mat = MAT.PAINT; b.fin(secs, o); },
+    wing(secs, o = {}) { meta.wings.push({ secs, o }); b.mat = MAT.PAINT; b.wing(secs, o); },
+    fin(secs, o = {}) { meta.fins.push({ secs, o }); b.mat = MAT.PAINT; b.fin(secs, o); },
     face(c, w, h, sq) { const m = b.mat; b.mat = MAT.BLACK; b.disc(c, w, h, [0, 0, -1], 16, sq || 2); b.mat = m; },
     bone(kind, pivot, axis, side) { meta.bones.push({ kind, pivot, axis, side }); return meta.bones.length - 1; },
-    canopy(z, y, rx, ry, rz) { b.mat = MAT.GLASS; b.ellipsoid([0, y, z], rx, ry, rz, { lat0: -0.3, seg: 18, rings: 8 }); b.mat = MAT.PAINT; },
+    canopy(z, y, rx, ry, rz) {
+      if (fine) this.office(z, y, rx, ry, rz);
+      b.mat = MAT.GLASS; b.ellipsoid([0, y, z], rx, ry, rz, { lat0: fine ? -0.12 : -0.3, seg: fine ? 36 : 18, rings: fine ? 16 : 8 }); b.mat = MAT.PAINT; },
+    // what shows through the canopy: dark tub, ejection seat, pilot, instrument hood, head-up display
+    office(z, y, rx, ry, rz) {
+      const s = Math.min(1, ry / 0.44), zp = z - rz * 0.1, yb = y - 0.04; b.mat = MAT.BLACK; b.loft([{ z: z - rz * 0.9, w: rx * 0.3, h: 0.02, hb: 0.05, y: yb }, { z: z - rz * 0.45, w: rx * 0.84, h: 0.02, hb: 0.05, y: yb }, { z: z + rz * 0.35, w: rx * 0.88, h: 0.02, hb: 0.05, y: yb }, { z: z + rz * 0.86, w: rx * 0.34, h: 0.02, hb: 0.05, y: yb }], { seg: 14 });
+      b.mat = MAT.DARK; b.loft([{ z: zp - 0.98 * s, w: 0.13 * s, h: 0.06 * s, y: yb + 0.05 * s, n: 2.6 }, { z: zp - 0.72 * s, w: 0.24 * s, h: 0.17 * s, hb: 0.12, y: yb + 0.03 * s, n: 2.6 }, { z: zp - 0.52 * s, w: 0.27 * s, h: 0.2 * s, hb: 0.12, y: yb + 0.03 * s, n: 3 }], { seg: 14 });
+      b.mat = MAT.SEAT; b.box([0, yb + 0.12 * s, zp + 0.27 * s], 0.4 * s, 0.52 * s, 0.13 * s); b.box([0, yb + 0.31 * s, zp + 0.24 * s], 0.3 * s, 0.17 * s, 0.15 * s);
+      b.mat = MAT.SUIT; b.ellipsoid([0, yb + 0.05 * s, zp + 0.06 * s], 0.2 * s, 0.23 * s, 0.15 * s, { seg: 14, rings: 8 }); for (const q of [1, -1]) b.cyl([0.18 * q * s, yb + 0.12 * s, zp + 0.05 * s], [0.13 * q * s, yb - 0.02, zp - 0.36 * s], 0.055 * s, 0.045 * s, { seg: 8 });
+      b.mat = MAT.HELMET; b.ellipsoid([0, yb + 0.315 * s, zp + 0.04 * s], 0.108 * s, 0.122 * s, 0.13 * s, { seg: 18, rings: 12 }); b.mat = MAT.BLACK; b.ellipsoid([0, yb + 0.32 * s, zp - 0.045 * s], 0.092 * s, 0.05 * s, 0.062 * s, { seg: 14, rings: 8 }); b.ellipsoid([0, yb + 0.245 * s, zp - 0.075 * s], 0.045 * s, 0.05 * s, 0.05 * s, { seg: 10, rings: 6 }); b.mat = MAT.PAINT;
+    },
     nozzle(x, y, z0, r0, r1, len) {
-      b.mat = MAT.DARK; b.cyl([x, y, z0], [x, y, z0 + len], r0, r1, { seg: 16 });
+      b.mat = MAT.DARK;
+      if (fine) { // overlapping petals outside, a dark liner and the flame holder inside
+        const n = 18; for (let i = 0; i < n; i++) { const a = i / n * TAU, w = TAU / n * 0.5, P = (t, r, z) => [x + Math.cos(t) * r, y + Math.sin(t) * r, z], h = [Math.cos(a), Math.sin(a), 0], z1 = z0 + len; for (const [t0, t1, d] of [[a - w * 0.92, a + w * 0.62, 0.012], [a + w * 0.62, a + w * 1.08, 0]]) b.fquad(P(t0, r0 + d, z0), P(t1, r0 + d, z0), P(t1, r1 + d * 0.6, z1), P(t0, r1 + d * 0.6, z1), h); b.fquad(P(a - w, r1, z1), P(a + w, r1, z1), P(a + w, r1 * 0.9, z1 - 0.01), P(a - w, r1 * 0.9, z1 - 0.01), [0, 0, 1]); b.fquad(P(a - w, r1 * 0.9, z1 - 0.01), P(a + w, r1 * 0.9, z1 - 0.01), P(a + w, r1 * 0.78, z0 + len * 0.15), P(a - w, r1 * 0.78, z0 + len * 0.15), vmul(h, -1)); }
+        b.cyl([x, y, z0 - 0.03], [x, y, z0 + 0.02], r0 + 0.012, r0 + 0.02, { seg: 18 }); b.mat = MAT.BLACK; b.disc([x, y, z0 + len * 0.16], r1 * 0.8, r1 * 0.8, [0, 0, 1], 24); b.mat = MAT.DARK; for (const q of [0.3, 0.55]) for (let i = 0; i < 20; i++) { const a0 = i / 20 * TAU, a1 = (i + 1) / 20 * TAU, P = (t, r) => [x + Math.cos(t) * r1 * r, y + Math.sin(t) * r1 * r, z0 + len * 0.17]; b.fquad(P(a0, q), P(a1, q), P(a1, q + 0.05), P(a0, q + 0.05), [0, 0, 1]); } b.mat = MAT.PAINT;
+        meta.flames.push({ p: [x, y, z0 + len], r: r1 * 0.88 }); return;
+      }
+      b.cyl([x, y, z0], [x, y, z0 + len], r0, r1, { seg: 16 });
       b.mat = MAT.BLACK; b.disc([x, y, z0 + len - 0.08], r1 * 0.9, r1 * 0.9, [0, 0, 1]); b.mat = MAT.PAINT;
       meta.flames.push({ p: [x, y, z0 + len], r: r1 * 0.88 });
     },
@@ -680,6 +696,9 @@ function buildAircraftModel(def) {
   meta.stores = meta.stores.map(s => Object.assign({}, s, { z: s.z - shift }));
   meta.shift = shift; meta.radius = rad; meta.length = zmax - zmin;
   meta.data = b.data();
+  if (fine) { // glass last: it is blended over what is behind it
+    const d = meta.data, out = new Float32Array(d.length); let o = 0; for (const g of [0, 1]) { for (let i = 0; i < d.length; i += 27) if ((d[i + 6] === MAT.GLASS ? 1 : 0) === g) { out.set(d.subarray(i, i + 27), o); o += 27; } if (!g) meta.nOpaque = o / 9; } meta.data = out;
+  }
   return meta;
 }
 
@@ -736,10 +755,12 @@ const AC_MODELS = {};
 function acModel(def) {
   let m = AC_MODELS[def.id];
   if (m) return m;
-  m = buildAircraftModel(def);
-  m.mesh = R.mesh(m.data, 'plane');
-  m.paint = paintUniforms(def, m.shift);
-  m.data = null;
+  // types without a hi-detail file (or when those cannot be loaded) get the fine version with a drawn skin
+  const own = typeof HD === 'undefined' ? false : HD.off || HD_IDS.indexOf(def.id) < 0;
+  m = buildAircraftModel(def, own);
+  m.mesh = R.mesh(m.data, 'plane'); m.mesh.glass = m.nOpaque;
+  m.paint = paintUniforms(def, m.shift); if (own && typeof Skins !== 'undefined') m.paint.skin = Skins.make(def, m);
+  m.data = null; if (typeof AO !== 'undefined') AO.plane(m.mesh, m.radius);
   AC_MODELS[def.id] = m;
   return m;
 }

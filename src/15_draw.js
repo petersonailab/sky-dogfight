@@ -115,9 +115,10 @@ void main() {
   if (m < 0.5) {
     float worn; base = paintCol(p, on, worn); metal = uMetal.x; rough = 1.0 - uMetal.y;
     if (uDecM.w > 0.5) { // detailed skin drawn for this type: top | side | bottom sheets, see Skins
-      bool side = abs(on.y) < 0.62 && abs(on.x) > 0.3; float up = on.y > 0.0 ? 0.0 : 2.0;
-      vec2 t = side ? vec2((p.z - uDecS.x) * uDecS.y, (p.y - uDecS.z) * uDecS.w) : vec2((p.z - uDecM.x) * uDecM.y, 0.5 + p.x * uDecM.z);
-      t = vec2(t.x, (clamp(t.y, 0.004, 0.996) + (side ? (on.x > 0.0 ? 1.0 : 3.0) : up)) * 0.25); vec4 k = texture2D(uDecal, t); base = mix(base, k.rgb * k.rgb / max(k.a, 0.02), k.a);
+      // sheets: upper side and lower side (one half each, mirrored), right side, left side
+      bool side = abs(on.x) > 0.24 && abs(on.y) < (abs(p.x) < 0.78 ? 0.87 : 0.62); float u = (p.z - uDecM.x) * uDecM.y;
+      vec2 t = side ? vec2(u, 2.0 * uDecS.z + (on.x > 0.0 ? 0.0 : uDecS.w) + clamp((p.y - uDecS.x) * uDecS.y, 0.004, 0.996) * uDecS.w) : vec2(u, (on.y > 0.0 ? 0.0 : uDecS.z) + clamp(abs(p.x) * uDecM.z, 0.002, 0.998) * uDecS.z);
+      vec4 k = texture2D(uDecal, t); base = base * (1.0 - k.a) + k.rgb * k.rgb / max(k.a, 0.02); rough += (k.a - 0.1) * 0.08;
 #ifdef DERIV
       float h0 = k.a, hx = texture2D(uDecal, t + dFdx(t)).a, hy = texture2D(uDecal, t + dFdy(t)).a; if (s < 90.0) N = bump(vW, N, -h0 * 0.0022, -hx * 0.0022, -hy * 0.0022);
 #endif
@@ -132,12 +133,17 @@ void main() {
   else if (m < 4.5) { base = vec3(0.006); rough = 0.9; }
   else if (m < 5.5) { base = vec3(0.6, 0.61, 0.59); rough = 0.4; }
   else if (m < 6.5) { base = vec3(0.17, 0.175, 0.18); rough = 0.45; metal = 0.2; }
-  else { base = vec3(0.012); metal = 0.0; rough = 0.45; }
+  else if (m < 7.5) { base = vec3(0.012); rough = 0.45; }
+  else if (m < 8.5) { base = vec3(0.42, 0.43, 0.42); rough = 0.28; }
+  else if (m < 9.5) { base = vec3(0.06, 0.072, 0.04); rough = 0.9; }
+  else { base = vec3(0.028, 0.026, 0.024); rough = 0.7; }
   float sh = sunShadow(vW, N);
   if (m > 1.5 && m < 2.5) { // canopy: coated glass over a dark cockpit
     float nv = max(dot(N, V), 0.0), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0); vec3 r = envRefl(reflect(-V, N), 0.02), H = normalize(uSunDir + V); float nh = max(dot(N, H), 0.0);
     vec3 c = base * 0.12 * envLight(N) * 3.0 + r * mix(vec3(1.0), 0.4 + uGlass * 4.0, 0.5) * (F * 1.5 + 0.05) + uSunCol * uSunVis * sh * (F * 60.0 * smoothstep(0.9985, 0.9998, nh) + 0.35 * pow(nh, 260.0));
-    c = mix(c, vec3(0.5, 0.35, 0.2), uFlash); gl_FragColor = outSolid(through(c, -V, s), s); return;
+    c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
+    if (uLite < 0.5) { float a = clamp(0.2 + F, 0.0, 0.95); vec3 d = -V, t = through(vec3(0.0), d, s), q = through(vec3(1.0), d, s) - t; gl_FragColor = outPre(c * q + t * a, a); return; }
+    gl_FragColor = outSolid(through(c, -V, s), s); return;
   }
   vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao, sh);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
@@ -330,7 +336,8 @@ Object.assign(R, {
     gl.uniform1f(u.uFlash, look.flash || 0); if (u.uSunVis) gl.uniform1f(u.uSunVis, this.sunVis);
     this.shadowUniforms(u, look.sh);
     this.bind(p, mesh); this.aoAttr(p, mesh.ao);
-    gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+    const g = mesh.glass; gl.uniform1f(u.uLite, g ? 0 : 1); gl.drawArrays(gl.TRIANGLES, 0, g || mesh.n);
+    if (g && g < mesh.n) { this.blend('over'); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, g, mesh.n - g); gl.depthMask(true); this.blend(null); }
   },
   aoAttr(p, ao) {
     const gl = this.gl, l = p.a.aAO; if (l === undefined || l < 0) return;

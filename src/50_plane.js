@@ -167,6 +167,7 @@ class Plane {
   visual(dt, now) {
     const st = this.st, P = this.perf, m = this.model;
     this.hd = HD.get(this.def.id); this.vm = this.hd ? this.hd.vm : m;
+    if (!this.hd && !HD.state[this.def.id] && !HD.off && (this.isMe || this.bigOnScreen(m.radius, GFX.hdPx))) HD.want(this.def.id, this.isMe);
     if (this.def.id === 'f14') { const tgt = clamp(lerp(20, 68, (this.speed - 150) / 170), 20, 68); this.sweep += (tgt - this.sweep) * Math.min(1, dt * 1.4); }
     // control-surface deflection: stick input for our own aircraft, measured turn rates for everyone else;
     // eased like a real actuator so the surfaces don't snap

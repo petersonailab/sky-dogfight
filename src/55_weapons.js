@@ -296,8 +296,10 @@ const W = {
       // rocket flame: white-yellow while the motor boosts, dimmer while it sustains
       const v = _a.copy(m.vel).norm(), dist = m.pos.dist(R.cam.pos), on = m.t < MSL_DROP + m.def.accT ? 1 : 0.45, w = Math.max(0.55, dist * 3.2 / ppu) * (0.9 + 0.2 * Math.random()), L = (3.2 + w * 3) * (0.6 + 0.4 * on), z = 1.5;
       FXQ.quad(m.pos.x - v.x * (z + L), m.pos.y - v.y * (z + L), m.pos.z - v.z * (z + L), m.pos.x - v.x * z, m.pos.y - v.y * z, m.pos.z - v.z * z, w, 1, 0.62, 0.26, 2.6 * on);
-      FX.emit(m.pos.x - v.x * (z + 0.6), m.pos.y - v.y * (z + 0.6), m.pos.z - v.z * (z + 0.6), 0, 0, 0, 0.012, Math.max(5, dist * 0.018), Math.max(5, dist * 0.018), 1, 0.6, 0.28, 0.5 * on, 0, 0, 1);
+      const gs = Math.max(6, dist * 0.02); FX.glow(m.pos.x - v.x * (z + 0.6), m.pos.y - v.y * (z + 0.6), m.pos.z - v.z * (z + 0.6), gs, 1, 0.6, 0.28, 0.55 * on);
     }
+    // burning magnesium: a blinding point with a wide warm glow
+    for (const f of this.flares) { const k = (0.8 + 0.2 * Math.random()) * Math.min(1, f.life * 3), d = f.pos.dist(R.cam.pos); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(3.4, d * 0.007), 1, 0.88, 0.7, 11 * k); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(30, d * 0.05), 1, 0.55, 0.26, 0.6 * k); }
   },
   // ---------- flares (cooldown + burn time from the table) ----------
   dropFlares(pl, now) {
@@ -335,9 +337,8 @@ const W = {
       if (f.life <= 0) { if (f.trail) f.trail.live = false; F.splice(i, 1); continue; }
       f.vel.scale(Math.exp(-dt * 1.4)); f.vel.y -= 14 * dt;
       f.pos.addS(f.vel, dt);
-      // burning magnesium: a blinding point with a wide glow, sparks and a white smoke ribbon
-      const k = 0.75 + 0.25 * Math.random(); f.light = (f.light || 0) - dt;
-      FX.emit(f.pos.x, f.pos.y, f.pos.z, 0, 0, 0, 0.03, 2.6 * k, 2.2, 1, 0.86, 0.66, 9, 0, 0, 1); FX.emit(f.pos.x, f.pos.y, f.pos.z, 0, 0, 0, 0.03, 20 * k, 18, 1, 0.58, 0.3, 0.55, 0, 0, 1);
+      // sparks, light on nearby aircraft and a white smoke ribbon (the glow itself is drawn in drawMissileGlow)
+      f.light = (f.light || 0) - dt;
       if (f.light <= 0) { f.light = 0.09; FX.flash(f.pos, 700, 0.12, 1, 0.8, 0.55); }
       if (Math.random() < 0.7) FX.emit(f.pos.x, f.pos.y, f.pos.z, f.vel.x * 0.6 + rnd(-14, 14), f.vel.y * 0.6 + rnd(-14, 14), f.vel.z * 0.6 + rnd(-14, 14), rnd(0.15, 0.4), 0.16, 0.1, 1, 0.75, 0.45, 4, 1, 12, 3);
       if (!f.trail) f.trail = Trails.start({ life: 2.6, w0: 0.35, w1: 2.6, r: 0.93, g: 0.93, b: 0.93, a: 0.7, gap: 6 }); Trails.add(f.trail, f.pos.x, f.pos.y, f.pos.z, Math.min(1, f.life * 2));

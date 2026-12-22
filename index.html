@@ -1560,7 +1560,7 @@ float carve(vec3 p, float q, float s, float amp) {
 }
 void main() {
   vec3 d = normalize(vDir), L = vec3(0.0); float ct = dot(d, uSunDir), s = 0.0, T = 1.0, sm = 0.0, w = 0.0, end = min(seaDist(d), 46000.0);
-  float r = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFr, vec2(0.06711056, 0.00583715)))), base = 24.0;
+  float r = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFr), base = 24.0, sp = 0.0, cp = 1e3, dp = 0.0; bool in0 = false;
   s = r * 24.0;
   for (int i = 0; i < 110; i++) {
     if (float(i) >= uSteps || s > end) break;
@@ -1568,16 +1568,18 @@ void main() {
     if (p.y > uVB.w) { if (dy >= -1e-4) break; s += (p.y - uVB.w) / -dy + 2.0 + r * base; continue; }
     if (p.y < uVB.y) { if (dy <= 1e-4) break; s += (uVB.y - p.y) / dy + 2.0 + r * base; continue; }
     vec4 V = volTap(p); float q = volDist(V.r);
-    if (q > 150.0) { s += max(max(V.a * 4080.0, q - 138.0), base); continue; }
+    if (q > 150.0) { sp = s; cp = q; in0 = false; dp = 0.0; s += max(max(V.a * 4080.0, q - 138.0), base); continue; }
     float amp = mix(130.0, 390.0, smoothstep(330.0, 760.0, p.y - uVB.y)), c = carve(p, q, s, amp);
     if (c < 0.0) {
-      float de = clamp(-c / 34.0, 0.0, 1.0), st = base * (0.85 + 0.3 * r), al = 1.0 - exp(-de * SIG * st);
+      // just crossed the surface: go back to where it was, so that outlines do not depend on where the steps happened to fall
+      if (!in0) { in0 = true; dp = 0.0; if (cp > 4.0 && s - sp > 8.0) { s = mix(sp, s, clamp(cp / (cp - c), 0.0, 1.0)) + 6.0 + r * base * 0.35; cp = 0.0; continue; } }
+      float de = clamp(-c / 34.0, 0.0, 1.0), st = base * (0.85 + 0.3 * r), al = 1.0 - exp(-(de + dp) * 0.5 * SIG * st); dp = de;
       vec3 pl = p + uSunDir * 52.0; float ql = carve(pl, volDist(volTap(pl).r), s, amp);
       float tl = clamp(-ql / 60.0, 0.0, 1.0) * SIG * 96.0;
       L += T * al * cloudLight(V.rgb, tl, ct, clamp((p.y - uVB.y) * uVB.z, 0.0, 1.0)); sm += T * al * s; w += T * al; T *= 1.0 - al;
       if (T < 0.012) { T = 0.0; break; }
       s += st;
-    } else s += max(c * 0.72, base * 0.62);
+    } else { sp = s; cp = c; in0 = false; dp = 0.0; s += max(c * 0.72, base * 0.62); }
   }
   float dist = 6.0e4;
   if (w > 1e-4) { dist = sm / w; vec3 Ta, La; air(d, dist, Ta, La); L = L * Ta + La * (1.0 - T);
@@ -1597,7 +1599,7 @@ void main() {
   for (int i = 0; i < 8; i++) { int k = i < 4 ? i : i + 1; vec2 o = vec2(float(k % 3) - 1.0, float(k / 3) - 1.0) * px; vec4 q = texture2D(uA, uc + o); lo = min(lo, q); hi = max(hi, q); dn = min(dn, texture2D(uB, uc + o).r); }
   vec3 d = normalize(vDir); vec4 h = uPVP * vec4(d * min(dn, 3.0e4) + uMove, 1.0); vec2 hu = h.xy / h.w * 0.5 + 0.5;
   // how close this pixel is to the centre of the sample it takes: near ones count more, which restores detail over a few frames
-  vec2 f = (fract(uc * uSz) - 0.5) * 2.0; float a = mix(0.015, 0.26, exp(-4.0 * dot(f, f)));
+  vec2 f = (fract(uc * uSz) - 0.5) * 2.0; float a = mix(0.02, 0.2, exp(-3.0 * dot(f, f)));
   if (uKeep > 1.0) a = max(a, 1.0 / (10.0 - uKeep)); if (h.w <= 0.0 || hu.x < 0.0 || hu.y < 0.0 || hu.x > 1.0 || hu.y > 1.0 || uKeep > 8.5) a = 1.0;
   vec4 m = (lo + hi) * 0.5, e = (hi - lo) * 0.62 + 0.004; vec4 p = clamp(texture2D(uC, hu), m - e, m + e);
   gl_FragColor = mix(p, c, a); oDist = vec4(mix(clamp(texture2D(uD, hu).r, dn * 0.6, max(dc, dn) * 1.5), dc, max(a, 0.25)), 0.0, 0.0, 1.0);
@@ -1634,7 +1636,8 @@ const Clouds = {
     R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD);   // never read from the texture being written
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false); R.blend(null);
     let p = R.use(R.P.cloud); R.bindTarget(c);
-    gl.uniform2f(p.u.uJit, jx, jy); gl.uniform1f(p.u.uSteps, GFX.cloudSteps); gl.uniform1f(p.u.uFr, this.n % 64); R.full(p);
+    gl.uniform2f(p.u.uJit, jx, jy); gl.uniform1f(p.u.uSteps, GFX.cloudSteps); gl.uniform1f(p.u.uFr, ((this.n >> 3) * 0.61803399 + (this.n & 7) * 0.7548777) % 1);   // independent of the sub-pixel sequence
+    R.full(p);
     const old = this.hist[this.i], out = this.hist[this.i ^= 1];
     p = R.use(R.P.cloudmix); R.bindTarget(out);
     R.bindTex(9, c.tex[0]); R.bindTex(10, c.tex[1]); R.bindTex(11, old.tex[0]); R.bindTex(12, old.tex[1]);
@@ -1889,9 +1892,10 @@ void main() {
   if (m < 0.5) {
     float worn; base = paintCol(p, on, worn); metal = uMetal.x; rough = 1.0 - uMetal.y;
     if (uDecM.w > 0.5) { // detailed skin drawn for this type: top | side | bottom sheets, see Skins
-      bool side = abs(on.y) < 0.62 && abs(on.x) > 0.3; float up = on.y > 0.0 ? 0.0 : 2.0;
-      vec2 t = side ? vec2((p.z - uDecS.x) * uDecS.y, (p.y - uDecS.z) * uDecS.w) : vec2((p.z - uDecM.x) * uDecM.y, 0.5 + p.x * uDecM.z);
-      t = vec2(t.x, (clamp(t.y, 0.004, 0.996) + (side ? (on.x > 0.0 ? 1.0 : 3.0) : up)) * 0.25); vec4 k = texture2D(uDecal, t); base = mix(base, k.rgb * k.rgb / max(k.a, 0.02), k.a);
+      // sheets: upper side and lower side (one half each, mirrored), right side, left side
+      bool side = abs(on.x) > 0.24 && abs(on.y) < (abs(p.x) < 0.78 ? 0.87 : 0.62); float u = (p.z - uDecM.x) * uDecM.y;
+      vec2 t = side ? vec2(u, 2.0 * uDecS.z + (on.x > 0.0 ? 0.0 : uDecS.w) + clamp((p.y - uDecS.x) * uDecS.y, 0.004, 0.996) * uDecS.w) : vec2(u, (on.y > 0.0 ? 0.0 : uDecS.z) + clamp(abs(p.x) * uDecM.z, 0.002, 0.998) * uDecS.z);
+      vec4 k = texture2D(uDecal, t); base = base * (1.0 - k.a) + k.rgb * k.rgb / max(k.a, 0.02); rough += (k.a - 0.1) * 0.08;
 #ifdef DERIV
       float h0 = k.a, hx = texture2D(uDecal, t + dFdx(t)).a, hy = texture2D(uDecal, t + dFdy(t)).a; if (s < 90.0) N = bump(vW, N, -h0 * 0.0022, -hx * 0.0022, -hy * 0.0022);
 #endif
@@ -1906,12 +1910,17 @@ void main() {
   else if (m < 4.5) { base = vec3(0.006); rough = 0.9; }
   else if (m < 5.5) { base = vec3(0.6, 0.61, 0.59); rough = 0.4; }
   else if (m < 6.5) { base = vec3(0.17, 0.175, 0.18); rough = 0.45; metal = 0.2; }
-  else { base = vec3(0.012); metal = 0.0; rough = 0.45; }
+  else if (m < 7.5) { base = vec3(0.012); rough = 0.45; }
+  else if (m < 8.5) { base = vec3(0.42, 0.43, 0.42); rough = 0.28; }
+  else if (m < 9.5) { base = vec3(0.06, 0.072, 0.04); rough = 0.9; }
+  else { base = vec3(0.028, 0.026, 0.024); rough = 0.7; }
   float sh = sunShadow(vW, N);
   if (m > 1.5 && m < 2.5) { // canopy: coated glass over a dark cockpit
     float nv = max(dot(N, V), 0.0), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0); vec3 r = envRefl(reflect(-V, N), 0.02), H = normalize(uSunDir + V); float nh = max(dot(N, H), 0.0);
     vec3 c = base * 0.12 * envLight(N) * 3.0 + r * mix(vec3(1.0), 0.4 + uGlass * 4.0, 0.5) * (F * 1.5 + 0.05) + uSunCol * uSunVis * sh * (F * 60.0 * smoothstep(0.9985, 0.9998, nh) + 0.35 * pow(nh, 260.0));
-    c = mix(c, vec3(0.5, 0.35, 0.2), uFlash); gl_FragColor = outSolid(through(c, -V, s), s); return;
+    c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
+    if (uLite < 0.5) { float a = clamp(0.2 + F, 0.0, 0.95); vec3 d = -V, t = through(vec3(0.0), d, s), q = through(vec3(1.0), d, s) - t; gl_FragColor = outPre(c * q + t * a, a); return; }
+    gl_FragColor = outSolid(through(c, -V, s), s); return;
   }
   vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao, sh);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
@@ -2104,7 +2113,8 @@ Object.assign(R, {
     gl.uniform1f(u.uFlash, look.flash || 0); if (u.uSunVis) gl.uniform1f(u.uSunVis, this.sunVis);
     this.shadowUniforms(u, look.sh);
     this.bind(p, mesh); this.aoAttr(p, mesh.ao);
-    gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+    const g = mesh.glass; gl.uniform1f(u.uLite, g ? 0 : 1); gl.drawArrays(gl.TRIANGLES, 0, g || mesh.n);
+    if (g && g < mesh.n) { this.blend('over'); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, g, mesh.n - g); gl.depthMask(true); this.blend(null); }
   },
   aoAttr(p, ao) {
     const gl = this.gl, l = p.a.aAO; if (l === undefined || l < 0) return;
@@ -2278,7 +2288,7 @@ const AO = {
 // ---- 20_mesh.js ----
 // ===================== mesh builder (CPU geometry) =====================
 // vertex: px py pz nx ny nz  a b c   (a/b/c = material/bone/slot for planes, or rgb for lit meshes)
-const MAT = { PAINT: 0, ACCENT: 1, GLASS: 2, DARK: 3, BLACK: 4, WHITE: 5, GRAY: 6, PROP: 7 };
+const MAT = { PAINT: 0, ACCENT: 1, GLASS: 2, DARK: 3, BLACK: 4, WHITE: 5, GRAY: 6, PROP: 7, HELMET: 8, SUIT: 9, SEAT: 10 };
 const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const vmul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
@@ -2288,7 +2298,8 @@ const vnorm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] /
 const vavg = pts => { const s = [0, 0, 0]; for (const p of pts) { s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; } return vmul(s, 1 / pts.length); };
 
 class MB {
-  constructor() { this.a = []; this.mat = 0; this.bone = 0; this.slot = 0; this.col = null; }
+  // fine: smooth curves and proper aerofoils (aircraft without a hi-detail model file); otherwise the light version
+  constructor(fine) { this.a = []; this.mat = 0; this.bone = 0; this.slot = 0; this.col = null; this.fine = !!fine; }
   vert(p, n) {
     const a = this.a;
     a.push(p[0], p[1], p[2], n[0], n[1], n[2]);
@@ -2313,7 +2324,8 @@ class MB {
   // ---- loft: smooth tube along +z through cross-section stations ----
   // station: {z, w, h, hb, y, x, n (superellipse), ch (chine: 0.5 round .. 1 sharp)}
   loft(st, o = {}) {
-    const seg = o.seg || 20, rings = [];
+    if (this.fine && st.length > 2 && !o.raw) st = MB.smoothStations(st);
+    const seg = this.fine && !o.raw ? Math.round((o.seg || 20) * 1.7 / 4) * 4 : o.seg || 20, rings = [];
     for (const s of st) {
       const ring = [], n = s.n || 2, ex = 2 / n, ch = s.ch || 0.5, hb = s.hb === undefined ? s.h : s.hb;
       for (let i = 0; i < seg; i++) {
@@ -2353,6 +2365,21 @@ class MB {
     if (o.cap1 !== false) this.cap(rings[R - 1].pts, [0, 0, 1]);
     return rings;
   }
+  // more cross-sections along the body: every property follows a monotone cubic through the given stations (no overshoot)
+  static smoothStations(st) {
+    const K = ['w', 'h', 'hb', 'y', 'x', 'n', 'ch'], get = (s, k) => (s[k] !== undefined ? s[k] : k === 'hb' ? s.h : k === 'n' ? 2 : k === 'ch' ? 0.5 : 0), n = st.length, out = [], d = st.slice(1).map((s, i) => s.z - st[i].z);
+    const m = K.map(k => { const v = st.map(s => get(s, k)), sl = d.map((h, i) => (v[i + 1] - v[i]) / (h || 1e-6)), t = v.map((_, i) => (i === 0 ? sl[0] : i === n - 1 ? sl[n - 2] : sl[i - 1] * sl[i] <= 0 ? 0 : 3 * (d[i - 1] + d[i]) / ((2 * d[i] + d[i - 1]) / sl[i - 1] + (d[i] + 2 * d[i - 1]) / sl[i]))); return { v, t }; });
+    for (let i = 0; i < n - 1; i++) { const q = d[i] < 0.12 ? 1 : clamp(Math.ceil(d[i] / 0.34), 2, 7); for (let j = 0; j < q; j++) { const u = j / q, u2 = u * u, u3 = u2 * u, s = { z: st[i].z + d[i] * u }; K.forEach((k, c) => { const { v, t } = m[c]; s[k] = (2 * u3 - 3 * u2 + 1) * v[i] + (u3 - 2 * u2 + u) * d[i] * t[i] + (-2 * u3 + 3 * u2) * v[i + 1] + (u3 - u2) * d[i] * t[i + 1]; }); out.push(s); } }
+    out.push(Object.assign({}, st[n - 1])); return out;
+  }
+  // aerofoil surface between span stations: smooth over the chord, sharp trailing edge, rounded tip. pos(i, dx, z) -> point
+  surf(secs, at) {
+    const S = [0, 0.008, 0.03, 0.075, 0.15, 0.28, 0.45, 0.64, 0.82, 1], f = s => (0.2969 * Math.sqrt(s) - 0.126 * s - 0.3516 * s * s + 0.2843 * s * s * s - 0.1015 * s * s * s * s) / 0.1, prof = []; for (let i = S.length - 1; i >= 0; i--) prof.push([S[i], 1]); for (let i = 1; i < S.length; i++) prof.push([S[i], -1]);
+    const L = secs.length, last = secs[L - 1], prev = secs[L - 2], ex = Math.sign(last[0] - prev[0]) || 1, list = secs.concat([[last[0] + ex * last[3] * 0.32, last[1] + (last[2] - last[1]) * 0.03, last[2] - (last[2] - last[1]) * 0.015, last[3] * 0.62], [last[0] + ex * last[3] * 0.5, last[1] + (last[2] - last[1]) * 0.09, last[2] - (last[2] - last[1]) * 0.05, last[3] * 0.05]]);
+    const G = list.map(q => prof.map(([s, sg]) => at(q[0], sg * q[3] * 0.5 * (f(s) + 0.012) * (sg > 0 ? 1.08 : 0.92), q[1] + (q[2] - q[1]) * s))), R2 = G.length, P = prof.length, mid = P >> 1;
+    const cen = G.map(vavg), N = G.map((row, i) => row.map((p, j) => { const a = vsub(row[Math.min(P - 1, j + 1)], row[Math.max(0, j - 1)]), b = vsub(G[Math.min(R2 - 1, i + 1)][j], G[Math.max(0, i - 1)][j]); let n = vnorm(vcross(a, b)); const o = vsub(p, cen[i]); if (j !== mid && vdot(n, at(0, prof[j][1], 0).map((v, k) => v - at(0, 0, 0)[k])) < 0) n = vmul(n, -1); if (j === mid && vdot(n, o) < 0) n = vmul(n, -1); return n; }));
+    for (let i = 0; i < R2 - 1; i++) for (let j = 0; j < P - 1; j++) { this.tri(G[i][j], G[i][j + 1], G[i + 1][j + 1], N[i][j], N[i][j + 1], N[i + 1][j + 1]); this.tri(G[i][j], G[i + 1][j + 1], G[i + 1][j], N[i][j], N[i + 1][j + 1], N[i + 1][j]); }
+  }
   cap(pts, n) {
     const c = vavg(pts);
     for (let i = 0; i < pts.length; i++) this.tri(c, pts[i], pts[(i + 1) % pts.length], n, n, n);
@@ -2382,6 +2409,7 @@ class MB {
   wing(secs, o = {}) {
     const y0 = o.y || 0, dih = Math.tan((o.dih || 0) * DEG), x0 = secs[0][0];
     const side = (sgn) => {
+      if (this.fine) { this.surf(secs, (x, dy, z) => [x * sgn, y0 + (x - x0) * dih + dy, z]); return; }
       const S = secs.map(([x, zl, zt, t]) => MB.foil(x, y0 + (x - x0) * dih, zl, zt, t).map(p => [p[0] * sgn, p[1], p[2]]));
       this.sweep(S);
     };
@@ -2395,6 +2423,10 @@ class MB {
   fin(secs, o = {}) {
     const x0 = o.x || 0, y0 = o.y || 0, cant = (o.cant || 0) * DEG, cs = Math.cos(cant), sn = Math.sin(cant);
     const build = (sgn) => {
+      if (this.fine) { // painted fin top: the accent colour comes from the shader-side split below
+        const at = (h, dx, z) => { const px = dx * cs + h * sn, py = -dx * sn + h * cs; return [sgn * (x0 + px), y0 + py, z]; }, hs = secs.map(s => s[0]), k = o.accentFrom === undefined ? -1 : hs.findIndex(h => Math.abs(h) >= Math.abs(o.accentFrom));
+        if (k <= 0) { this.surf(secs, at); return; } const a = secs[k - 1], b = secs[k], t = (o.accentFrom - a[0]) / (b[0] - a[0]), mid = a.map((v, i) => v + (b[i] - v) * t), m0 = this.mat; this.surf(secs.slice(0, k).concat([mid]), at); this.mat = MAT.ACCENT; this.surf([mid].concat(secs.slice(k)), at); this.mat = m0; return;
+      }
       const S = secs.map(([h, zl, zt, t]) => {
         const c = zt - zl;
         const prof = [[0, zl], [t * 0.36, zl + c * 0.1], [t * 0.5, zl + c * 0.4], [t * 0.1, zt], [-t * 0.1, zt], [-t * 0.5, zl + c * 0.4], [-t * 0.36, zl + c * 0.1]];
@@ -2422,7 +2454,7 @@ class MB {
   }
   // tube between two points with radii r0 -> r1
   cyl(p0, p1, r0, r1, o = {}) {
-    const seg = o.seg || 12, ax = vnorm(vsub(p1, p0));
+    const seg = (o.seg || 12) * (this.fine && (o.seg || 12) > 9 ? 2 : 1), ax = vnorm(vsub(p1, p0));
     const up = Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     const u = vnorm(vcross(ax, up)), v = vcross(ax, u);
     const slope = (r0 - r1) / (Math.hypot(...vsub(p1, p0)) || 1);
@@ -3099,21 +3131,37 @@ function buildStores(list) {
 }
 
 // ---- builder context exposed to the definitions ----
-function buildAircraftModel(def) {
-  const b = new MB();
-  const meta = { bones: [null], guns: [], flames: [], tips: [], nR: 0, nI: 0, pylR: [], pylI: [], props: [], stores: [] };
+function buildAircraftModel(def, fine) {
+  const b = new MB(fine);
+  const meta = { fine: !!fine, wings: [], fins: [], bodies: [], bones: [null], guns: [], flames: [], tips: [], nR: 0, nI: 0, pylR: [], pylI: [], props: [], stores: [] };
   const a = {
     b, meta,
     mat(m) { b.mat = m; },
-    body(st, o = {}) { b.mat = MAT.PAINT; b.loft(st, Object.assign({ seg: 22 }, o)); },
+    body(st, o = {}) { meta.bodies.push({ st, x: 0 }); b.mat = MAT.PAINT; b.loft(st, Object.assign({ seg: 22 }, o)); },
     loft(st, o = {}) { const m = b.mat; b.mat = o.mat === undefined ? MAT.PAINT : o.mat; b.loft(st, o); b.mat = m; },
-    wing(secs, o = {}) { b.mat = MAT.PAINT; b.wing(secs, o); },
-    fin(secs, o = {}) { b.mat = MAT.PAINT; b.fin(secs, o); },
+    wing(secs, o = {}) { meta.wings.push({ secs, o }); b.mat = MAT.PAINT; b.wing(secs, o); },
+    fin(secs, o = {}) { meta.fins.push({ secs, o }); b.mat = MAT.PAINT; b.fin(secs, o); },
     face(c, w, h, sq) { const m = b.mat; b.mat = MAT.BLACK; b.disc(c, w, h, [0, 0, -1], 16, sq || 2); b.mat = m; },
     bone(kind, pivot, axis, side) { meta.bones.push({ kind, pivot, axis, side }); return meta.bones.length - 1; },
-    canopy(z, y, rx, ry, rz) { b.mat = MAT.GLASS; b.ellipsoid([0, y, z], rx, ry, rz, { lat0: -0.3, seg: 18, rings: 8 }); b.mat = MAT.PAINT; },
+    canopy(z, y, rx, ry, rz) {
+      if (fine) this.office(z, y, rx, ry, rz);
+      b.mat = MAT.GLASS; b.ellipsoid([0, y, z], rx, ry, rz, { lat0: fine ? -0.12 : -0.3, seg: fine ? 36 : 18, rings: fine ? 16 : 8 }); b.mat = MAT.PAINT; },
+    // what shows through the canopy: dark tub, ejection seat, pilot, instrument hood, head-up display
+    office(z, y, rx, ry, rz) {
+      const s = Math.min(1, ry / 0.44), zp = z - rz * 0.1, yb = y - 0.04; b.mat = MAT.BLACK; b.loft([{ z: z - rz * 0.9, w: rx * 0.3, h: 0.02, hb: 0.05, y: yb }, { z: z - rz * 0.45, w: rx * 0.84, h: 0.02, hb: 0.05, y: yb }, { z: z + rz * 0.35, w: rx * 0.88, h: 0.02, hb: 0.05, y: yb }, { z: z + rz * 0.86, w: rx * 0.34, h: 0.02, hb: 0.05, y: yb }], { seg: 14 });
+      b.mat = MAT.DARK; b.loft([{ z: zp - 0.98 * s, w: 0.13 * s, h: 0.06 * s, y: yb + 0.05 * s, n: 2.6 }, { z: zp - 0.72 * s, w: 0.24 * s, h: 0.17 * s, hb: 0.12, y: yb + 0.03 * s, n: 2.6 }, { z: zp - 0.52 * s, w: 0.27 * s, h: 0.2 * s, hb: 0.12, y: yb + 0.03 * s, n: 3 }], { seg: 14 });
+      b.mat = MAT.SEAT; b.box([0, yb + 0.12 * s, zp + 0.27 * s], 0.4 * s, 0.52 * s, 0.13 * s); b.box([0, yb + 0.31 * s, zp + 0.24 * s], 0.3 * s, 0.17 * s, 0.15 * s);
+      b.mat = MAT.SUIT; b.ellipsoid([0, yb + 0.05 * s, zp + 0.06 * s], 0.2 * s, 0.23 * s, 0.15 * s, { seg: 14, rings: 8 }); for (const q of [1, -1]) b.cyl([0.18 * q * s, yb + 0.12 * s, zp + 0.05 * s], [0.13 * q * s, yb - 0.02, zp - 0.36 * s], 0.055 * s, 0.045 * s, { seg: 8 });
+      b.mat = MAT.HELMET; b.ellipsoid([0, yb + 0.315 * s, zp + 0.04 * s], 0.108 * s, 0.122 * s, 0.13 * s, { seg: 18, rings: 12 }); b.mat = MAT.BLACK; b.ellipsoid([0, yb + 0.32 * s, zp - 0.045 * s], 0.092 * s, 0.05 * s, 0.062 * s, { seg: 14, rings: 8 }); b.ellipsoid([0, yb + 0.245 * s, zp - 0.075 * s], 0.045 * s, 0.05 * s, 0.05 * s, { seg: 10, rings: 6 }); b.mat = MAT.PAINT;
+    },
     nozzle(x, y, z0, r0, r1, len) {
-      b.mat = MAT.DARK; b.cyl([x, y, z0], [x, y, z0 + len], r0, r1, { seg: 16 });
+      b.mat = MAT.DARK;
+      if (fine) { // overlapping petals outside, a dark liner and the flame holder inside
+        const n = 18; for (let i = 0; i < n; i++) { const a = i / n * TAU, w = TAU / n * 0.5, P = (t, r, z) => [x + Math.cos(t) * r, y + Math.sin(t) * r, z], h = [Math.cos(a), Math.sin(a), 0], z1 = z0 + len; for (const [t0, t1, d] of [[a - w * 0.92, a + w * 0.62, 0.012], [a + w * 0.62, a + w * 1.08, 0]]) b.fquad(P(t0, r0 + d, z0), P(t1, r0 + d, z0), P(t1, r1 + d * 0.6, z1), P(t0, r1 + d * 0.6, z1), h); b.fquad(P(a - w, r1, z1), P(a + w, r1, z1), P(a + w, r1 * 0.9, z1 - 0.01), P(a - w, r1 * 0.9, z1 - 0.01), [0, 0, 1]); b.fquad(P(a - w, r1 * 0.9, z1 - 0.01), P(a + w, r1 * 0.9, z1 - 0.01), P(a + w, r1 * 0.78, z0 + len * 0.15), P(a - w, r1 * 0.78, z0 + len * 0.15), vmul(h, -1)); }
+        b.cyl([x, y, z0 - 0.03], [x, y, z0 + 0.02], r0 + 0.012, r0 + 0.02, { seg: 18 }); b.mat = MAT.BLACK; b.disc([x, y, z0 + len * 0.16], r1 * 0.8, r1 * 0.8, [0, 0, 1], 24); b.mat = MAT.DARK; for (const q of [0.3, 0.55]) for (let i = 0; i < 20; i++) { const a0 = i / 20 * TAU, a1 = (i + 1) / 20 * TAU, P = (t, r) => [x + Math.cos(t) * r1 * r, y + Math.sin(t) * r1 * r, z0 + len * 0.17]; b.fquad(P(a0, q), P(a1, q), P(a1, q + 0.05), P(a0, q + 0.05), [0, 0, 1]); } b.mat = MAT.PAINT;
+        meta.flames.push({ p: [x, y, z0 + len], r: r1 * 0.88 }); return;
+      }
+      b.cyl([x, y, z0], [x, y, z0 + len], r0, r1, { seg: 16 });
       b.mat = MAT.BLACK; b.disc([x, y, z0 + len - 0.08], r1 * 0.9, r1 * 0.9, [0, 0, 1]); b.mat = MAT.PAINT;
       meta.flames.push({ p: [x, y, z0 + len], r: r1 * 0.88 });
     },
@@ -3171,6 +3219,9 @@ function buildAircraftModel(def) {
   meta.stores = meta.stores.map(s => Object.assign({}, s, { z: s.z - shift }));
   meta.shift = shift; meta.radius = rad; meta.length = zmax - zmin;
   meta.data = b.data();
+  if (fine) { // glass last: it is blended over what is behind it
+    const d = meta.data, out = new Float32Array(d.length); let o = 0; for (const g of [0, 1]) { for (let i = 0; i < d.length; i += 27) if ((d[i + 6] === MAT.GLASS ? 1 : 0) === g) { out.set(d.subarray(i, i + 27), o); o += 27; } if (!g) meta.nOpaque = o / 9; } meta.data = out;
+  }
   return meta;
 }
 
@@ -3227,10 +3278,12 @@ const AC_MODELS = {};
 function acModel(def) {
   let m = AC_MODELS[def.id];
   if (m) return m;
-  m = buildAircraftModel(def);
-  m.mesh = R.mesh(m.data, 'plane');
-  m.paint = paintUniforms(def, m.shift);
-  m.data = null;
+  // types without a hi-detail file (or when those cannot be loaded) get the fine version with a drawn skin
+  const own = typeof HD === 'undefined' ? false : HD.off || HD_IDS.indexOf(def.id) < 0;
+  m = buildAircraftModel(def, own);
+  m.mesh = R.mesh(m.data, 'plane'); m.mesh.glass = m.nOpaque;
+  m.paint = paintUniforms(def, m.shift); if (own && typeof Skins !== 'undefined') m.paint.skin = Skins.make(def, m);
+  m.data = null; if (typeof AO !== 'undefined') AO.plane(m.mesh, m.radius);
   AC_MODELS[def.id] = m;
   return m;
 }
@@ -3293,8 +3346,8 @@ const HD = {
     if (typeof window.__HD_BASE__ === 'string') this.base = window.__HD_BASE__;
     this.ready = true;
   },
-  // the '流暢' (smooth) quality setting keeps the light procedural models
-  lite() { return this.off || (UI.prefs && UI.prefs.quality === 1); },
+  // at the '流暢' (smooth) setting only the types that are close enough to matter are loaded, with smaller textures
+  lite() { return this.off; },
   get(id) { return this.lite() ? null : (this.models[id] || null); },
   // ask for a model; `first` puts it at the front of the queue
   want(id, first) {
@@ -3306,15 +3359,22 @@ const HD = {
     if (first) this.queue.unshift(id); else this.queue.push(id);
     this.pump();
   },
-  wantAll(firstId) { if (firstId) this.want(firstId, true); this.want('missiles'); for (const id of HD_IDS) this.want(id); },
+  wantAll(firstId) { if (firstId) this.want(firstId, true); this.want('missiles'); if (GFX.q > 1) for (const id of HD_IDS) this.want(id); },
   pump() {
     while (this.busy < 2 && this.queue.length) {
       const id = this.queue.shift();
       this.state[id] = 'loading'; this.busy++;
-      this.load(id).then(() => { this.state[id] = 'ready'; }, e => { this.state[id] = 'failed'; if (!this.warned) { this.warned = true; console.info('hi-detail models unavailable, using procedural ones', e && e.message); } })
+      this.load(id).then(() => { this.state[id] = 'ready'; }, e => { this.state[id] = 'failed'; if (!this.off && !Object.keys(this.models).length) this.fallback(); if (!this.warned) { this.warned = true; console.info('hi-detail models unavailable, using procedural ones', e && e.message); } })
         .finally(() => { this.busy--; this.pump(); });
     }
   },
+  // the files cannot be read here (e.g. inside a Claude artifact): build the finer versions of the coded models instead
+  fallback() {
+    this.off = true; this.queue.length = 0; for (const k in AC_MODELS) delete AC_MODELS[k];
+    for (const p of Game.planes.concat(UI.hangarPlane || [])) { p.hd = null; p.siKey = ''; p.setAircraft(p.def); }
+  },
+  // phones: textures above 1024 px are halved to save memory
+  shrink(im) { if (GFX.q > 1 || im.width <= 1024) return im; const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); if (im.close) im.close(); return c; },
   async load(id) {
     if (location.protocol === 'file:') throw new Error('file://');
     const res = await fetch(this.base + id + '.bin');
@@ -3327,7 +3387,7 @@ const HD = {
     const base = 8 + hl;
     if (H.idx32 && !this.ext32) throw new Error('32-bit indices unsupported');
     // textures first (decoding is async), then the GPU buffers in one go
-    const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' }))));
+    const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' })).then(im => (t.nearest ? im : this.shrink(im)))));
     const gl = R.gl; gl.activeTexture(gl.TEXTURE0);
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, base, H.vbytes), gl.STATIC_DRAW);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
@@ -3413,6 +3473,97 @@ function decodeImage(blob) {
   return new Promise((res, rej) => { const url = URL.createObjectURL(blob); const im = new Image(); im.onload = () => { URL.revokeObjectURL(url); res(im); }; im.onerror = rej; im.src = url; });
 }
 
+// ---- 23_skins.js ----
+// ===================== drawn skins for the built-in models =====================
+// Aircraft without a textured model file get their surface detail from a canvas: panel joints, rivets, hinge gaps,
+// access doors, stencils, insignia, numbers, exhaust stains. The sheet is projected onto the model from above / below
+// (one half each, mirrored) and from both sides; everything is placed from the model's own dimensions.
+const EMBLEM = { f16: 'us', f22: 'us', f15: 'us', f14: 'us', p51: 'us', su27: 'ru', su30: 'ru', mig21: 'ru', typhoon: 'raf', spit: 'raf2', rafale: 'fr', m2000: 'fr', idf: 'roc', zero: 'jp', bf109: 'de' };
+const Skins = {
+  make(def, m) {
+    const lite = typeof GFX !== 'undefined' && GFX.q === 1, N = lite ? 1024 : 2048, sh = m.shift, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); if (!c) return null;
+    const d = m.data; let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, hs = 0; for (let i = 0; i < d.length; i += 9) { if (d[i + 6] === MAT.PROP) continue; z0 = Math.min(z0, d[i + 2]); z1 = Math.max(z1, d[i + 2]); y0 = Math.min(y0, d[i + 1]); y1 = Math.max(y1, d[i + 1]); hs = Math.max(hs, Math.abs(d[i])); }
+    const L = z1 - z0, hy = y1 - y0, tot = 2 * hs + 2 * hy, a = hs / tot, b = hy / tot, rng = mulberry(def.id.charCodeAt(0) * 131 + def.id.charCodeAt(1)), prop = def.era === 'prop', P = def.paint;
+    const kx = N / L, ka = a * N / hs, kb = b * N / hy, INK = prop ? 'rgba(20,18,12,' : 'rgba(18,22,26,';
+    // sheets in metres, builder coordinates (z from the nose): 0 top, 1 bottom, 2 right side, 3 left side
+    const sheet = i => { if (i < 2) c.setTransform(kx, 0, 0, ka, (-sh - z0) * kx, i * a * N); else c.setTransform(kx, 0, 0, kb, (-sh - z0) * kx, (2 * a + (i - 2) * b) * N - y0 * kb); };
+    const line = (pts, w, al) => { c.strokeStyle = INK + al + ')'; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); };
+    const rivets = (x0, y0_, x1, y1_) => { if (lite) return; const l = Math.hypot(x1 - x0, y1_ - y0_), n = Math.floor(l / 0.062); c.fillStyle = INK + '0.3)'; for (let i = 0; i <= n; i++) { const t = i / n; c.fillRect(x0 + (x1 - x0) * t - 0.0045, y0_ + (y1_ - y0_) * t - 0.0045, 0.009, 0.009); } };
+    const door = (x, y, w, h, tone) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, Math.min(w, h) * 0.18); else c.rect(x, y, w, h); if (tone) { c.fillStyle = tone > 0 ? `rgba(255,255,255,${tone})` : `rgba(0,0,0,${-tone})`; c.fill(); } c.strokeStyle = INK + '0.5)'; c.lineWidth = 0.011; c.stroke(); };
+    // fuselage outline at a station, from the widest body part
+    const bodyAt = z => { let w = 0, t = -9, bt = 9; for (const { st, x } of m.bodies) { if (z < st[0].z || z > st[st.length - 1].z) continue; let i = 0; while (i < st.length - 2 && st[i + 1].z < z) i++; const A = st[i], B = st[i + 1], u = clamp((z - A.z) / (B.z - A.z || 1), 0, 1), g = (k, df) => lerp(A[k] === undefined ? df(A) : A[k], B[k] === undefined ? df(B) : B[k], u), Y = g('y', () => 0), W2 = g('w', () => 0); void x; if (W2 > w) w = W2; t = Math.max(t, Y + g('h', () => 0)); bt = Math.min(bt, Y - g('hb', s => s.h)); } return { w, t, b: bt }; };
+    const zs = m.bodies.map(q => q.st), zA = Math.min(...zs.map(s => s[0].z)), zB = Math.max(...zs.map(s => s[s.length - 1].z)), len = zB - zA;
+    c.lineCap = 'butt'; c.lineJoin = 'round';
+    // broad tone changes first: slightly different batches of paint per area
+    for (let i = 0; i < 4; i++) { sheet(i); for (let k = 0; k < 46; k++) { const z = zA + rng() * len, w = 0.3 + rng() * 1.3, y = i < 2 ? rng() * hs : y0 + rng() * hy, h = 0.15 + rng() * 0.6; c.fillStyle = rng() < 0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.04)'; c.fillRect(z, y, w, h); } }
+    // wings and tails, seen from above and below
+    for (const { secs, o } of m.wings) {
+      const X = secs.map(s => Math.abs(s[0])), xi = X[0], xo = X[X.length - 1], big = xo - xi > 2.2, at = (x, q) => { let i = 0; while (i < secs.length - 2 && X[i + 1] < x) i++; const A = secs[i], B = secs[i + 1], u = clamp((x - X[i]) / (X[i + 1] - X[i] || 1), 0, 1), le = lerp(A[1], B[1], u), te = lerp(A[2], B[2], u); return le + (te - le) * q; };
+      const root = Math.max(xi, bodyAt(at(xi, 0.5)).w * 0.97), span = (q, w, al, xa = root, xb = xo - 0.06) => { const p = []; for (let i = 0; i <= 14; i++) { const x = lerp(xa, xb, i / 14); p.push([at(x, q), x]); } line(p, w, al); }, rib = (x, qa, qb, w, al) => line([[at(x, qa), x], [at(x, qb), x]], w, al);
+      for (const s of [0, 1]) {
+        sheet(s); c.fillStyle = 'rgba(255,255,255,0.05)'; c.beginPath(); for (let i = 0; i <= 14; i++) c.lineTo(at(lerp(xi, xo, i / 14), 0), lerp(xi, xo, i / 14)); for (let i = 14; i >= 0; i--) c.lineTo(at(lerp(xi, xo, i / 14), 0.055), lerp(xi, xo, i / 14)); c.fill(); // worn leading edge
+        for (const q of big ? [0.13, 0.36, 0.55, 0.72] : [0.16, 0.6]) span(q, 0.012, 0.42);
+        const n = Math.max(2, Math.round((xo - root) / (big ? 0.62 : 0.5))); for (let i = 1; i < n; i++) { const x = lerp(root, xo, i / n) + (rng() - 0.5) * 0.12; rib(x, 0.13, i % 2 ? 0.72 : 0.99, 0.011, 0.38); const xx = x + 0.035; rivets(at(xx, 0.14), xx, at(xx, 0.7), xx); }
+        if (big) { // flap and aileron with their gaps, actuator doors
+          const xm = lerp(root, xo, prop ? 0.52 : 0.58), xe = lerp(root, xo, 0.95), xf = lerp(root, xo, 0.04), hg = prop ? 0.77 : 0.76; if (prop && def.id === 'zero') { c.fillStyle = 'rgba(255,255,250,0.1)'; c.beginPath(); for (let i = 0; i <= 8; i++) { const x = lerp(xm, xe, i / 8); c.lineTo(at(x, hg), x); } for (let i = 8; i >= 0; i--) { const x = lerp(xm, xe, i / 8); c.lineTo(at(x, 1), x); } c.fill(); }
+          span(hg, 0.03, 0.72, xf, xm - 0.03); span(hg, 0.03, 0.72, xm + 0.03, xe); for (const x of [xf, xm - 0.03, xm + 0.03, xe]) rib(x, hg, 1, 0.024, 0.7); for (let i = 0; i < 4; i++) { const x = lerp(xf, xe, (i + 0.5) / 4); if (s) { c.fillStyle = INK + '0.22)'; c.fillRect(at(x, hg) - 0.3, x - 0.045, 0.62, 0.09); } }
+          for (let i = 0; i < (s ? 9 : 5); i++) { const x = lerp(root + 0.2, xo - 0.5, rng()), w = 0.18 + rng() * 0.24; door(at(x, 0.18 + rng() * 0.45), x, w, 0.12 + rng() * 0.16, (rng() - 0.5) * 0.08); }
+          if (def.id === 'zero' && !s) { c.strokeStyle = 'rgba(160,36,28,0.75)'; c.lineWidth = 0.022; c.beginPath(); c.moveTo(at(root + 0.55, 0.2), root + 0.55); c.lineTo(at(root + 0.55, 0.72), root + 0.55); c.lineTo(at(xo - 0.9, 0.72), xo - 0.9); c.stroke(); }
+          if (!prop && !s) { c.fillStyle = INK + '0.1)'; c.beginPath(); c.moveTo(at(root, 0.24), root); c.lineTo(at(root + 0.52, 0.3), root + 0.52); c.lineTo(at(root + 0.52, 0.72), root + 0.52); c.lineTo(at(root, 0.72), root); c.fill(); } // walkway
+        }
+        for (let i = 0; i < (big ? 90 : 24); i++) { const x = lerp(root, xo, rng()), z = at(x, 0.1 + rng() * 0.75), l = 0.15 + rng() * 0.75; c.strokeStyle = rng() < 0.7 ? `rgba(24,20,14,${0.035 + rng() * 0.06})` : `rgba(255,255,255,${0.02 + rng() * 0.05})`; c.lineWidth = 0.012 + rng() * 0.05; c.beginPath(); c.moveTo(z, x); c.lineTo(z + l, x + (rng() - 0.5) * 0.03); c.stroke(); }
+      }
+    }
+    // vertical tails on the side sheets
+    for (const { secs, o } of m.fins) { const oy = o.y || 0, ch = Math.cos((o.cant || 0) * DEG), at = (h, q) => { let i = 0; while (i < secs.length - 2 && Math.abs(secs[i + 1][0]) < Math.abs(h)) i++; const A = secs[i], B = secs[i + 1], u = clamp((h - A[0]) / (B[0] - A[0] || 1), 0, 1); return lerp(lerp(A[1], B[1], u), lerp(A[2], B[2], u), q); }, H = secs[secs.length - 1][0], big = H > 1; for (const s of [2, 3]) { sheet(s); const curve = (q, w, al, h0 = 0, h1 = H * 0.98) => { const p = []; for (let i = 0; i <= 10; i++) { const h = lerp(h0, h1, i / 10); p.push([at(h, q), oy + h * ch]); } line(p, w, al); }; curve(0.12, 0.011, 0.4); if (big) { curve(0.42, 0.011, 0.4); curve(prop ? 0.55 : 0.72, 0.028, 0.72, H * 0.12, H * 0.86); for (const h of [0.12, 0.86]) line([[at(H * h, prop ? 0.55 : 0.72), oy + H * h * ch], [at(H * h, 1), oy + H * h * ch]], 0.022, 0.68); for (const h of [0.22, 0.42, 0.62, 0.8]) { line([[at(H * h, 0.03), oy + H * h * ch], [at(H * h, 0.7), oy + H * h * ch]], 0.011, 0.36); rivets(at(H * h, 0.05), oy + H * h * ch + 0.03, at(H * h, 0.68), oy + H * h * ch + 0.03); } } } }
+    // fuselage: frames, stringers, doors, streaks
+    const fr = []; for (let z = zA + 0.55; z < zB - 0.2; z += 0.5 + rng() * 0.62) fr.push(z);
+    for (const s of [0, 1, 2, 3]) {
+      sheet(s); const side = s > 1; fr.forEach((z, i) => { const B = bodyAt(z); if (B.w < 0.05) return; if (side) { line([[z, B.b], [z, B.t]], 0.012, 0.42); rivets(z + 0.035, B.b, z + 0.035, B.t); } else { line([[z, 0], [z, B.w]], 0.012, 0.42); rivets(z + 0.035, 0, z + 0.035, B.w); }
+        const zn = fr[i + 1]; if (!zn) return; const C = bodyAt(zn); for (const q of side ? [0.3, 0.56, 0.8] : [0.42]) if (rng() < 0.82) line(side ? [[z, lerp(B.b, B.t, q)], [zn, lerp(C.b, C.t, q)]] : [[z, B.w * q], [zn, C.w * q]], 0.011, 0.34);
+        if (rng() < 0.62) { const w = (zn - z) * (0.35 + rng() * 0.4), h = side ? (B.t - B.b) * (0.12 + rng() * 0.16) : B.w * 0.3; door(z + (zn - z - w) * rng(), side ? lerp(B.b, B.t, 0.16 + rng() * 0.5) : B.w * (0.06 + rng() * 0.2), w, h, (rng() - 0.5) * 0.09); } });
+      for (let i = 0; i < 150; i++) { const z = zA + rng() * len, B = bodyAt(z), y = side ? lerp(B.b, B.t, rng()) : rng() * B.w, l = 0.15 + rng() * 0.9; c.strokeStyle = rng() < 0.68 ? `rgba(24,20,14,${0.03 + rng() * 0.07})` : `rgba(255,255,255,${0.02 + rng() * 0.05})`; c.lineWidth = 0.01 + rng() * 0.05; c.beginPath(); c.moveTo(z, y); c.lineTo(z + l, y + (rng() - 0.5) * 0.04); c.stroke(); }
+      // soot: around the nozzles (jets) or behind the exhaust stubs (piston engines)
+      if (!prop) { const zn = Math.min(...m.flames.map(f => f.p[2] + sh)) - 1.6, g = c.createLinearGradient(zn - 0.9, 0, zn + 1.6, 0); g.addColorStop(0, 'rgba(26,22,18,0)'); g.addColorStop(1, 'rgba(26,22,18,0.4)'); c.fillStyle = g; c.fillRect(zn - 0.9, side ? y0 : 0, 3.4, side ? Math.max(0.1, bodyAt(zn).t - y0) : 1.1); }
+      else if (side || s === 1) { const z = 2.0, yy = side ? -0.12 : 0.42, g = c.createLinearGradient(z, 0, z + 3.4, 0); g.addColorStop(0, 'rgba(16,14,12,0.6)'); g.addColorStop(0.25, 'rgba(22,19,16,0.34)'); g.addColorStop(1, 'rgba(30,26,22,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(z, yy - 0.05); c.lineTo(z + 3.4, yy - 0.3); c.lineTo(z + 3.4, yy + 0.14); c.lineTo(z, yy + 0.07); c.fill(); }
+    }
+    // lettering: letters stand upright and read correctly from outside on both sides
+    const write = (s, z, y, h, col, i, o = {}) => { sheet(i); c.save(); c.translate(z, y); c.scale(i === 2 ? -1 : 1, -1); if (o.rot) c.rotate(o.rot); c.font = `${o.w || 700} 100px ${o.f || '"Saira Condensed", "Arial Narrow", sans-serif'}`; c.scale(h / 72, h / 72); c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, 0, 0); c.restore(); };
+    const both = (s, z, y, h, col, o) => { write(s, z, y, h, col, 2, o); write(s, z, y, h, col, 3, o); };
+    if (!prop) { const ck = m.data && zA + len * 0.27, B = bodyAt(ck); for (const i of [2, 3]) { sheet(i); c.fillStyle = 'rgba(190,40,30,0.85)'; const zt = ck + 0.5, yt = lerp(B.b, B.t, 0.62); c.beginPath(); c.moveTo(zt - 0.09, yt - 0.07); c.lineTo(zt + 0.09, yt - 0.07); c.lineTo(zt, yt + 0.09); c.fill(); write('RESCUE', ck + 0.05, yt, 0.055, 'rgba(230,190,60,0.9)', i); write('NO STEP', ck + 1.9, lerp(B.b, B.t, 0.74), 0.045, INK + '0.6)', i); write('DANGER', zA + len * 0.4, lerp(B.b, B.t, 0.4), 0.05, 'rgba(190,40,30,0.75)', i); } }
+    this.special(def, m, { c, sheet, write, both, bodyAt, zA, zB, len, INK, rng });
+    // insignia where the paint table asks for them, otherwise at the usual places
+    const em = EMBLEM[def.id] || 'us', W0 = m.wings[0], put = (i, z, y, r) => { sheet(i); c.save(); c.translate(z, y); if (i > 1) c.scale(i === 2 ? -1 : 1, -1); else c.rotate(-Math.PI / 2); this.emblem(c, em, r, P); c.restore(); };
+    if (P.marks) for (const k of P.marks) { if (k.wing) { put(0, k.wing[1], k.wing[0], k.wing[2]); put(1, k.wing[1], k.wing[0], k.wing[2]); } if (k.side) { put(2, k.side[0], k.side[1], k.side[2]); put(3, k.side[0], k.side[1], k.side[2]); } }
+    else if (W0) { const S = W0.secs, xo = S[S.length - 1][0], q = S.reduce((p, s) => (Math.abs(s[0] - xo * 0.66) < Math.abs(p[0] - xo * 0.66) ? s : p)), r = Math.min(0.5, (q[2] - q[1]) * 0.24); let i = 0; while (i < S.length - 2 && S[i + 1][0] < xo * 0.62) i++; const A = S[i], B = S[i + 1], u = clamp((xo * 0.62 - A[0]) / (B[0] - A[0]), 0, 1), z = lerp(lerp(A[1], B[1], u), lerp(A[2], B[2], u), 0.44); put(0, z, xo * 0.62, r); put(1, z, xo * 0.62, r); const zb = zA + len * 0.62, F = bodyAt(zb), yb = (F.b + F.t) / 2; put(2, zb, yb, 0.34); put(3, zb, yb, 0.34); }
+    // to the graphics card
+    const gl = R.gl, tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); if (R.ext.aniso) gl.texParameterf(gl.TEXTURE_2D, R.ext.aniso.TEXTURE_MAX_ANISOTROPY_EXT, R.maxAniso);
+    m.paint.mk = null; return { tex, cv, m: new Float32Array([z0, 1 / L, 1 / hs, 1]), s: new Float32Array([y0, 1 / hy, a, b]) };
+  },
+  // markings that belong to one type
+  special(def, m, T) {
+    const { c, sheet, both, bodyAt, zA, len, INK } = T;
+    if (def.id === 'idf') {
+      const B = bodyAt(2.55); both('1488', 2.55, lerp(B.b, B.t, 0.5), 0.27, 'rgba(34,40,46,0.86)'); both('中華民國空軍', 8.6, 0.06, 0.16, 'rgba(34,40,46,0.7)', { f: '"Noto Sans TC", sans-serif', w: 700 }); both('1488', 12.35, 0.98, 0.26, 'rgba(34,40,46,0.86)'); both('F-CK-1C', 12.0, 1.28, 0.1, 'rgba(34,40,46,0.6)');
+      for (const i of [2, 3]) { sheet(i); c.fillStyle = 'rgba(196,214,150,0.75)'; c.fillRect(2.1, -0.02, 0.42, 0.07); c.fillRect(9.7, 0.1, 0.5, 0.075); c.save(); c.translate(11.75, 1.72); c.scale(1, -1); c.fillStyle = 'rgba(34,40,46,0.55)'; c.beginPath(); c.moveTo(-0.15, -0.18); c.lineTo(0.15, -0.18); c.lineTo(0.15, 0.03); c.quadraticCurveTo(0.13, 0.17, 0, 0.23); c.quadraticCurveTo(-0.13, 0.17, -0.15, 0.03); c.fill(); c.fillStyle = 'rgba(214,218,220,0.75)'; c.beginPath(); c.moveTo(-0.11, 0.05); c.lineTo(0.0, -0.13); c.lineTo(0.03, -0.03); c.lineTo(0.11, -0.05); c.lineTo(0.01, 0.15); c.lineTo(-0.02, 0.05); c.fill(); c.restore(); }
+      sheet(0); c.fillStyle = 'rgba(196,214,150,0.7)'; c.fillRect(8.35, 3.86, 0.5, 0.07);
+    } else if (def.id === 'zero') {
+      both('AI-155', 8.42, 0.86, 0.24, 'rgba(160,36,28,0.95)', { w: 700 }); for (const i of [2, 3]) { sheet(i); c.fillStyle = 'rgba(30,28,22,0.75)'; c.fillRect(7.55, 0.02, 0.5, 0.012); c.fillRect(7.55, -0.05, 0.5, 0.012); c.fillRect(7.55, -0.12, 0.34, 0.012); }
+    } else if (def.era === 'jet') { const n = { f16: '87-0310', f22: '09-4172', f15: '88-1701', f14: '100', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
+  },
+  emblem(c, k, r, P) {
+    const star = (R2, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R2 * 0.382 : R2; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }, disc = (R2, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.fill(); };
+    if (k === 'jp') { disc(r, P.markCol || '#b8241b'); return; }
+    if (k === 'roc') { disc(r * 1.06, '#f2f2ee'); disc(r, P.markCol || '#22388c'); c.fillStyle = P.markCol2 || '#f2f2ee'; for (let i = 0; i < 12; i++) { c.save(); c.rotate(i * Math.PI / 6); c.beginPath(); c.moveTo(-r * 0.12, -r * 0.42); c.lineTo(0, -r * 0.8); c.lineTo(r * 0.12, -r * 0.42); c.fill(); c.restore(); } disc(r * 0.4, P.markCol || '#22388c'); disc(r * 0.355, P.markCol2 || '#f2f2ee'); return; }
+    if (k === 'ru') { star(r * 1.18, '#f4f2ec'); star(r, '#b5201c'); return; }
+    if (k === 'raf' || k === 'raf2') { disc(r, '#1d2f63'); if (k === 'raf2') disc(r * 0.6, '#e8e6df'); disc(r * 0.4, '#a5241f'); return; }
+    if (k === 'fr') { disc(r, '#a5241f'); disc(r * 0.68, '#eceae4'); disc(r * 0.34, '#1f3a7a'); return; }
+    if (k === 'de') { c.fillStyle = '#e9e7e0'; c.fillRect(-r, -r * 0.38, r * 2, r * 0.76); c.fillRect(-r * 0.38, -r, r * 0.76, r * 2); c.fillStyle = '#17181a'; c.fillRect(-r, -r * 0.2, r * 2, r * 0.4); c.fillRect(-r * 0.2, -r, r * 0.4, r * 2); return; }
+    const low = P.pattern !== 3, col = low ? 'rgba(52,58,64,0.62)' : '#1c2c55'; c.fillStyle = col; c.fillRect(-r * 2, -r * 0.28, r * 4, r * 0.56); disc(r, col); star(r * 0.96, low ? 'rgba(176,182,188,0.9)' : '#eeece6'); if (!low) { c.fillStyle = '#eeece6'; c.fillRect(-r * 1.92, -r * 0.2, r * 0.9, r * 0.4); c.fillRect(r * 1.02, -r * 0.2, r * 0.9, r * 0.4); }
+  },
+};
+
 // ---- 30_world.js ----
 // ===================== world: open sky over the sea, spawns =====================
 // No islands or mountains: just sky, clouds and the sea surface (y = 0) underneath (drawn by 12_sky.js and 13_clouds.js).
@@ -3461,10 +3612,10 @@ varying vec2 vUV; varying vec4 vC; varying vec4 vI; varying float vS; varying ve
 void main() {
   float r2 = dot(vUV, vUV); if (r2 >= 1.0) discard; float r = sqrt(r2), k = vI.x, age = vI.z, vl = veil(vS);
   if (k > 2.5) { float e = (1.0 - vUV.x * vUV.x) * (0.5 + 0.5 * vUV.y); gl_FragColor = outAdd(vC.rgb * vC.a * e * e * vl); return; }
-  if (k > 0.5 && k < 1.5) { float g = 1.0 - r; gl_FragColor = outAdd(vC.rgb * (vC.a * vl * (g * g * 0.55 + pow(g, 6.0) * 2.2))); return; }
+  if (k > 0.5 && k < 1.5) { float g = 1.0 - r; gl_FragColor = outAdd(vC.rgb * (vC.a * vl * ((1.0 / (1.0 + 42.0 * r2) - 0.0233) * 1.5 * g + pow(g, 7.0) * 1.6))); return; }
   // billowing shape: two scales of noise eat into a soft ball, more as it ages
   vec2 q = vUV * 0.19 + vec2(vI.y * 5.3, vI.y * 9.1); vec4 n0 = texture2D(uNoise, q + age * 0.02), n1 = texture2D(uNoise, q * 2.6 - age * 0.05);
-  float n = n0.r * 0.62 + n1.r * 0.38, d = smoothstep(1.0, 0.25, r + (0.52 - n) * (1.5 + 0.7 * age)) ;
+  float n = n0.r * 0.62 + n1.r * 0.38, d = smoothstep(1.0, 0.25, r + (0.52 - n) * (1.5 + 0.7 * age)) * smoothstep(1.0, 0.72, r);
   vec2 g2 = vUV + (vec2(texture2D(uNoise, q + vec2(0.012, 0.0)).r, texture2D(uNoise, q + vec2(0.0, 0.012)).r) - n0.r) * -7.0;
   vec3 dv = (vP - uCam) / vS, N = normalize(uRt2 * g2.x + uUp2 * g2.y - dv * (0.45 + sqrt(max(1.0 - r2, 0.0))));
   float nl = dot(N, uSunDir), wrap = clamp(nl * 0.55 + 0.45, 0.0, 1.0), thru = pow(max(dot(dv, uSunDir), 0.0), 5.0) * (1.0 - d * 0.7);
@@ -3515,6 +3666,8 @@ const FX = {
     this.quad = R.mesh(new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), 'p2'); Trails.init();
   },
   clear() { this.n = 0; this.light.length = 0; Trails.clear(); },
+  // a light source seen this frame only (burning flares, rocket motors, lamps): kind 1 without any simulation
+  glow(x, y, z, size, r, g, b, a) { const G = this.once || (this.once = new Float32Array(8 * 400)); if (this.ng >= 400) return; const o = (this.ng++) * 8; G[o] = x; G[o + 1] = y; G[o + 2] = z; G[o + 3] = size; G[o + 4] = r; G[o + 5] = g; G[o + 6] = b; G[o + 7] = a; }, ng: 0,
   // p: position, v: velocity, life seconds, s0->s1 size (m), rgb, alpha, drag (1/s), grav (m/s^2, negative rises), kind (see top), heat (fire brightness)
   emit(px, py, pz, vx, vy, vz, life, s0, s1, r, g, b, a, drag, grav, kind, heat) {
     if (this.n >= this.MAX) return;
@@ -3552,8 +3705,8 @@ const FX = {
   draw() {
     const P = this.P, ST = this.ST, cam = R.cam.pos, d = this.d, ord = this.ord, dep = this.dep, gl = R.gl, m = R.cam.view; let n = 0;
     for (let i = 0; i < this.n; i++) { const o = i * ST, dx = P[o] - cam.x, dy = P[o + 1] - cam.y, dz = P[o + 2] - cam.z; if (m[2] * dx + m[6] * dy + m[10] * dz > P[o + 9] + 4) continue; dep[i] = dx * dx + dy * dy + dz * dz; ord[n++] = i; }
-    Trails.draw();
-    if (!n) return;
+    Trails.draw(); const ng = this.ng, G = this.once; this.ng = 0;
+    if (!n && !ng) return;
     const S = ord.subarray(0, n).sort((a, b) => dep[b] - dep[a]);
     for (let k = 0; k < n; k++) {
       const i = S[k], o = i * ST, q = k * 15, kind = P[o + 16], t = 1 - P[o + 6] / P[o + 7], grow = kind === 0 || kind === 2 ? 1 - (1 - t) * (1 - t) : t;
@@ -3562,6 +3715,7 @@ const FX = {
       d[q + 4] = P[o + 10]; d[q + 5] = P[o + 11]; d[q + 6] = P[o + 12]; d[q + 7] = P[o + 13] * fade;
       d[q + 8] = kind; d[q + 9] = (P[o + 7] * 7.13 + P[o + 9] * 0.37) % 1; d[q + 10] = t; d[q + 11] = P[o + 17]; d[q + 12] = P[o + 3]; d[q + 13] = P[o + 4]; d[q + 14] = P[o + 5];
     }
+    for (let i = 0; i < ng && n < this.MAX; i++) { const o = i * 8, q = (n++) * 15; for (let k = 0; k < 8; k++) d[q + k] = G[o + k]; d[q + 8] = 1; d[q + 9] = d[q + 10] = d[q + 11] = d[q + 12] = d[q + 13] = d[q + 14] = 0; }
     const p = R.use(R.P.part), a = p.a; gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.subarray(0, n * 15));
     const used = [], at = (name, size, off, div) => { const l = a[name]; if (l === undefined || l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, div ? 60 : 8, off); if (div) R.divisor(l, 1); used.push(l); };
     at('aP', 4, 0, 1); at('aCol', 4, 16, 1); at('aI', 4, 32, 1); at('aVel', 3, 48, 1); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad.buf); at('aPos', 2, 0, 0); R.attribs(used);
@@ -3624,11 +3778,12 @@ const Trails = {
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const b = this.bits[i]; b.t += dt; const k = Math.exp(-0.5 * dt); b.vx *= k; b.vz *= k; b.vy = b.vy * k - 9.81 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       const h = 1 - b.t / b.life; if (h <= 0 || b.y < 0) { b.tr.live = false; this.bits[i] = this.bits[this.bits.length - 1]; this.bits.pop(); continue; }
-      this.add(b.tr, b.x, b.y, b.z, 0.3 + 0.7 * h); FX.emit(b.x, b.y, b.z, b.vx, b.vy, b.vz, 0.05, 1.6 * h + 0.5, 1, 1, 0.45, 0.12, 2.4 * h, 0, 0, 1);
+      this.add(b.tr, b.x, b.y, b.z, 0.3 + 0.7 * h); b.h = h;
     }
     for (let i = this.list.length - 1; i >= 0; i--) { const t = this.list[i], P = t.pts; let k = 0; for (const q of P) q.t += dt; while (k < P.length && P[k].t > t.life) k++; if (k) P.splice(0, k); if (!P.length && !t.live) this.list.splice(i, 1); }
   },
   draw() {
+    for (const b of this.bits) FX.glow(b.x, b.y, b.z, 2.2 * (b.h || 0) + 0.6, 1, 0.42, 0.1, 2.6 * (b.h || 0));
     const d = this.d, cam = R.cam.pos, L = this.list; if (!L.length) return; let o = 0; const cap = this.MAXV * 14 - 14 * 6;
     const far = t => { const p = t.pts[t.pts.length >> 1]; return p ? (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2 : 0; }; const S = L.filter(t => t.pts.length > 1 || (t.head && t.pts.length)).map(t => [far(t), t]).sort((a, b) => b[0] - a[0]);
     for (const [, t] of S) {
@@ -3947,6 +4102,7 @@ class Plane {
   visual(dt, now) {
     const st = this.st, P = this.perf, m = this.model;
     this.hd = HD.get(this.def.id); this.vm = this.hd ? this.hd.vm : m;
+    if (!this.hd && !HD.state[this.def.id] && !HD.off && (this.isMe || this.bigOnScreen(m.radius, GFX.hdPx))) HD.want(this.def.id, this.isMe);
     if (this.def.id === 'f14') { const tgt = clamp(lerp(20, 68, (this.speed - 150) / 170), 20, 68); this.sweep += (tgt - this.sweep) * Math.min(1, dt * 1.4); }
     // control-surface deflection: stick input for our own aircraft, measured turn rates for everyone else;
     // eased like a real actuator so the surfaces don't snap
@@ -4447,8 +4603,10 @@ const W = {
       // rocket flame: white-yellow while the motor boosts, dimmer while it sustains
       const v = _a.copy(m.vel).norm(), dist = m.pos.dist(R.cam.pos), on = m.t < MSL_DROP + m.def.accT ? 1 : 0.45, w = Math.max(0.55, dist * 3.2 / ppu) * (0.9 + 0.2 * Math.random()), L = (3.2 + w * 3) * (0.6 + 0.4 * on), z = 1.5;
       FXQ.quad(m.pos.x - v.x * (z + L), m.pos.y - v.y * (z + L), m.pos.z - v.z * (z + L), m.pos.x - v.x * z, m.pos.y - v.y * z, m.pos.z - v.z * z, w, 1, 0.62, 0.26, 2.6 * on);
-      FX.emit(m.pos.x - v.x * (z + 0.6), m.pos.y - v.y * (z + 0.6), m.pos.z - v.z * (z + 0.6), 0, 0, 0, 0.012, Math.max(5, dist * 0.018), Math.max(5, dist * 0.018), 1, 0.6, 0.28, 0.5 * on, 0, 0, 1);
+      const gs = Math.max(6, dist * 0.02); FX.glow(m.pos.x - v.x * (z + 0.6), m.pos.y - v.y * (z + 0.6), m.pos.z - v.z * (z + 0.6), gs, 1, 0.6, 0.28, 0.55 * on);
     }
+    // burning magnesium: a blinding point with a wide warm glow
+    for (const f of this.flares) { const k = (0.8 + 0.2 * Math.random()) * Math.min(1, f.life * 3), d = f.pos.dist(R.cam.pos); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(3.4, d * 0.007), 1, 0.88, 0.7, 11 * k); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(30, d * 0.05), 1, 0.55, 0.26, 0.6 * k); }
   },
   // ---------- flares (cooldown + burn time from the table) ----------
   dropFlares(pl, now) {
@@ -4486,9 +4644,8 @@ const W = {
       if (f.life <= 0) { if (f.trail) f.trail.live = false; F.splice(i, 1); continue; }
       f.vel.scale(Math.exp(-dt * 1.4)); f.vel.y -= 14 * dt;
       f.pos.addS(f.vel, dt);
-      // burning magnesium: a blinding point with a wide glow, sparks and a white smoke ribbon
-      const k = 0.75 + 0.25 * Math.random(); f.light = (f.light || 0) - dt;
-      FX.emit(f.pos.x, f.pos.y, f.pos.z, 0, 0, 0, 0.03, 2.6 * k, 2.2, 1, 0.86, 0.66, 9, 0, 0, 1); FX.emit(f.pos.x, f.pos.y, f.pos.z, 0, 0, 0, 0.03, 20 * k, 18, 1, 0.58, 0.3, 0.55, 0, 0, 1);
+      // sparks, light on nearby aircraft and a white smoke ribbon (the glow itself is drawn in drawMissileGlow)
+      f.light = (f.light || 0) - dt;
       if (f.light <= 0) { f.light = 0.09; FX.flash(f.pos, 700, 0.12, 1, 0.8, 0.55); }
       if (Math.random() < 0.7) FX.emit(f.pos.x, f.pos.y, f.pos.z, f.vel.x * 0.6 + rnd(-14, 14), f.vel.y * 0.6 + rnd(-14, 14), f.vel.z * 0.6 + rnd(-14, 14), rnd(0.15, 0.4), 0.16, 0.1, 1, 0.75, 0.45, 4, 1, 12, 3);
       if (!f.trail) f.trail = Trails.start({ life: 2.6, w0: 0.35, w1: 2.6, r: 0.93, g: 0.93, b: 0.93, a: 0.7, gap: 6 }); Trails.add(f.trail, f.pos.x, f.pos.y, f.pos.z, Math.min(1, f.life * 2));
@@ -6513,7 +6670,7 @@ const UI = {
     window.addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (!$('setOv').hidden || !$('helpOv').hidden) { this.sheets.forEach(f => f(false)); e.stopImmediatePropagation(); } }, true);
     this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; this.save(); });
-    this.seg('qualSeg', String(P.quality), v => { P.quality = +v; P.autoQ = false; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.qualNote(); this.save(); if (P.quality > 1) HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
+    this.seg('qualSeg', String(P.quality), v => { P.quality = +v; P.autoQ = false; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.qualNote(); this.save(); HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
     this.seg('teamSeg', '1', v => { const me = Game.me; if (me && Game.rules.mode === 'tdm') { me.team = +v; me.updateAccent(); if (me.alive) Game.spawnLocal(me, performance.now()); this.refreshPause(); } });
     const hostSet = (k, v) => { if (!this.canEditRules()) return; const r = {}; r[k] = v; Game.setRules(r, performance.now()); };
     this.seg('rMode', 'ffa', v => hostSet('mode', v)); this.seg('rEra', 'jet', v => hostSet('era', v));

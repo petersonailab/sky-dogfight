@@ -18,10 +18,10 @@ varying vec2 vUV; varying vec4 vC; varying vec4 vI; varying float vS; varying ve
 void main() {
   float r2 = dot(vUV, vUV); if (r2 >= 1.0) discard; float r = sqrt(r2), k = vI.x, age = vI.z, vl = veil(vS);
   if (k > 2.5) { float e = (1.0 - vUV.x * vUV.x) * (0.5 + 0.5 * vUV.y); gl_FragColor = outAdd(vC.rgb * vC.a * e * e * vl); return; }
-  if (k > 0.5 && k < 1.5) { float g = 1.0 - r; gl_FragColor = outAdd(vC.rgb * (vC.a * vl * (g * g * 0.55 + pow(g, 6.0) * 2.2))); return; }
+  if (k > 0.5 && k < 1.5) { float g = 1.0 - r; gl_FragColor = outAdd(vC.rgb * (vC.a * vl * ((1.0 / (1.0 + 42.0 * r2) - 0.0233) * 1.5 * g + pow(g, 7.0) * 1.6))); return; }
   // billowing shape: two scales of noise eat into a soft ball, more as it ages
   vec2 q = vUV * 0.19 + vec2(vI.y * 5.3, vI.y * 9.1); vec4 n0 = texture2D(uNoise, q + age * 0.02), n1 = texture2D(uNoise, q * 2.6 - age * 0.05);
-  float n = n0.r * 0.62 + n1.r * 0.38, d = smoothstep(1.0, 0.25, r + (0.52 - n) * (1.5 + 0.7 * age)) ;
+  float n = n0.r * 0.62 + n1.r * 0.38, d = smoothstep(1.0, 0.25, r + (0.52 - n) * (1.5 + 0.7 * age)) * smoothstep(1.0, 0.72, r);
   vec2 g2 = vUV + (vec2(texture2D(uNoise, q + vec2(0.012, 0.0)).r, texture2D(uNoise, q + vec2(0.0, 0.012)).r) - n0.r) * -7.0;
   vec3 dv = (vP - uCam) / vS, N = normalize(uRt2 * g2.x + uUp2 * g2.y - dv * (0.45 + sqrt(max(1.0 - r2, 0.0))));
   float nl = dot(N, uSunDir), wrap = clamp(nl * 0.55 + 0.45, 0.0, 1.0), thru = pow(max(dot(dv, uSunDir), 0.0), 5.0) * (1.0 - d * 0.7);
@@ -72,6 +72,8 @@ const FX = {
     this.quad = R.mesh(new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), 'p2'); Trails.init();
   },
   clear() { this.n = 0; this.light.length = 0; Trails.clear(); },
+  // a light source seen this frame only (burning flares, rocket motors, lamps): kind 1 without any simulation
+  glow(x, y, z, size, r, g, b, a) { const G = this.once || (this.once = new Float32Array(8 * 400)); if (this.ng >= 400) return; const o = (this.ng++) * 8; G[o] = x; G[o + 1] = y; G[o + 2] = z; G[o + 3] = size; G[o + 4] = r; G[o + 5] = g; G[o + 6] = b; G[o + 7] = a; }, ng: 0,
   // p: position, v: velocity, life seconds, s0->s1 size (m), rgb, alpha, drag (1/s), grav (m/s^2, negative rises), kind (see top), heat (fire brightness)
   emit(px, py, pz, vx, vy, vz, life, s0, s1, r, g, b, a, drag, grav, kind, heat) {
     if (this.n >= this.MAX) return;
@@ -109,8 +111,8 @@ const FX = {
   draw() {
     const P = this.P, ST = this.ST, cam = R.cam.pos, d = this.d, ord = this.ord, dep = this.dep, gl = R.gl, m = R.cam.view; let n = 0;
     for (let i = 0; i < this.n; i++) { const o = i * ST, dx = P[o] - cam.x, dy = P[o + 1] - cam.y, dz = P[o + 2] - cam.z; if (m[2] * dx + m[6] * dy + m[10] * dz > P[o + 9] + 4) continue; dep[i] = dx * dx + dy * dy + dz * dz; ord[n++] = i; }
-    Trails.draw();
-    if (!n) return;
+    Trails.draw(); const ng = this.ng, G = this.once; this.ng = 0;
+    if (!n && !ng) return;
     const S = ord.subarray(0, n).sort((a, b) => dep[b] - dep[a]);
     for (let k = 0; k < n; k++) {
       const i = S[k], o = i * ST, q = k * 15, kind = P[o + 16], t = 1 - P[o + 6] / P[o + 7], grow = kind === 0 || kind === 2 ? 1 - (1 - t) * (1 - t) : t;
@@ -119,6 +121,7 @@ const FX = {
       d[q + 4] = P[o + 10]; d[q + 5] = P[o + 11]; d[q + 6] = P[o + 12]; d[q + 7] = P[o + 13] * fade;
       d[q + 8] = kind; d[q + 9] = (P[o + 7] * 7.13 + P[o + 9] * 0.37) % 1; d[q + 10] = t; d[q + 11] = P[o + 17]; d[q + 12] = P[o + 3]; d[q + 13] = P[o + 4]; d[q + 14] = P[o + 5];
     }
+    for (let i = 0; i < ng && n < this.MAX; i++) { const o = i * 8, q = (n++) * 15; for (let k = 0; k < 8; k++) d[q + k] = G[o + k]; d[q + 8] = 1; d[q + 9] = d[q + 10] = d[q + 11] = d[q + 12] = d[q + 13] = d[q + 14] = 0; }
     const p = R.use(R.P.part), a = p.a; gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.subarray(0, n * 15));
     const used = [], at = (name, size, off, div) => { const l = a[name]; if (l === undefined || l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, div ? 60 : 8, off); if (div) R.divisor(l, 1); used.push(l); };
     at('aP', 4, 0, 1); at('aCol', 4, 16, 1); at('aI', 4, 32, 1); at('aVel', 3, 48, 1); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad.buf); at('aPos', 2, 0, 0); R.attribs(used);
@@ -181,11 +184,12 @@ const Trails = {
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const b = this.bits[i]; b.t += dt; const k = Math.exp(-0.5 * dt); b.vx *= k; b.vz *= k; b.vy = b.vy * k - 9.81 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       const h = 1 - b.t / b.life; if (h <= 0 || b.y < 0) { b.tr.live = false; this.bits[i] = this.bits[this.bits.length - 1]; this.bits.pop(); continue; }
-      this.add(b.tr, b.x, b.y, b.z, 0.3 + 0.7 * h); FX.emit(b.x, b.y, b.z, b.vx, b.vy, b.vz, 0.05, 1.6 * h + 0.5, 1, 1, 0.45, 0.12, 2.4 * h, 0, 0, 1);
+      this.add(b.tr, b.x, b.y, b.z, 0.3 + 0.7 * h); b.h = h;
     }
     for (let i = this.list.length - 1; i >= 0; i--) { const t = this.list[i], P = t.pts; let k = 0; for (const q of P) q.t += dt; while (k < P.length && P[k].t > t.life) k++; if (k) P.splice(0, k); if (!P.length && !t.live) this.list.splice(i, 1); }
   },
   draw() {
+    for (const b of this.bits) FX.glow(b.x, b.y, b.z, 2.2 * (b.h || 0) + 0.6, 1, 0.42, 0.1, 2.6 * (b.h || 0));
     const d = this.d, cam = R.cam.pos, L = this.list; if (!L.length) return; let o = 0; const cap = this.MAXV * 14 - 14 * 6;
     const far = t => { const p = t.pts[t.pts.length >> 1]; return p ? (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2 : 0; }; const S = L.filter(t => t.pts.length > 1 || (t.head && t.pts.length)).map(t => [far(t), t]).sort((a, b) => b[0] - a[0]);
     for (const [, t] of S) {
