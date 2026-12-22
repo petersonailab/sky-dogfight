@@ -10,7 +10,7 @@ precision highp float;
 precision mediump float;
 #endif
 `;
-const GLSL2_VS = '#version 300 es\n#define GL2 1\n#define attribute in\n#define varying out\n#define texture2D texture\nprecision highp float;\nprecision highp int;\n';
+const GLSL2_VS = '#version 300 es\n#define GL2 1\n#define attribute in\n#define varying out\n#define texture2D texture\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n';
 const GLSL2_FS = '#version 300 es\n#define GL2 1\n#define varying in\n#define texture2D texture\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler3D;\nprecision highp sampler2DShadow;\nlayout(location = 0) out vec4 fragColor;\n#define gl_FragColor fragColor\n';
 
 // colour output: linear light times the exposure; alpha of the scene buffer holds the distance from the camera.

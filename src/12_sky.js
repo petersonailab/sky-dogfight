@@ -7,22 +7,29 @@ const GFX = {
     2: { msaa: 4, scale: 1.5, min: 0.62, cloudDiv: 4, cloudSteps: 64, shadow: 1024, bloom: 5, fxaa: false, volN: 256, hdPx: 5 },
     3: { msaa: 4, scale: 2, min: 0.8, cloudDiv: 3, cloudSteps: 92, shadow: 2048, bloom: 6, fxaa: false, volN: 256, hdPx: 3 },
   },
-  set(q) { this.q = this.LV[q] ? q : 2; Object.assign(this, this.LV[this.q]); this.k = 1; this.slow = 0; this.fast = 0; this.from = null; this.capped = 0; this.steps = 0; this.hold = 2; },
+  set(q) { this.q = this.LV[q] ? q : 2; Object.assign(this, this.LV[this.q]); this.ok = -1; this.bad = 9; this.probe = 0; this.capped = 0; this.slow = this.fast = 0; this.hold = 2; this.setLevel(1); },
   // render scale: device pixels per CSS pixel, times the dynamic factor
   current() { return Math.min(window.devicePixelRatio || 1, this.scale) * this.k; },
-  // called once per frame with the real frame time (s); steps the resolution so the game holds its frame rate
-  slow: 0, fast: 0, hold: 0, ema: 0.016,
+  // workload inside a quality level, 1 = full .. 0 = lowest: first a little resolution, then multisampling is swapped for
+  // the cheaper edge filter, then the rest of the resolution
+  setLevel(l) {
+    const L = this.LV[this.q]; this.level = clamp(l, 0, 1); const top = !L.msaa || this.level >= 0.5; this.msaa = top ? L.msaa : 0; this.fxaa = !this.msaa;
+    this.k = !L.msaa ? lerp(this.min, 1, this.level) : top ? lerp(0.82, 1, this.level * 2 - 1) : lerp(this.min, 0.92, this.level * 2); this.slow = this.fast = 0; this.hold = 1.3;
+  },
+  // called once per frame with the real frame time (s): looks for the highest workload that still holds the frame rate
+  slow: 0, fast: 0, hold: 0, ema: 0.016, level: 1, ok: -1, bad: 9, probe: 0, capped: 0,
   tick(dt) {
     if (!this.dynamic || dt <= 0 || dt > 0.5) return;
-    this.ema += (dt - this.ema) * 0.08; this.hold = Math.max(0, this.hold - dt);
-    if (this.hold > 0) return;
+    this.ema += (dt - this.ema) * 0.08; this.hold = Math.max(0, this.hold - dt); this.bad += dt * 0.002;   // what was too much once may be fine later
+    if (this.hold > 0 || (this.capped && this.ema < this.capped * 1.3)) return;
     if (this.ema > 0.0225) { this.slow += dt; this.fast = 0; } else if (this.ema < 0.0172) { this.fast += dt; this.slow = 0; } else { this.slow = Math.max(0, this.slow - dt); this.fast = 0; }
-    // did the last step down help at all? If not, something else sets the pace (a 30 Hz screen, a busy processor): undo it
-    if (this.from) { if (this.ema > this.from[1] * 0.94) { this.k = this.from[0]; this.capped = this.ema; } this.from = null; this.slow = 0; this.hold = 1; return; }
-    if (this.capped && this.ema < this.capped * 1.25) return; this.capped = 0;
-    if (this.slow > 1.2 && this.k > this.min) { this.from = [this.k, this.ema]; this.k = Math.max(this.min, this.k * (this.ema > 0.033 ? 0.78 : 0.88)); this.slow = 0; this.hold = 1.4; this.steps = (this.steps || 0) + 1; }
-    else if (this.fast > 6 && this.k < 1 && (this.steps || 0) < 6) { this.k = Math.min(1, this.k * 1.1); this.fast = 0; this.hold = 1; }
-    else if (this.slow > 5 && this.k <= this.min && this.q > 1 && typeof UI !== 'undefined' && UI.lowerQuality) { this.slow = 0; UI.lowerQuality(); }
+    if (this.slow > 1.2) {
+      if (this.probe) { // already at the lowest: if that did not help, the graphics card is not what holds things up (30 Hz screen, busy processor)
+        if (this.ema > this.probe * 0.9) { this.capped = this.ema; this.probe = 0; this.setLevel(this.back); return; }
+        if (this.slow > 5 && this.q > 1 && typeof UI !== 'undefined' && UI.lowerQuality) { this.probe = 0; UI.lowerQuality(); } return;
+      }
+      this.bad = Math.min(this.bad, this.level); if (this.ok < 0 || this.ok >= this.bad) { this.probe = this.ema; this.back = this.level; this.ok = -1; this.setLevel(0); } else this.setLevel(this.bad - this.ok < 0.12 ? this.ok : (this.ok + this.bad) / 2);
+    } else if (this.fast > 2.5) { this.probe = 0; this.fast = 0; this.ok = this.level; if (this.level < 1 && this.bad - this.level > 0.12) this.setLevel(Math.min(1, (this.level + Math.min(this.bad, 1.05)) / 2)); }
   },
 };
 

@@ -49,7 +49,7 @@ void main() {
   if (uKind > 0.5) { float e = min(min(vUV.x, 1.0 - vUV.x), min(vUV.y, 1.0 - vUV.y)); float rim = smoothstep(0.012, 0.004, e); vec3 r = envRefl(reflect(d, N), 0.05); gl_FragColor = outPre(r * (F * 0.5 + 0.012) * uTint + vec3(0.006, 0.011, 0.009) * rim * uSunCol, 0.045 + 0.2 * rim); return; }
   // inner reflections of the bright sky, and light caught in fine scratches around the sun
   vec3 r = envRefl(reflect(d, N), 0.12); float ct = max(dot(d, uSunDir), 0.0), a = atan(vO.x * 3.0, vO.y), sc = vn(vec2(a * 40.0, vO.z * 26.0)) * vn(vec2(vO.x * 90.0 + 7.0, vO.z * 70.0));
-  vec3 c = r * (F * 0.16) + uSunCol * uSunVis * (pow(ct, 26.0) * 0.02 + pow(ct, 9.0) * sc * 0.05);
+  vec3 c = r * (F * 0.16) + uSunCol * uSunVis * (pow(ct, 26.0) * 0.02 + pow(ct, 9.0) * sc * 0.006);
   gl_FragColor = outPre(c, 0.012);
 }`,
 };
@@ -162,7 +162,7 @@ const Cockpit = {
   jetPanel(K, id, D) {
     const { box, plate, tube, setMat, pz } = D;
     // HUD: projector block on the coaming, support arms, control panel with the text display under it
-    setMat(0); box([0, -0.146, -0.665], 0.2, 0.05, 0.2, 0.012); setMat(2); box([0, -0.121, -0.64], 0.13, 0.012, 0.11, 0.004); setMat(5); { const w = HUDG.w * 0.6 + 0.004; setMat(0); for (const s of [1, -1]) tube([[s * w * 0.9, -0.15, -0.61], [s * w, -HUDG.dn * 0.6 + 0.012, -0.6], [s * w, HUDG.up * 0.05, -0.583]], 0.0022, 0.007, 6, [0, 0, 1]); }
+    setMat(0); box([0, -0.146, -0.665], 0.2, 0.05, 0.2, 0.012); box([0, -0.121, -0.64], 0.13, 0.012, 0.11, 0.004); setMat(5); { const w = HUDG.w * 0.6 + 0.004; setMat(0); for (const s of [1, -1]) tube([[s * w * 0.9, -0.15, -0.61], [s * w, -HUDG.dn * 0.6 + 0.012, -0.6], [s * w, HUDG.up * 0.05, -0.583]], 0.0022, 0.007, 6, [0, 0, 1]); }
     const cw = K.mfd === 3 ? 0.15 : 0.17; setMat(2); box([0, -0.206, -0.668], cw, 0.074, 0.05, 0.006); setMat(4); plate([0, -0.188, -0.6425], [cw * 0.42, 0, 0], [0, 0.017, 0], (u, v) => this.uv('ded', u, v)); setMat(1); for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) box([(i - 2.5) * cw * 0.145, -0.217 - j * 0.0155, -0.6415], cw * 0.11, 0.0115, 0.007, 0.002);
     this.lightRow(-0.21, -0.212, 0.13, 0.036, -0.69, D); setMat(2); box([0.21, -0.212, -0.7], 0.13, 0.04, 0.03, 0.005); setMat(1); for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) box([0.21 + (i - 2) * 0.024, -0.204 - j * 0.016, -0.683], 0.018, 0.011, 0.008, 0.002);
     if (K.mfd === 3) { this.mfdUnit('hsd', -0.222, -0.335, 0.155, D); this.mfdUnit('sms', 0.222, -0.335, 0.155, D); this.mfdUnit('fcr', 0, -0.345, 0.15, D); this.mfdUnit('eng', 0, -0.56, 0.13, D); this.dialUnit('rwr', 0.355, -0.27, 0.036, D); this.dialUnit('rwr', -0.355, -0.27, 0.036, D); }
