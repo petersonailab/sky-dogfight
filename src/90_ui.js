@@ -162,7 +162,7 @@ const UI = {
       const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; this.drawStations(lc, d); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}`)); arms.append(q); } box.append(lc, arms); el.append(box);
     }
     const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
-    if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['熱焰彈', `冷卻 ${st.flareCd} 秒，持續 ${st.flareDur} 秒`]);
+    if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '看向目標就能鎖定：' + [d.wI, d.wR].filter(Boolean).map(w => `${w.m.type === 'ir' ? '紅外線' : '雷達'}彈離機頭 ${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}° 內`).join('、')], ['熱焰彈', `冷卻 ${st.flareCd} 秒，持續 ${st.flareDur} 秒`]);
     for (const [k, v] of facts) dl.append(E('dt', '', k), E('dd', '', v));
     el.append(dl, E('p', '', d.note + (d.est && !d.note.includes('估計') ? '（數值為估計值）' : '')));
     const cr = HD_CREDIT[d.id]; if (cr) el.append(E('p', 'credit', `3D 模型：${cr[0]}，作者 ${cr[1]}（${cr[2]}，Sketchfab）`));
@@ -243,7 +243,7 @@ const UI = {
     this.paused = false; this.overShown = false; this.autoGo = true; CAM.mode = this.prefs.view;
     $('touch').hidden = !Input.touch;
     this.netStatus(); this.refreshInfo(true);
-    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '點一下畫面鎖定滑鼠，飛機會跟著準星轉向。Q 切換飛彈。' : '方向鍵操縱，空白鍵開火，F 發射飛彈，Q 切換飛彈。');
+    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '點一下畫面鎖定滑鼠，飛機會跟著準星轉向。空白鍵發射飛彈，按住右鍵用頭瞄轉頭看。' : '方向鍵操縱，F 機砲，空白鍵發射飛彈，按住 R 用頭瞄看最近的敵機。');
     if (Input.touch && innerHeight > innerWidth) $('rotateHint').hidden = false;
   },
   async leave() {

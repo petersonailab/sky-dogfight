@@ -1,25 +1,31 @@
 // ===================== input + camera =====================
 const Input = {
-  keys: Object.create(null), mx: 0, my: 0, mouseIn: false, lmb: false, rmbEdge: false,
+  keys: Object.create(null), mx: 0, my: 0, mouseIn: false, lmb: false, rmb: false,
   locked: false, lockFailed: false, aimYaw: 0, aimPitch: 0, aimDir: new V3(0, 0, -1), aimInit: false,
   touch: false, stick: { id: -1, ox: 0, oy: 0, x: 0, y: 0 }, tGun: false, tAB: false, thrT: 0.85,
   edge: Object.create(null), scheme: 'mouse', wheelT: -1e9, wheelDone: false, wheelEdge: false,
+  // free look with the helmet sight. dir: line of sight (world); tgt: enemy the head follows by itself; dx, dy: mouse or
+  // finger movement not used yet (radians); idle: s since the last movement; pt, prev: target being followed, where it was
+  look: { on: false, auto: false, dir: new V3(0, 0, -1), tgt: null, dx: 0, dy: 0, push: 0, idle: 0, pt: null, prev: new V3(), wait: 0 },
+  tHms: false, drag: { id: -1, x: 0, y: 0, way: 0, left: 0 },
   init() {
     const cv = R.cv;
     window.addEventListener('keydown', e => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (!Game.active) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
-      if (!this.keys[e.code]) this.edge[e.code] = true;
+      if (!this.keys[e.code] && !UI.paused && Game.me && Game.me.alive) this.edge[e.code] = true;
       this.keys[e.code] = true;
       if (e.code === 'Escape' || e.code === 'KeyP') UI.togglePause();
       if (e.code === 'KeyM') UI.toggleMute();
       if (e.code === 'KeyV') CAM.toggle();
     });
     window.addEventListener('keyup', e => { this.keys[e.code] = false; });
-    window.addEventListener('blur', () => { this.keys = Object.create(null); this.lmb = false; });
+    window.addEventListener('blur', () => { this.keys = Object.create(null); this.lmb = this.rmb = false; });
     cv.addEventListener('mousemove', e => {
       this.mouseIn = true;
+      if (this.rmb && !this.locked && !(e.buttons & 2)) this.rmb = false;   // let go outside the window (while captured, `buttons` cannot be trusted everywhere)
+      if (this.rmb || this.look.on) { const s = UI.prefs.sens * 0.0027; this.look.dx += e.movementX * s; this.look.dy += e.movementY * s * (UI.prefs.invert ? -1 : 1); return; }
       if (this.locked) {
         const s = UI.prefs.sens * 0.0021, inv = UI.prefs.invert ? -1 : 1;
         this.aimYaw -= e.movementX * s; this.aimPitch = clamp(this.aimPitch - e.movementY * s * inv, -1.48, 1.48);
@@ -29,11 +35,11 @@ const Input = {
     cv.addEventListener('mousedown', e => {
       if (!Game.active || UI.paused) return;
       AU.init();
-      if (e.button === 0) { this.lmb = true; if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock(); }
-      if (e.button === 2) this.rmbEdge = true;
+      if (e.button === 0) this.lmb = true; else if (e.button === 2) this.rmb = true; else return;
+      if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock();
     });
-    window.addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; });
-    cv.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; if (e.button === 2) this.rmb = false; });
+    window.addEventListener('contextmenu', e => { if (e.target === cv || (Game.active && !UI.paused)) e.preventDefault(); });
     // one switch per scroll gesture: a mouse notch, or a whole trackpad swipe (dozens of events, the first ones tiny);
     // a gesture ends after a short pause. Any movement counts: Firefox reports a notch as 3 lines, macOS as a few pixels
     cv.addEventListener('wheel', e => {
@@ -47,7 +53,7 @@ const Input = {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === cv;
-      if (this.locked) this.syncAim();
+      if (this.locked) this.syncAim(); else this.rmb = false;
       if (was && !this.locked && Game.active && !UI.paused) UI.togglePause(true);
     });
     document.addEventListener('pointerlockerror', () => { this.lockFailed = true; });
@@ -66,6 +72,9 @@ const Input = {
     this.aimYaw = Math.atan2(-f.x, -f.z); this.aimPitch = Math.asin(clamp(f.y, -1, 1));
   },
   takeEdge(code) { const v = !!this.edge[code]; this.edge[code] = false; return v; },
+  // dead or paused: keys pressed now must not act later (Space would fire a missile right after the respawn)
+  rest() { this.edge = Object.create(null); this.wheelEdge = false; this.drag.left = 0; if (this.tHms) this.setHms(false); },
+  setHms(on) { this.tHms = on; const b = $('tHms'); if (b) { b.classList.toggle('act', on); b.setAttribute('aria-pressed', String(on)); } },
   // fill the player's controls
   apply(pl, dt, now) {
     const c = pl.ctrl, K = this.keys, inv = UI.prefs.invert ? -1 : 1;
@@ -91,7 +100,8 @@ const Input = {
       if (this.locked) {
         const cp = Math.cos(this.aimPitch);
         dir = this.aimDir.set(-Math.sin(this.aimYaw) * cp, Math.sin(this.aimPitch), -Math.cos(this.aimYaw) * cp);
-      } else if (this.mouseIn) {
+      } else if (this.look.on) dir = this.aimDir;   // looking around: keep the course
+      else if (this.mouseIn) {
         dir = this.cursorRay(this.mx, this.my, this.aimDir);
       }
       if (dir) {
@@ -102,12 +112,53 @@ const Input = {
     }
     c.ab = !!(K.ShiftLeft || K.ShiftRight || this.tAB);
     if (this.touch) c.thr = this.thrT;
-    c.gun = !!(K.Space || this.lmb || this.tGun);
-    if (this.takeEdge('KeyF') || this.rmbEdge) c.msl = true;
+    c.gun = !!(K.KeyF || this.lmb || this.tGun);
+    if (this.takeEdge('Space')) c.msl = true;
     if (this.takeEdge('KeyE') || this.takeEdge('KeyX')) c.flare = true;
     if (this.takeEdge('KeyQ') || this.wheelEdge) c.swap = true;
     this.wheelEdge = false;
-    this.rmbEdge = false;
+  },
+  // ---------- free look and helmet sight ----------
+  // The head is turned by the mouse (right button held) or a finger on the right half of a phone; with R held, or the
+  // helmet button on a phone, it turns to the nearest enemy and follows it. The line of sight keeps pointing at the same
+  // piece of sky while the aircraft manoeuvres, and goes along with a target that is being locked.
+  updateLook(pl, dt) {
+    const S = this.look, D = this.drag, auto = !!this.keys.KeyR || this.tHms, alive = pl && pl.alive && !UI.paused;
+    if (D.id < 0 && D.left > 0 && !(pl && pl.lock.hms && pl.lock.t && !pl.lock.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
+    const on = alive && (this.rmb || auto || D.left > 0);
+    if (!on) { S.on = S.auto = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) pl.hms = null; return; }
+    if (!S.on) { S.on = true; S.dir.copy(CAM.vd); S.tgt = S.pt = null; S.push = 0; S.idle = 1; }
+    if (auto && !S.auto) { S.push = 0; S.wait = 0; S.tgt = this.nearestFoe(pl); }
+    S.auto = auto;
+    // by hand; a real push (not just a nudge of the mouse) takes the head off the target it was following
+    if (S.dx || S.dy) {
+      const l = Math.hypot(S.dx, S.dy); S.push += l; S.idle = 0; if (S.push > 0.09) { S.tgt = null; S.wait = 1e9; }
+      const u = _a.set(0, 1, 0).rot(CAM.q), r = _b.set(1, 0, 0).rot(CAM.q); S.dir.rot(_q.axisAngle(u.x, u.y, u.z, -S.dx)).rot(_q.axisAngle(r.x, r.y, r.z, -S.dy)).norm(); S.dx = S.dy = 0;
+    } else { S.idle += dt; S.push = Math.max(0, S.push - dt * 0.12); }
+    // follow a target
+    if (S.tgt && !(S.tgt.alive && !S.tgt.wreck && Game.byKey.get(S.tgt.key) === S.tgt && W.detects(pl, S.tgt))) { S.tgt = null; S.wait = 0.9; }
+    if (auto && !S.tgt && (S.wait -= dt) <= 0) { S.wait = 0.3; S.tgt = this.nearestFoe(pl); }
+    const T = S.tgt || (pl.lock.hms ? pl.lock.t : null);
+    if (T) {
+      const to = _a.subV(T.pos, pl.pos).norm(); if (S.pt === T) turnTo(S.dir, S.prev, to, 1); S.pt = T; S.prev.copy(to);
+      const pull = S.tgt ? 11 : S.idle > 0.12 ? 3.5 : 0; if (pull) turnTo(S.dir, S.dir, to, 1 - Math.exp(-dt * pull));
+    } else S.pt = null;
+    // in the cockpit the neck has its limits
+    if (CAM.mode === 1) {
+      const v = _a.copy(S.dir).irot(pl.q), el = Math.max(Math.asin(clamp(v.y, -1, 1)), -42 * DEG); let az = Math.atan2(v.x, -v.z);
+      if (Math.abs(az) > 158 * DEG && el < 62 * DEG) az = 158 * DEG * Math.sign(az);
+      S.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).rot(pl.q);
+    }
+    pl.hms = S.dir.norm();
+  },
+  // the enemy the head turns to: the one being locked, else the nearest one in sight (those in front count a little more)
+  nearestFoe(pl) {
+    if (pl.lock.t) return pl.lock.t; let best = null, bs = 1e9;
+    for (const t of Game.planes) {
+      if (t === pl || !t.alive || t.wreck || (pl.team && t.team === pl.team) || !W.detects(pl, t)) continue;
+      const s = t.pos.dist(pl.pos) * (1 + 0.4 * W.offAngle(pl, t)); if (s < bs) { bs = s; best = t; }
+    }
+    return best;
   },
   // world direction through a screen point (CSS px)
   cursorRay(x, y, out) {
@@ -134,6 +185,8 @@ const Input = {
     };
     const drag = (x, y) => { S.x = clamp(x - S.ox, -60, 60); S.y = clamp(y - S.oy, -60, 60); knob.style.transform = `translate(${S.x}px,${S.y}px)`; };
     const drop = () => { S.id = -1; S.x = S.y = 0; base.hidden = true; };
+    const D = this.drag, eye = $('lookArea'), peek = (id, x, y) => { AU.init(); D.id = id; D.x = x; D.y = y; D.way = 0; };
+    const swipe = (x, y) => { const k = UI.prefs.sens * 0.0056, dx = x - D.x, dy = y - D.y; D.x = x; D.y = y; D.way += Math.hypot(dx, dy); if (D.way < 9) return; D.left = 1.3; this.look.dx += dx * k; this.look.dy += dy * k * (UI.prefs.invert ? -1 : 1); };
     const holds = [];   // per hold button: release it unless its finger is still among these touches
     // Where the browser has touch events (phones, tablets) every finger is followed by its own touch identifier:
     // on iPhone Safari the pointer events of a dragged finger could stop arriving, or lose their release, while
@@ -149,7 +202,10 @@ const Input = {
       }, { passive: false });
       // the finger may slide off the stick area, so moves and releases are followed on the whole page
       window.addEventListener('touchmove', e => { const t = S.id >= 0 && find(e.changedTouches, S.id); if (t) drag(t.clientX, t.clientY); }, { passive: true });
-      const lift = e => { if (S.id >= 0 && !find(e.touches, S.id)) drop(); for (const h of holds) h(e.touches); };
+      const lift = e => { if (S.id >= 0 && !find(e.touches, S.id)) drop(); if (D.id >= 0 && !find(e.touches, D.id)) D.id = -1; for (const h of holds) h(e.touches); };
+      // free part of the right half: a finger dragged here turns the head
+      eye.addEventListener('touchstart', e => { e.preventDefault(); if (D.id >= 0 && find(e.touches, D.id)) return; const t = e.changedTouches[0]; peek(t.identifier, t.clientX, t.clientY); }, { passive: false });
+      window.addEventListener('touchmove', e => { const t = D.id >= 0 && find(e.changedTouches, D.id); if (t) swipe(t.clientX, t.clientY); }, { passive: true });
       // touchend also counts as a user gesture on iOS: a good moment to resume sound after an interruption
       window.addEventListener('touchend', e => { if (Game.active) AU.init(); lift(e); }); window.addEventListener('touchcancel', lift);
     } else {
@@ -161,6 +217,9 @@ const Input = {
       const end = e => { if (e.pointerId === S.id) drop(); };
       area.addEventListener('pointermove', move); area.addEventListener('pointerup', end); area.addEventListener('pointercancel', end);
       area.addEventListener('lostpointercapture', end);
+      eye.addEventListener('pointerdown', e => { if (D.id >= 0) return; eye.setPointerCapture(e.pointerId); peek(e.pointerId, e.clientX, e.clientY); });
+      eye.addEventListener('pointermove', e => { if (e.pointerId === D.id) swipe(e.clientX, e.clientY); });
+      for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) eye.addEventListener(k, e => { if (e.pointerId === D.id) D.id = -1; });
     }
     const hold = (id, on, off) => { const el = $(id); if (!el) return;
       const press = () => { AU.init(); el.classList.add('on'); on(); }, up = () => { el.classList.remove('on'); if (off) off(); };
@@ -178,45 +237,77 @@ const Input = {
     hold('tSwap', () => { if (Game.me) Game.me.ctrl.swap = true; });
     hold('tAB', () => { this.tAB = true; }, () => { this.tAB = false; });
     hold('tView', () => CAM.toggle());
+    hold('tHms', () => { this.drag.left = 0; this.setHms(!this.tHms); });
     const thr = $('tThr');
     if (thr) thr.addEventListener('input', () => { this.thrT = clamp(Number(thr.value) / 100, 0.15, 1); });
   },
 };
 
+// turns `out` by a part k of the rotation that takes direction a to direction b
+const _t1 = new V3(), _t2 = new V3(), _t3 = new V3(), _tq = new Q();
+function turnTo(out, a, b, k) {
+  const an = Math.acos(clamp(a.dot(b), -1, 1)); if (an < 1e-6) return out;
+  const x = _t1.crossV(a, b), l = x.len(); if (l > 1e-5) x.scale(1 / l); else x.set(0, 1, 0);
+  return out.rot(_tq.axisAngle(x.x, x.y, x.z, an * k)).norm();
+}
+
 const CAM = {
   mode: 0, pos: new V3(0, 300, 0), q: new Q(), shakeA: 0, upS: new V3(0, 1, 0), fov: 66, deadT: 0,
+  vd: new V3(0, 0, -1), ld: new V3(0, 0, -1), at: new V3(), head: new Q(), mix: 0,   // direction of view, last free-look direction, aircraft at the last frame, head in the cockpit, 1 = looking around .. 0 = back to normal
   toggle() { this.mode = (this.mode + 1) % 2; UI.toast(this.mode ? '座艙視角' : '追蹤視角'); },
   shake(a) { if (!UI.prefs.reduceMotion) this.shakeA = Math.min(1.5, this.shakeA + a); },
-  reset() { const pl = Game.view; if (!pl) return; this.q.copy(pl.q); this.upS.set(0, 1, 0); this.place(pl, 1, 1 / 60); },
+  reset() { const pl = Game.view; if (!pl) return; this.q.copy(pl.q); this.upS.set(0, 1, 0); this.mix = 0; this.head.ident(); this.at.copy(pl.pos); this.place(pl, 1, 1 / 60); },
+  // points an orientation along v (unit) by the shortest way and lets it roll back upright. Nothing flips when v passes
+  // straight overhead: the picture just turns round gently afterwards
+  aim(q, v, dt) {
+    const f = _t2.set(0, 0, -1).rot(q), a = Math.acos(clamp(f.dot(v), -1, 1));
+    if (a > 1e-6) { const x = _t1.crossV(f, v), l = x.len(); if (l > 1e-5) x.scale(1 / l); else x.set(0, 1, 0).rot(q); q.premul(_tq.axisAngle(x.x, x.y, x.z, a)).norm(); }
+    const c = Math.sqrt(Math.max(0, 1 - v.y * v.y)); if (c < 0.02) return;
+    const u = _t2.set(0, 1, 0).rot(q), w = _t3.set(-v.x * v.y, 1 - v.y * v.y, -v.z * v.y).scale(1 / c), r = Math.atan2(_t1.crossV(u, w).dot(v), u.dot(w));
+    q.premul(_tq.axisAngle(v.x, v.y, v.z, r * (1 - Math.exp(-dt * 8 * smooth(0.1, 0.6, c))))).norm();
+  },
   place(pl, k, dt) {
-    const rad = pl.model.radius, D = rad * 1.9 + 9, H = rad * 0.42 + 2.2;
-    const back = Input.keys.KeyC;
-    this.back = !!back;
-    if (this.mode === 1 && pl.alive && pl === Game.me) {
+    const rad = pl.model.radius, D = rad * 1.9 + 9, H = rad * 0.42 + 2.2, own = pl.alive && pl === Game.me, free = own && Input.look.on;
+    const back = Input.keys.KeyC && !free;
+    this.back = !!back; this.mix = free ? 1 : Math.max(0, this.mix - dt / 0.45); if (free) this.ld.copy(Input.look.dir);
+    if (this.mode === 1 && own) {
       // the pilot's head: pushed about by the G load, turning towards where the mouse points
-      const e = EYE[pl.def.id] || EYE.f16, L = Cockpit.look, sw = Cockpit.sway, calm = UI.prefs.reduceMotion ? 0.3 : 1; let ty = 0, tp = -4 * DEG;
-      if (Input.locked) { const v = _a.copy(Input.aimDir).irot(pl.q); ty = clamp(Math.atan2(v.x, -v.z) * 0.5, -1, 1); tp += clamp(Math.asin(clamp(v.y, -1, 1)) * 0.5, -0.3, 0.7); }
-      if (back) { ty = 2.75; tp = 0.12; } const kl = 1 - Math.exp(-dt * (back || Math.abs(L.y) > 1.2 ? 11 : 6)); L.y += (ty - L.y) * kl; L.p += (tp - L.p) * kl;
-      const kg = 1 - Math.exp(-dt * 7); sw.x += (clamp(-pl.rate.z * 0.007, -0.025, 0.025) * calm + Math.sin(L.y) * 0.05 - sw.x) * kg; sw.y += (clamp(-(pl.g - 1) * 0.0065, -0.045, 0.03) * calm - sw.y) * kg; sw.z += ((pl.abOn ? 0.018 : 0) * calm - (1 - Math.cos(L.y)) * 0.03 - sw.z) * kg;
-      this.q.copy(pl.q).mul(_q.axisAngle(0, 1, 0, -L.y)).mul(_q2.axisAngle(1, 0, 0, L.p));
+      const e = EYE[pl.def.id] || EYE.f16, L = Cockpit.look, sw = Cockpit.sway, calm = UI.prefs.reduceMotion ? 0.3 : 1, hd = this.head; let ty = 0, tp = -4 * DEG, sx, cz;
+      if (free) { const v = _a.copy(this.ld).irot(pl.q); this.aim(hd, v, dt); L.y = Math.atan2(v.x, -v.z); L.p = Math.asin(clamp(v.y, -1, 1)); sx = v.x; cz = -v.z; }
+      else {
+        if (Input.locked) { const v = _a.copy(Input.aimDir).irot(pl.q); ty = clamp(Math.atan2(v.x, -v.z) * 0.5, -1, 1); tp += clamp(Math.asin(clamp(v.y, -1, 1)) * 0.5, -0.3, 0.7); }
+        if (back) { ty = 2.75; tp = 0.12; } const kl = 1 - Math.exp(-dt * (back || Math.abs(L.y) > 1.2 ? 11 : 6)); L.y += (ty - L.y) * kl; L.p += (tp - L.p) * kl; sx = Math.sin(L.y); cz = Math.cos(L.y);
+        const to = _q.axisAngle(0, 1, 0, -L.y).mul(_q2.axisAngle(1, 0, 0, L.p)); if (this.mix > 0) hd.slerp(to, 1 - Math.exp(-dt * 12)); else hd.copy(to);
+      }
+      const kg = 1 - Math.exp(-dt * 7); sw.x += (clamp(-pl.rate.z * 0.007, -0.025, 0.025) * calm + sx * 0.05 - sw.x) * kg; sw.y += (clamp(-(pl.g - 1) * 0.0065, -0.045, 0.03) * calm - sw.y) * kg; sw.z += ((pl.abOn ? 0.018 : 0) * calm - (1 - cz) * 0.03 - sw.z) * kg;
+      this.q.copy(pl.q).mul(hd);
       this.pos.set(e[0] + sw.x, e[1] + sw.y, e[2] + sw.z).rot(pl.q).add(pl.pos);
+      this.vd.set(0, 0, -1).rot(this.q); this.at.copy(pl.pos);
       return;
     }
-    if (Input.locked && pl === Game.me && pl.alive && !back) {
+    if (free) { // round the aircraft, level with the horizon; the aircraft stays below the middle of the picture
+      const rel = _a.copy(this.pos).sub(this.at), up = _b.set(0, 1, 0).rot(this.q); rel.lerp(_c.copy(up).scale(H * 1.1).addS(this.ld, -D), 1 - Math.exp(-dt * 12));
+      this.pos.copy(pl.pos).add(rel); this.aim(this.q, _d.copy(this.ld).scale(120).sub(rel).norm(), dt);
+      this.vd.copy(this.ld); this.at.copy(pl.pos);
+      return;
+    }
+    if (Input.locked && own && !back) {
       const d = Input.aimDir;
       const cp = Math.cos(Input.aimPitch);
-      d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp);
+      d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp); this.vd.copy(d);
+      if (this.mix > 0) turnTo(this.vd, d, this.ld, smooth(0, 1, this.mix));   // coming back from looking around
       this.upS.set(0, 1, 0);
-      const target = _a.copy(pl.pos).addS(d, -D).addS(this.upS, H * 1.1);
-      this.pos.lerp(target, k);
-      this.q.lookDir(_b.copy(pl.pos).addS(d, 120).sub(this.pos).norm(), this.upS);
+      const target = _a.copy(pl.pos).addS(this.vd, -D).addS(this.upS, H * 1.1);
+      this.pos.lerp(target, k); this.at.copy(pl.pos);
+      const to = _q.lookDir(_b.copy(pl.pos).addS(this.vd, 120).sub(this.pos).norm(), this.upS); if (this.mix > 0) this.q.slerp(to, 1 - Math.exp(-dt * 16)); else this.q.copy(to);
       return;
     }
     _q2.copy(pl.q); if (back) _q2.mul(_q.axisAngle(0, 1, 0, Math.PI));
     this.q.slerp(_q2, clamp(dt * 6.5, 0, 1));
     const off = _a.set(0, H, D).rot(this.q);
-    this.pos.copy(pl.pos).add(off);
+    if (this.mix > 0) this.pos.sub(this.at).lerp(off, 1 - this.mix).add(pl.pos); else this.pos.copy(pl.pos).add(off);
     if (back) this.q.copy(_q2);
+    this.vd.set(0, 0, -1).rot(this.q); this.at.copy(pl.pos);
   },
   update(dt, now) {
     const G = Game, pl = G.view;

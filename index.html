@@ -214,17 +214,19 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 /* touch controls */
 .touch { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
 #stickArea { position: absolute; left: 0; bottom: 0; width: 46%; height: 70%; pointer-events: auto; touch-action: none; }
+#lookArea { position: absolute; right: 0; top: calc(var(--t) + 58px); bottom: 0; width: 54%; pointer-events: auto; touch-action: none; }
 #stickBase { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 1.5px solid rgba(214,232,240,0.42); background: radial-gradient(circle, rgba(8,14,20,0.12) 30%, rgba(8,14,20,0.42)); pointer-events: none; }
 #stickBase::before, #stickBase::after { content: ""; position: absolute; background: rgba(214,232,240,0.28); } #stickBase::before { left: 50%; top: 8px; bottom: 8px; width: 1px; } #stickBase::after { top: 50%; left: 8px; right: 8px; height: 1px; }
 #stickKnob { position: absolute; z-index: 1; left: 36px; top: 36px; width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #7d8a92, #2c353c 62%, #161c21); box-shadow: 0 4px 10px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.35); }
 .tbtn { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 1.5px solid rgba(214,232,240,0.42); background: radial-gradient(circle at 40% 30%, rgba(60,74,84,0.55), rgba(8,14,20,0.6)); color: var(--paper); font-weight: 700; font-size: 12.5px; letter-spacing: 0.06em; padding: 0; }
-.tbtn.on { background: rgba(255,180,60,0.55); border-color: var(--amber); }
+.tbtn.on, .tbtn.act { background: rgba(255,180,60,0.55); border-color: var(--amber); }
 #tGun { right: calc(var(--r) + 22px); bottom: calc(var(--b) + 26px); width: 86px; height: 86px; border-color: rgba(255,99,83,0.85); background: radial-gradient(circle at 40% 30%, rgba(190,50,42,0.62), rgba(60,8,6,0.62)); font-size: 14px; }
 #tMsl { right: calc(var(--r) + 122px); bottom: calc(var(--b) + 22px); width: 64px; height: 64px; }
 #tFlare { right: calc(var(--r) + 34px); bottom: calc(var(--b) + 130px); width: 58px; height: 58px; }
 #tAB { right: calc(var(--r) + 112px); bottom: calc(var(--b) + 104px); width: 56px; height: 56px; }
 #tSwap { right: calc(var(--r) + 40px); bottom: calc(var(--b) + 200px); width: 48px; height: 48px; font-size: 11.5px; }
-#tView { right: calc(var(--r) + 106px); bottom: calc(var(--b) + 178px); width: 44px; height: 44px; font-size: 11.5px; }
+#tView { right: calc(var(--r) + 106px); bottom: calc(var(--b) + 241px); width: 44px; height: 44px; font-size: 11.5px; }
+#tHms { right: calc(var(--r) + 101px); bottom: calc(var(--b) + 177px); width: 54px; height: 54px; border-color: rgba(92,255,149,0.75); }
 .thr { position: absolute; right: calc(var(--r) + 198px); bottom: calc(var(--b) + 30px); pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--dim); }
 .thr input { writing-mode: vertical-lr; direction: rtl; width: 30px; height: 104px; accent-color: var(--amber); }
 .rotate-hint { position: fixed; z-index: 9; left: 16px; right: 16px; bottom: calc(var(--b) + 16px); text-align: center; font-size: 12px; color: var(--paper); text-shadow: 0 1px 5px #000; pointer-events: none; margin: 0; }
@@ -362,12 +364,14 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="touch" id="touch" hidden>
     <div id="stickArea"></div>
+    <div id="lookArea"></div>
     <div id="stickBase" hidden><div id="stickKnob"></div></div>
     <button type="button" class="tbtn" id="tGun">機砲</button>
     <button type="button" class="tbtn" id="tMsl">飛彈</button>
     <button type="button" class="tbtn" id="tFlare">熱焰</button>
     <button type="button" class="tbtn" id="tSwap">換彈</button>
     <button type="button" class="tbtn" id="tView">視角</button>
+    <button type="button" class="tbtn" id="tHms" aria-pressed="false" aria-label="頭瞄：看向最近的敵機">頭瞄</button>
     <button type="button" class="tbtn" id="tAB">後燃</button>
     <label class="thr"><input type="range" id="tThr" min="15" max="100" value="85" aria-label="油門">油門</label>
   </div>
@@ -396,15 +400,17 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
     <h2><span id="helpTitle">操作方式</span><small>CONTROLS</small></h2>
     <dl class="keys" id="keysList">
       <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（點畫面鎖定游標，Esc 放開）</dd>
-      <dt><kbd>左鍵</kbd><kbd>空白鍵</kbd></dt><dd>機砲</dd>
-      <dt><kbd>右鍵</kbd><kbd>F</kbd></dt><dd>發射飛彈：先把目標放進虛線圈，等方框變成紅色菱形（LOCK）再發射</dd>
+      <dt><kbd>左鍵</kbd><kbd>F</kbd></dt><dd>機砲</dd>
+      <dt><kbd>空白鍵</kbd></dt><dd>發射飛彈：先把目標放進虛線圈，等方框變成紅色菱形（LOCK）再發射</dd>
+      <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭，飛機照原方向飛。看向敵機、把它放進虛線圈就能鎖定，不用轉機頭；放開後鎖定會再保留 3 秒</dd>
+      <dt><kbd>R</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）</dd>
       <dt><kbd>Q</kbd><kbd>滾輪</kbd></dt><dd>切換雷達彈（遠）和紅外線彈（近）</dd>
       <dt><kbd>E</kbd></dt><dd>熱焰彈：有冷卻時間，等飛彈快打到再放最有效</dd>
       <dt><kbd>W</kbd><kbd>S</kbd><kbd>Shift</kbd></dt><dd>油門加減；按住 Shift 開後燃器（燃料用完要等回充）</dd>
       <dt><kbd>↑↓←→</kbd><kbd>A</kbd><kbd>D</kbd></dt><dd>直接操縱：↓ 拉起、↑ 推頭、←→ 滾轉；A／D 方向舵</dd>
       <dt><kbd>V</kbd><kbd>C</kbd></dt><dd>切換座艙視角／按住看後方</dd>
       <dt><kbd>Tab</kbd><kbd>Esc</kbd><kbd>M</kbd></dt><dd>計分板／選單／靜音</dd>
-      <dt><kbd>手機</kbd></dt><dd>左半邊拖曳當搖桿，右邊按鈕開火，「視角」鈕切換座艙；建議橫放</dd>
+      <dt><kbd>手機</kbd></dt><dd>左半邊拖曳當搖桿，右邊按鈕開火。「頭瞄」鈕看向最近的敵機（再按一次回正），也可以在右半邊空白處拖曳轉頭；「視角」鈕切換座艙。建議橫放</dd>
     </dl>
     <div class="sheet-actions"><button type="button" class="btn solid" id="helpClose">關閉</button></div>
   </div>
@@ -3965,7 +3971,8 @@ class Plane {
     this.ammo = 0; this.gunT = 0; this.mslCd = 0; this.gunIdle = 0; this.heat = 0; this.gunLock = 0; this.spin = 0;
     this.mR = 0; this.mI = 0; this.reloadR = 0; this.reloadI = 0; this.wsel = 'rad';
     this.flareCdT = 0; this.flareT = 0; this.abFuel = 0; this.abLock = false; this.abOn = false;
-    this.lock = { t: null, p: 0, locked: false, w: null };
+    this.lock = { t: null, p: 0, locked: false, w: null, hms: false, keep: 0 }; // hms: locked with the helmet sight
+    this.hms = null; // where the pilot's eyes point (unit vector) while the helmet sight is in use
     this.rLockKey = ''; this.rLockState = 0; // what a REMOTE aircraft reports it is locking (for warnings)
     this.lat = LAT;
     this.lastHitBy = null; this.lastHitT = -1e9; this.invUntil = 0; this.respawnAt = 0; this.g = 1; this.flash = 0;
@@ -4002,7 +4009,7 @@ class Plane {
     this.mR = d.wR ? d.wR.n : 0; this.mI = d.wI ? d.wI.n : 0; this.reloadR = 0; this.reloadI = 0;
     if (!this.curW()) this.wsel = d.wR ? 'rad' : 'ir';
     this.flareCdT = 0; this.flareT = 0; this.abFuel = P.abFuel; this.abLock = false; this.abOn = false; this.abK = 0;
-    this.lock.t = null; this.lock.p = 0; this.lock.locked = false; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
+    this.lock.t = null; this.lock.p = 0; this.lock.locked = this.lock.hms = false; this.lock.keep = 0; this.hms = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
     this.ctrl.thr = 0.85; this.ctrl.ab = false; this.lastHitBy = null; this.lastHitT = -1e9; this.g = 1; this.flash = 0;
     this.gunIdle = 0; this.firing = false;
     this.hasSnap = false; this.corr.set(0, 0, 0);
@@ -4330,6 +4337,13 @@ function steerTo(pl, target, ctrl, aggr = 1) {
 const MSL_DROP = 0.2;          // s of free fall after release before the motor lights
 const MSL_GIMBAL = 70 * DEG;   // seeker loses the target beyond this angle off the missile's axis
 const PN_N = 4;                // proportional-navigation constant
+// Helmet sight: while the pilot looks around (pl.hms = line of sight), the lock cone of the missile table sits around the
+// eyes instead of the nose. `ir`: how far off the nose an infrared missile may be locked (radar missiles: as far as the
+// radar scans); `hold`: least half-angle around the eyes that keeps a lock; `keep`: s a finished lock survives after the
+// eyes went back to the front; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view;
+// `slew`, `slewT`: a missile fired sideways with this sight first swings round to the target (rad/s, for at most so many
+// seconds), then flies as in the table; ordinary launches are untouched.
+const HMS = { ir: 60 * DEG, hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG, slew: 130 * DEG, slewT: 1.0 };
 const _w1 = new V3(), _w2 = new V3(), _w3 = new V3(), _w4 = new V3(), _w5 = new V3(), _w6 = new V3();
 
 const W = {
@@ -4431,39 +4445,52 @@ const W = {
   detects(pl, t) {
     const P = pl.perf, d = _w1.subV(t.pos, pl.pos), dist = d.len();
     if (dist <= P.detect) return true;
+    if (pl.hms && dist <= HMS.see && Math.acos(clamp(d.dot(pl.hms) / (dist || 1), -1, 1)) <= HMS.eye) return true;
     if (!P.radar || dist > P.radar) return false;
     return Math.acos(clamp(d.dot(pl.fwd(_w2)) / (dist || 1), -1, 1)) <= P.scan;
   },
-  offAngle(pl, t) {
+  // angle between the target and the nose, or another direction seen from the aircraft
+  offAngle(pl, t, dir) {
     const d = _w1.subV(t.pos, pl.pos), dist = d.len();
-    return Math.acos(clamp(d.dot(pl.fwd(_w2)) / (dist || 1), -1, 1));
+    return Math.acos(clamp(d.dot(dir || pl.fwd(_w2)) / (dist || 1), -1, 1));
   },
+  // how far off the nose the helmet sight can lock with this missile
+  hmsLimit(pl, M) { return M.type === 'ir' ? HMS.ir : Math.min(HMS.ir, pl.perf.scan); },
   // ---------- lock-on ----------
   updateLock(pl, dt, now) {
-    const L = pl.lock, w = pl.curW();
-    if (!pl.alive || !w || pl.mslLeft(w.m.type) <= 0) { L.t = null; L.p = 0; L.locked = false; L.w = w ? w.m : null; return; }
+    const L = pl.lock, w = pl.curW(), eyes = pl.hms, set = (t, hms) => { L.t = t; L.p = 0; L.locked = false; L.hms = hms; };
+    if (!pl.alive || !w || pl.mslLeft(w.m.type) <= 0) { set(null, false); L.w = w ? w.m : null; return; }
     const M = w.m;
-    if (L.w !== M) { L.t = null; L.p = 0; L.locked = false; L.w = M; }
+    if (L.w !== M) { set(null, false); L.w = M; }
+    L.keep = eyes ? HMS.keep : Math.max(0, L.keep - dt);
     if (L.t) {
       const t = L.t;
       let ok = t.alive && !t.wreck && !(pl.team && t.team === pl.team) && Game.byKey.get(t.key) === t;
-      if (ok) { const dist = t.pos.dist(pl.pos); ok = dist <= M.range && dist > 150 && this.offAngle(pl, t) <= M.fov1R && this.detects(pl, t); }
-      if (!ok) { L.t = null; L.p = 0; L.locked = false; }
-    }
-    if (!L.t) {
-      let best = null, bs = 1e9;
-      for (const t of Game.planes) {
-        if (t === pl || !t.alive || t.wreck || (pl.team && t.team === pl.team)) continue;
-        const dist = t.pos.dist(pl.pos);
-        if (dist > M.range || dist < 150) continue;
-        const ang = this.offAngle(pl, t);
-        if (ang > M.fov0R || !this.detects(pl, t)) continue;
-        const sc = ang + dist / M.range * 0.05;
-        if (sc < bs) { bs = sc; best = t; }
+      if (ok) {
+        const dist = t.pos.dist(pl.pos), off = this.offAngle(pl, t), side = off <= this.hmsLimit(pl, M) + HMS.slack;
+        const seen = !!eyes && side && this.offAngle(pl, t, eyes) <= Math.max(M.fov1R, HMS.hold), kept = L.hms && L.locked && L.keep > 0 && side;
+        ok = dist <= M.range && dist > 150 && (off <= M.fov1R || seen || kept) && (this.detects(pl, t) || (L.hms && dist <= HMS.see));
+        if (seen) L.hms = true;
+        else if (ok && eyes) { const q = this.pickLock(pl, M, eyes); if (q) set(q, true); }   // looking at somebody else: the eyes decide
       }
-      if (best) { L.t = best; L.p = 0; L.locked = false; }
+      if (!ok) set(null, false);
     }
+    if (!L.t) { const t = this.pickLock(pl, M, eyes); if (t) set(t, !!eyes); }
     if (L.t) { L.p = Math.min(1, L.p + dt / lockTime(M, L.t.pos.dist(pl.pos))); L.locked = L.p >= 1; }
+  },
+  // the aircraft closest to the middle of the lock cone (around the nose, or around the pilot's eyes)
+  pickLock(pl, M, eyes) {
+    let best = null, bs = 1e9; const lim = eyes ? this.hmsLimit(pl, M) : 0;
+    for (const t of Game.planes) {
+      if (t === pl || !t.alive || t.wreck || (pl.team && t.team === pl.team)) continue;
+      const dist = t.pos.dist(pl.pos);
+      if (dist > M.range || dist < 150) continue;
+      const ang = this.offAngle(pl, t, eyes);
+      if (ang > M.fov0R || (eyes && this.offAngle(pl, t) > lim) || !this.detects(pl, t)) continue;
+      const sc = ang + dist / M.range * 0.05;
+      if (sc < bs) { bs = sc; best = t; }
+    }
+    return best;
   },
   // ---------- missiles ----------
   fire(pl, now) {
@@ -4480,7 +4507,8 @@ const W = {
     const down = pl.up(_b).scale(-8);
     const tgt = pl.lock.locked && pl.lock.w === M ? pl.lock.t : null;
     const ms = { id: ++this.mid, key: Net.myPeer + ':' + this.mid, owner: pl, ownerKey: pl.key, ownerIdx: pl.idx, local: true, def: M,
-      pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, alive: true, q: new Q().copy(pl.q), team: pl.team };
+      pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, alive: true, q: new Q().copy(pl.q), team: pl.team,
+      slew: tgt && pl.lock.hms && this.offAngle(pl, tgt) > M.fov0R ? HMS.slewT : 0 };
     this.missiles.push(ms);
     if (pl.mslLeft(type) <= 0) { const other = type === 'ir' ? 'rad' : 'ir'; if (pl.mslLeft(other) > 0) pl.wsel = other; }
     if (pl === Game.me) AU.launch(); else if (Game.view) AU.boom(pl.pos.dist(Game.view.pos) * 3, false);
@@ -4530,9 +4558,12 @@ const W = {
     const vdir = _w3.copy(m.vel).norm();
     const T = m.target;
     if (T && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
-      const r = _w4.subV(T.pos, m.pos), rl = r.len() || 1;
-      if (Math.acos(clamp(r.dot(vdir) / rl, -1, 1)) > MSL_GIMBAL) m.target = null;
-      else {
+      const r = _w4.subV(T.pos, m.pos), rl = r.len() || 1, off = Math.acos(clamp(r.dot(vdir) / rl, -1, 1));
+      if (off > (m.slew > 0 ? 110 * DEG : MSL_GIMBAL)) m.target = null;
+      else if (m.slew > 0) { // fired to the side: swing round to a point ahead of the target while still slow
+        m.slew -= dt; r.addS(T.vel, rl / D.v).norm(); const a = Math.acos(clamp(r.dot(vdir), -1, 1)), s = Math.min(a, HMS.slew * dt), up = _w5.copy(r).addS(vdir, -r.dot(vdir)), l = up.len();
+        if (l > 1e-6) vdir.scale(Math.cos(s)).addS(up, Math.sin(s) / l).norm(); if (a - s < 2 * DEG) m.slew = 0;
+      } else {
         const vr = _w5.subV(T.vel, m.vel);
         const los = _w6.crossV(r, vr).scale(1 / Math.max(rl * rl, 1));
         const acc = _w5.crossV(los, m.vel).scale(PN_N);
@@ -5815,6 +5846,7 @@ const MFD = {
       const t = (now / 1400) % 2, a = -Math.PI / 2 + P.scan * (t < 1 ? t * 2 - 1 : 3 - t * 2); n.begin().l(cx, cy, cx + Math.cos(a) * r, cy + Math.sin(a) * r).end('rgba(77,255,134,0.35)', 1.5);
       n.begin().l(cx, cy, cx + Math.cos(-Math.PI / 2 - P.scan) * r, cy + Math.sin(-Math.PI / 2 - P.scan) * r).l(cx, cy, cx + Math.cos(-Math.PI / 2 + P.scan) * r, cy + Math.sin(-Math.PI / 2 + P.scan) * r).end(this.DIM, 1);
     }
+    if (me.hms) { const a = Math.atan2(me.hms.x, -me.hms.z) - yaw, r = HMS.see * k; n.begin().l(cx + Math.sin(a) * 12, cy - Math.cos(a) * 12, cx + Math.sin(a) * r, cy - Math.cos(a) * r).arc(cx + Math.sin(a) * (r + 4), cy - Math.cos(a) * (r + 4), 4).end(this.C, 1.5); }   // where the helmet points
     c.setLineDash([3, 4]); n.begin().arc(cx, cy, P.detect * k).end(this.DIM, 1); c.setLineDash([7, 5]);
     const B = WORLD.B, q = [[-B, -B], [B, -B], [B, B], [-B, B]].map(a => to({ x: a[0], z: a[1] })); n.begin().p(q[0][0], q[0][1], q[1][0], q[1][1], q[2][0], q[2][1], q[3][0], q[3][1], q[0][0], q[0][1]).end('rgba(255,216,77,0.75)', 1.2); c.setLineDash([]);
     for (const t of Game.planes) {
@@ -5842,7 +5874,7 @@ const MFD = {
       if (L.t === p) { n.begin().arc(x, y, 9).end(L.locked ? this.Y : G, 1.6); n.begin().t((d / 1000).toFixed(1) + ' KM', x0 + 4, y0 + h + 12, 8).t(L.locked ? 'TRACK' : 'ACQ', x0 + w - 2, y0 + h + 12, 8, 'right').end(L.locked ? this.Y : G, 1.2); }
     }
     if (w2) { const r = w2.m.range / rg; n.begin().l(x0 + w + 4, y0 + h, x0 + w + 4, y0 + h * (1 - Math.min(1, r))).l(x0 + w + 1, y0 + h * (1 - Math.min(1, r)), x0 + w + 9, y0 + h * (1 - Math.min(1, r))).end(G, 1.2); }
-    n.begin().t('CRM', 20, 12, 9).t('RWS', 70, 12, 9).t(Math.round(sc * RAD) + '°', S - 66, 12, 9).t('12', S - 22, 12, 9, 'right').end(G, 1.2);
+    n.begin().t('CRM', 20, 12, 9).t(me.hms ? 'HMS' : 'RWS', 70, 12, 9).t(Math.round(sc * RAD) + '°', S - 66, 12, 9).t('12', S - 22, 12, 9, 'right').end(G, 1.2);
   },
   // stores: where each missile hangs, what is left, gun, flares
   sms(c, n, S, me, now) {
@@ -5925,7 +5957,7 @@ const COCK = {
   m2000: { bow: 1, col: [0.075, 0.08, 0.086], mfd: 2, dials: 0, ped: 1 }, idf: { bow: 1, col: [0.08, 0.085, 0.09], mfd: 2, ped: 1 }, mig21: { bow: 2, col: [0.085, 0.3, 0.27], mfd: 1, dials: 1 },
   p51: { prop: 1, col: [0.022, 0.023, 0.022], side: [0.13, 0.17, 0.085], frame: 1 }, spit: { prop: 1, col: [0.022, 0.022, 0.022], side: [0.2, 0.28, 0.17], frame: 1 }, bf109: { prop: 1, col: [0.045, 0.048, 0.05], side: [0.06, 0.063, 0.066], frame: 2 }, zero: { prop: 1, col: [0.024, 0.026, 0.028], side: [0.15, 0.185, 0.07], frame: 2 },
 };
-// materials: 0 soft black, 1 panel paint, 2 black plastic, 3 worn metal, 4 lit display, 5 printed panel, 6 rubber, 7 side wall paint
+// materials: 0 soft black, 1 panel paint, 2 black plastic, 3 worn metal, 4 lit display, 5 printed panel, 6 rubber, 7 side wall paint, 8 cloth
 SH.cock = {
   def: '#define SHADOWS 1\n',
   vs: `attribute vec3 aPos; attribute vec3 aNor; attribute vec2 aUV; attribute float aMat; uniform mat4 uModel; uniform mat4 uCVP; varying vec3 vW; varying vec3 vN; varying vec3 vO; varying vec2 vUV; varying float vM;
@@ -5940,7 +5972,8 @@ void main() {
   else if (m < 4.5) { vec3 t = texture2D(uTex, vUV).rgb; emi = t * t * uGlow; base = vec3(0.004); rough = 0.1; }
   else if (m < 5.5) { vec4 t = texture2D(uTex, vUV); base = mix(uPaint * (0.9 + 0.2 * g), t.rgb * t.rgb, t.a); emi = t.rgb * t.a * 0.0022; rough = 0.5; }
   else if (m < 6.5) { base = vec3(0.02); rough = 0.75; }
-  else { base = uSide * (0.82 + 0.36 * g); rough = 0.5 + 0.15 * g; float w = smoothstep(0.82, 0.96, vn(vO.yz * 190.0) * 0.5 + g * 0.5); base = mix(base, vec3(0.3, 0.3, 0.29), w * 0.4); }
+  else if (m < 7.5) { base = uSide * (0.82 + 0.36 * g); rough = 0.5 + 0.15 * g; float w = smoothstep(0.82, 0.96, vn(vO.yz * 190.0) * 0.5 + g * 0.5); base = mix(base, vec3(0.3, 0.3, 0.29), w * 0.4); }
+  else { base = vec3(0.075, 0.08, 0.05) * (0.7 + 0.6 * vn(vec2(vO.x * 60.0 + vO.y * 31.0, vO.z * 26.0))) * (0.85 + 0.3 * vn(vO.xz * 900.0)); rough = 0.88; }
   float ao = mix(0.2, 1.0, smoothstep(-0.62, -0.02, vO.y)) * (0.55 + 0.45 * smoothstep(-0.9, 0.4, N.y + 0.2)); float sh = sunShadow(vW, N);
   vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.06, 0.95), ao, sh) + emi;
   gl_FragColor = outSolid(c, 1.0);
@@ -6048,10 +6081,15 @@ const Cockpit = {
     // side consoles and cockpit walls
     for (const s of [1, -1]) {
       mat = 7; sheet(10, 6, (u, v) => { const z = -1.15 + u * 2.1, y = -0.2 - v * 0.75; return [s * (eyeW - 0.05 * v * v) * (s > 0 ? 1 : 1), y, s > 0 ? z : -0.2 - (z + 0.2)]; });
-      mat = 5; for (let i = 0; i < 5; i++) { const z = -0.5 + i * 0.17; plate([s * 0.34, -0.47, z], [0.078 * s, 0, 0], [0, 0, -0.082 * s], (u, v) => [((i * 3 + (s > 0 ? 1 : 4)) % 8 + u) / 8, 0.75 + ((i % 2) + v) * 0.125]); }
+      mat = 5; for (let i = 0; i < 5; i++) { const z = -0.5 + i * 0.17; plate([s * 0.34, -0.47, z], [0.078, 0, 0], [0, 0, -0.082], (u, v) => [((i * 3 + (s > 0 ? 1 : 4)) % 8 + u) / 8, 0.75 + ((i % 2) + v) * 0.125]); }
       mat = 1; box([s * 0.262, -0.6, -0.12], 0.012, 0.27, 0.95, 0.003); mat = 6; { const P = []; for (let i = 0; i <= 26; i++) { const t = i / 26, z = -1.62 + t * 2.7, f = clamp((z + 1.62) / 1.05, 0, 1); P.push([s * eyeW * Math.sqrt(1 - (1 - f) * (1 - f)), -0.195 + 0.012 * t, z]); } tube(P, 0.017, 0.014, 8, [0, 1, 0]); }
       mat = 2; for (const [z, y, h, d] of [[-0.62, -0.3, 0.09, 0.16], [-0.34, -0.31, 0.075, 0.2], [-0.02, -0.3, 0.1, 0.24]]) box([s * 0.435, y, z], 0.03, h, d, 0.006); mat = 3; tube([[s * 0.42, -0.27, -0.5], [s * 0.4, -0.26, -0.42], [s * 0.4, -0.26, -0.3], [s * 0.42, -0.27, -0.22]], 0.006, 0.006, 8, [0, 1, 0]);
     }
+    // what the pilot sees looking down: floor, seat, own legs, control stick (at the side in fly-by-wire types)
+    { mat = 2; plate([0, -0.94, -0.1], [0.45, 0, 0], [0, 0, -1.15], null); plate([0, -0.6, -1.12], [0.46, 0, 0], [0, 0.42, 0], null); plate([0, -0.52, 0.5], [-0.46, 0, 0], [0, 0.44, 0], null); mat = 6; box([0, -0.72, 0.06], 0.42, 0.16, 0.52, 0.03); mat = 0; box([0, -0.633, 0.02], 0.36, 0.05, 0.44, 0.022);
+      for (const s of [1, -1]) { mat = 8; tube([[s * 0.085, -0.54, 0.16], [s * 0.1, -0.535, 0.02], [s * 0.125, -0.52, -0.16], [s * 0.145, -0.505, -0.33], [s * 0.15, -0.52, -0.41], [s * 0.148, -0.58, -0.46], [s * 0.14, -0.72, -0.53], [s * 0.13, -0.86, -0.6]], 0.075, 0.07, 14, [0, 1, 0]); mat = 0; box([s * 0.13, -0.885, -0.66], 0.095, 0.1, 0.25, 0.03); mat = 2; box([s * 0.2, -0.5, -0.17], 0.035, 0.075, 0.11, 0.012, [s * 0.97, 0.24, 0], [-0.24 * s, 0.97, 0]); }
+      mat = 8; tube([[0, -0.53, 0.2], [0, -0.45, 0.17], [0, -0.33, 0.19]], 0.17, 0.115, 16, [0, 0, 1]); mat = 0; for (const s of [1, -1]) tube([[s * 0.075, -0.22, 0.12], [s * 0.07, -0.36, 0.062], [s * 0.05, -0.47, 0.045]], 0.02, 0.005, 8, [0, 0, 1]); mat = 3; box([0, -0.47, 0.043], 0.06, 0.045, 0.016, 0.005);
+      const side = ['f16', 'f22', 'rafale'].includes(id), sx = side ? 0.3 : 0, sz = side ? -0.27 : -0.3, y1 = side ? -0.36 : -0.4; mat = 6; tube([[sx, side ? -0.47 : -0.92, sz - (side ? 0 : 0.05)], [sx, y1 - 0.09, sz]], 0.013, 0.013, 10, [0, 0, 1]); mat = 2; tube([[sx, y1 - 0.1, sz], [sx, y1 - 0.05, sz + 0.004], [sx, y1, sz - 0.006], [sx, y1 + 0.03, sz - 0.018]], 0.019, 0.024, 12, [0, 0, 1]); mat = 3; for (const q of [-0.007, 0.007]) tube([[sx + q, y1 + 0.03, sz - 0.014], [sx + q, y1 + 0.038, sz - 0.013]], 0.004, 0.004, 8, [0, 0, 1]); }
     // head rest of the ejection seat (seen when looking back)
     mat = 6; box([0, -0.33, 0.27], 0.34, 0.52, 0.12, 0.03); mat = 2; box([0, -0.36, 0.36], 0.46, 0.62, 0.1, 0.02); mat = 1; for (const s of [1, -1]) box([s * 0.215, -0.2, 0.35], 0.03, 0.36, 0.09, 0.008);
     // canopy frames
@@ -6147,10 +6185,10 @@ const HUD = {
     const G = Game, me = G.me; if (!me || !G.active) return;
     const W = this.W, H = this.H, small = this.small = Input.touch || W < 760 || H < 480, prop = !!me.st.prop; this.prop = prop;
     this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.3); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
-    this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive;
+    this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive; this.eyes = Input.look.on && me.alive;
     this.warns = [];
     this.drawTargets(now, small);
-    if (me.alive) { this.frame(me); if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); this.warnings(me, now, small); } else AU.setLock(0);
+    if (me.alive) { this.frame(me); if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); } else AU.setLock(0);
     if (me.alive && !this.inside) this.corners(me, now, small);
     this.drawFeed(now, small);
     this.drawHurts(now);
@@ -6165,7 +6203,8 @@ const HUD = {
   // ---------- jet HUD ----------
   drawSelf(now, small) {
     const c = this.c, me = Game.me, F = this.F, u = F.u, g = this.col, n = this.pen, P = this.tmp, dk = this.inside ? 0.3 : 0.4, f = me.fwd(_a).clone(), w = me.curW(), L = me.lock, lw = clamp(1.5 * u, 1.1, 2);
-    if (this.inside && !this.nose) { // looking away from the HUD: the helmet sight repeats speed, height and G
+    if (this.inside && !this.nose) { // looking away from the HUD (the helmet sight has its own symbols)
+      if (this.eyes) return;
       const y = this.H * 0.8, k = this.u; n.begin().t(Math.round(me.speed * 3.6), this.W / 2 - 60 * k, y, 14 * k, 'right').t(Math.round(me.pos.y), this.W / 2 + 60 * k, y, 14 * k).t('G ' + me.g.toFixed(1), this.W / 2, y, 11 * k, 'center').end(g, 1.5 * k, 0.4); return;
     }
     c.save(); if (this.inside) { const gw = HUDG.w * this.ppx * 1.0, gh = (HUDG.up + HUDG.dn) * this.ppx / 2 * 1.02; c.beginPath(); if (c.roundRect) c.roundRect(F.gx - gw, F.gy - gh, gw * 2, gh * 2, gw * 0.2); else c.rect(F.gx - gw, F.gy - gh, gw * 2, gh * 2); c.clip(); }
@@ -6179,14 +6218,11 @@ const HUD = {
     if (!small) { tape(xl, -1, kmh, 20, 100, 0.52 * u, q => q); tape(xr, 1, alt, 50, 200, 0.26 * u, q => (q / 1000).toFixed(1)); }
     const big = (small ? 15 : 13.5) * u, bw = 66 * u; n.box(xl - bw - (small ? 0 : 14 * u), ty - 12.5 * u, bw, 25 * u).box(xr + (small ? 0 : 14 * u), ty - 12.5 * u, bw, 25 * u);
     n.t(Math.round(kmh), xl - (small ? 6 : 20) * u, ty, big, 'right').t(Math.round(alt), xr + bw + (small ? -6 : 8) * u, ty, big, 'right');
-    { // heading scale
-      const y = F.y - F.h + (this.inside ? 26 * u : small ? 4 : 10), sp = (small ? 110 : 150) * u, k = sp / 25; for (let d = Math.ceil((hdg - 25) / 5) * 5; d <= hdg + 25; d += 5) { const x = F.x + (d - hdg) * k, dd = ((d % 360) + 360) % 360; n.l(x, y, x, y - (dd % 10 === 0 ? 8 : 4) * u); if (dd % 10 === 0 && Math.abs(x - F.x) > 0) n.t(String(dd / 10).padStart(2, '0'), x, y - 16 * u, 9 * u, 'center'); }
-      n.p(F.x, y + 3 * u, F.x - 5 * u, y + 11 * u, F.x + 5 * u, y + 11 * u, F.x, y + 3 * u).t(String(Math.round(hdg) % 360).padStart(3, '0'), F.x, y + 21 * u, 11 * u, 'center');
-    }
+    this.heading(F.x, F.y - F.h + (this.inside ? 26 * u : small ? 4 : 10), hdg, 25, (small ? 110 : 150) * u, u);
     // bank scale under the symbology
     const right = me.right(_c), up = me.up(_d), bank = Math.atan2(right.y, up.y), br = (this.inside ? 84 : 128) * u, bx = F.x, by = F.y + (this.inside ? 0 : 14 * u);
-    for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { const t = (90 + a) * DEG, l = (a % 30 === 0 ? 11 : 6) * u; n.l(bx + Math.cos(t) * br, by + Math.sin(t) * br, bx + Math.cos(t) * (br + l), by + Math.sin(t) * (br + l)); }
-    { const t = Math.PI / 2 - clamp(bank, -52 * DEG, 52 * DEG), a = [br - 2 * u, 0, br - 11 * u, 0.055, br - 11 * u, -0.055]; n.p(bx + Math.cos(t) * a[0], by + Math.sin(t) * a[0], bx + Math.cos(t + a[3]) * a[2], by + Math.sin(t + a[3]) * a[2], bx + Math.cos(t + a[5]) * a[4], by + Math.sin(t + a[5]) * a[4], bx + Math.cos(t) * a[0], by + Math.sin(t) * a[0]); }
+    if (!this.eyes || this.inside) for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { const t = (90 + a) * DEG, l = (a % 30 === 0 ? 11 : 6) * u; n.l(bx + Math.cos(t) * br, by + Math.sin(t) * br, bx + Math.cos(t) * (br + l), by + Math.sin(t) * (br + l)); }
+    if (!this.eyes || this.inside) { const t = Math.PI / 2 - clamp(bank, -52 * DEG, 52 * DEG), a = [br - 2 * u, 0, br - 11 * u, 0.055, br - 11 * u, -0.055]; n.p(bx + Math.cos(t) * a[0], by + Math.sin(t) * a[0], bx + Math.cos(t + a[3]) * a[2], by + Math.sin(t + a[3]) * a[2], bx + Math.cos(t + a[5]) * a[4], by + Math.sin(t + a[5]) * a[4], bx + Math.cos(t) * a[0], by + Math.sin(t) * a[0]); }
     // data blocks under the tapes
     this.gMax = Math.max(this.gMax * Math.exp(-this.dt * 0.12), Math.abs(me.g)); const y0 = ty + (small ? 30 : half / u + 22) * u, ls = 17 * u, fs = 10.5 * u, xa = xl - (small ? 0 : 14 * u) - bw, xb = xr + (small ? 0 : 14 * u);
     n.t('G ' + me.g.toFixed(1), xa, ty - (small ? 26 : half / u + 16) * u, fs).t('M ' + (me.speed / 340).toFixed(2), xa, y0, fs); const gl = this.inside ? 0 : 1; if (!small && gl) n.t('MAX ' + this.gMax.toFixed(1), xa, y0 + ls, fs);
@@ -6196,13 +6232,18 @@ const HUD = {
     n.end(g, lw, dk);
     this.ladder(me, f, vx, vy, u, dk);
     // seeker limits: dashed = target must be inside to start a lock, thin = keep it inside while locking
-    if (w && this.nose && me.mslLeft(w.m.type) > 0) {
+    if (w && this.nose && !this.eyes && me.mslLeft(w.m.type) > 0) {
       const r0 = Math.tan(w.m.fov0R) * this.ppx, r1 = Math.tan(w.m.fov1R) * this.ppx; c.setLineDash([4 * u, 7 * u]); n.begin().arc(this.bx, this.by, r0).end(L.t ? 'rgba(92,255,149,0.4)' : 'rgba(92,255,149,0.75)', 1.2); c.setLineDash([]);
       if (L.t && r1 > r0 + 2) n.begin().arc(this.bx, this.by, r1).end('rgba(255,207,74,0.42)', 1.1);
     }
     this.zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs);
     this.gun(me, now, u, lw, dk);
     c.restore();
+  },
+  // strip of the compass, `span` degrees to each side over `sp` pixels, with the exact figure below
+  heading(cx, y, hdg, span, sp, u) {
+    const n = this.pen, k = sp / span; for (let d = Math.ceil((hdg - span) / 5) * 5; d <= hdg + span; d += 5) { const x = cx + (d - hdg) * k, dd = ((d % 360) + 360) % 360; n.l(x, y, x, y - (dd % 10 === 0 ? 8 : 4) * u); if (dd % 10 === 0 && Math.abs(x - cx) > 0) n.t(String(dd / 10).padStart(2, '0'), x, y - 16 * u, 9 * u, 'center'); }
+    n.p(cx, y + 3 * u, cx - 5 * u, y + 11 * u, cx + 5 * u, y + 11 * u, cx, y + 3 * u).t(String(Math.round(hdg) % 360).padStart(3, '0'), cx, y + 21 * u, 11 * u, 'center');
   },
   // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon
   ladder(me, f, vx, vy, u, dk) {
@@ -6223,11 +6264,36 @@ const HUD = {
   // launch zone scale for the selected missile, range and closure of the target, shoot cue
   zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs) {
     const n = this.pen, L = me.lock, w = me.curW(), T = L.t; if (!w || !T) return; const M = w.m, d = _b.subV(T.pos, me.pos), dist = d.len(), vc = -((T.vel.x - me.vel.x) * d.x + (T.vel.y - me.vel.y) * d.y + (T.vel.z - me.vel.z) * d.z) / (dist || 1);
-    const x = xr - 26 * u, top = ty - half, bot = ty + half, full = M.range * 1.12, Y = r => bot - (bot - top) * clamp(r / full, 0, 1), hot = L.locked && dist < M.range * 0.96;
+    const x = xr - 26 * u, top = ty - half, bot = ty + half, full = M.range * 1.12, Y = r => bot - (bot - top) * clamp(r / full, 0, 1);
     n.begin().l(x, top, x, bot).l(x - 5 * u, Y(M.range), x + 5 * u, Y(M.range)).l(x - 9 * u, Y(M.range * 0.62), x, Y(M.range * 0.62)).l(x - 9 * u, Y(M.range * 0.62), x - 9 * u, Y(M.range * 0.12)).l(x - 9 * u, Y(M.range * 0.12), x, Y(M.range * 0.12));
     const yy = Y(dist); n.p(x + 2 * u, yy, x + 10 * u, yy - 5 * u, x + 10 * u, yy + 5 * u, x + 2 * u, yy).t(Math.round(vc * 3.6), x - 14 * u, yy, 8 * u, 'right');
     n.t('F ' + (dist / 1000).toFixed(1), xb, y0 + ls, fs).t('T ' + (dist / Math.max(M.v + Math.max(0, vc) * 0.4, 200)).toFixed(0) + 'S', xb, y0 + ls * 2, fs).end(L.locked ? '#eafff0' : this.col, lw, dk);
-    if (this.inside || !this.small) { const s = hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ'; if (!hot || Math.floor(now / 130) % 2 === 0) n.begin().t(s, this.F.x, this.F.y - (this.inside ? 58 : 98) * u, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, lw * 1.25, dk); }
+    if (!this.eyes && (this.inside || !this.small)) this.cue(me, now, this.F.x, this.F.y - (this.inside ? 58 : 98) * u, u);
+  },
+  // state of the lock in one word; SHOOT flashes while the target is in range
+  cue(me, now, x, y, u) {
+    const L = me.lock; if (!L.t) return; const hot = L.locked && L.t.pos.dist(me.pos) < L.w.range * 0.96;
+    if (!hot || Math.floor(now / 130) % 2 === 0) this.pen.begin().t(hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ', x, y, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, clamp(1.9 * u, 1.3, 2.5), 0.4);
+  },
+  // ---------- helmet sight ----------
+  // Follows the pilot's eyes while looking around: aiming cross, lock ring of the selected missile, how far the eyes are off
+  // the nose (amber beyond what the missile can do). In the cockpit it also repeats the flight data once the HUD is out of view.
+  helmet(me, now, small) {
+    const S = Input.look, c = this.c, n = this.pen, P = this.tmp, u = this.u, g = this.col, w = me.curW(), M = w && me.mslLeft(w.m.type) > 0 ? w.m : null, T = me.lock.t, lw = clamp(1.5 * u, 1.1, 2), dk = 0.4;
+    if (!R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(S.dir, 1000), P) || !P.on) return; const x = P.x, y = P.y, off = Math.acos(clamp(S.dir.dot(me.fwd(_a)), -1, 1));
+    if (this.inside && !T && !S.tgt && S.dir.dot(me.up(_b)) < -0.42) { n.begin().l(x - 9 * u, y, x - 3 * u, y).l(x + 3 * u, y, x + 9 * u, y).end('rgba(92,255,149,0.5)', lw); return; }   // eyes on the instruments: out of the way
+    n.begin().l(x - 17 * u, y, x - 5 * u, y).l(x + 5 * u, y, x + 17 * u, y).l(x, y - 17 * u, x, y - 5 * u).l(x, y + 5 * u, x, y + 17 * u).end(g, lw, dk); let r = 40 * u;
+    if (M) {
+      const lim = W.hmsLimit(me, M), far = off > lim; r = Math.max(Math.tan(M.fov0R) * this.ppx, 26 * u); c.setLineDash([4 * u, 7 * u]); n.begin().arc(x, y, r).end(far ? 'rgba(255,207,74,0.6)' : T ? 'rgba(92,255,149,0.45)' : 'rgba(92,255,149,0.85)', 1.3); c.setLineDash([]);
+      n.begin(); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; n.l(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + 8 * u), y + Math.sin(a) * (r + 8 * u)); } n.t('HMS ' + Math.round(off * RAD) + '°/' + Math.round(lim * RAD) + '°', x, y + r + 17 * u, 9.5 * u, 'center').end(far ? this.warn : g, lw * 0.9, dk);
+      if (far) this.text(M.type === 'rad' && me.mI > 0 && off < HMS.ir ? (Input.touch ? '按「換彈」改用紅外線彈' : '按 Q 改用紅外線彈') : '離機頭太遠，鎖不到', x, y + r + 35 * u, small ? 11 : 13, this.warn, 'center', 600);
+      if (!small) this.cue(me, now, x, y - r - 17 * u, u);
+    }
+    if (!this.inside || (this.nose && off < 30 * DEG)) return;
+    const dx = Math.max(150 * u, r + 40 * u), bw = 62 * u, bh = 24 * u, fs = 10.5 * u, ls = 17 * u, los = ((Math.atan2(S.dir.x, -S.dir.z) * RAD) + 360) % 360; n.begin();
+    this.heading(x, y - Math.max(124 * u, r + 70 * u), los, 15, 84 * u, u); n.box(x - dx - bw, y - bh / 2, bw, bh).box(x + dx, y - bh / 2, bw, bh).t(Math.round(me.speed * 3.6), x - dx - 7 * u, y, 13.5 * u, 'right').t(Math.round(me.pos.y), x + dx + bw - 7 * u, y, 13.5 * u, 'right');
+    n.t('G ' + me.g.toFixed(1), x - dx - bw, y - bh / 2 - 11 * u, fs).t('M ' + (me.speed / 340).toFixed(2), x - dx - bw, y + bh / 2 + 12 * u, fs).t((me.vel.y >= 0 ? '+' : '-') + Math.abs(Math.round(me.vel.y)), x + dx, y - bh / 2 - 11 * u, fs);
+    if (M) n.t((M.type === 'ir' ? 'SRM ' : 'MRM ') + me.mslLeft(M.type), x - dx - bw, y + bh / 2 + 12 * u + ls, fs); if (T) n.t('F ' + (T.pos.dist(me.pos) / 1000).toFixed(1), x + dx, y + bh / 2 + 12 * u, fs); n.end(g, lw, dk);
   },
   // gun: lead pipper with range arc on the nearest foe in front, and the funnel (where rounds fired just now are)
   gun(me, now, u, lw, dk) {
@@ -6254,7 +6320,7 @@ const HUD = {
   // steering cue of the mouse
   drawAim(me) {
     const n = this.pen, P = this.tmp; if (Input.locked) { if (R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(Input.aimDir, 1000), P) && P.on) n.begin().arc(P.x, P.y, 10).end('rgba(255,255,255,0.8)', 1.5, 0.3); }
-    else if (!Input.touch && Input.mouseIn && Input.scheme === 'mouse' && !UI.paused) n.begin().arc(Input.mx, Input.my, 9).l(Input.mx - 3, Input.my, Input.mx + 3, Input.my).l(Input.mx, Input.my - 3, Input.mx, Input.my + 3).end('rgba(255,255,255,0.8)', 1.5, 0.3);
+    else if (!Input.touch && Input.mouseIn && Input.scheme === 'mouse' && !UI.paused && !this.eyes) n.begin().arc(Input.mx, Input.my, 9).l(Input.mx - 3, Input.my, Input.mx + 3, Input.my).l(Input.mx, Input.my - 3, Input.mx, Input.my + 3).end('rgba(255,255,255,0.8)', 1.5, 0.3);
   },
   warnings(me, now, small) {
     const W = this.W, H = this.H, u = this.u, n = this.pen, warns = [], ahead = me.pos.y + me.vel.y * 3.2, blink = Math.floor(now / 230) % 2 === 0, inc = this.incoming(me), rwr = this.lockedBy(me);
@@ -6335,7 +6401,7 @@ const HUD = {
       if (t === me || !t.alive || t.wreck) continue;
       const ally = me.team && t.team === me.team;
       // enemies only get a box when my radar or eyes pick them up
-      if (!ally && !(me.alive ? W.detects(me, t) : R.cam.pos.dist(t.pos) < 3000)) continue;
+      if (!ally && !(me.alive ? W.detects(me, t) || me.lock.t === t : R.cam.pos.dist(t.pos) < 3000)) continue;
       const col = ally ? this.ally : this.foe, dist = R.cam.pos.dist(t.pos);
       if (!R.project(t.pos, P) || !P.on) { if (!ally) offs.push([t, dist]); continue; }
       const px = Math.max(9 * u, t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx), s = Math.min(px, 64 * u), x = P.x, y = P.y, lk = me.alive && me.lock.t === t, k = s * 0.42; n.begin();
@@ -6381,26 +6447,32 @@ const HUD = {
 // ---- 85_input.js ----
 // ===================== input + camera =====================
 const Input = {
-  keys: Object.create(null), mx: 0, my: 0, mouseIn: false, lmb: false, rmbEdge: false,
+  keys: Object.create(null), mx: 0, my: 0, mouseIn: false, lmb: false, rmb: false,
   locked: false, lockFailed: false, aimYaw: 0, aimPitch: 0, aimDir: new V3(0, 0, -1), aimInit: false,
   touch: false, stick: { id: -1, ox: 0, oy: 0, x: 0, y: 0 }, tGun: false, tAB: false, thrT: 0.85,
   edge: Object.create(null), scheme: 'mouse', wheelT: -1e9, wheelDone: false, wheelEdge: false,
+  // free look with the helmet sight. dir: line of sight (world); tgt: enemy the head follows by itself; dx, dy: mouse or
+  // finger movement not used yet (radians); idle: s since the last movement; pt, prev: target being followed, where it was
+  look: { on: false, auto: false, dir: new V3(0, 0, -1), tgt: null, dx: 0, dy: 0, push: 0, idle: 0, pt: null, prev: new V3(), wait: 0 },
+  tHms: false, drag: { id: -1, x: 0, y: 0, way: 0, left: 0 },
   init() {
     const cv = R.cv;
     window.addEventListener('keydown', e => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (!Game.active) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
-      if (!this.keys[e.code]) this.edge[e.code] = true;
+      if (!this.keys[e.code] && !UI.paused && Game.me && Game.me.alive) this.edge[e.code] = true;
       this.keys[e.code] = true;
       if (e.code === 'Escape' || e.code === 'KeyP') UI.togglePause();
       if (e.code === 'KeyM') UI.toggleMute();
       if (e.code === 'KeyV') CAM.toggle();
     });
     window.addEventListener('keyup', e => { this.keys[e.code] = false; });
-    window.addEventListener('blur', () => { this.keys = Object.create(null); this.lmb = false; });
+    window.addEventListener('blur', () => { this.keys = Object.create(null); this.lmb = this.rmb = false; });
     cv.addEventListener('mousemove', e => {
       this.mouseIn = true;
+      if (this.rmb && !this.locked && !(e.buttons & 2)) this.rmb = false;   // let go outside the window (while captured, `buttons` cannot be trusted everywhere)
+      if (this.rmb || this.look.on) { const s = UI.prefs.sens * 0.0027; this.look.dx += e.movementX * s; this.look.dy += e.movementY * s * (UI.prefs.invert ? -1 : 1); return; }
       if (this.locked) {
         const s = UI.prefs.sens * 0.0021, inv = UI.prefs.invert ? -1 : 1;
         this.aimYaw -= e.movementX * s; this.aimPitch = clamp(this.aimPitch - e.movementY * s * inv, -1.48, 1.48);
@@ -6410,11 +6482,11 @@ const Input = {
     cv.addEventListener('mousedown', e => {
       if (!Game.active || UI.paused) return;
       AU.init();
-      if (e.button === 0) { this.lmb = true; if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock(); }
-      if (e.button === 2) this.rmbEdge = true;
+      if (e.button === 0) this.lmb = true; else if (e.button === 2) this.rmb = true; else return;
+      if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock();
     });
-    window.addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; });
-    cv.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; if (e.button === 2) this.rmb = false; });
+    window.addEventListener('contextmenu', e => { if (e.target === cv || (Game.active && !UI.paused)) e.preventDefault(); });
     // one switch per scroll gesture: a mouse notch, or a whole trackpad swipe (dozens of events, the first ones tiny);
     // a gesture ends after a short pause. Any movement counts: Firefox reports a notch as 3 lines, macOS as a few pixels
     cv.addEventListener('wheel', e => {
@@ -6428,7 +6500,7 @@ const Input = {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === cv;
-      if (this.locked) this.syncAim();
+      if (this.locked) this.syncAim(); else this.rmb = false;
       if (was && !this.locked && Game.active && !UI.paused) UI.togglePause(true);
     });
     document.addEventListener('pointerlockerror', () => { this.lockFailed = true; });
@@ -6447,6 +6519,9 @@ const Input = {
     this.aimYaw = Math.atan2(-f.x, -f.z); this.aimPitch = Math.asin(clamp(f.y, -1, 1));
   },
   takeEdge(code) { const v = !!this.edge[code]; this.edge[code] = false; return v; },
+  // dead or paused: keys pressed now must not act later (Space would fire a missile right after the respawn)
+  rest() { this.edge = Object.create(null); this.wheelEdge = false; this.drag.left = 0; if (this.tHms) this.setHms(false); },
+  setHms(on) { this.tHms = on; const b = $('tHms'); if (b) { b.classList.toggle('act', on); b.setAttribute('aria-pressed', String(on)); } },
   // fill the player's controls
   apply(pl, dt, now) {
     const c = pl.ctrl, K = this.keys, inv = UI.prefs.invert ? -1 : 1;
@@ -6472,7 +6547,8 @@ const Input = {
       if (this.locked) {
         const cp = Math.cos(this.aimPitch);
         dir = this.aimDir.set(-Math.sin(this.aimYaw) * cp, Math.sin(this.aimPitch), -Math.cos(this.aimYaw) * cp);
-      } else if (this.mouseIn) {
+      } else if (this.look.on) dir = this.aimDir;   // looking around: keep the course
+      else if (this.mouseIn) {
         dir = this.cursorRay(this.mx, this.my, this.aimDir);
       }
       if (dir) {
@@ -6483,12 +6559,53 @@ const Input = {
     }
     c.ab = !!(K.ShiftLeft || K.ShiftRight || this.tAB);
     if (this.touch) c.thr = this.thrT;
-    c.gun = !!(K.Space || this.lmb || this.tGun);
-    if (this.takeEdge('KeyF') || this.rmbEdge) c.msl = true;
+    c.gun = !!(K.KeyF || this.lmb || this.tGun);
+    if (this.takeEdge('Space')) c.msl = true;
     if (this.takeEdge('KeyE') || this.takeEdge('KeyX')) c.flare = true;
     if (this.takeEdge('KeyQ') || this.wheelEdge) c.swap = true;
     this.wheelEdge = false;
-    this.rmbEdge = false;
+  },
+  // ---------- free look and helmet sight ----------
+  // The head is turned by the mouse (right button held) or a finger on the right half of a phone; with R held, or the
+  // helmet button on a phone, it turns to the nearest enemy and follows it. The line of sight keeps pointing at the same
+  // piece of sky while the aircraft manoeuvres, and goes along with a target that is being locked.
+  updateLook(pl, dt) {
+    const S = this.look, D = this.drag, auto = !!this.keys.KeyR || this.tHms, alive = pl && pl.alive && !UI.paused;
+    if (D.id < 0 && D.left > 0 && !(pl && pl.lock.hms && pl.lock.t && !pl.lock.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
+    const on = alive && (this.rmb || auto || D.left > 0);
+    if (!on) { S.on = S.auto = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) pl.hms = null; return; }
+    if (!S.on) { S.on = true; S.dir.copy(CAM.vd); S.tgt = S.pt = null; S.push = 0; S.idle = 1; }
+    if (auto && !S.auto) { S.push = 0; S.wait = 0; S.tgt = this.nearestFoe(pl); }
+    S.auto = auto;
+    // by hand; a real push (not just a nudge of the mouse) takes the head off the target it was following
+    if (S.dx || S.dy) {
+      const l = Math.hypot(S.dx, S.dy); S.push += l; S.idle = 0; if (S.push > 0.09) { S.tgt = null; S.wait = 1e9; }
+      const u = _a.set(0, 1, 0).rot(CAM.q), r = _b.set(1, 0, 0).rot(CAM.q); S.dir.rot(_q.axisAngle(u.x, u.y, u.z, -S.dx)).rot(_q.axisAngle(r.x, r.y, r.z, -S.dy)).norm(); S.dx = S.dy = 0;
+    } else { S.idle += dt; S.push = Math.max(0, S.push - dt * 0.12); }
+    // follow a target
+    if (S.tgt && !(S.tgt.alive && !S.tgt.wreck && Game.byKey.get(S.tgt.key) === S.tgt && W.detects(pl, S.tgt))) { S.tgt = null; S.wait = 0.9; }
+    if (auto && !S.tgt && (S.wait -= dt) <= 0) { S.wait = 0.3; S.tgt = this.nearestFoe(pl); }
+    const T = S.tgt || (pl.lock.hms ? pl.lock.t : null);
+    if (T) {
+      const to = _a.subV(T.pos, pl.pos).norm(); if (S.pt === T) turnTo(S.dir, S.prev, to, 1); S.pt = T; S.prev.copy(to);
+      const pull = S.tgt ? 11 : S.idle > 0.12 ? 3.5 : 0; if (pull) turnTo(S.dir, S.dir, to, 1 - Math.exp(-dt * pull));
+    } else S.pt = null;
+    // in the cockpit the neck has its limits
+    if (CAM.mode === 1) {
+      const v = _a.copy(S.dir).irot(pl.q), el = Math.max(Math.asin(clamp(v.y, -1, 1)), -42 * DEG); let az = Math.atan2(v.x, -v.z);
+      if (Math.abs(az) > 158 * DEG && el < 62 * DEG) az = 158 * DEG * Math.sign(az);
+      S.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).rot(pl.q);
+    }
+    pl.hms = S.dir.norm();
+  },
+  // the enemy the head turns to: the one being locked, else the nearest one in sight (those in front count a little more)
+  nearestFoe(pl) {
+    if (pl.lock.t) return pl.lock.t; let best = null, bs = 1e9;
+    for (const t of Game.planes) {
+      if (t === pl || !t.alive || t.wreck || (pl.team && t.team === pl.team) || !W.detects(pl, t)) continue;
+      const s = t.pos.dist(pl.pos) * (1 + 0.4 * W.offAngle(pl, t)); if (s < bs) { bs = s; best = t; }
+    }
+    return best;
   },
   // world direction through a screen point (CSS px)
   cursorRay(x, y, out) {
@@ -6515,6 +6632,8 @@ const Input = {
     };
     const drag = (x, y) => { S.x = clamp(x - S.ox, -60, 60); S.y = clamp(y - S.oy, -60, 60); knob.style.transform = `translate(${S.x}px,${S.y}px)`; };
     const drop = () => { S.id = -1; S.x = S.y = 0; base.hidden = true; };
+    const D = this.drag, eye = $('lookArea'), peek = (id, x, y) => { AU.init(); D.id = id; D.x = x; D.y = y; D.way = 0; };
+    const swipe = (x, y) => { const k = UI.prefs.sens * 0.0056, dx = x - D.x, dy = y - D.y; D.x = x; D.y = y; D.way += Math.hypot(dx, dy); if (D.way < 9) return; D.left = 1.3; this.look.dx += dx * k; this.look.dy += dy * k * (UI.prefs.invert ? -1 : 1); };
     const holds = [];   // per hold button: release it unless its finger is still among these touches
     // Where the browser has touch events (phones, tablets) every finger is followed by its own touch identifier:
     // on iPhone Safari the pointer events of a dragged finger could stop arriving, or lose their release, while
@@ -6530,7 +6649,10 @@ const Input = {
       }, { passive: false });
       // the finger may slide off the stick area, so moves and releases are followed on the whole page
       window.addEventListener('touchmove', e => { const t = S.id >= 0 && find(e.changedTouches, S.id); if (t) drag(t.clientX, t.clientY); }, { passive: true });
-      const lift = e => { if (S.id >= 0 && !find(e.touches, S.id)) drop(); for (const h of holds) h(e.touches); };
+      const lift = e => { if (S.id >= 0 && !find(e.touches, S.id)) drop(); if (D.id >= 0 && !find(e.touches, D.id)) D.id = -1; for (const h of holds) h(e.touches); };
+      // free part of the right half: a finger dragged here turns the head
+      eye.addEventListener('touchstart', e => { e.preventDefault(); if (D.id >= 0 && find(e.touches, D.id)) return; const t = e.changedTouches[0]; peek(t.identifier, t.clientX, t.clientY); }, { passive: false });
+      window.addEventListener('touchmove', e => { const t = D.id >= 0 && find(e.changedTouches, D.id); if (t) swipe(t.clientX, t.clientY); }, { passive: true });
       // touchend also counts as a user gesture on iOS: a good moment to resume sound after an interruption
       window.addEventListener('touchend', e => { if (Game.active) AU.init(); lift(e); }); window.addEventListener('touchcancel', lift);
     } else {
@@ -6542,6 +6664,9 @@ const Input = {
       const end = e => { if (e.pointerId === S.id) drop(); };
       area.addEventListener('pointermove', move); area.addEventListener('pointerup', end); area.addEventListener('pointercancel', end);
       area.addEventListener('lostpointercapture', end);
+      eye.addEventListener('pointerdown', e => { if (D.id >= 0) return; eye.setPointerCapture(e.pointerId); peek(e.pointerId, e.clientX, e.clientY); });
+      eye.addEventListener('pointermove', e => { if (e.pointerId === D.id) swipe(e.clientX, e.clientY); });
+      for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) eye.addEventListener(k, e => { if (e.pointerId === D.id) D.id = -1; });
     }
     const hold = (id, on, off) => { const el = $(id); if (!el) return;
       const press = () => { AU.init(); el.classList.add('on'); on(); }, up = () => { el.classList.remove('on'); if (off) off(); };
@@ -6559,45 +6684,77 @@ const Input = {
     hold('tSwap', () => { if (Game.me) Game.me.ctrl.swap = true; });
     hold('tAB', () => { this.tAB = true; }, () => { this.tAB = false; });
     hold('tView', () => CAM.toggle());
+    hold('tHms', () => { this.drag.left = 0; this.setHms(!this.tHms); });
     const thr = $('tThr');
     if (thr) thr.addEventListener('input', () => { this.thrT = clamp(Number(thr.value) / 100, 0.15, 1); });
   },
 };
 
+// turns `out` by a part k of the rotation that takes direction a to direction b
+const _t1 = new V3(), _t2 = new V3(), _t3 = new V3(), _tq = new Q();
+function turnTo(out, a, b, k) {
+  const an = Math.acos(clamp(a.dot(b), -1, 1)); if (an < 1e-6) return out;
+  const x = _t1.crossV(a, b), l = x.len(); if (l > 1e-5) x.scale(1 / l); else x.set(0, 1, 0);
+  return out.rot(_tq.axisAngle(x.x, x.y, x.z, an * k)).norm();
+}
+
 const CAM = {
   mode: 0, pos: new V3(0, 300, 0), q: new Q(), shakeA: 0, upS: new V3(0, 1, 0), fov: 66, deadT: 0,
+  vd: new V3(0, 0, -1), ld: new V3(0, 0, -1), at: new V3(), head: new Q(), mix: 0,   // direction of view, last free-look direction, aircraft at the last frame, head in the cockpit, 1 = looking around .. 0 = back to normal
   toggle() { this.mode = (this.mode + 1) % 2; UI.toast(this.mode ? '座艙視角' : '追蹤視角'); },
   shake(a) { if (!UI.prefs.reduceMotion) this.shakeA = Math.min(1.5, this.shakeA + a); },
-  reset() { const pl = Game.view; if (!pl) return; this.q.copy(pl.q); this.upS.set(0, 1, 0); this.place(pl, 1, 1 / 60); },
+  reset() { const pl = Game.view; if (!pl) return; this.q.copy(pl.q); this.upS.set(0, 1, 0); this.mix = 0; this.head.ident(); this.at.copy(pl.pos); this.place(pl, 1, 1 / 60); },
+  // points an orientation along v (unit) by the shortest way and lets it roll back upright. Nothing flips when v passes
+  // straight overhead: the picture just turns round gently afterwards
+  aim(q, v, dt) {
+    const f = _t2.set(0, 0, -1).rot(q), a = Math.acos(clamp(f.dot(v), -1, 1));
+    if (a > 1e-6) { const x = _t1.crossV(f, v), l = x.len(); if (l > 1e-5) x.scale(1 / l); else x.set(0, 1, 0).rot(q); q.premul(_tq.axisAngle(x.x, x.y, x.z, a)).norm(); }
+    const c = Math.sqrt(Math.max(0, 1 - v.y * v.y)); if (c < 0.02) return;
+    const u = _t2.set(0, 1, 0).rot(q), w = _t3.set(-v.x * v.y, 1 - v.y * v.y, -v.z * v.y).scale(1 / c), r = Math.atan2(_t1.crossV(u, w).dot(v), u.dot(w));
+    q.premul(_tq.axisAngle(v.x, v.y, v.z, r * (1 - Math.exp(-dt * 8 * smooth(0.1, 0.6, c))))).norm();
+  },
   place(pl, k, dt) {
-    const rad = pl.model.radius, D = rad * 1.9 + 9, H = rad * 0.42 + 2.2;
-    const back = Input.keys.KeyC;
-    this.back = !!back;
-    if (this.mode === 1 && pl.alive && pl === Game.me) {
+    const rad = pl.model.radius, D = rad * 1.9 + 9, H = rad * 0.42 + 2.2, own = pl.alive && pl === Game.me, free = own && Input.look.on;
+    const back = Input.keys.KeyC && !free;
+    this.back = !!back; this.mix = free ? 1 : Math.max(0, this.mix - dt / 0.45); if (free) this.ld.copy(Input.look.dir);
+    if (this.mode === 1 && own) {
       // the pilot's head: pushed about by the G load, turning towards where the mouse points
-      const e = EYE[pl.def.id] || EYE.f16, L = Cockpit.look, sw = Cockpit.sway, calm = UI.prefs.reduceMotion ? 0.3 : 1; let ty = 0, tp = -4 * DEG;
-      if (Input.locked) { const v = _a.copy(Input.aimDir).irot(pl.q); ty = clamp(Math.atan2(v.x, -v.z) * 0.5, -1, 1); tp += clamp(Math.asin(clamp(v.y, -1, 1)) * 0.5, -0.3, 0.7); }
-      if (back) { ty = 2.75; tp = 0.12; } const kl = 1 - Math.exp(-dt * (back || Math.abs(L.y) > 1.2 ? 11 : 6)); L.y += (ty - L.y) * kl; L.p += (tp - L.p) * kl;
-      const kg = 1 - Math.exp(-dt * 7); sw.x += (clamp(-pl.rate.z * 0.007, -0.025, 0.025) * calm + Math.sin(L.y) * 0.05 - sw.x) * kg; sw.y += (clamp(-(pl.g - 1) * 0.0065, -0.045, 0.03) * calm - sw.y) * kg; sw.z += ((pl.abOn ? 0.018 : 0) * calm - (1 - Math.cos(L.y)) * 0.03 - sw.z) * kg;
-      this.q.copy(pl.q).mul(_q.axisAngle(0, 1, 0, -L.y)).mul(_q2.axisAngle(1, 0, 0, L.p));
+      const e = EYE[pl.def.id] || EYE.f16, L = Cockpit.look, sw = Cockpit.sway, calm = UI.prefs.reduceMotion ? 0.3 : 1, hd = this.head; let ty = 0, tp = -4 * DEG, sx, cz;
+      if (free) { const v = _a.copy(this.ld).irot(pl.q); this.aim(hd, v, dt); L.y = Math.atan2(v.x, -v.z); L.p = Math.asin(clamp(v.y, -1, 1)); sx = v.x; cz = -v.z; }
+      else {
+        if (Input.locked) { const v = _a.copy(Input.aimDir).irot(pl.q); ty = clamp(Math.atan2(v.x, -v.z) * 0.5, -1, 1); tp += clamp(Math.asin(clamp(v.y, -1, 1)) * 0.5, -0.3, 0.7); }
+        if (back) { ty = 2.75; tp = 0.12; } const kl = 1 - Math.exp(-dt * (back || Math.abs(L.y) > 1.2 ? 11 : 6)); L.y += (ty - L.y) * kl; L.p += (tp - L.p) * kl; sx = Math.sin(L.y); cz = Math.cos(L.y);
+        const to = _q.axisAngle(0, 1, 0, -L.y).mul(_q2.axisAngle(1, 0, 0, L.p)); if (this.mix > 0) hd.slerp(to, 1 - Math.exp(-dt * 12)); else hd.copy(to);
+      }
+      const kg = 1 - Math.exp(-dt * 7); sw.x += (clamp(-pl.rate.z * 0.007, -0.025, 0.025) * calm + sx * 0.05 - sw.x) * kg; sw.y += (clamp(-(pl.g - 1) * 0.0065, -0.045, 0.03) * calm - sw.y) * kg; sw.z += ((pl.abOn ? 0.018 : 0) * calm - (1 - cz) * 0.03 - sw.z) * kg;
+      this.q.copy(pl.q).mul(hd);
       this.pos.set(e[0] + sw.x, e[1] + sw.y, e[2] + sw.z).rot(pl.q).add(pl.pos);
+      this.vd.set(0, 0, -1).rot(this.q); this.at.copy(pl.pos);
       return;
     }
-    if (Input.locked && pl === Game.me && pl.alive && !back) {
+    if (free) { // round the aircraft, level with the horizon; the aircraft stays below the middle of the picture
+      const rel = _a.copy(this.pos).sub(this.at), up = _b.set(0, 1, 0).rot(this.q); rel.lerp(_c.copy(up).scale(H * 1.1).addS(this.ld, -D), 1 - Math.exp(-dt * 12));
+      this.pos.copy(pl.pos).add(rel); this.aim(this.q, _d.copy(this.ld).scale(120).sub(rel).norm(), dt);
+      this.vd.copy(this.ld); this.at.copy(pl.pos);
+      return;
+    }
+    if (Input.locked && own && !back) {
       const d = Input.aimDir;
       const cp = Math.cos(Input.aimPitch);
-      d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp);
+      d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp); this.vd.copy(d);
+      if (this.mix > 0) turnTo(this.vd, d, this.ld, smooth(0, 1, this.mix));   // coming back from looking around
       this.upS.set(0, 1, 0);
-      const target = _a.copy(pl.pos).addS(d, -D).addS(this.upS, H * 1.1);
-      this.pos.lerp(target, k);
-      this.q.lookDir(_b.copy(pl.pos).addS(d, 120).sub(this.pos).norm(), this.upS);
+      const target = _a.copy(pl.pos).addS(this.vd, -D).addS(this.upS, H * 1.1);
+      this.pos.lerp(target, k); this.at.copy(pl.pos);
+      const to = _q.lookDir(_b.copy(pl.pos).addS(this.vd, 120).sub(this.pos).norm(), this.upS); if (this.mix > 0) this.q.slerp(to, 1 - Math.exp(-dt * 16)); else this.q.copy(to);
       return;
     }
     _q2.copy(pl.q); if (back) _q2.mul(_q.axisAngle(0, 1, 0, Math.PI));
     this.q.slerp(_q2, clamp(dt * 6.5, 0, 1));
     const off = _a.set(0, H, D).rot(this.q);
-    this.pos.copy(pl.pos).add(off);
+    if (this.mix > 0) this.pos.sub(this.at).lerp(off, 1 - this.mix).add(pl.pos); else this.pos.copy(pl.pos).add(off);
     if (back) this.q.copy(_q2);
+    this.vd.set(0, 0, -1).rot(this.q); this.at.copy(pl.pos);
   },
   update(dt, now) {
     const G = Game, pl = G.view;
@@ -6793,7 +6950,7 @@ const UI = {
       const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; this.drawStations(lc, d); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}`)); arms.append(q); } box.append(lc, arms); el.append(box);
     }
     const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
-    if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['熱焰彈', `冷卻 ${st.flareCd} 秒，持續 ${st.flareDur} 秒`]);
+    if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '看向目標就能鎖定：' + [d.wI, d.wR].filter(Boolean).map(w => `${w.m.type === 'ir' ? '紅外線' : '雷達'}彈離機頭 ${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}° 內`).join('、')], ['熱焰彈', `冷卻 ${st.flareCd} 秒，持續 ${st.flareDur} 秒`]);
     for (const [k, v] of facts) dl.append(E('dt', '', k), E('dd', '', v));
     el.append(dl, E('p', '', d.note + (d.est && !d.note.includes('估計') ? '（數值為估計值）' : '')));
     const cr = HD_CREDIT[d.id]; if (cr) el.append(E('p', 'credit', `3D 模型：${cr[0]}，作者 ${cr[1]}（${cr[2]}，Sketchfab）`));
@@ -6874,7 +7031,7 @@ const UI = {
     this.paused = false; this.overShown = false; this.autoGo = true; CAM.mode = this.prefs.view;
     $('touch').hidden = !Input.touch;
     this.netStatus(); this.refreshInfo(true);
-    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '點一下畫面鎖定滑鼠，飛機會跟著準星轉向。Q 切換飛彈。' : '方向鍵操縱，空白鍵開火，F 發射飛彈，Q 切換飛彈。');
+    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '點一下畫面鎖定滑鼠，飛機會跟著準星轉向。空白鍵發射飛彈，按住右鍵用頭瞄轉頭看。' : '方向鍵操縱，F 機砲，空白鍵發射飛彈，按住 R 用頭瞄看最近的敵機。');
     if (Input.touch && innerHeight > innerWidth) $('rotateHint').hidden = false;
   },
   async leave() {
@@ -7072,6 +7229,7 @@ const Main = {
   flight(dt, now) {
     const G = Game, me = G.me;
     const frozen = UI.paused && G.kind === 'practice';
+    if (!me || !me.alive || UI.paused) Input.rest();
     if (!frozen) {
       if (me && me.alive && !UI.paused) Input.apply(me, dt, now);
       else if (me) { me.ctrl.gun = false; if (UI.paused && me.alive) { me.ctrl.pitch *= 0.9; me.ctrl.roll = clamp(me.right(_a).y * 1.5, -0.6, 0.6); } }
@@ -7079,7 +7237,7 @@ const Main = {
       FX.update(dt);
       if (me && me.alive) this.mist(me, dt);
     }
-    CAM.update(dt, now);
+    Input.updateLook(me, dt); CAM.update(dt, now);
     this.renderWorld(now);
     HUD.draw(now, dt);
     this.strain(me, dt, now);

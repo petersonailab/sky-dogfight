@@ -30,10 +30,10 @@ const HUD = {
     const G = Game, me = G.me; if (!me || !G.active) return;
     const W = this.W, H = this.H, small = this.small = Input.touch || W < 760 || H < 480, prop = !!me.st.prop; this.prop = prop;
     this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.3); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
-    this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive;
+    this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive; this.eyes = Input.look.on && me.alive;
     this.warns = [];
     this.drawTargets(now, small);
-    if (me.alive) { this.frame(me); if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); this.warnings(me, now, small); } else AU.setLock(0);
+    if (me.alive) { this.frame(me); if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); } else AU.setLock(0);
     if (me.alive && !this.inside) this.corners(me, now, small);
     this.drawFeed(now, small);
     this.drawHurts(now);
@@ -48,7 +48,8 @@ const HUD = {
   // ---------- jet HUD ----------
   drawSelf(now, small) {
     const c = this.c, me = Game.me, F = this.F, u = F.u, g = this.col, n = this.pen, P = this.tmp, dk = this.inside ? 0.3 : 0.4, f = me.fwd(_a).clone(), w = me.curW(), L = me.lock, lw = clamp(1.5 * u, 1.1, 2);
-    if (this.inside && !this.nose) { // looking away from the HUD: the helmet sight repeats speed, height and G
+    if (this.inside && !this.nose) { // looking away from the HUD (the helmet sight has its own symbols)
+      if (this.eyes) return;
       const y = this.H * 0.8, k = this.u; n.begin().t(Math.round(me.speed * 3.6), this.W / 2 - 60 * k, y, 14 * k, 'right').t(Math.round(me.pos.y), this.W / 2 + 60 * k, y, 14 * k).t('G ' + me.g.toFixed(1), this.W / 2, y, 11 * k, 'center').end(g, 1.5 * k, 0.4); return;
     }
     c.save(); if (this.inside) { const gw = HUDG.w * this.ppx * 1.0, gh = (HUDG.up + HUDG.dn) * this.ppx / 2 * 1.02; c.beginPath(); if (c.roundRect) c.roundRect(F.gx - gw, F.gy - gh, gw * 2, gh * 2, gw * 0.2); else c.rect(F.gx - gw, F.gy - gh, gw * 2, gh * 2); c.clip(); }
@@ -62,14 +63,11 @@ const HUD = {
     if (!small) { tape(xl, -1, kmh, 20, 100, 0.52 * u, q => q); tape(xr, 1, alt, 50, 200, 0.26 * u, q => (q / 1000).toFixed(1)); }
     const big = (small ? 15 : 13.5) * u, bw = 66 * u; n.box(xl - bw - (small ? 0 : 14 * u), ty - 12.5 * u, bw, 25 * u).box(xr + (small ? 0 : 14 * u), ty - 12.5 * u, bw, 25 * u);
     n.t(Math.round(kmh), xl - (small ? 6 : 20) * u, ty, big, 'right').t(Math.round(alt), xr + bw + (small ? -6 : 8) * u, ty, big, 'right');
-    { // heading scale
-      const y = F.y - F.h + (this.inside ? 26 * u : small ? 4 : 10), sp = (small ? 110 : 150) * u, k = sp / 25; for (let d = Math.ceil((hdg - 25) / 5) * 5; d <= hdg + 25; d += 5) { const x = F.x + (d - hdg) * k, dd = ((d % 360) + 360) % 360; n.l(x, y, x, y - (dd % 10 === 0 ? 8 : 4) * u); if (dd % 10 === 0 && Math.abs(x - F.x) > 0) n.t(String(dd / 10).padStart(2, '0'), x, y - 16 * u, 9 * u, 'center'); }
-      n.p(F.x, y + 3 * u, F.x - 5 * u, y + 11 * u, F.x + 5 * u, y + 11 * u, F.x, y + 3 * u).t(String(Math.round(hdg) % 360).padStart(3, '0'), F.x, y + 21 * u, 11 * u, 'center');
-    }
+    this.heading(F.x, F.y - F.h + (this.inside ? 26 * u : small ? 4 : 10), hdg, 25, (small ? 110 : 150) * u, u);
     // bank scale under the symbology
     const right = me.right(_c), up = me.up(_d), bank = Math.atan2(right.y, up.y), br = (this.inside ? 84 : 128) * u, bx = F.x, by = F.y + (this.inside ? 0 : 14 * u);
-    for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { const t = (90 + a) * DEG, l = (a % 30 === 0 ? 11 : 6) * u; n.l(bx + Math.cos(t) * br, by + Math.sin(t) * br, bx + Math.cos(t) * (br + l), by + Math.sin(t) * (br + l)); }
-    { const t = Math.PI / 2 - clamp(bank, -52 * DEG, 52 * DEG), a = [br - 2 * u, 0, br - 11 * u, 0.055, br - 11 * u, -0.055]; n.p(bx + Math.cos(t) * a[0], by + Math.sin(t) * a[0], bx + Math.cos(t + a[3]) * a[2], by + Math.sin(t + a[3]) * a[2], bx + Math.cos(t + a[5]) * a[4], by + Math.sin(t + a[5]) * a[4], bx + Math.cos(t) * a[0], by + Math.sin(t) * a[0]); }
+    if (!this.eyes || this.inside) for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { const t = (90 + a) * DEG, l = (a % 30 === 0 ? 11 : 6) * u; n.l(bx + Math.cos(t) * br, by + Math.sin(t) * br, bx + Math.cos(t) * (br + l), by + Math.sin(t) * (br + l)); }
+    if (!this.eyes || this.inside) { const t = Math.PI / 2 - clamp(bank, -52 * DEG, 52 * DEG), a = [br - 2 * u, 0, br - 11 * u, 0.055, br - 11 * u, -0.055]; n.p(bx + Math.cos(t) * a[0], by + Math.sin(t) * a[0], bx + Math.cos(t + a[3]) * a[2], by + Math.sin(t + a[3]) * a[2], bx + Math.cos(t + a[5]) * a[4], by + Math.sin(t + a[5]) * a[4], bx + Math.cos(t) * a[0], by + Math.sin(t) * a[0]); }
     // data blocks under the tapes
     this.gMax = Math.max(this.gMax * Math.exp(-this.dt * 0.12), Math.abs(me.g)); const y0 = ty + (small ? 30 : half / u + 22) * u, ls = 17 * u, fs = 10.5 * u, xa = xl - (small ? 0 : 14 * u) - bw, xb = xr + (small ? 0 : 14 * u);
     n.t('G ' + me.g.toFixed(1), xa, ty - (small ? 26 : half / u + 16) * u, fs).t('M ' + (me.speed / 340).toFixed(2), xa, y0, fs); const gl = this.inside ? 0 : 1; if (!small && gl) n.t('MAX ' + this.gMax.toFixed(1), xa, y0 + ls, fs);
@@ -79,13 +77,18 @@ const HUD = {
     n.end(g, lw, dk);
     this.ladder(me, f, vx, vy, u, dk);
     // seeker limits: dashed = target must be inside to start a lock, thin = keep it inside while locking
-    if (w && this.nose && me.mslLeft(w.m.type) > 0) {
+    if (w && this.nose && !this.eyes && me.mslLeft(w.m.type) > 0) {
       const r0 = Math.tan(w.m.fov0R) * this.ppx, r1 = Math.tan(w.m.fov1R) * this.ppx; c.setLineDash([4 * u, 7 * u]); n.begin().arc(this.bx, this.by, r0).end(L.t ? 'rgba(92,255,149,0.4)' : 'rgba(92,255,149,0.75)', 1.2); c.setLineDash([]);
       if (L.t && r1 > r0 + 2) n.begin().arc(this.bx, this.by, r1).end('rgba(255,207,74,0.42)', 1.1);
     }
     this.zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs);
     this.gun(me, now, u, lw, dk);
     c.restore();
+  },
+  // strip of the compass, `span` degrees to each side over `sp` pixels, with the exact figure below
+  heading(cx, y, hdg, span, sp, u) {
+    const n = this.pen, k = sp / span; for (let d = Math.ceil((hdg - span) / 5) * 5; d <= hdg + span; d += 5) { const x = cx + (d - hdg) * k, dd = ((d % 360) + 360) % 360; n.l(x, y, x, y - (dd % 10 === 0 ? 8 : 4) * u); if (dd % 10 === 0 && Math.abs(x - cx) > 0) n.t(String(dd / 10).padStart(2, '0'), x, y - 16 * u, 9 * u, 'center'); }
+    n.p(cx, y + 3 * u, cx - 5 * u, y + 11 * u, cx + 5 * u, y + 11 * u, cx, y + 3 * u).t(String(Math.round(hdg) % 360).padStart(3, '0'), cx, y + 21 * u, 11 * u, 'center');
   },
   // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon
   ladder(me, f, vx, vy, u, dk) {
@@ -106,11 +109,36 @@ const HUD = {
   // launch zone scale for the selected missile, range and closure of the target, shoot cue
   zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs) {
     const n = this.pen, L = me.lock, w = me.curW(), T = L.t; if (!w || !T) return; const M = w.m, d = _b.subV(T.pos, me.pos), dist = d.len(), vc = -((T.vel.x - me.vel.x) * d.x + (T.vel.y - me.vel.y) * d.y + (T.vel.z - me.vel.z) * d.z) / (dist || 1);
-    const x = xr - 26 * u, top = ty - half, bot = ty + half, full = M.range * 1.12, Y = r => bot - (bot - top) * clamp(r / full, 0, 1), hot = L.locked && dist < M.range * 0.96;
+    const x = xr - 26 * u, top = ty - half, bot = ty + half, full = M.range * 1.12, Y = r => bot - (bot - top) * clamp(r / full, 0, 1);
     n.begin().l(x, top, x, bot).l(x - 5 * u, Y(M.range), x + 5 * u, Y(M.range)).l(x - 9 * u, Y(M.range * 0.62), x, Y(M.range * 0.62)).l(x - 9 * u, Y(M.range * 0.62), x - 9 * u, Y(M.range * 0.12)).l(x - 9 * u, Y(M.range * 0.12), x, Y(M.range * 0.12));
     const yy = Y(dist); n.p(x + 2 * u, yy, x + 10 * u, yy - 5 * u, x + 10 * u, yy + 5 * u, x + 2 * u, yy).t(Math.round(vc * 3.6), x - 14 * u, yy, 8 * u, 'right');
     n.t('F ' + (dist / 1000).toFixed(1), xb, y0 + ls, fs).t('T ' + (dist / Math.max(M.v + Math.max(0, vc) * 0.4, 200)).toFixed(0) + 'S', xb, y0 + ls * 2, fs).end(L.locked ? '#eafff0' : this.col, lw, dk);
-    if (this.inside || !this.small) { const s = hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ'; if (!hot || Math.floor(now / 130) % 2 === 0) n.begin().t(s, this.F.x, this.F.y - (this.inside ? 58 : 98) * u, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, lw * 1.25, dk); }
+    if (!this.eyes && (this.inside || !this.small)) this.cue(me, now, this.F.x, this.F.y - (this.inside ? 58 : 98) * u, u);
+  },
+  // state of the lock in one word; SHOOT flashes while the target is in range
+  cue(me, now, x, y, u) {
+    const L = me.lock; if (!L.t) return; const hot = L.locked && L.t.pos.dist(me.pos) < L.w.range * 0.96;
+    if (!hot || Math.floor(now / 130) % 2 === 0) this.pen.begin().t(hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ', x, y, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, clamp(1.9 * u, 1.3, 2.5), 0.4);
+  },
+  // ---------- helmet sight ----------
+  // Follows the pilot's eyes while looking around: aiming cross, lock ring of the selected missile, how far the eyes are off
+  // the nose (amber beyond what the missile can do). In the cockpit it also repeats the flight data once the HUD is out of view.
+  helmet(me, now, small) {
+    const S = Input.look, c = this.c, n = this.pen, P = this.tmp, u = this.u, g = this.col, w = me.curW(), M = w && me.mslLeft(w.m.type) > 0 ? w.m : null, T = me.lock.t, lw = clamp(1.5 * u, 1.1, 2), dk = 0.4;
+    if (!R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(S.dir, 1000), P) || !P.on) return; const x = P.x, y = P.y, off = Math.acos(clamp(S.dir.dot(me.fwd(_a)), -1, 1));
+    if (this.inside && !T && !S.tgt && S.dir.dot(me.up(_b)) < -0.42) { n.begin().l(x - 9 * u, y, x - 3 * u, y).l(x + 3 * u, y, x + 9 * u, y).end('rgba(92,255,149,0.5)', lw); return; }   // eyes on the instruments: out of the way
+    n.begin().l(x - 17 * u, y, x - 5 * u, y).l(x + 5 * u, y, x + 17 * u, y).l(x, y - 17 * u, x, y - 5 * u).l(x, y + 5 * u, x, y + 17 * u).end(g, lw, dk); let r = 40 * u;
+    if (M) {
+      const lim = W.hmsLimit(me, M), far = off > lim; r = Math.max(Math.tan(M.fov0R) * this.ppx, 26 * u); c.setLineDash([4 * u, 7 * u]); n.begin().arc(x, y, r).end(far ? 'rgba(255,207,74,0.6)' : T ? 'rgba(92,255,149,0.45)' : 'rgba(92,255,149,0.85)', 1.3); c.setLineDash([]);
+      n.begin(); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; n.l(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + 8 * u), y + Math.sin(a) * (r + 8 * u)); } n.t('HMS ' + Math.round(off * RAD) + '°/' + Math.round(lim * RAD) + '°', x, y + r + 17 * u, 9.5 * u, 'center').end(far ? this.warn : g, lw * 0.9, dk);
+      if (far) this.text(M.type === 'rad' && me.mI > 0 && off < HMS.ir ? (Input.touch ? '按「換彈」改用紅外線彈' : '按 Q 改用紅外線彈') : '離機頭太遠，鎖不到', x, y + r + 35 * u, small ? 11 : 13, this.warn, 'center', 600);
+      if (!small) this.cue(me, now, x, y - r - 17 * u, u);
+    }
+    if (!this.inside || (this.nose && off < 30 * DEG)) return;
+    const dx = Math.max(150 * u, r + 40 * u), bw = 62 * u, bh = 24 * u, fs = 10.5 * u, ls = 17 * u, los = ((Math.atan2(S.dir.x, -S.dir.z) * RAD) + 360) % 360; n.begin();
+    this.heading(x, y - Math.max(124 * u, r + 70 * u), los, 15, 84 * u, u); n.box(x - dx - bw, y - bh / 2, bw, bh).box(x + dx, y - bh / 2, bw, bh).t(Math.round(me.speed * 3.6), x - dx - 7 * u, y, 13.5 * u, 'right').t(Math.round(me.pos.y), x + dx + bw - 7 * u, y, 13.5 * u, 'right');
+    n.t('G ' + me.g.toFixed(1), x - dx - bw, y - bh / 2 - 11 * u, fs).t('M ' + (me.speed / 340).toFixed(2), x - dx - bw, y + bh / 2 + 12 * u, fs).t((me.vel.y >= 0 ? '+' : '-') + Math.abs(Math.round(me.vel.y)), x + dx, y - bh / 2 - 11 * u, fs);
+    if (M) n.t((M.type === 'ir' ? 'SRM ' : 'MRM ') + me.mslLeft(M.type), x - dx - bw, y + bh / 2 + 12 * u + ls, fs); if (T) n.t('F ' + (T.pos.dist(me.pos) / 1000).toFixed(1), x + dx, y + bh / 2 + 12 * u, fs); n.end(g, lw, dk);
   },
   // gun: lead pipper with range arc on the nearest foe in front, and the funnel (where rounds fired just now are)
   gun(me, now, u, lw, dk) {
@@ -137,7 +165,7 @@ const HUD = {
   // steering cue of the mouse
   drawAim(me) {
     const n = this.pen, P = this.tmp; if (Input.locked) { if (R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(Input.aimDir, 1000), P) && P.on) n.begin().arc(P.x, P.y, 10).end('rgba(255,255,255,0.8)', 1.5, 0.3); }
-    else if (!Input.touch && Input.mouseIn && Input.scheme === 'mouse' && !UI.paused) n.begin().arc(Input.mx, Input.my, 9).l(Input.mx - 3, Input.my, Input.mx + 3, Input.my).l(Input.mx, Input.my - 3, Input.mx, Input.my + 3).end('rgba(255,255,255,0.8)', 1.5, 0.3);
+    else if (!Input.touch && Input.mouseIn && Input.scheme === 'mouse' && !UI.paused && !this.eyes) n.begin().arc(Input.mx, Input.my, 9).l(Input.mx - 3, Input.my, Input.mx + 3, Input.my).l(Input.mx, Input.my - 3, Input.mx, Input.my + 3).end('rgba(255,255,255,0.8)', 1.5, 0.3);
   },
   warnings(me, now, small) {
     const W = this.W, H = this.H, u = this.u, n = this.pen, warns = [], ahead = me.pos.y + me.vel.y * 3.2, blink = Math.floor(now / 230) % 2 === 0, inc = this.incoming(me), rwr = this.lockedBy(me);
@@ -218,7 +246,7 @@ const HUD = {
       if (t === me || !t.alive || t.wreck) continue;
       const ally = me.team && t.team === me.team;
       // enemies only get a box when my radar or eyes pick them up
-      if (!ally && !(me.alive ? W.detects(me, t) : R.cam.pos.dist(t.pos) < 3000)) continue;
+      if (!ally && !(me.alive ? W.detects(me, t) || me.lock.t === t : R.cam.pos.dist(t.pos) < 3000)) continue;
       const col = ally ? this.ally : this.foe, dist = R.cam.pos.dist(t.pos);
       if (!R.project(t.pos, P) || !P.on) { if (!ally) offs.push([t, dist]); continue; }
       const px = Math.max(9 * u, t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx), s = Math.min(px, 64 * u), x = P.x, y = P.y, lk = me.alive && me.lock.t === t, k = s * 0.42; n.begin();

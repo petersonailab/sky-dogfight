@@ -80,6 +80,7 @@ const MFD = {
       const t = (now / 1400) % 2, a = -Math.PI / 2 + P.scan * (t < 1 ? t * 2 - 1 : 3 - t * 2); n.begin().l(cx, cy, cx + Math.cos(a) * r, cy + Math.sin(a) * r).end('rgba(77,255,134,0.35)', 1.5);
       n.begin().l(cx, cy, cx + Math.cos(-Math.PI / 2 - P.scan) * r, cy + Math.sin(-Math.PI / 2 - P.scan) * r).l(cx, cy, cx + Math.cos(-Math.PI / 2 + P.scan) * r, cy + Math.sin(-Math.PI / 2 + P.scan) * r).end(this.DIM, 1);
     }
+    if (me.hms) { const a = Math.atan2(me.hms.x, -me.hms.z) - yaw, r = HMS.see * k; n.begin().l(cx + Math.sin(a) * 12, cy - Math.cos(a) * 12, cx + Math.sin(a) * r, cy - Math.cos(a) * r).arc(cx + Math.sin(a) * (r + 4), cy - Math.cos(a) * (r + 4), 4).end(this.C, 1.5); }   // where the helmet points
     c.setLineDash([3, 4]); n.begin().arc(cx, cy, P.detect * k).end(this.DIM, 1); c.setLineDash([7, 5]);
     const B = WORLD.B, q = [[-B, -B], [B, -B], [B, B], [-B, B]].map(a => to({ x: a[0], z: a[1] })); n.begin().p(q[0][0], q[0][1], q[1][0], q[1][1], q[2][0], q[2][1], q[3][0], q[3][1], q[0][0], q[0][1]).end('rgba(255,216,77,0.75)', 1.2); c.setLineDash([]);
     for (const t of Game.planes) {
@@ -107,7 +108,7 @@ const MFD = {
       if (L.t === p) { n.begin().arc(x, y, 9).end(L.locked ? this.Y : G, 1.6); n.begin().t((d / 1000).toFixed(1) + ' KM', x0 + 4, y0 + h + 12, 8).t(L.locked ? 'TRACK' : 'ACQ', x0 + w - 2, y0 + h + 12, 8, 'right').end(L.locked ? this.Y : G, 1.2); }
     }
     if (w2) { const r = w2.m.range / rg; n.begin().l(x0 + w + 4, y0 + h, x0 + w + 4, y0 + h * (1 - Math.min(1, r))).l(x0 + w + 1, y0 + h * (1 - Math.min(1, r)), x0 + w + 9, y0 + h * (1 - Math.min(1, r))).end(G, 1.2); }
-    n.begin().t('CRM', 20, 12, 9).t('RWS', 70, 12, 9).t(Math.round(sc * RAD) + '°', S - 66, 12, 9).t('12', S - 22, 12, 9, 'right').end(G, 1.2);
+    n.begin().t('CRM', 20, 12, 9).t(me.hms ? 'HMS' : 'RWS', 70, 12, 9).t(Math.round(sc * RAD) + '°', S - 66, 12, 9).t('12', S - 22, 12, 9, 'right').end(G, 1.2);
   },
   // stores: where each missile hangs, what is left, gun, flares
   sms(c, n, S, me, now) {

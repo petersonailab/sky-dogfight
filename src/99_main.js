@@ -44,6 +44,7 @@ const Main = {
   flight(dt, now) {
     const G = Game, me = G.me;
     const frozen = UI.paused && G.kind === 'practice';
+    if (!me || !me.alive || UI.paused) Input.rest();
     if (!frozen) {
       if (me && me.alive && !UI.paused) Input.apply(me, dt, now);
       else if (me) { me.ctrl.gun = false; if (UI.paused && me.alive) { me.ctrl.pitch *= 0.9; me.ctrl.roll = clamp(me.right(_a).y * 1.5, -0.6, 0.6); } }
@@ -51,7 +52,7 @@ const Main = {
       FX.update(dt);
       if (me && me.alive) this.mist(me, dt);
     }
-    CAM.update(dt, now);
+    Input.updateLook(me, dt); CAM.update(dt, now);
     this.renderWorld(now);
     HUD.draw(now, dt);
     this.strain(me, dt, now);

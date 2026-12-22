@@ -1,6 +1,7 @@
 """Touch stick and hold buttons on a phone-sized page, and missile switching with every kind of mouse wheel.
 Single-finger touches are real (CDP); the two-finger case uses synthetic TouchEvents, because the emulator does not
-always release one finger of two. python3 test/inputtest.py"""
+always release one finger of two. Nothing is drawn: in software that is far too slow for real input timing.
+python3 test/inputtest.py"""
 import asyncio, json
 from playwright.async_api import async_playwright
 ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--use-gl=angle"]
@@ -20,6 +21,7 @@ TWO_FINGERS = r'''async () => { const d = window.__df, S = d.Input.stick, area =
   fire(gunEl, 'touchend', [gun], []);
   await wait(200); out.push([!d.Input.tGun && !gunEl.classList.contains('on'), 'gun finger lifted: gun off']);
   return out; }'''
+NODRAW = "() => { const d = window.__df; d.Main.renderWorld = () => {}; d.UI.renderHangar = () => {}; }"
 fails = []
 
 
@@ -32,7 +34,7 @@ async def touch_tests(b):
     ctx = await b.new_context(viewport={'width': 932, 'height': 430}, device_scale_factor=2, has_touch=True, is_mobile=True)
     pg = await ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    await pg.goto(URL); await pg.wait_for_timeout(1500)
+    await pg.goto(URL); await pg.wait_for_function('window.__df && __df.Env.ready', timeout=60000); await pg.evaluate(NODRAW)
     await pg.tap('#tabPractice'); await pg.tap('#goBtn'); await pg.wait_for_timeout(2500)
     await pg.evaluate("() => { window.__df.Game.me.invUntil = 1e15; }")
     cdp = await ctx.new_cdp_session(pg)
@@ -69,11 +71,10 @@ async def wheel_tests(b):
     ctx = await b.new_context(viewport={'width': 1200, 'height': 700})
     pg = await ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    await pg.goto(URL); await pg.wait_for_timeout(1500)
+    await pg.goto(URL); await pg.wait_for_function('window.__df && __df.Env.ready', timeout=60000); await pg.evaluate(NODRAW)
     await pg.evaluate("() => { const d = window.__df; d.UI.prefs.acJet = 'f15'; d.UI.setEra('jet'); }")
     await pg.click('#tabPractice'); await pg.click('#goBtn'); await pg.wait_for_timeout(2500)
     await pg.mouse.move(600, 330); await pg.wait_for_timeout(200)
-    await pg.evaluate("() => { window.__df.Main.renderWorld = () => {}; }")   # drawing in software is so slow that single notches would drift apart
     ws = lambda: pg.evaluate("() => window.__df.Game.me.wsel")
 
     async def wheel(events, gap=16):   # [deltaY, deltaMode] per event
