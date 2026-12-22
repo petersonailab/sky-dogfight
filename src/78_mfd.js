@@ -32,20 +32,24 @@ class Pen {
   }
 }
 
-// outline of an aircraft seen from above, taken once from its 3-D model
+// outlines of the aircraft seen from above, taken once from their 3-D models (a whole era in one picture)
 const Outline = {
-  cache: {},
-  get(def) {
-    let o = this.cache[def.id]; if (o) return o; const n = 160, gl = R.gl, m = acModel(def), r = m.radius * 1.03; o = this.cache[def.id] = { cv: document.createElement('canvas'), line: document.createElement('canvas'), n, r };
-    o.cv.width = o.cv.height = o.line.width = o.line.height = n; const px = new Uint8Array(n * n * 4);
+  cache: {}, n: 160,
+  get(def) { if (!this.cache[def.id]) this.make(AC_DEFS.filter(d => d.era === def.era)); return this.cache[def.id]; },
+  make(list) {
+    const n = this.n, C = 4, gl = R.gl, rows = Math.ceil(list.length / C), W2 = n * C, H2 = n * rows, px = new Uint8Array(W2 * H2 * 4), rad = list.map(d => acModel(d).radius * 1.03);
     if (R.gl2 && !R.direct) {
-      const T = R.target(n, n, { fmt: 'rgba8', depth: true }), V = M4.create(), P = M4.create(), q = new Q().lookDir(new V3(0, -1, 0), new V3(0, 0, -1)), look = { bones: null, firedR: 99, firedI: 99 };
-      M4.view(V, q, ZERO3); P.fill(0); P[0] = P[5] = 1 / r; P[10] = -1 / (r * 2); P[15] = 1; M4.mul(TMP_M, P, V); R.bindTarget(T); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); R.blend(null);
-      depthPlane(m.mesh, IDENT, look, TMP_M); gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px); R.free(T); gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.cur = null;
+      const T = R.target(W2, H2, { fmt: 'rgba8', depth: true }), V = M4.create(), P = M4.create(), q = new Q().lookDir(new V3(0, -1, 0), new V3(0, 0, -1)), look = { bones: null, firedR: 99, firedI: 99 };
+      M4.view(V, q, ZERO3); R.bindTarget(T); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); R.blend(null);
+      list.forEach((d, i) => { P.fill(0); P[0] = P[5] = 1 / rad[i]; P[10] = -1 / (rad[i] * 2); P[15] = 1; M4.mul(TMP_M, P, V); gl.viewport((i % C) * n, ((i / C) | 0) * n, n, n); depthPlane(acModel(d).mesh, IDENT, look, TMP_M); });
+      gl.readPixels(0, 0, W2, H2, gl.RGBA, gl.UNSIGNED_BYTE, px); R.free(T); gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.cur = null;
     }
-    const a = o.cv.getContext('2d'), b = o.line.getContext('2d'), A = a.createImageData(n, n), B = b.createImageData(n, n), at = (x, y) => (x < 0 || y < 0 || x >= n || y >= n ? 0 : px[((n - 1 - y) * n + x) * 4]);
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4, v = at(x, y); A.data[i] = A.data[i + 1] = A.data[i + 2] = 255; A.data[i + 3] = v; let e = 0; if (v) { if (!at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1)) e = 255; } B.data[i] = 90; B.data[i + 1] = 255; B.data[i + 2] = 130; B.data[i + 3] = e; }
-    a.putImageData(A, 0, 0); b.putImageData(B, 0, 0); return o;
+    list.forEach((d, k) => {
+      const o = this.cache[d.id] = { cv: document.createElement('canvas'), line: document.createElement('canvas'), n, r: rad[k] }, ox = (k % C) * n, oy = ((k / C) | 0) * n; o.cv.width = o.cv.height = o.line.width = o.line.height = n;
+      const a = o.cv.getContext('2d'), b = o.line.getContext('2d'), A = a.createImageData(n, n), B = b.createImageData(n, n), at = (x, y) => (x < 0 || y < 0 || x >= n || y >= n ? 0 : px[((oy + n - 1 - y) * W2 + ox + x) * 4]);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4, v = at(x, y); A.data[i] = A.data[i + 1] = A.data[i + 2] = 255; A.data[i + 3] = v; let e = 0; if (v) { if (!at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1)) e = 255; } B.data[i] = 90; B.data[i + 1] = 255; B.data[i + 2] = 130; B.data[i + 3] = e; }
+      a.putImageData(A, 0, 0); b.putImageData(B, 0, 0);
+    });
   },
 };
 

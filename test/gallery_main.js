@@ -2,7 +2,7 @@
 window.__gallery = (() => {
   const cv = document.getElementById('c');
   if (!R.init(cv)) { document.body.textContent = 'no webgl'; return; }
-  buildSharedMeshes();
+  buildSharedMeshes(); Env.init(); Env.load(0);   // open with ?gl1: the pictures are drawn straight to the canvas
   const gl = R.gl;
   const views = [
     { yaw: -35, pitch: 18 }, { yaw: 0, pitch: 89 }, { yaw: -90, pitch: 0 }, { yaw: 145, pitch: 14 }, { yaw: 0, pitch: 0 }, { yaw: 180, pitch: -60 },
@@ -25,14 +25,14 @@ window.__gallery = (() => {
       C.q.lookDir(f, Math.abs(f.y) > 0.95 ? new V3(0, 0, -1) : new V3(0, 1, 0));
       R.frame++;
       const aspect = cw / ch;
-      M4.persp(C.proj, C.fov, aspect, C.near, C.far); M4.view(C.view, C.q, C.pos); M4.mul(C.vp, C.proj, C.view); M4.invert(C.ivp, C.vp);
+      M4.persp(C.proj, C.fov, aspect, C.near, C.far); M4.view(C.view, C.q, C.pos); M4.mul(C.vp, C.proj, C.view); C.pos.y += 2000; M4.view(C.view, C.q, C.pos); M4.mul(C.vp, C.proj, C.view); C.px = ch / (2 * Math.tan(C.fov / 2)); Env.frame(); Env.bind();
       const bones = new Float32Array(128); bones.set(IDENT_BONES);
       const look = { paint: m.paint, accent: new Float32Array(hexRGB(opts.accent || '#d13b2e')), fired: opts.fired || 0, bones };
-      const model = M4.create();
+      const model = M4.create(); model[13] = 2000;
       R.drawPlane(m.mesh, model, look);
     }
     gl.disable(gl.SCISSOR_TEST);
     return { name: def.name, radius: m.radius, len: m.length, verts: m.mesh.n, slots: m.slots, guns: m.guns.length };
   }
-  return { render, count: AC_DEFS.length };
+  return { render, count: AC_DEFS.length, ready: () => Env.ready };
 })();
