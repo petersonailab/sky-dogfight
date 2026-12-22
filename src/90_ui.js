@@ -174,7 +174,7 @@ const UI = {
       const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; this.drawStations(lc, d); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}・極速 M${+w.m.mach.toFixed(1)}・轉向 ${w.m.turn}°/秒`)); arms.append(q); } box.append(lc, arms); el.append(box);
     }
     const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
-    if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '離機頭 ' + [d.wI, d.wR].filter(Boolean).map(w => `${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}°（${w.m.type === 'ir' ? '紅外線' : '雷達'}彈）`).join('、') + '內可鎖定'], ['熱焰彈', `冷卻 ${st.flareCd} 秒，持續 ${st.flareDur} 秒`]);
+    if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '離機頭 ' + [d.wI, d.wR].filter(Boolean).map(w => `${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}°（${w.m.type === 'ir' ? '紅外線' : '雷達'}彈）`).join('、') + '內可鎖定'], ['熱焰彈', `一次灑一整排，持續 ${st.flareDur} 秒，冷卻 ${st.flareCd} 秒`]);
     for (const [k, v] of facts) dl.append(E('dt', '', k), E('dd', '', v));
     el.append(dl, E('p', '', d.note + (d.est && !d.note.includes('估計') ? '（數值為估計值）' : '')));
     const cr = HD_CREDIT[d.id]; if (cr) el.append(E('p', 'credit', `3D 模型：${cr[0]}，作者 ${cr[1]}（${cr[2]}，Sketchfab）`));

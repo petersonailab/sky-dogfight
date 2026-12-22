@@ -213,7 +213,7 @@ const Net = {
       for (const e of F.filter(e => Array.isArray(e) && num(e[0]) > st.f)) {
         st.f = Math.max(st.f, num(e[0]));
         const owner = st.ents.get(num(e[1]) | 0);
-        W.flareBurst(new V3(num(e[2]), num(e[3]), num(e[4])), new V3(num(e[5]), num(e[6]), num(e[7])), st.peer + '.' + (num(e[1]) | 0), owner ? owner.q : null, owner ? owner.perf.flareDur : 1.6);
+        if (owner) W.salvo(owner);
       }
       for (const e of X.filter(e => Array.isArray(e) && num(e[0]) > st.x)) {
         st.x = Math.max(st.x, num(e[0]));

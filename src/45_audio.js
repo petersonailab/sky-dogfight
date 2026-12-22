@@ -95,7 +95,8 @@ const AU = {
   hurt() { this.burst(0.05, 3800, 0.6, 'bandpass', 2.2); this.burst(0.22, 480, 0.8, 'bandpass', 1.4, 160); this.tone(150, 0.16, 0.25, 'triangle', 70, 0, this.world); },
   confirm() { this.tone(2300, 0.035, 0.045, 'square'); this.burst(0.05, 2900, 0.12, 'bandpass', 3); },
   launch() { this.burst(0.08, 260, 1.1, 'lowpass', 1, 120, 0, this.brown); this.burst(1.7, 420, 0.75, 'bandpass', 0.5, 3400, 0.18); this.burst(1.3, 5200, 0.16, 'highpass', 0.5, 0, 0.2); this.burst(1.5, 160, 1.2, 'lowpass', 0.7, 60, 0.18, this.brown); },
-  flare() { for (let i = 0; i < 4; i++) this.burst(0.09, 900 - i * 60, 0.42, 'bandpass', 1.1, 260, i * 0.075); },
+  flare() { for (let i = 0; i < 15; i++) this.burst(0.09, rnd(640, 980), 0.36 - i * 0.012, 'bandpass', 1.1, 240, i * 0.105); this.burst(2.6, 5600, 0.1, 'highpass', 0.6, 2600, 0.12); },   // thump after thump, then the hiss of burning magnesium
+  evade() { this.tone(740, 0.09, 0.075, 'triangle'); this.tone(1110, 0.09, 0.075, 'triangle', 0, 0.08); this.tone(1480, 0.2, 0.075, 'triangle', 0, 0.16); },
   click() { this.tone(1900, 0.018, 0.04, 'square'); this.burst(0.02, 3200, 0.1, 'bandpass', 2, 0, 0, null, this.cabin); },
   kill() { this.tone(660, 0.12, 0.08, 'triangle'); this.tone(990, 0.2, 0.08, 'triangle', 0, 0.11); },
   alarm() { this.tone(520, 0.12, 0.08, 'sawtooth'); },

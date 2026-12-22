@@ -348,7 +348,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 c3d9a</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 6707b</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -385,7 +385,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 c3d9a</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 6707b</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button></div><p class="note" id="qualNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -410,7 +410,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭，飛機照原方向飛。看向敵機、把它放進虛線圈就能鎖定，不用轉機頭；放開後鎖定會再保留 3 秒</dd>
       <dt><kbd>R</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）</dd>
       <dt><kbd>Q</kbd><kbd>滾輪</kbd></dt><dd>切換雷達彈（遠）和紅外線彈（近）</dd>
-      <dt><kbd>E</kbd></dt><dd>熱焰彈：有冷卻時間，等飛彈快打到再放最有效</dd>
+      <dt><kbd>E</kbd></dt><dd>熱焰彈：按一次灑出一整排，有機會把飛彈騙走。飛彈在 3.5 公里內才有效，冷卻 1.5 秒</dd>
+      <dt><kbd>三九機動</kbd></dt><dd>躲飛彈：轉彎讓飛彈落在你的正左或正右（9 點或 3 點鐘方向），維持一下子（約 0.4 秒）就會脫鎖。畫面上的紅箭頭是飛彈，讓它進入左右的綠色弧線。飛彈在 5 公里外時最好用，太近來不及轉就用熱焰彈</dd>
       <dt><kbd>W</kbd><kbd>S</kbd><kbd>Shift</kbd></dt><dd>油門加減；按住 Shift 開後燃器（燃料用完要等回充）</dd>
       <dt><kbd>↑↓←→</kbd><kbd>A</kbd><kbd>D</kbd></dt><dd>直接操縱：↓ 拉起、↑ 推頭、←→ 滾轉；A／D 方向舵</dd>
       <dt><kbd>V</kbd><kbd>C</kbd></dt><dd>切換座艙視角／按住看後方</dd>
@@ -3708,7 +3709,7 @@ const FX = {
   },
   clear() { this.n = 0; this.light.length = 0; Trails.clear(); },
   // a light source seen this frame only (burning flares, rocket motors, lamps): kind 1 without any simulation
-  glow(x, y, z, size, r, g, b, a) { const G = this.once || (this.once = new Float32Array(8 * 400)); if (this.ng >= 400) return; const o = (this.ng++) * 8; G[o] = x; G[o + 1] = y; G[o + 2] = z; G[o + 3] = size; G[o + 4] = r; G[o + 5] = g; G[o + 6] = b; G[o + 7] = a; }, ng: 0,
+  glow(x, y, z, size, r, g, b, a) { const G = this.once || (this.once = new Float32Array(8 * 800)); if (this.ng >= 800) return; const o = (this.ng++) * 8; G[o] = x; G[o + 1] = y; G[o + 2] = z; G[o + 3] = size; G[o + 4] = r; G[o + 5] = g; G[o + 6] = b; G[o + 7] = a; }, ng: 0,
   // p: position, v: velocity, life seconds, s0->s1 size (m), rgb, alpha, drag (1/s), grav (m/s^2, negative rises), kind (see top), heat (fire brightness)
   emit(px, py, pz, vx, vy, vz, life, s0, s1, r, g, b, a, drag, grav, kind, heat) {
     if (this.n >= this.MAX) return;
@@ -3804,10 +3805,10 @@ function rv() { // random unit-ish vector
 // A trail is a list of points left behind by something that moves; each point ages on its own (widens, thins out).
 // o: { life (s), w0, w1 (half width m), r, g, b, a, gap (m between points) }
 const Trails = {
-  list: [], free: [], bits: [], MAXV: 42000, d: null, mesh: null,
+  list: [], free: [], bits: [], MAXV: 40000, d: null, mesh: null,
   init() { this.d = new Float32Array(this.MAXV * 14); this.mesh = R.mesh(this.d, 'trail', true); this.mesh.n = 0; },
   clear() { this.list.length = 0; this.bits.length = 0; },
-  start(o) { const t = Object.assign({ pts: [], live: true, len: 0, lx: 0, ly: 0, lz: 0 }, o); this.list.push(t); if (this.list.length > 160) this.list.shift(); return t; },
+  start(o) { const t = Object.assign({ pts: [], live: true, len: 0, lx: 0, ly: 0, lz: 0 }, o); this.list.push(t); if (this.list.length > 520) this.list.shift(); return t; },
   // add the current position; amt scales the density of the smoke at this point (0 leaves a gap)
   add(t, x, y, z, amt = 1) {
     const P = t.pts, n = P.length; if (n) { const dx = x - t.lx, dy = y - t.ly, dz = z - t.lz, d = Math.hypot(dx, dy, dz); if (d < (t.gap || 14)) { t.hx = x; t.hy = y; t.hz = z; t.ha = amt; t.head = true; return; } if (d > 600) P.length = 0; t.len += d; }   // a jump (respawn, correction) starts afresh
@@ -3825,24 +3826,24 @@ const Trails = {
   },
   draw() {
     for (const b of this.bits) FX.glow(b.x, b.y, b.z, 2.2 * (b.h || 0) + 0.6, 1, 0.42, 0.1, 2.6 * (b.h || 0));
-    const d = this.d, cam = R.cam.pos, L = this.list; if (!L.length) return; let o = 0; const cap = this.MAXV * 14 - 14 * 6;
+    const d = this.d, cam = R.cam.pos, L = this.list; if (!L.length) return; let o = 0; const cap = this.MAXV * 14 - 14 * 5;
+    // width and density over the age of a point, as tables (there can be thousands of points)
+    if (!this.kw) { this.kw = new Float32Array(257); this.ka = new Float32Array(257); for (let i = 0; i < 257; i++) { this.kw[i] = Math.pow(i / 256, 0.55); this.ka[i] = Math.pow(1 - i / 256, 1.3); } } const KW = this.kw, KA = this.ka;
     const far = t => { const p = t.pts[t.pts.length >> 1]; return p ? (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2 : 0; }; const S = L.filter(t => t.pts.length > 1 || (t.head && t.pts.length)).map(t => [far(t), t]).sort((a, b) => b[0] - a[0]);
+    // one long triangle strip, two vertices per point; the last and first vertex of neighbouring ribbons are repeated in between
     for (const [, t] of S) {
-      const P = t.pts, n = P.length + (t.head && t.live ? 1 : 0), hd = this.hd || (this.hd = {}); if (n < 2) continue;
-      if (n > P.length) { hd.x = t.hx; hd.y = t.hy; hd.z = t.hz; hd.t = 0; hd.a = t.ha; hd.s = 1; hd.u = t.len + Math.hypot(t.hx - t.lx, t.hy - t.ly, t.hz - t.lz); }
-      const at = i => (i < P.length ? P[i] : hd); let px = null, pw = 0, pa = 0, pk = 0, dx0 = 0, dy0 = 0, dz0 = 0;
+      const P = t.pts, m = P.length, n = m + (t.head && t.live ? 1 : 0), hd = this.hd || (this.hd = {}); if (n < 2) continue;
+      if (n > m) { hd.x = t.hx; hd.y = t.hy; hd.z = t.hz; hd.t = 0; hd.a = t.ha; hd.s = 1; hd.u = t.len + Math.hypot(t.hx - t.lx, t.hy - t.ly, t.hz - t.lz); }
+      const r = t.r, g = t.g, bl = t.b, dw = t.w1 - t.w0, il = 256 / t.life; let a = P[0], q = a;
       for (let i = 0; i < n && o < cap; i++) {
-        const q = at(i), a = at(Math.max(0, i - 1)), b = at(Math.min(n - 1, i + 1)); let dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
-        const k = q.t / t.life, w = (t.w0 + (t.w1 - t.w0) * Math.pow(k, 0.55)) * q.s, al = t.a * q.a * Math.pow(Math.max(0, 1 - k), 1.3);
-        if (px) {
-          const V = (p, x, y, z, s, ww, kk, aa) => { d[o++] = p.x; d[o++] = p.y; d[o++] = p.z; d[o++] = x; d[o++] = y; d[o++] = z; d[o++] = s; d[o++] = ww; d[o++] = kk; d[o++] = p.u; d[o++] = t.r; d[o++] = t.g; d[o++] = t.b; d[o++] = aa; };
-          V(px, dx0, dy0, dz0, -1, pw, pk, pa); V(px, dx0, dy0, dz0, 1, pw, pk, pa); V(q, dx, dy, dz, 1, w, k, al); V(px, dx0, dy0, dz0, -1, pw, pk, pa); V(q, dx, dy, dz, 1, w, k, al); V(q, dx, dy, dz, -1, w, k, al);
-        }
-        px = q; pw = w; pa = al; pk = k; dx0 = dx; dy0 = dy; dz0 = dz;
+        const b = i + 1 < m ? P[i + 1] : i + 1 < n ? hd : q; let dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; const l = 1 / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1); dx *= l; dy *= l; dz *= l;
+        const ki = Math.min(256, q.t * il) | 0, w = (t.w0 + dw * KW[ki]) * q.s, al = t.a * q.a * KA[ki], k = ki / 256; if (!i && o) { d.copyWithin(o, o - 14, o); o += 14; }
+        for (let e = !i && o ? -1 : 0; e < 2; e++) { d[o] = q.x; d[o + 1] = q.y; d[o + 2] = q.z; d[o + 3] = dx; d[o + 4] = dy; d[o + 5] = dz; d[o + 6] = e > 0 ? 1 : -1; d[o + 7] = w; d[o + 8] = k; d[o + 9] = q.u; d[o + 10] = r; d[o + 11] = g; d[o + 12] = bl; d[o + 13] = al; o += 14; }
+        a = q; q = b;
       }
     }
     if (!o) return; const gl = R.gl; R.update(this.mesh, d, o); const p = R.use(R.P.trail); gl.uniform1f(p.u.uSunVis, 1);
-    R.blend('over'); gl.depthMask(false); gl.disable(gl.CULL_FACE); R.bind(p, this.mesh); gl.drawArrays(gl.TRIANGLES, 0, this.mesh.n); gl.depthMask(true); R.blend(null);
+    R.blend('over'); gl.depthMask(false); gl.disable(gl.CULL_FACE); R.bind(p, this.mesh); gl.drawArrays(gl.TRIANGLE_STRIP, 0, this.mesh.n); gl.depthMask(true); R.blend(null);
   },
 };
 
@@ -3965,7 +3966,8 @@ const AU = {
   hurt() { this.burst(0.05, 3800, 0.6, 'bandpass', 2.2); this.burst(0.22, 480, 0.8, 'bandpass', 1.4, 160); this.tone(150, 0.16, 0.25, 'triangle', 70, 0, this.world); },
   confirm() { this.tone(2300, 0.035, 0.045, 'square'); this.burst(0.05, 2900, 0.12, 'bandpass', 3); },
   launch() { this.burst(0.08, 260, 1.1, 'lowpass', 1, 120, 0, this.brown); this.burst(1.7, 420, 0.75, 'bandpass', 0.5, 3400, 0.18); this.burst(1.3, 5200, 0.16, 'highpass', 0.5, 0, 0.2); this.burst(1.5, 160, 1.2, 'lowpass', 0.7, 60, 0.18, this.brown); },
-  flare() { for (let i = 0; i < 4; i++) this.burst(0.09, 900 - i * 60, 0.42, 'bandpass', 1.1, 260, i * 0.075); },
+  flare() { for (let i = 0; i < 15; i++) this.burst(0.09, rnd(640, 980), 0.36 - i * 0.012, 'bandpass', 1.1, 240, i * 0.105); this.burst(2.6, 5600, 0.1, 'highpass', 0.6, 2600, 0.12); },   // thump after thump, then the hiss of burning magnesium
+  evade() { this.tone(740, 0.09, 0.075, 'triangle'); this.tone(1110, 0.09, 0.075, 'triangle', 0, 0.08); this.tone(1480, 0.2, 0.075, 'triangle', 0, 0.16); },
   click() { this.tone(1900, 0.018, 0.04, 'square'); this.burst(0.02, 3200, 0.1, 'bandpass', 2, 0, 0, null, this.cabin); },
   kill() { this.tone(660, 0.12, 0.08, 'triangle'); this.tone(990, 0.2, 0.08, 'triangle', 0, 0.11); },
   alarm() { this.tone(520, 0.12, 0.08, 'sawtooth'); },
@@ -3991,6 +3993,8 @@ class Plane {
     this.mR = 0; this.mI = 0; this.reloadR = 0; this.reloadI = 0; this.wsel = 'rad';
     this.flareCdT = 0; this.flareT = 0; this.abFuel = 0; this.abLock = false; this.abOn = false;
     this.lock = { t: null, p: 0, locked: false, w: null, hms: false, keep: 0 }; // hms: locked with the helmet sight
+    this.salvo = null; // flares still to be thrown
+    this.evaded = -1e9; // when a missile last lost this aircraft (only kept for the player)
     this.hms = null; // where the pilot's eyes point (unit vector) while the helmet sight is in use
     this.rLockKey = ''; this.rLockState = 0; // what a REMOTE aircraft reports it is locking (for warnings)
     this.lat = LAT;
@@ -4028,7 +4032,7 @@ class Plane {
     this.mR = d.wR ? d.wR.n : 0; this.mI = d.wI ? d.wI.n : 0; this.reloadR = 0; this.reloadI = 0;
     if (!this.curW()) this.wsel = d.wR ? 'rad' : 'ir';
     this.flareCdT = 0; this.flareT = 0; this.abFuel = P.abFuel; this.abLock = false; this.abOn = false; this.abK = 0;
-    this.lock.t = null; this.lock.p = 0; this.lock.locked = this.lock.hms = false; this.lock.keep = 0; this.hms = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
+    this.lock.t = null; this.lock.p = 0; this.lock.locked = this.lock.hms = false; this.lock.keep = 0; this.hms = null; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
     this.ctrl.thr = 0.85; this.ctrl.ab = false; this.lastHitBy = null; this.lastHitT = -1e9; this.g = 1; this.flash = 0;
     this.gunIdle = 0; this.firing = false;
     this.hasSnap = false; this.corr.set(0, 0, 0);
@@ -4360,6 +4364,9 @@ const MSL_SEE = 120 * DEG;     // in flight the seeker loses a target further of
 // `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
 // eyes went back to the front; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view;
 const HMS = { hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG };
+// "Three-nine" manoeuvre: a missile that a player keeps at the 3 or 9 o'clock position loses them. ang: how far from exactly
+// abeam still counts, time: s it has to stay there, fall: s until the progress is gone again. AI pilots cannot do this.
+const BEAM = { ang: 30 * DEG, time: 0.35, fall: 0.35 };
 const _w1 = new V3(), _w2 = new V3(), _w3 = new V3(), _w4 = new V3(), _w5 = new V3(), _w6 = new V3();
 
 const W = {
@@ -4538,13 +4545,15 @@ const W = {
       if (m.local) { // several short steps per picture: at a low frame rate a fast missile would otherwise jump past its target
         const from = m.pos.clone(), n = Math.max(1, Math.ceil(dt / 0.017));
         for (let k = 0; k < n && m.alive; k++) { const back = dt * (1 - (k + 1) / n); m.prev.copy(m.pos); this.guide(m, dt / n, back); if (m.alive) this.fuseCheck(m, now, back); }   // back: s until the end of this picture (where the aircraft already are)
-        m.prev.copy(from);
+        m.prev.copy(from); if (m.alive && m.target && !m.target.flare && this.beam(m, m.target, dt)) { m.target = null; m.lost = m.t; }   // flies on and blows up a moment later
       } else { // remote: dead-reckon from the latest snapshot
         m.t += dt;
         const age = clamp((now - m.snapT) / 1000 + m.lat, 0, 0.6);
         m.pos.copy(m.snapPos).addS(m.snapVel, age);
         m.vel.copy(m.snapVel);
         if ((now - m.seen) > 1500) { m.alive = false; this.markDead(m.key); continue; }
+        // aimed at an aircraft flown here: the manoeuvre is judged on this side, like the hit
+        const pl = !m.broke && m.targetKey && Game.byKey.get(m.targetKey); if (pl && pl.local && pl.alive && this.beam(m, pl, dt)) m.broke = true;
       }
       if (m.vel.lenSq() > 1) m.q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0));
       // smoke while the motor burns: a ribbon that widens with age, plus a few puffs that give it body
@@ -4563,13 +4572,21 @@ const W = {
         if (m.local) this.detonate(m, m.pos, true);
         else { m.alive = false; this.markDead(m.key); }
       }
+      // it was after me and has lost me (three-nine, flares, flew past): the HUD says so
+      const me = Game.me, on = !!me && m.alive && !m.broke && (m.local ? m.target === me : m.targetKey === me.key); if (m.onMe && !on && m.alive && me && me.alive) { me.evaded = now; AU.evade(); } m.onMe = on;
     }
+  },
+  // progress of the three-nine manoeuvre against one missile; true once the missile has lost the aircraft
+  beam(m, pl, dt) {
+    if (pl.bot || m.t < MSL_DROP) return false;
+    const d = _w1.subV(m.pos, pl.pos), abeam = Math.abs(d.dot(pl.vel)) <= Math.sin(BEAM.ang) * (d.len() || 1) * (pl.vel.len() || 1);
+    m.beam = clamp((m.beam || 0) + (abeam ? dt / BEAM.time : -dt / BEAM.fall), 0, 1); return m.beam >= 1;
   },
   // heads for the point where the target will be, turning as hard as the missile can. In a corner that would be too tight
   // it slows down just enough to make it, so it never circles round its target
   guide(m, dt, back = 0) {
     const D = m.def, T = m.target; m.t += dt;
-    if (m.t > D.life || m.run > D.far * 1000) { this.detonate(m, m.pos, false); return; }
+    if (m.t > D.life || m.run > D.far * 1000 || m.t > m.lost + 0.8) { this.detonate(m, m.pos, false); return; }
     if (m.t < MSL_DROP) { m.vel.y -= 9.81 * dt; m.pos.addS(m.vel, dt); return; }
     const ta = m.t - MSL_DROP, vdir = _w3.copy(m.vel).norm(); let ns = ta < D.accT ? lerp(m.v0, D.v, ta / D.accT) : D.v;
     if (T && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
@@ -4586,10 +4603,10 @@ const W = {
   },
   // proximity fuse (distance from the skin of the aircraft, whose size is added) — evaluated by the side that owns the target
   fuseCheck(m, now, back = 0) {
-    if (!m.alive || (m.local && m.t < MSL_DROP + 0.15)) return;
+    if (!m.alive || m.broke || (m.local && m.t < MSL_DROP + 0.15)) return;
     const T = m.target, D = m.def;
     if (m.local && T && T.flare) {
-      if (m.pos.dist(T.pos) < (D.blast || D.prox)) this.detonate(m, m.pos, true);
+      if (segDist(m.prev, m.pos, _w1.copy(T.pos).addS(T.vel, -back)) < (D.blast || D.prox)) this.detonate(m, m.pos, true);
       return;
     }
     const tk = m.local ? (T && !T.flare ? T.key : '') : m.targetKey;
@@ -4660,50 +4677,59 @@ const W = {
       FXQ.quad(m.pos.x - v.x * (z + L), m.pos.y - v.y * (z + L), m.pos.z - v.z * (z + L), m.pos.x - v.x * z, m.pos.y - v.y * z, m.pos.z - v.z * z, w, 1, 0.62, 0.26, (0.9 + 1.7 * smooth(4, 40, dist)) * on);
       const gs = Math.max(6, dist * 0.02) * smooth(2, 30, dist); FX.glow(m.pos.x - v.x * (z + 0.6), m.pos.y - v.y * (z + 0.6), m.pos.z - v.z * (z + 0.6), gs, 1, 0.6, 0.28, 0.55 * on);
     }
-    // burning magnesium: a blinding point with a wide warm glow
-    for (const f of this.flares) { const k = (0.8 + 0.2 * Math.random()) * Math.min(1, f.life * 3), d = f.pos.dist(R.cam.pos); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(3.4, d * 0.007), 1, 0.88, 0.7, 11 * k); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(30, d * 0.05), 1, 0.55, 0.26, 0.6 * k); }
+    // burning magnesium: a blinding point, an orange streak behind it and a warm glow around (dimmer where there is no tone mapping)
+    const lo = R.direct ? 0.22 : 1;
+    for (const f of this.flares) {
+      const k = (0.78 + 0.22 * Math.random()) * Math.min(1, f.life * 2.2) * lo, d = f.pos.dist(R.cam.pos), sp = f.vel.len() || 1, L = (9 + sp * 0.05) / sp, near = smooth(4, 30, d);
+      FXQ.quad(f.pos.x - f.vel.x * L, f.pos.y - f.vel.y * L, f.pos.z - f.vel.z * L, f.pos.x, f.pos.y, f.pos.z, Math.max(1.15, d * 4.6 / ppu), 1, 0.4, 0.09, 2.5 * k * near);
+      FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(2.1, d * 0.0052), 1, 0.74, 0.42, 7.5 * k * near); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(Math.min(13, d * 0.2), d * 0.034), 1, 0.4, 0.11, 0.42 * k * near);
+    }
   },
-  // ---------- flares (cooldown + burn time from the table) ----------
+  // ---------- flares (cooldown and duration from the table) ----------
+  // One press sends out a whole salvo, pair after pair to the left and right, that opens into two wings of smoke. Every
+  // missile chasing the aircraft gets one chance per salvo to go for a flare instead (how big depends on the missile).
   dropFlares(pl, now) {
     const P = pl.perf;
     if (!pl.alive || !(P.flareCd > 0) || pl.flareCdT > 0) return false;
     pl.flareCdT = P.flareCd; pl.flareT = P.flareDur;
-    const ev = this.flareBurst(pl.pos, pl.vel, pl.key, pl.q, P.flareDur);
-    Net.recordFlare(pl, pl.pos, pl.vel);
+    this.salvo(pl); Net.recordFlare(pl, pl.pos, pl.vel);
     if (pl === Game.me) AU.flare();
-    return ev;
+    return true;
   },
-  flareBurst(pos, vel, ownerKey, q, dur) {
-    const made = [], life = dur || 1.6;
-    const up = _b.set(0, 1, 0); if (q) up.rot(q);
-    for (let i = 0; i < 4; i++) {
-      const v = new V3(vel.x * 0.55 - up.x * 25 + rnd(-30, 30), vel.y * 0.55 - up.y * 25 + rnd(-30, 10), vel.z * 0.55 - up.z * 25 + rnd(-30, 30));
-      const f = { flare: true, pos: pos.clone(), vel: v, life, ownerKey, alive: true, key: 'f' + (++this.fid) };
-      this.flares.push(f); made.push(f);
+  salvo(pl) {
+    const d = R.cam.pos.dist(pl.pos), pairs = Math.round((d > 4000 ? 6 : d > 1800 ? 12 : 24) * (FX.budget < 1 ? 0.5 : 1));   // fewer far away and on phones
+    pl.salvo = { pairs, i: 0, t: 0, gap: (pl.perf.flareDur || 1.6) / pairs, seen: [] };
+  },
+  updateSalvo(pl, dt) {
+    const S = pl.salvo; let last = null; if (!pl.alive) { pl.salvo = null; return; } S.t += dt;
+    for (; S.i < S.pairs && S.t >= S.i * S.gap; S.i++) for (const side of [1, -1]) last = this.throwFlare(pl, S.i, side, S.t - S.i * S.gap);
+    if (last) for (const m of this.missiles) {
+      if (!m.local || !m.alive || m.target !== pl || S.seen.includes(m) || m.pos.dist(pl.pos) > 3500) continue;
+      S.seen.push(m); if (Math.random() < m.def.decoy) m.target = last;
     }
-    // decoy MY missiles that are chasing that aircraft (how easily depends on the missile)
-    for (const m of this.missiles) {
-      if (!m.local || !m.alive || !m.target || m.target.flare || m.target.key !== ownerKey) continue;
-      const d = m.pos.dist(pos);
-      if (d > 3500) continue;
-      const chance = m.def.decoy;
-      if (Math.random() < chance) m.target = pick(made);
-    }
-    return made;
+    if (S.i >= S.pairs) pl.salvo = null;
+  },
+  // j: number of the pair (its angle below the wing runs through the fan), late: s since it should have left
+  throwFlare(pl, j, side, late) {
+    const r = pl.right(_a), u = pl.up(_b), f = pl.fwd(_c), an = lerp(-16, 64, (j * 0.382 + 0.1) % 1) * DEG, e = rnd(50, 74);
+    const v = pl.vel.clone().addS(r, side * Math.cos(an) * e).addS(u, -Math.sin(an) * e).addS(f, -rnd(2, 22));
+    const pos = pl.pos.clone().addS(r, side * 0.9).addS(u, -0.7).addS(f, -pl.model.length * 0.24).addS(pl.vel, -late).addS(v, late), life = rnd(2.4, 3.3);
+    const x = { flare: true, pos, vel: v, life, ownerKey: pl.key, alive: true, key: 'f' + (++this.fid), lead: side > 0 && j % 5 === 0 };
+    this.flares.push(x); if (this.flares.length > 340) { const o = this.flares.shift(); o.life = 0; if (o.trail) o.trail.live = false; } return x;
   },
   updateFlares(dt) {
-    const F = this.flares;
+    for (const pl of Game.planes) if (pl.salvo) this.updateSalvo(pl, dt);
+    const F = this.flares, q = FX.budget;
     for (let i = F.length - 1; i >= 0; i--) {
       const f = F[i];
       f.life -= dt;
       if (f.life <= 0) { if (f.trail) f.trail.live = false; F.splice(i, 1); continue; }
-      f.vel.scale(Math.exp(-dt * 1.4)); f.vel.y -= 14 * dt;
+      f.vel.scale(Math.exp(-dt * 0.62)); f.vel.y -= 13 * dt;
       f.pos.addS(f.vel, dt);
       // sparks, light on nearby aircraft and a white smoke ribbon (the glow itself is drawn in drawMissileGlow)
-      f.light = (f.light || 0) - dt;
-      if (f.light <= 0) { f.light = 0.09; FX.flash(f.pos, 700, 0.12, 1, 0.8, 0.55); }
-      if (Math.random() < 0.7) FX.emit(f.pos.x, f.pos.y, f.pos.z, f.vel.x * 0.6 + rnd(-14, 14), f.vel.y * 0.6 + rnd(-14, 14), f.vel.z * 0.6 + rnd(-14, 14), rnd(0.15, 0.4), 0.16, 0.1, 1, 0.75, 0.45, 4, 1, 12, 3);
-      if (!f.trail) f.trail = Trails.start({ life: 2.6, w0: 0.35, w1: 2.6, r: 0.93, g: 0.93, b: 0.93, a: 0.7, gap: 6 }); Trails.add(f.trail, f.pos.x, f.pos.y, f.pos.z, Math.min(1, f.life * 2));
+      if (f.lead && (f.light = (f.light || 0) - dt) <= 0) { f.light = 0.09; FX.flash(f.pos, 1100, 0.12, 1, 0.78, 0.5); }
+      if (Math.random() < 0.42 * q) FX.emit(f.pos.x, f.pos.y, f.pos.z, f.vel.x * 0.7 + rnd(-13, 13), f.vel.y * 0.7 + rnd(-13, 13), f.vel.z * 0.7 + rnd(-13, 13), rnd(0.2, 0.55), 0.17, 0.1, 1, 0.7, 0.36, 4, 1, 14, 3);
+      if (!f.trail) f.trail = Trails.start({ life: 4.8, w0: 0.28, w1: 3.1, r: 0.97, g: 0.96, b: 0.95, a: 0.8, gap: q < 1 ? 11 : 7 }); Trails.add(f.trail, f.pos.x, f.pos.y, f.pos.z, Math.min(1, f.life * 1.6));
     }
   },
 };
@@ -5364,7 +5390,7 @@ const Net = {
       for (const e of F.filter(e => Array.isArray(e) && num(e[0]) > st.f)) {
         st.f = Math.max(st.f, num(e[0]));
         const owner = st.ents.get(num(e[1]) | 0);
-        W.flareBurst(new V3(num(e[2]), num(e[3]), num(e[4])), new V3(num(e[5]), num(e[6]), num(e[7])), st.peer + '.' + (num(e[1]) | 0), owner ? owner.q : null, owner ? owner.perf.flareDur : 1.6);
+        if (owner) W.salvo(owner);
       }
       for (const e of X.filter(e => Array.isArray(e) && num(e[0]) > st.x)) {
         st.x = Math.max(st.x, num(e[0]));
@@ -6328,6 +6354,7 @@ const HUD = {
   warnings(me, now, small) {
     const W = this.W, H = this.H, u = this.u, n = this.pen, warns = [], ahead = me.pos.y + me.vel.y * 3.2, blink = Math.floor(now / 230) % 2 === 0, inc = this.incoming(me), rwr = this.lockedBy(me);
     if (inc.n) { warns.push(['飛彈接近', 'MISSILE', this.foe]); AU.warn(clamp(1 - inc.d / 6000, 0.05, 1)); }
+    else if (now - me.evaded < 1600) warns.push(['飛彈脫鎖', 'EVADED', this.col]);
     else if (rwr === 2) { warns.push(['被鎖定', 'LOCKED', this.foe]); AU.rwr(2); }
     else if (rwr === 1) { warns.push(['被雷達瞄準', 'SPIKE', this.warn]); AU.rwr(1); }
     const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); AU.voice('pull', now); }
@@ -6338,7 +6365,17 @@ const HUD = {
     if (me.st.heat && me.gunLock > 0) warns.push([`機砲過熱 ${me.gunLock.toFixed(1)}`, 'GUN HOT', this.warn]);
     let y = small ? Math.max(H * 0.2, 100) : H * 0.235; const c = this.c;
     for (const [zh, en, col] of warns) { const fs = (small ? 14 : 17) * u, hot = col === this.foe; c.font = `700 ${fs}px ${this.cjk}`; const w1 = c.measureText(zh).width, w2 = n.width(en, fs * 0.72), w = w1 + w2 + 34 * u, x = W / 2 - w / 2; c.globalAlpha = hot && !blink ? 0.55 : 1; c.fillStyle = hot ? 'rgba(74,6,4,0.72)' : 'rgba(44,30,2,0.62)'; c.fillRect(x, y - fs * 0.85, w, fs * 1.7); c.strokeStyle = col; c.lineWidth = 1.4; c.strokeRect(x, y - fs * 0.85, w, fs * 1.7); n.begin().t(en, x + 10 * u, y, fs * 0.72).end(col, 1.5 * u); c.fillStyle = col; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(zh, x + w - 10 * u, y + 0.5); c.globalAlpha = 1; y += fs * 2.05; }
-    for (const m of inc.list) this.edgeArrow(m.pos, this.foe, 15 * u, now, true);
+    for (const m of inc.list) this.edgeArrow(m.pos, this.foe, 15 * u, now, true); if (inc.n && !this.prop) this.threeNine(me, inc.list, now, y, small);
+  },
+  // how to shake off a missile: the clock around the aircraft (up = straight ahead) with a red arrow for the nearest missile
+  // and the two green arcs at 3 and 9 o'clock it has to be brought into; the arc fills up until the missile has lost us
+  threeNine(me, list, now, ty, small) {
+    const c = this.c, n = this.pen, u = this.u, x = this.W / 2, y = this.H / 2 + (small ? 14 : 0), r = small ? Math.min(this.H * 0.285, this.F.w - 8) : this.H * 0.3; let m = null, d = 1e9;   // phones: between the speed and the altitude
+     for (const q of list) { const k = q.pos.dist(me.pos); if (k < d) { d = k; m = q; } }
+    const v = _b.subV(m.pos, me.pos), f = _c.copy(me.vel).norm(), th = Math.acos(clamp(v.dot(f) / (v.len() || 1), -1, 1)), side = v.z * f.x - v.x * f.z >= 0 ? 1 : -1, a = -Math.PI / 2 + side * th, ok = Math.abs(th - Math.PI / 2) <= BEAM.ang, k = m.beam || 0, w = (small ? 4 : 6) * u;
+    for (const s of [1, -1]) { const q = s > 0 ? 0 : Math.PI, hot = ok && s === side; n.begin().arc(x, y, r, q - BEAM.ang, q + BEAM.ang).end(hot ? 'rgba(92,255,149,0.95)' : 'rgba(92,255,149,0.55)', hot ? w * 0.6 : w * 0.45, 0.35); if (hot && k > 0.02) n.begin().arc(x, y, r - w * 1.3, q - BEAM.ang, q - BEAM.ang + 2 * BEAM.ang * k).end('#ffffff', w); if (!small) n.begin().t(s > 0 ? '3' : '9', x + s * (r + 13 * u), y, 11 * u, 'center').end(this.col, 1.5 * u, 0.4); }
+    const z = (small ? 10 : 14) * u * (1 + 0.12 * Math.sin(now * 0.02)), px = x + Math.cos(a) * (r - w * 3.2), py = y + Math.sin(a) * (r - w * 3.2); c.beginPath(); c.moveTo(px + Math.cos(a) * z, py + Math.sin(a) * z); for (const t of [2.5, -2.5]) c.lineTo(px + Math.cos(a + t) * z * 0.9, py + Math.sin(a + t) * z * 0.9); c.closePath(); c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 3; c.stroke(); c.fillStyle = ok ? '#ffffff' : this.foe; c.fill();
+    const tx = ok ? '保持住！' : '三九機動：轉彎，讓紅箭頭進入綠色弧線', fs = small ? 11.5 : 14 * u; c.font = `700 ${fs}px ${this.cjk}`; if (small) ty = y + r + 14; else if (this.inside) ty = this.H * 0.235 - 29 * u; const tw = c.measureText(tx).width + 20; c.fillStyle = ok ? 'rgba(10,70,36,0.72)' : 'rgba(4,16,10,0.6)'; c.fillRect(x - tw / 2, ty - fs * 0.85, tw, fs * 1.75); c.fillStyle = ok ? '#ffffff' : this.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tx, x, ty + 0.5);
   },
   // ---------- corner displays (outside view) ----------
   bezel(x, y, s, img) { // a display in its frame with the row of keys on each side
@@ -6389,10 +6426,10 @@ const HUD = {
   incoming(me) {
     const out = { n: 0, d: 1e9, list: [] };
     for (const m of W.missiles) {
-      if (!m.alive) continue;
+      if (!m.alive || m.broke) continue;
       const tk = m.local ? (m.target && !m.target.flare ? m.target.key : '') : m.targetKey;
       if (tk !== me.key) continue;
-      const d = m.pos.dist(me.pos); if (d > 9000) continue;
+      const d = m.pos.dist(me.pos); if (d > 12500) continue;
       out.n++; out.d = Math.min(out.d, d); out.list.push(m);
     }
     return out;
@@ -6963,7 +7000,7 @@ const UI = {
       const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; this.drawStations(lc, d); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}・極速 M${+w.m.mach.toFixed(1)}・轉向 ${w.m.turn}°/秒`)); arms.append(q); } box.append(lc, arms); el.append(box);
     }
     const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
-    if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '離機頭 ' + [d.wI, d.wR].filter(Boolean).map(w => `${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}°（${w.m.type === 'ir' ? '紅外線' : '雷達'}彈）`).join('、') + '內可鎖定'], ['熱焰彈', `冷卻 ${st.flareCd} 秒，持續 ${st.flareDur} 秒`]);
+    if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '離機頭 ' + [d.wI, d.wR].filter(Boolean).map(w => `${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}°（${w.m.type === 'ir' ? '紅外線' : '雷達'}彈）`).join('、') + '內可鎖定'], ['熱焰彈', `一次灑一整排，持續 ${st.flareDur} 秒，冷卻 ${st.flareCd} 秒`]);
     for (const [k, v] of facts) dl.append(E('dt', '', k), E('dd', '', v));
     el.append(dl, E('p', '', d.note + (d.est && !d.note.includes('估計') ? '（數值為估計值）' : '')));
     const cr = HD_CREDIT[d.id]; if (cr) el.append(E('p', 'credit', `3D 模型：${cr[0]}，作者 ${cr[1]}（${cr[2]}，Sketchfab）`));
@@ -7219,7 +7256,7 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow, BEAM };
   },
   frame() {
     if (R.lost) return;

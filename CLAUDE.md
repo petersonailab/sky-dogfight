@@ -18,7 +18,7 @@
   - `11_envgen` 環境產生器：大氣散射、立體雲的體積與光照、雜訊、海浪（整個函式會轉成文字丟進 Web Worker，**不能用到任何全域變數**）；`12_sky` 畫質等級 `GFX`、四個時段 `SKIES`、`Env`（資料與每幀 uniform）、天空＋海面著色器、反射用的環境貼圖；`13_clouds` 立體雲（低解析度 ray march＋時間累積）和 WebGL1 用的貼片雲；`14_post` 泛光、鏡頭、色調、反鋸齒
   - `15_draw` 飛機材質（程式模型 `plane`、精細模型 `hd`）、尾焰、陰影貼圖 `Shadow`、環境遮蔽 `AO`；`20_mesh` 網格產生器（`new MB(true)` 是細緻版：平滑曲面、真正的翼剖面）
   - `21_aircraft` 飛彈表 `MISSILES`、機型表 `AC_DEFS`（數值、掛載、塗裝、程式模型）；`22_hd` 精細模型載入（材質 `HD_MAT`、噴口修正 `HD_FLAME`）；`23_skins` 程式模型的塗裝貼圖（面板線、鉚釘、機徽、機號）
-  - `30_world` 戰區與重生點（20 × 20 公里開放天空）；`40_fx` 粒子 `FX`、尾煙帶 `Trails`、曳光 `FXQ`；`45_audio` 音效；`50_plane` 飛機（飛行模型、遠端外插、舵面、凝結雲與尾跡、尾焰）
+  - `30_world` 戰區與重生點（20 × 20 公里開放天空）；`40_fx` 粒子 `FX`、尾煙帶 `Trails`、曳光 `FXQ`（尾煙帶是一整條三角形帶，每點 2 個頂點）；`45_audio` 音效；`50_plane` 飛機（飛行模型、遠端外插、舵面、凝結雲與尾跡、尾焰）
   - `55_weapons` 機砲、飛彈、熱焰彈、雷達鎖定；`60_ai` AI 飛行員；`68_webnet` MQTT＋WebRTC 傳輸；`70_net` 連機核心
   - `75_game` 回合與重生、飛彈補充；`78_mfd` 向量字體 `Pen`、多功能顯示器 `MFD`（hsd／fcr／sms／rwr／eng）與二戰機的指針儀表；`79_cockpit` 3D 座艙（眼睛位置 `EYE`、各機配置 `COCK`）；`80_hud` 抬頭顯示器；`85_input` 操作與攝影機；`90_ui` 選單、設定、規格表；`99_main` 主迴圈
 - `src/page.html`：版面與 CSS。
@@ -34,7 +34,7 @@
 - 常用測試：
   - `python3 test/sim2.py 60 jet 7`、`python3 test/sim2.py 60 prop 6`：AI 混戰 60 秒，檢查 NaN、撞地、武器使用
   - `python3 test/mp.py`：兩個分頁連機（模擬 room）；`python3 test/webmp.py [p2p|relay]`：真正的 MQTT／WebRTC 流程（會自己開 `node test/mqtt_broker.js`，和 `mobile_web.py` 用同一個連接埠，不能同時跑）
-  - `python3 test/reloadtest.py`：飛彈補充與熱焰彈冷卻；`python3 test/guntest.py`：機砲過熱、MICA 鎖定時間、雷達與鎖定距離；`python3 test/inputtest.py`：手機搖桿與按鈕（多指觸控、手指滑出、被系統取消）和各種滑鼠滾輪換彈
+  - `python3 test/reloadtest.py`：飛彈補充與熱焰彈冷卻；`python3 test/guntest.py`：機砲過熱、MICA 鎖定時間、雷達與鎖定距離；`python3 test/evade.py [net]`：三九機動（含真實飛行模型）和熱焰彈齊射，`net` 是兩人連線；`python3 test/inputtest.py`：手機搖桿與按鈕（多指觸控、手指滑出、被系統取消）和各種滑鼠滾輪換彈
   - `python3 test/hmstest.py [keys] [lock] [phone]`：頭瞄、自由視角和按鍵；每架噴射機的鎖定角度與側向命中；手機的頭瞄鈕和右半邊拖曳（測試瀏覽器真的鎖定滑鼠後會慢到不能用、還會送出亂跳的移動，所以只確認一次，之後用假的）
   - `python3 test/soak.py 45 jet`（或 `prop`）：會畫圖的 AI 實戰，快速換回合（換天空）、切換座艙和頭瞄，抓腳本錯誤和 WebGL 錯誤
   - 外觀截圖：`test/hdview.py <stores|flames|prop|propfront|close> <機型…>`、`test/hdsurf2.py`（舵面）、`test/mslfly.py`（飛行中的飛彈）、`test/procshots.py`（程式模型）、`test/hdshots.py`（機庫）
@@ -47,6 +47,8 @@
 - 機砲兩種：一般是彈藥制（`ammo`）；陣風、Su-30、F-15E 是過熱制（`st.heat = { t: 連射秒數, cool: 每秒散熱比例, lock: 過熱冷卻秒數 }`，`st.spin` 加特林轉速，`st.spread` 散布全角，`st.bullet` 彈速 m/s）。`gunDmg` 由表上的每秒傷害換算（實際每發傷害是 `gunDmg × 1.35`）。測試：`test/guntest.py`。
 - `perfOf()` 把表上的數值（km/h、°/s）換成飛行模型參數。
 - 飛彈補充：`src/75_game.js` 的 `RELOAD_RAD`、`RELOAD_IR`（目前都是 7 秒補 1 枚）。熱焰彈冷卻：每架的 `st.flareCd`（噴射機都是 1.5 秒）。
+- 三九機動（`src/55_weapons.js` 的 `BEAM`）：飛彈在玩家（不含 AI）的正側方 ±30° 內維持 0.35 秒就脫鎖，0.8 秒後自爆。連線時發射方和被攻擊方各自判定，任何一方成立就不會命中。這兩個數字是用真實飛行模型測出來的（反應 0.7 秒的人，斜向約 4–5 公里外、正對或正背約 7 公里外來得及）。提示畫面是 `HUD.threeNine`；飛彈追丟玩家時（三九機動、熱焰彈、飛過頭）記在 `pl.evaded`，HUD 顯示「飛彈脫鎖」。
+- 熱焰彈齊射（`W.salvo`、`updateSalvo`、`throwFlare`）：按一次在 `st.flareDur`（表上的 1.6 秒）內往兩側灑出 24 對（手機減半、離鏡頭遠的飛機更少）。每枚追著該機、3.5 公里內的飛彈，每次齊射只擲一次骰子（`decoy`），發數不影響機率。封包格式沒變，收到對方的 `F` 事件就在自己這邊重播一次齊射。
 - 頭瞄（`src/55_weapons.js` 的 `HMS`）：鎖定圈大小、距離、時間都用飛彈表的數值，只是圓心從機頭改成視線 `pl.hms`。紅外線彈到該飛彈的導引頭角度 `gim`（45–90°），雷達彈到該機的雷達掃描角（`hmsLimit`）；放開後鎖定保留 3 秒；看著的目標 5 公里內算看得到。AI 不用頭瞄。
 - 飛彈很快，所以 `W.updateMissiles` 把一幀拆成 17 毫秒的小步，敵機位置也跟著內插（低幀數才不會穿過目標）；轉彎太急時會自動減速，不會繞著目標打轉。連線時命中由被打的那一方判定，他看到的飛彈位置是估算的，所以 `fuseCheck` 對別人的飛彈多給一點範圍。
 - 尾焰：`def.flame: 'ru'` 是藍色（Su-27、Su-30、MiG-21），其他是橘紅色，顏色在 `src/15_draw.js` 的 `FLAME_PAL`。
