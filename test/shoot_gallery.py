@@ -13,7 +13,7 @@ async def main():
         logs = []
         pg.on('console', lambda m: logs.append(m.type + ': ' + m.text))
         pg.on('pageerror', lambda e: logs.append('PAGEERROR: ' + str(e)))
-        await pg.goto('file://' + os.path.join(HERE, 'gallery.html'))
+        await pg.goto('file://' + os.path.join(HERE, 'gallery.html') + '?gl1'); await pg.wait_for_function('window.__gallery && window.__gallery.ready()', timeout=30000)
         n = await pg.evaluate('window.__gallery ? window.__gallery.count : -1')
         print('count', n)
         for i in (which if which is not None else range(n)):

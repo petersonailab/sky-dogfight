@@ -1,0 +1,89 @@
+// ===================== drawn skins for the built-in models =====================
+// Aircraft without a textured model file get their surface detail from a canvas: panel joints, rivets, hinge gaps,
+// access doors, stencils, insignia, numbers, exhaust stains. The sheet is projected onto the model from above / below
+// (one half each, mirrored) and from both sides; everything is placed from the model's own dimensions.
+const EMBLEM = { f16: 'us', f22: 'us', f15: 'us', f14: 'us', p51: 'us', su27: 'ru', su30: 'ru', mig21: 'ru', typhoon: 'raf', spit: 'raf2', rafale: 'fr', m2000: 'fr', idf: 'roc', zero: 'jp', bf109: 'de' };
+const Skins = {
+  make(def, m) {
+    const lite = typeof GFX !== 'undefined' && GFX.q === 1, N = lite ? 1024 : 2048, sh = m.shift, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); if (!c) return null;
+    const d = m.data; let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, hs = 0; for (let i = 0; i < d.length; i += 9) { if (d[i + 6] === MAT.PROP) continue; z0 = Math.min(z0, d[i + 2]); z1 = Math.max(z1, d[i + 2]); y0 = Math.min(y0, d[i + 1]); y1 = Math.max(y1, d[i + 1]); hs = Math.max(hs, Math.abs(d[i])); }
+    const L = z1 - z0, hy = y1 - y0, tot = 2 * hs + 2 * hy, a = hs / tot, b = hy / tot, rng = mulberry(def.id.charCodeAt(0) * 131 + def.id.charCodeAt(1)), prop = def.era === 'prop', P = def.paint;
+    const kx = N / L, ka = a * N / hs, kb = b * N / hy, INK = prop ? 'rgba(20,18,12,' : 'rgba(18,22,26,';
+    // sheets in metres, builder coordinates (z from the nose): 0 top, 1 bottom, 2 right side, 3 left side
+    const sheet = i => { if (i < 2) c.setTransform(kx, 0, 0, ka, (-sh - z0) * kx, i * a * N); else c.setTransform(kx, 0, 0, kb, (-sh - z0) * kx, (2 * a + (i - 2) * b) * N - y0 * kb); };
+    const line = (pts, w, al) => { c.strokeStyle = INK + al + ')'; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); };
+    const rivets = (x0, y0_, x1, y1_) => { if (lite) return; const l = Math.hypot(x1 - x0, y1_ - y0_), n = Math.floor(l / 0.062); c.fillStyle = INK + '0.3)'; for (let i = 0; i <= n; i++) { const t = i / n; c.fillRect(x0 + (x1 - x0) * t - 0.0045, y0_ + (y1_ - y0_) * t - 0.0045, 0.009, 0.009); } };
+    const door = (x, y, w, h, tone) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, Math.min(w, h) * 0.18); else c.rect(x, y, w, h); if (tone) { c.fillStyle = tone > 0 ? `rgba(255,255,255,${tone})` : `rgba(0,0,0,${-tone})`; c.fill(); } c.strokeStyle = INK + '0.5)'; c.lineWidth = 0.011; c.stroke(); };
+    // fuselage outline at a station, from the widest body part
+    const bodyAt = z => { let w = 0, t = -9, bt = 9; for (const { st, x } of m.bodies) { if (z < st[0].z || z > st[st.length - 1].z) continue; let i = 0; while (i < st.length - 2 && st[i + 1].z < z) i++; const A = st[i], B = st[i + 1], u = clamp((z - A.z) / (B.z - A.z || 1), 0, 1), g = (k, df) => lerp(A[k] === undefined ? df(A) : A[k], B[k] === undefined ? df(B) : B[k], u), Y = g('y', () => 0), W2 = g('w', () => 0); void x; if (W2 > w) w = W2; t = Math.max(t, Y + g('h', () => 0)); bt = Math.min(bt, Y - g('hb', s => s.h)); } return { w, t, b: bt }; };
+    const zs = m.bodies.map(q => q.st), zA = Math.min(...zs.map(s => s[0].z)), zB = Math.max(...zs.map(s => s[s.length - 1].z)), len = zB - zA;
+    c.lineCap = 'butt'; c.lineJoin = 'round';
+    // broad tone changes first: slightly different batches of paint per area
+    for (let i = 0; i < 4; i++) { sheet(i); for (let k = 0; k < 46; k++) { const z = zA + rng() * len, w = 0.3 + rng() * 1.3, y = i < 2 ? rng() * hs : y0 + rng() * hy, h = 0.15 + rng() * 0.6; c.fillStyle = rng() < 0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.04)'; c.fillRect(z, y, w, h); } }
+    // wings and tails, seen from above and below
+    for (const { secs, o } of m.wings) {
+      const X = secs.map(s => Math.abs(s[0])), xi = X[0], xo = X[X.length - 1], big = xo - xi > 2.2, at = (x, q) => { let i = 0; while (i < secs.length - 2 && X[i + 1] < x) i++; const A = secs[i], B = secs[i + 1], u = clamp((x - X[i]) / (X[i + 1] - X[i] || 1), 0, 1), le = lerp(A[1], B[1], u), te = lerp(A[2], B[2], u); return le + (te - le) * q; };
+      const root = Math.max(xi, bodyAt(at(xi, 0.5)).w * 0.97), span = (q, w, al, xa = root, xb = xo - 0.06) => { const p = []; for (let i = 0; i <= 14; i++) { const x = lerp(xa, xb, i / 14); p.push([at(x, q), x]); } line(p, w, al); }, rib = (x, qa, qb, w, al) => line([[at(x, qa), x], [at(x, qb), x]], w, al);
+      for (const s of [0, 1]) {
+        sheet(s); c.fillStyle = 'rgba(255,255,255,0.05)'; c.beginPath(); for (let i = 0; i <= 14; i++) c.lineTo(at(lerp(xi, xo, i / 14), 0), lerp(xi, xo, i / 14)); for (let i = 14; i >= 0; i--) c.lineTo(at(lerp(xi, xo, i / 14), 0.055), lerp(xi, xo, i / 14)); c.fill(); // worn leading edge
+        for (const q of big ? [0.13, 0.36, 0.55, 0.72] : [0.16, 0.6]) span(q, 0.012, 0.42);
+        const n = Math.max(2, Math.round((xo - root) / (big ? 0.62 : 0.5))); for (let i = 1; i < n; i++) { const x = lerp(root, xo, i / n) + (rng() - 0.5) * 0.12; rib(x, 0.13, i % 2 ? 0.72 : 0.99, 0.011, 0.38); const xx = x + 0.035; rivets(at(xx, 0.14), xx, at(xx, 0.7), xx); }
+        if (big) { // flap and aileron with their gaps, actuator doors
+          const xm = lerp(root, xo, prop ? 0.52 : 0.58), xe = lerp(root, xo, 0.95), xf = lerp(root, xo, 0.04), hg = prop ? 0.77 : 0.76; if (prop && def.id === 'zero') { c.fillStyle = 'rgba(255,255,250,0.1)'; c.beginPath(); for (let i = 0; i <= 8; i++) { const x = lerp(xm, xe, i / 8); c.lineTo(at(x, hg), x); } for (let i = 8; i >= 0; i--) { const x = lerp(xm, xe, i / 8); c.lineTo(at(x, 1), x); } c.fill(); }
+          span(hg, 0.03, 0.72, xf, xm - 0.03); span(hg, 0.03, 0.72, xm + 0.03, xe); for (const x of [xf, xm - 0.03, xm + 0.03, xe]) rib(x, hg, 1, 0.024, 0.7); for (let i = 0; i < 4; i++) { const x = lerp(xf, xe, (i + 0.5) / 4); if (s) { c.fillStyle = INK + '0.22)'; c.fillRect(at(x, hg) - 0.3, x - 0.045, 0.62, 0.09); } }
+          for (let i = 0; i < (s ? 9 : 5); i++) { const x = lerp(root + 0.2, xo - 0.5, rng()), w = 0.18 + rng() * 0.24; door(at(x, 0.18 + rng() * 0.45), x, w, 0.12 + rng() * 0.16, (rng() - 0.5) * 0.08); }
+          if (def.id === 'zero' && !s) { c.strokeStyle = 'rgba(160,36,28,0.75)'; c.lineWidth = 0.022; c.beginPath(); c.moveTo(at(root + 0.55, 0.2), root + 0.55); c.lineTo(at(root + 0.55, 0.72), root + 0.55); c.lineTo(at(xo - 0.9, 0.72), xo - 0.9); c.stroke(); }
+          if (!prop && !s) { c.fillStyle = INK + '0.1)'; c.beginPath(); c.moveTo(at(root, 0.24), root); c.lineTo(at(root + 0.52, 0.3), root + 0.52); c.lineTo(at(root + 0.52, 0.72), root + 0.52); c.lineTo(at(root, 0.72), root); c.fill(); } // walkway
+        }
+        for (let i = 0; i < (big ? 90 : 24); i++) { const x = lerp(root, xo, rng()), z = at(x, 0.1 + rng() * 0.75), l = 0.15 + rng() * 0.75; c.strokeStyle = rng() < 0.7 ? `rgba(24,20,14,${0.035 + rng() * 0.06})` : `rgba(255,255,255,${0.02 + rng() * 0.05})`; c.lineWidth = 0.012 + rng() * 0.05; c.beginPath(); c.moveTo(z, x); c.lineTo(z + l, x + (rng() - 0.5) * 0.03); c.stroke(); }
+      }
+    }
+    // vertical tails on the side sheets
+    for (const { secs, o } of m.fins) { const oy = o.y || 0, ch = Math.cos((o.cant || 0) * DEG), at = (h, q) => { let i = 0; while (i < secs.length - 2 && Math.abs(secs[i + 1][0]) < Math.abs(h)) i++; const A = secs[i], B = secs[i + 1], u = clamp((h - A[0]) / (B[0] - A[0] || 1), 0, 1); return lerp(lerp(A[1], B[1], u), lerp(A[2], B[2], u), q); }, H = secs[secs.length - 1][0], big = H > 1; for (const s of [2, 3]) { sheet(s); const curve = (q, w, al, h0 = 0, h1 = H * 0.98) => { const p = []; for (let i = 0; i <= 10; i++) { const h = lerp(h0, h1, i / 10); p.push([at(h, q), oy + h * ch]); } line(p, w, al); }; curve(0.12, 0.011, 0.4); if (big) { curve(0.42, 0.011, 0.4); curve(prop ? 0.55 : 0.72, 0.028, 0.72, H * 0.12, H * 0.86); for (const h of [0.12, 0.86]) line([[at(H * h, prop ? 0.55 : 0.72), oy + H * h * ch], [at(H * h, 1), oy + H * h * ch]], 0.022, 0.68); for (const h of [0.22, 0.42, 0.62, 0.8]) { line([[at(H * h, 0.03), oy + H * h * ch], [at(H * h, 0.7), oy + H * h * ch]], 0.011, 0.36); rivets(at(H * h, 0.05), oy + H * h * ch + 0.03, at(H * h, 0.68), oy + H * h * ch + 0.03); } } } }
+    // fuselage: frames, stringers, doors, streaks
+    const fr = []; for (let z = zA + 0.55; z < zB - 0.2; z += 0.5 + rng() * 0.62) fr.push(z);
+    for (const s of [0, 1, 2, 3]) {
+      sheet(s); const side = s > 1; fr.forEach((z, i) => { const B = bodyAt(z); if (B.w < 0.05) return; if (side) { line([[z, B.b], [z, B.t]], 0.012, 0.42); rivets(z + 0.035, B.b, z + 0.035, B.t); } else { line([[z, 0], [z, B.w]], 0.012, 0.42); rivets(z + 0.035, 0, z + 0.035, B.w); }
+        const zn = fr[i + 1]; if (!zn) return; const C = bodyAt(zn); for (const q of side ? [0.3, 0.56, 0.8] : [0.42]) if (rng() < 0.82) line(side ? [[z, lerp(B.b, B.t, q)], [zn, lerp(C.b, C.t, q)]] : [[z, B.w * q], [zn, C.w * q]], 0.011, 0.34);
+        if (rng() < 0.62) { const w = (zn - z) * (0.35 + rng() * 0.4), h = side ? (B.t - B.b) * (0.12 + rng() * 0.16) : B.w * 0.3; door(z + (zn - z - w) * rng(), side ? lerp(B.b, B.t, 0.16 + rng() * 0.5) : B.w * (0.06 + rng() * 0.2), w, h, (rng() - 0.5) * 0.09); } });
+      for (let i = 0; i < 150; i++) { const z = zA + rng() * len, B = bodyAt(z), y = side ? lerp(B.b, B.t, rng()) : rng() * B.w, l = 0.15 + rng() * 0.9; c.strokeStyle = rng() < 0.68 ? `rgba(24,20,14,${0.03 + rng() * 0.07})` : `rgba(255,255,255,${0.02 + rng() * 0.05})`; c.lineWidth = 0.01 + rng() * 0.05; c.beginPath(); c.moveTo(z, y); c.lineTo(z + l, y + (rng() - 0.5) * 0.04); c.stroke(); }
+      // soot: around the nozzles (jets) or behind the exhaust stubs (piston engines)
+      if (!prop) { const zn = Math.min(...m.flames.map(f => f.p[2] + sh)) - 1.6, g = c.createLinearGradient(zn - 0.9, 0, zn + 1.6, 0); g.addColorStop(0, 'rgba(26,22,18,0)'); g.addColorStop(1, 'rgba(26,22,18,0.4)'); c.fillStyle = g; c.fillRect(zn - 0.9, side ? y0 : 0, 3.4, side ? Math.max(0.1, bodyAt(zn).t - y0) : 1.1); }
+      else if (side || s === 1) { const z = 2.0, yy = side ? -0.12 : 0.42, g = c.createLinearGradient(z, 0, z + 3.4, 0); g.addColorStop(0, 'rgba(16,14,12,0.6)'); g.addColorStop(0.25, 'rgba(22,19,16,0.34)'); g.addColorStop(1, 'rgba(30,26,22,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(z, yy - 0.05); c.lineTo(z + 3.4, yy - 0.3); c.lineTo(z + 3.4, yy + 0.14); c.lineTo(z, yy + 0.07); c.fill(); }
+    }
+    // lettering: letters stand upright and read correctly from outside on both sides
+    const write = (s, z, y, h, col, i, o = {}) => { sheet(i); c.save(); c.translate(z, y); c.scale(i === 2 ? -1 : 1, -1); if (o.rot) c.rotate(o.rot); c.font = `${o.w || 700} 100px ${o.f || '"Saira Condensed", "Arial Narrow", sans-serif'}`; c.scale(h / 72, h / 72); c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, 0, 0); c.restore(); };
+    const both = (s, z, y, h, col, o) => { write(s, z, y, h, col, 2, o); write(s, z, y, h, col, 3, o); };
+    if (!prop) { const ck = m.data && zA + len * 0.27, B = bodyAt(ck); for (const i of [2, 3]) { sheet(i); c.fillStyle = 'rgba(190,40,30,0.85)'; const zt = ck + 0.5, yt = lerp(B.b, B.t, 0.62); c.beginPath(); c.moveTo(zt - 0.09, yt - 0.07); c.lineTo(zt + 0.09, yt - 0.07); c.lineTo(zt, yt + 0.09); c.fill(); write('RESCUE', ck + 0.05, yt, 0.055, 'rgba(230,190,60,0.9)', i); write('NO STEP', ck + 1.9, lerp(B.b, B.t, 0.74), 0.045, INK + '0.6)', i); write('DANGER', zA + len * 0.4, lerp(B.b, B.t, 0.4), 0.05, 'rgba(190,40,30,0.75)', i); } }
+    this.special(def, m, { c, sheet, write, both, bodyAt, zA, zB, len, INK, rng });
+    // insignia where the paint table asks for them, otherwise at the usual places
+    const em = EMBLEM[def.id] || 'us', W0 = m.wings[0], put = (i, z, y, r) => { sheet(i); c.save(); c.translate(z, y); if (i > 1) c.scale(i === 2 ? -1 : 1, -1); else c.rotate(-Math.PI / 2); this.emblem(c, em, r, P); c.restore(); };
+    if (P.marks) for (const k of P.marks) { if (k.wing) { put(0, k.wing[1], k.wing[0], k.wing[2]); put(1, k.wing[1], k.wing[0], k.wing[2]); } if (k.side) { put(2, k.side[0], k.side[1], k.side[2]); put(3, k.side[0], k.side[1], k.side[2]); } }
+    else if (W0) { const S = W0.secs, xo = S[S.length - 1][0], q = S.reduce((p, s) => (Math.abs(s[0] - xo * 0.66) < Math.abs(p[0] - xo * 0.66) ? s : p)), r = Math.min(0.5, (q[2] - q[1]) * 0.24); let i = 0; while (i < S.length - 2 && S[i + 1][0] < xo * 0.62) i++; const A = S[i], B = S[i + 1], u = clamp((xo * 0.62 - A[0]) / (B[0] - A[0]), 0, 1), z = lerp(lerp(A[1], B[1], u), lerp(A[2], B[2], u), 0.44); put(0, z, xo * 0.62, r); put(1, z, xo * 0.62, r); const zb = zA + len * 0.62, F = bodyAt(zb), yb = (F.b + F.t) / 2; put(2, zb, yb, 0.34); put(3, zb, yb, 0.34); }
+    // to the graphics card
+    const gl = R.gl, tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); if (R.ext.aniso) gl.texParameterf(gl.TEXTURE_2D, R.ext.aniso.TEXTURE_MAX_ANISOTROPY_EXT, R.maxAniso);
+    m.paint.mk = null; return { tex, cv, m: new Float32Array([z0, 1 / L, 1 / hs, 1]), s: new Float32Array([y0, 1 / hy, a, b]) };
+  },
+  // markings that belong to one type
+  special(def, m, T) {
+    const { c, sheet, both, bodyAt, zA, len, INK } = T;
+    if (def.id === 'idf') {
+      const B = bodyAt(2.55); both('1488', 2.55, lerp(B.b, B.t, 0.5), 0.27, 'rgba(34,40,46,0.86)'); both('中華民國空軍', 8.6, 0.06, 0.16, 'rgba(34,40,46,0.7)', { f: '"Noto Sans TC", sans-serif', w: 700 }); both('1488', 12.35, 0.98, 0.26, 'rgba(34,40,46,0.86)'); both('F-CK-1C', 12.0, 1.28, 0.1, 'rgba(34,40,46,0.6)');
+      for (const i of [2, 3]) { sheet(i); c.fillStyle = 'rgba(196,214,150,0.75)'; c.fillRect(2.1, -0.02, 0.42, 0.07); c.fillRect(9.7, 0.1, 0.5, 0.075); c.save(); c.translate(11.75, 1.72); c.scale(1, -1); c.fillStyle = 'rgba(34,40,46,0.55)'; c.beginPath(); c.moveTo(-0.15, -0.18); c.lineTo(0.15, -0.18); c.lineTo(0.15, 0.03); c.quadraticCurveTo(0.13, 0.17, 0, 0.23); c.quadraticCurveTo(-0.13, 0.17, -0.15, 0.03); c.fill(); c.fillStyle = 'rgba(214,218,220,0.75)'; c.beginPath(); c.moveTo(-0.11, 0.05); c.lineTo(0.0, -0.13); c.lineTo(0.03, -0.03); c.lineTo(0.11, -0.05); c.lineTo(0.01, 0.15); c.lineTo(-0.02, 0.05); c.fill(); c.restore(); }
+      sheet(0); c.fillStyle = 'rgba(196,214,150,0.7)'; c.fillRect(8.35, 3.86, 0.5, 0.07);
+    } else if (def.id === 'zero') {
+      both('AI-155', 8.42, 0.86, 0.24, 'rgba(160,36,28,0.95)', { w: 700 }); for (const i of [2, 3]) { sheet(i); c.fillStyle = 'rgba(30,28,22,0.75)'; c.fillRect(7.55, 0.02, 0.5, 0.012); c.fillRect(7.55, -0.05, 0.5, 0.012); c.fillRect(7.55, -0.12, 0.34, 0.012); }
+    } else if (def.era === 'jet') { const n = { f16: '87-0310', f22: '09-4172', f15: '88-1701', f14: '100', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
+  },
+  emblem(c, k, r, P) {
+    const star = (R2, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R2 * 0.382 : R2; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }, disc = (R2, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.fill(); };
+    if (k === 'jp') { disc(r, P.markCol || '#b8241b'); return; }
+    if (k === 'roc') { disc(r * 1.06, '#f2f2ee'); disc(r, P.markCol || '#22388c'); c.fillStyle = P.markCol2 || '#f2f2ee'; for (let i = 0; i < 12; i++) { c.save(); c.rotate(i * Math.PI / 6); c.beginPath(); c.moveTo(-r * 0.12, -r * 0.42); c.lineTo(0, -r * 0.8); c.lineTo(r * 0.12, -r * 0.42); c.fill(); c.restore(); } disc(r * 0.4, P.markCol || '#22388c'); disc(r * 0.355, P.markCol2 || '#f2f2ee'); return; }
+    if (k === 'ru') { star(r * 1.18, '#f4f2ec'); star(r, '#b5201c'); return; }
+    if (k === 'raf' || k === 'raf2') { disc(r, '#1d2f63'); if (k === 'raf2') disc(r * 0.6, '#e8e6df'); disc(r * 0.4, '#a5241f'); return; }
+    if (k === 'fr') { disc(r, '#a5241f'); disc(r * 0.68, '#eceae4'); disc(r * 0.34, '#1f3a7a'); return; }
+    if (k === 'de') { c.fillStyle = '#e9e7e0'; c.fillRect(-r, -r * 0.38, r * 2, r * 0.76); c.fillRect(-r * 0.38, -r, r * 0.76, r * 2); c.fillStyle = '#17181a'; c.fillRect(-r, -r * 0.2, r * 2, r * 0.4); c.fillRect(-r * 0.2, -r, r * 0.4, r * 2); return; }
+    const low = P.pattern !== 3, col = low ? 'rgba(52,58,64,0.62)' : '#1c2c55'; c.fillStyle = col; c.fillRect(-r * 2, -r * 0.28, r * 4, r * 0.56); disc(r, col); star(r * 0.96, low ? 'rgba(176,182,188,0.9)' : '#eeece6'); if (!low) { c.fillStyle = '#eeece6'; c.fillRect(-r * 1.92, -r * 0.2, r * 0.9, r * 0.4); c.fillRect(r * 1.02, -r * 0.2, r * 0.9, r * 0.4); }
+  },
+};

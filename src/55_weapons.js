@@ -95,7 +95,7 @@ const W = {
       const dist = Math.hypot(b.x - cam.x, b.y - cam.y, b.z - cam.z);
       const mine = b.owner === Game.view, w = Math.max(0.35, dist * (mine ? 4.2 : 3) / ppu);
       const a = mine ? 1 : 0.85;
-      FXQ.quad(b.x - b.vx / sp * len, b.y - b.vy / sp * len, b.z - b.vz / sp * len, b.x, b.y, b.z, w, 1, 0.8, 0.4, a);
+      FXQ.quad(b.x - b.vx / sp * len, b.y - b.vy / sp * len, b.z - b.vz / sp * len, b.x, b.y, b.z, w * 1.5, 1, 0.5, 0.16, a * 1.1);
     }
   },
   // ---------- radar / detection ----------
@@ -162,7 +162,7 @@ const W = {
     const M = this.missiles;
     for (let i = M.length - 1; i >= 0; i--) {
       const m = M[i];
-      if (!m.alive) { M.splice(i, 1); continue; }
+      if (!m.alive) { if (m.trail) m.trail.live = false; M.splice(i, 1); continue; }
       m.prev.copy(m.pos);
       if (m.local) this.guide(m, dt, now);
       else { // remote: dead-reckon from the latest snapshot
@@ -173,15 +173,17 @@ const W = {
         if ((now - m.seen) > 1500) { m.alive = false; this.markDead(m.key); continue; }
       }
       if (m.vel.lenSq() > 1) m.q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0));
-      // smoke trail while the motor burns, filled along this frame's path so it reads as one plume
+      // smoke while the motor burns: a ribbon that widens with age, plus a few puffs that give it body
       if (m.t > MSL_DROP && m.t < MSL_DROP + m.def.accT + 2.2) {
-        const seg = m.prev.dist(m.pos), n = Math.min(9, Math.max(1, Math.round(seg / 7 * FX.budget)));
+        if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: 0.85, gap: 24 });
+        const e = MSL_DROP + m.def.accT, th = m.t < e ? 1 : 0.55 * (1 - (m.t - e) / 2.2); Trails.add(m.trail, m.pos.x, m.pos.y, m.pos.z, th);
+        const seg = m.prev.dist(m.pos), n = Math.min(4, Math.max(1, Math.round(seg / 16 * FX.budget)));
         for (let k = 0; k < n; k++) {
           const t = (k + Math.random()) / n;
           FX.emit(m.prev.x + (m.pos.x - m.prev.x) * t, m.prev.y + (m.pos.y - m.prev.y) * t, m.prev.z + (m.pos.z - m.prev.z) * t,
-            rnd(-1.5, 1.5), rnd(-1, 1.5), rnd(-1.5, 1.5), rnd(2.2, 3.4), 1.6, 9, 0.92, 0.92, 0.9, 0.42, 0.4, -0.6, 0);
+            rnd(-1.2, 1.2), rnd(-1, 1.2), rnd(-1.2, 1.2), rnd(1.4, 2.4), 1.2, 6.5, 0.94, 0.94, 0.93, 0.3 * th, 0.4, -0.4, 0, 2);
         }
-      }
+      } else if (m.trail) { m.trail.live = false; m.trail = null; }
       this.fuseCheck(m, now);
       if (m.alive && m.pos.y < WORLD.groundAt(m.pos.x, m.pos.z)) {
         if (m.local) this.detonate(m, m.pos, true);
@@ -291,9 +293,13 @@ const W = {
     const ppu = R.H / (2 * Math.tan(R.cam.fov / 2));
     for (const m of this.missiles) {
       if (!m.alive || m.t < MSL_DROP || m.t > MSL_DROP + m.def.accT + 2.2) continue;
-      const v = _a.copy(m.vel).norm(), dist = m.pos.dist(R.cam.pos), w = Math.max(1.2, dist * 5 / ppu);
-      FXQ.quad(m.pos.x + v.x * 1.4, m.pos.y + v.y * 1.4, m.pos.z + v.z * 1.4, m.pos.x - v.x * (4 + w * 2), m.pos.y - v.y * (4 + w * 2), m.pos.z - v.z * (4 + w * 2), w, 1, 0.78, 0.45, 1);
+      // rocket flame: white-yellow while the motor boosts, dimmer while it sustains
+      const v = _a.copy(m.vel).norm(), dist = m.pos.dist(R.cam.pos), on = m.t < MSL_DROP + m.def.accT ? 1 : 0.45, w = Math.max(0.55, dist * 3.2 / ppu) * (0.9 + 0.2 * Math.random()), L = (3.2 + w * 3) * (0.6 + 0.4 * on), z = 1.5;
+      FXQ.quad(m.pos.x - v.x * (z + L), m.pos.y - v.y * (z + L), m.pos.z - v.z * (z + L), m.pos.x - v.x * z, m.pos.y - v.y * z, m.pos.z - v.z * z, w, 1, 0.62, 0.26, (0.9 + 1.7 * smooth(4, 40, dist)) * on);
+      const gs = Math.max(6, dist * 0.02) * smooth(2, 30, dist); FX.glow(m.pos.x - v.x * (z + 0.6), m.pos.y - v.y * (z + 0.6), m.pos.z - v.z * (z + 0.6), gs, 1, 0.6, 0.28, 0.55 * on);
     }
+    // burning magnesium: a blinding point with a wide warm glow
+    for (const f of this.flares) { const k = (0.8 + 0.2 * Math.random()) * Math.min(1, f.life * 3), d = f.pos.dist(R.cam.pos); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(3.4, d * 0.007), 1, 0.88, 0.7, 11 * k); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(30, d * 0.05), 1, 0.55, 0.26, 0.6 * k); }
   },
   // ---------- flares (cooldown + burn time from the table) ----------
   dropFlares(pl, now) {
@@ -328,11 +334,14 @@ const W = {
     for (let i = F.length - 1; i >= 0; i--) {
       const f = F[i];
       f.life -= dt;
-      if (f.life <= 0) { F.splice(i, 1); continue; }
+      if (f.life <= 0) { if (f.trail) f.trail.live = false; F.splice(i, 1); continue; }
       f.vel.scale(Math.exp(-dt * 1.4)); f.vel.y -= 14 * dt;
       f.pos.addS(f.vel, dt);
-      FX.emit(f.pos.x, f.pos.y, f.pos.z, 0, 0, 0, 0.18, 4.5, 2, 1, 0.92, 0.75, 1, 0, 0, 1);
-      if (Math.random() < 0.6) FX.emit(f.pos.x, f.pos.y, f.pos.z, rnd(-1, 1), rnd(0, 2), rnd(-1, 1), rnd(1.2, 2), 1.4, 5, 0.85, 0.85, 0.85, 0.45, 0.6, -1, 0);
+      // sparks, light on nearby aircraft and a white smoke ribbon (the glow itself is drawn in drawMissileGlow)
+      f.light = (f.light || 0) - dt;
+      if (f.light <= 0) { f.light = 0.09; FX.flash(f.pos, 700, 0.12, 1, 0.8, 0.55); }
+      if (Math.random() < 0.7) FX.emit(f.pos.x, f.pos.y, f.pos.z, f.vel.x * 0.6 + rnd(-14, 14), f.vel.y * 0.6 + rnd(-14, 14), f.vel.z * 0.6 + rnd(-14, 14), rnd(0.15, 0.4), 0.16, 0.1, 1, 0.75, 0.45, 4, 1, 12, 3);
+      if (!f.trail) f.trail = Trails.start({ life: 2.6, w0: 0.35, w1: 2.6, r: 0.93, g: 0.93, b: 0.93, a: 0.7, gap: 6 }); Trails.add(f.trail, f.pos.x, f.pos.y, f.pos.z, Math.min(1, f.life * 2));
     }
   },
 };

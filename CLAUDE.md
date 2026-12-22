@@ -8,29 +8,33 @@
 
 ## 專案概要
 - 瀏覽器多人空戰遊戲，正式網址：https://petersonailab.github.io/sky-dogfight/
-- 沒有外部函式庫、沒有打包工具：自製 WebGL1 繪圖、合成音效，整個遊戲是一個 `index.html` 加上 `models/*.bin`。
+- 沒有外部函式庫、沒有打包工具：自製 WebGL2 繪圖引擎（舊裝置自動退回 WebGL1 簡化畫法）、合成音效，整個遊戲是一個 `index.html` 加上 `models/*.bin`。天空、雲、海、座艙、塗裝、音效都由程式即時產生，沒有圖檔或音檔。
 - 連線：公開 MQTT（WSS）伺服器配對與轉送，再盡量改成 WebRTC 直連。
 - 遊戲裡的文字都是繁體中文。repo 是公開的，不要放個人資料或金鑰。
 
 ## 檔案
 - `src/*.js` 依檔名順序串成一支程式，模組之間用全域名稱互相呼叫：
-  - `00_core` 數學（V3、Q、M4）與小工具；`10_gl` WebGL 繪圖與所有著色器；`20_mesh` 程式模型的網格產生器
-  - `21_aircraft` 飛彈表 `MISSILES`、機型表 `AC_DEFS`（數值、掛載、塗裝、程式模型）；`22_hd` 精細模型載入
-  - `30_world` 地圖（20 × 20 公里開放天空、海面、雲）；`40_fx` 粒子；`45_audio` 音效；`50_plane` 飛機（飛行模型、遠端外插、舵面、尾焰）
+  - `00_core` 數學（V3、Q、M4）與小工具；`10_gl` WebGL 核心（程式編譯、貼圖、繪圖目標、攝影機）和共用的著色器片段（大氣 `GLSL_ENV`、打光 `GLSL_LIGHT`、雲遮蔽 `GLSL_VEIL`）
+  - `11_envgen` 環境產生器：大氣散射、立體雲的體積與光照、雜訊、海浪（整個函式會轉成文字丟進 Web Worker，**不能用到任何全域變數**）；`12_sky` 畫質等級 `GFX`、四個時段 `SKIES`、`Env`（資料與每幀 uniform）、天空＋海面著色器、反射用的環境貼圖；`13_clouds` 立體雲（低解析度 ray march＋時間累積）和 WebGL1 用的貼片雲；`14_post` 泛光、鏡頭、色調、反鋸齒
+  - `15_draw` 飛機材質（程式模型 `plane`、精細模型 `hd`）、尾焰、陰影貼圖 `Shadow`、環境遮蔽 `AO`；`20_mesh` 網格產生器（`new MB(true)` 是細緻版：平滑曲面、真正的翼剖面）
+  - `21_aircraft` 飛彈表 `MISSILES`、機型表 `AC_DEFS`（數值、掛載、塗裝、程式模型）；`22_hd` 精細模型載入（材質 `HD_MAT`、噴口修正 `HD_FLAME`）；`23_skins` 程式模型的塗裝貼圖（面板線、鉚釘、機徽、機號）
+  - `30_world` 戰區與重生點（20 × 20 公里開放天空）；`40_fx` 粒子 `FX`、尾煙帶 `Trails`、曳光 `FXQ`；`45_audio` 音效；`50_plane` 飛機（飛行模型、遠端外插、舵面、凝結雲與尾跡、尾焰）
   - `55_weapons` 機砲、飛彈、熱焰彈、雷達鎖定；`60_ai` AI 飛行員；`68_webnet` MQTT＋WebRTC 傳輸；`70_net` 連機核心
-  - `75_game` 回合與重生、飛彈補充；`80_hud` 抬頭顯示器；`85_input` 操作與攝影機；`90_ui` 選單、機庫；`99_main` 主迴圈
+  - `75_game` 回合與重生、飛彈補充；`78_mfd` 向量字體 `Pen`、多功能顯示器 `MFD`（hsd／fcr／sms／rwr／eng）與二戰機的指針儀表；`79_cockpit` 3D 座艙（眼睛位置 `EYE`、各機配置 `COCK`）；`80_hud` 抬頭顯示器；`85_input` 操作與攝影機；`90_ui` 選單、設定、規格表；`99_main` 主迴圈
 - `src/page.html`：版面與 CSS。
 - `build.py` 產生：`index.html`（正式網站，要 commit）、`dist/skydogfight.html`（Claude Artifact 版，載不到 .bin，只有程式模型）、`test/game.html`（有測試掛鉤 `window.__df` 和模擬的 Claude room）、`test/web.html`（測真正的網路傳輸）。`python3 build.py gallery` 產生機型圖鑑 `test/gallery.html`。
 - **不要直接改 `index.html`**，改 `src/` 再執行 `build.py`。
 
 ## 測試
+- 拍照看外觀最方便的是 `python3 test/look.py`（說明在檔案開頭）：一次載入可以拍多張，模式有 `orbit`（繞著飛機）、`fly`（含 HUD）、`cockpit`（座艙）、`menu`（選單），時鐘固定以 60 幀前進，再慢的電腦拍出來都正確。例：`python3 test/look.py a:orbit:idf:yaw=150,dist=15 b:cockpit:su27 c:fly:rafale:pull=1,ab=1,n=60`。
 - 在 repo 根目錄開伺服器：`python3 -m http.server 8765 --bind 127.0.0.1`，測試都連 `http://127.0.0.1:8765/test/game.html`。
 - 需要 Python 的 Playwright 和 Chromium（`pip install playwright`、`python3 -m playwright install chromium`）。腳本用 SwiftShader 軟體繪圖，沒有 GPU 也能跑；截圖存在 `test/shots/`（不進版控）。
-- 軟體繪圖很慢，遊戲每幀最多算 0.1 秒，所以遊戲時間會比真實時間慢；量時間要用遊戲時間（參考 `test/reloadtest.py`）。
+- 軟體繪圖很慢（現在約 0.3 秒一幀），一次最多同時跑兩個會畫圖的測試；遊戲每幀最多算 0.1 秒，所以遊戲時間會比真實時間慢；量時間要用遊戲時間（參考 `test/reloadtest.py`）。
 - 常用測試：
   - `python3 test/sim2.py 60 jet 7`、`python3 test/sim2.py 60 prop 6`：AI 混戰 60 秒，檢查 NaN、撞地、武器使用
-  - `python3 test/mp.py`：兩個分頁連機（模擬 room）；`python3 test/webmp.py`：真正的 MQTT／WebRTC 流程（會自己開 `node test/mqtt_broker.js`）
+  - `python3 test/mp.py`：兩個分頁連機（模擬 room）；`python3 test/webmp.py [p2p|relay]`：真正的 MQTT／WebRTC 流程（會自己開 `node test/mqtt_broker.js`，和 `mobile_web.py` 用同一個連接埠，不能同時跑）
   - `python3 test/reloadtest.py`：飛彈補充與熱焰彈冷卻；`python3 test/guntest.py`：機砲過熱、MICA 鎖定時間、雷達與鎖定距離；`python3 test/inputtest.py`：手機搖桿與按鈕（多指觸控、手指滑出、被系統取消）和各種滑鼠滾輪換彈
+  - `python3 test/soak.py 45 jet`（或 `prop`）：會畫圖的 AI 實戰，快速換回合（換天空）、切換座艙，抓腳本錯誤和 WebGL 錯誤
   - 外觀截圖：`test/hdview.py <stores|flames|prop|propfront|close> <機型…>`、`test/hdsurf2.py`（舵面）、`test/mslfly.py`（飛行中的飛彈）、`test/procshots.py`（程式模型）、`test/hdshots.py`（機庫）
   - `test/perfhd.py`：精細模型與程式模型的畫面時間比較
 
@@ -40,7 +44,21 @@
 - 機砲兩種：一般是彈藥制（`ammo`）；陣風、Su-30、F-15E 是過熱制（`st.heat = { t: 連射秒數, cool: 每秒散熱比例, lock: 過熱冷卻秒數 }`，`st.spin` 加特林轉速，`st.spread` 散布全角，`st.bullet` 彈速 m/s）。`gunDmg` 由表上的每秒傷害換算（實際每發傷害是 `gunDmg × 1.35`）。測試：`test/guntest.py`。
 - `perfOf()` 把表上的數值（km/h、°/s）換成飛行模型參數。
 - 飛彈補充：`src/75_game.js` 的 `RELOAD_RAD`、`RELOAD_IR`（目前都是 7 秒補 1 枚）。熱焰彈冷卻：每架的 `st.flareCd`（噴射機都是 1.5 秒）。
-- 尾焰：`def.flame: 'ru'` 是藍色（Su-27、MiG-21），其他是橘紅色，顏色在 `src/10_gl.js` 的 `FLAME_PAL`。
+- 尾焰：`def.flame: 'ru'` 是藍色（Su-27、Su-30、MiG-21），其他是橘紅色，顏色在 `src/15_draw.js` 的 `FLAME_PAL`。
+
+## 繪圖引擎
+- 每一幀的順序在 `src/99_main.js` 的 `renderWorld`：陰影貼圖 → 環境貼圖（每幀更新八分之一）→ 雲 → 場景（座艙 → 天空海面 → 飛機 → 半透明特效 → 座艙玻璃）→ `Post`。選單的飛機在 `UI.renderHangar`，步驟相同。
+- 場景用線性光（HDR）計算：大氣外的陽光 = 1，白雲約 0.2；曝光 `SKIES[].expo` 只在輸出時乘一次（`outSolid`／`outOver`／`outAdd`）。顏色寫在程式裡的（塗裝、粒子）是一般螢幕色，著色器裡會先轉成線性。
+- 雲不是後製疊上去的：每個物體自己依距離套用前方的雲（`through()`、`veil()`），所以飛機可以飛進雲裡。
+- 雲的位置由固定種子產生，所有玩家相同；回合數決定時段（`Env.load(回合 - 1)`），所以連機時大家看到同一片天空。
+- 沒有浮點貼圖或 WebGL2 的裝置（或網址加 `?gl1`）走 `R.direct`：著色器直接輸出到螢幕，雲改用貼片。改著色器後兩條路都要試（`python3 test/look.py -u gl1 …`）。
+- 著色器迴圈裡取貼圖一律用 `textureLod`（Windows 的 D3D 編譯器不接受迴圈裡的自動 mip）；頂點和片段著色器不要共用同名 uniform；`//` 註解不要寫在同一行程式碼的中間。
+- 畫質三級在 `GFX.LV`；`GFX.tick` 依幀時間調整解析度，降了沒有變快就還原（代表瓶頸不在顯示卡）。手機預設「流暢」。
+
+## 介面
+- HUD 的綠色線條和字都是 `Pen` 畫的向量字（只有大寫英數字）；中文用 `HUD.text`。多功能顯示器的頁面只畫一次，外部視角（`HUD.corners`）和 3D 座艙（`Cockpit.put`）共用。
+- `HUDG` 是 HUD 玻璃的角度大小，`79_cockpit` 的玻璃模型和 `80_hud` 的範圍都用它。
+- 選單的元件 id 有測試在用（`#goBtn`、`#tabPractice`、`#netNote`、`#inviteBtn`、`#nameIn`…），不要改名。
 
 ## 操作
 - 手機（有 touch events 的瀏覽器）的搖桿和按鈕用 touch events、依手指的 identifier 追蹤，不用 pointer events：iPhone Safari 上拖曳中的 pointer 事件可能中斷或收不到放開，搖桿會卡住。每次 touchend／touchcancel 都檢查還在螢幕上的手指，沒有手指就放開。
@@ -48,7 +66,8 @@
 
 ## 精細模型
 - 有精細模型的：F-16、F-22、F-15E、F-14、Su-27、Su-30、颱風、陣風、幻象 2000、MiG-21、P-51、噴火、Bf 109，加上飛彈庫 `models/missiles.bin`。經國號和零戰只有程式模型（依三視圖做的，機徽用塗裝的 `marks`）。
-- 載入在 `src/22_hd.js`（`HD_IDS`、作者標示 `HD_CREDIT`、飛彈對應 `MSL_HD`）。畫質「流暢」（觸控裝置預設）或網址加 `?lowpoly` 時改用程式模型。
+- 載入在 `src/22_hd.js`（`HD_IDS`、作者標示 `HD_CREDIT`、飛彈對應 `MSL_HD`）。畫質「流暢」（觸控裝置預設）只載入靠得夠近的機型，貼圖減半。檔案載不到（Artifact 版）或網址加 `?lowpoly` 時，全部改用細緻版的程式模型（`HD.fallback`）。
+- 環境遮蔽和塗裝凹凸都是載入後在玩家的顯示卡上算的，模型檔本身不動（F-15E 的授權不允許改作）。
 - `.bin`（SDM1）格式：`'SDM1'` + u32 標頭長度 + JSON 標頭 + 頂點（每個 16 bytes：int16×3 位置、int16 飛彈槽、int8×3 法線、uint8 骨骼、uint16×2 UV）+ 索引 + WebP 貼圖。標頭的 `meta` 有 `bones`（舵面、F-14 後掠翼、螺旋槳的鉸鏈）、`flames`、`tips`、`stores`、`props`、`accY`。
 - 飛彈槽：雷達彈 1–20、紅外線彈 21–40，著色器依已發射的數量把掛架上的飛彈藏起來。
 - 轉檔工具在 `tools/hd/`。原始 GLB **不在 repo**（檔案太大，而且 F-22 的授權不允許單獨散布模型檔）。要重轉時：

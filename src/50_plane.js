@@ -28,7 +28,7 @@ class Plane {
     this.hdBones = new Float32Array(128); this.hdBones.set(IDENT_BONES); this.cs = new V3();
     this.accent = new Float32Array(3); this.look = { paint: null, accent: this.accent, firedR: 0, firedI: 0, bones: this.bones, hdBones: this.hdBones, flash: 0 };
     this.mslLook = { accent: ONE3, firedR: 0, firedI: 0, hdBones: null, flash: 0 }; this.si = null; this.siKey = '';
-    this.trailT = 0; this.smokeT = 0; this.hd = null; this.vm = null;
+    this.trails = []; this.smoke = null; this.smokeT = 0; this.vapT = 0; this.hd = null; this.vm = null; this.sunK = 1; this.cl = { d: 400, sun: 1 };
     this.abK = 0; this.flSeed = Math.random() * 60; // afterburner flame 0..1 (eased), flicker phase
     this.setAircraft(o.ac || AC_DEFS[0]);
   }
@@ -167,6 +167,7 @@ class Plane {
   visual(dt, now) {
     const st = this.st, P = this.perf, m = this.model;
     this.hd = HD.get(this.def.id); this.vm = this.hd ? this.hd.vm : m;
+    if (!this.hd && !HD.state[this.def.id] && !HD.off && (this.isMe || this.bigOnScreen(m.radius, GFX.hdPx))) HD.want(this.def.id, this.isMe);
     if (this.def.id === 'f14') { const tgt = clamp(lerp(20, 68, (this.speed - 150) / 170), 20, 68); this.sweep += (tgt - this.sweep) * Math.min(1, dt * 1.4); }
     // control-surface deflection: stick input for our own aircraft, measured turn rates for everyone else;
     // eased like a real actuator so the surfaces don't snap
@@ -184,26 +185,45 @@ class Plane {
     this.flash = Math.max(0, this.flash - dt * 4); this.look.flash = this.flash;
     // the afterburner lights up over ~0.3 s and dies down a little faster (plume length and brightness follow)
     this.abK = this.alive && this.abOn ? Math.min(1, this.abK + dt / 0.3) : Math.max(0, this.abK - dt / 0.22);
-    if (!this.alive) return;
-    // wingtip vortices when pulling hard
-    if (Math.abs(this.g) > 6 && this.speed > 90 && FX.budget > 0.4) {
-      for (const t of this.vm.tips) {
-        const p = this.tipWorld(t, _c);
-        FX.emit(p.x, p.y, p.z, 0, 0, 0, 0.8, 0.5, 1.4, 0.95, 0.97, 1, 0.32, 0, 0, 0);
-      }
+    // sunlight at the aircraft (0 inside or in the shadow of a cloud), eased
+    Env.at(this.pos, this.cl); this.sunK += (this.cl.sun - this.sunK) * Math.min(1, dt * 5);
+    if (this.key !== 'hangar') this.wake(dt, st, m);
+  }
+  // what the aircraft leaves in the air: wing-tip vortices, condensation over the wings, contrails, smoke when damaged
+  wake(dt, st, m) {
+    const T = this.trails, tips = this.vm.tips, g = Math.abs(this.g), k = this.alive ? smooth(4.2, 7.5, g) * smooth(70, 140, this.speed) : 0;
+    for (let i = 0; i < tips.length && i < 2; i++) {
+      let t = T[i]; if (k > 0.02 || (t && t.live)) { const p = this.tipWorld(tips[i], _c);
+        if (k > 0.02) { if (!t || !t.live) t = T[i] = Trails.start({ life: 1.5, w0: 0.07, w1: 0.3, r: 0.97, g: 0.98, b: 1, a: 0.5, gap: 9 }); Trails.add(t, p.x, p.y, p.z, k); }
+        else { Trails.add(t, p.x, p.y, p.z, 0); t.live = false; } }
     }
-    // damage smoke
+    // contrails in the cold air high up (jets), from the engines
+    const con = this.alive && !st.prop && this.pos.y > 5600, fl = this.vm.flames;
+    for (let i = 0; i < fl.length && i < 2; i++) { let t = T[2 + i]; if (con) { if (!t || !t.live) t = T[2 + i] = Trails.start({ life: 11, w0: 0.5, w1: 5, r: 0.98, g: 0.99, b: 1, a: 0.62, gap: 26 }); const f = fl[i].p, p = _c.set(f[0], f[1], f[2] + 16).rot(this.q).add(this.pos); Trails.add(t, p.x, p.y, p.z, smooth(5600, 6400, this.pos.y)); } else if (t && t.live) t.live = false; }
+    if (!this.alive) { if (this.smoke) { this.smoke.live = false; this.smoke = null; } return; }
+    // vapour over the wings in a hard turn (moist air below 4 km), and the cone near the speed of sound
+    const M = this.speed / 330, moist = smooth(5200, 1800, this.pos.y), va = Math.max(smooth(5.2, 8, g) * moist, smooth(0.955, 0.985, M) * smooth(1.05, 1.0, M) * moist * 0.8);
+    if (va > 0.05 && !st.prop && FX.budget > 0.4 && R.pxSize(this.pos, 1) > 1.5) {
+      this.vapT += dt * 330 * va; const sp = tips.length ? Math.abs(tips[0].p[0]) : 4, z0 = tips.length ? tips[0].p[2] : 1;
+      while (this.vapT > 1) { this.vapT--; const s = Math.random(), x = (s * 0.8 + 0.12) * sp * (Math.random() < 0.5 ? -1 : 1), p = _c.set(x, 0.35, z0 - (1 - s) * sp * 0.55 + rnd(-0.8, 1.6)).rot(this.q).add(this.pos), kv = 0.86;
+        FX.emit(p.x, p.y, p.z, this.vel.x * kv, this.vel.y * kv, this.vel.z * kv, rnd(0.08, 0.19), rnd(1.5, 2.4), rnd(2.6, 4.2) * (1.15 - s * 0.6), 0.97, 0.98, 1, 0.17 * va, 0, 0, 0, 1); }
+    }
+    // damage smoke: a ribbon plus puffs, dark and burning when it is bad
     const hpf = this.hp / st.hp;
     if (hpf < 0.6) {
-      this.smokeT -= dt;
-      if (this.smokeT <= 0) {
-        this.smokeT = hpf < 0.3 ? 0.035 : 0.07;
-        const p = _c.set(0, 0.3, m.length * 0.25).rot(this.q).add(this.pos);
-        const dk = hpf < 0.3 ? 0.12 : 0.42;
-        FX.emit(p.x, p.y, p.z, rnd(-2, 2), rnd(-1, 3), rnd(-2, 2), rnd(1.6, 2.6), 2.2, 9, dk, dk, dk, 0.7, 0.4, -2, 0);
-        if (hpf < 0.3) FX.emit(p.x, p.y, p.z, 0, 0, 0, 0.3, 2.5, 1, 1, 0.55, 0.15, 0.9, 0, 0, 1);
-      }
-    }
+      const p = _c.set(0, 0.3, m.length * 0.25).rot(this.q).add(this.pos), bad = hpf < 0.3, dk = bad ? 0.2 : 0.5;
+      if (this.smoke && this.smoke.bad !== bad) { this.smoke.live = false; this.smoke = null; }
+      if (!this.smoke) this.smoke = Trails.start({ life: bad ? 4.5 : 3, w0: 0.6, w1: bad ? 6.5 : 4, r: dk, g: dk, b: dk * 1.02, a: bad ? 0.8 : 0.42, gap: 11, bad });
+      Trails.add(this.smoke, p.x, p.y, p.z, 1); this.smokeT -= dt;
+      if (this.smokeT <= 0) { this.smokeT = bad ? 0.05 : 0.11; FX.emit(p.x, p.y, p.z, this.vel.x * 0.3 + rnd(-2, 2), this.vel.y * 0.3 + rnd(-1, 3), this.vel.z * 0.3 + rnd(-2, 2), rnd(1.3, 2.2), 1.6, 8, dk, dk, dk, 0.5, 1.2, -2, 0, 2);
+        if (bad) FX.emit(p.x, p.y, p.z, this.vel.x * 0.75, this.vel.y * 0.75, this.vel.z * 0.75, rnd(0.18, 0.32), 1.5, 4, 0.25, 0.23, 0.2, 0.7, 0.5, 0, 2, 1); }
+    } else if (this.smoke) { this.smoke.live = false; this.smoke = null; }
+  }
+  // depth-only drawing for the shadow map
+  castShadow() {
+    const r = this.model.radius, hd = this.hd && this.bigOnScreen(this.hd.radius, GFX.hdPx) ? this.hd : null, L = this.look;
+    L.sh = Shadow.add(this.pos, r * 1.03, vp => { if (hd) { depthHD(hd, this.modelM, L, vp); const si = this.storeInstances(); if (si) for (const it of si) { if (it.ir ? it.slot - 20 <= L.firedI : it.slot <= L.firedR) continue; M4.mul(STORE_M, this.modelM, it.M); depthHD(it.hm.m, STORE_M, this.mslLook, vp, it.hm.g0, it.hm.g1); } else if (hd.stores) depthPlane(hd.stores, this.modelM, L, vp); } else depthPlane(this.model.mesh, this.modelM, L, vp); });
+    this.mslLook.sh = L.sh;
   }
   // one matrix per hinged part (rotation about its hinge line). Signs: +x right, +y up, +z aft;
   // pitch up = elevator trailing edge up, roll right = right aileron up, yaw right = rudder trailing edge right
@@ -240,20 +260,15 @@ class Plane {
     }
     return out.rot(this.q).add(this.pos);
   }
-  draw(now) {
-    if (!this.alive && !this.wreck) return;
-    if (this.wreck && this.wreck.done) return;
-    if (!R.visible(this.pos, this.model.radius)) return;
-    if (this.alive && this.invuln(now) && Math.floor(now / 110) % 2 === 0) return;
-    this.drawBody(false);
-  }
+  shown(now) { return (this.alive || (this.wreck && !this.wreck.done)) && R.visible(this.pos, this.model.radius); }
+  draw(now) { if (this.shown(now)) this.drawBody(false); }
   // hi-detail textured model when it has loaded and the aircraft is more than a few pixels across;
   // close up, the missiles on the pylons are hi-detail models too (the simple ones are hidden then)
   drawBody(force) {
     const hd = this.hd, L = this.look;
     const si = force || this.bigOnScreen(this.model.radius, 60) ? this.storeInstances() : null;
-    const fr = L.firedR, fi = L.firedI;
-    if (hd && (force || this.bigOnScreen(hd.radius, 5))) {
+    const fr = L.firedR, fi = L.firedI; R.sunVis = this.sunK;
+    if (hd && (force || this.bigOnScreen(hd.radius, GFX.hdPx))) {
       R.drawHD(hd, this.modelM, L);
       if (si) { L.firedR = 99; L.firedI = 99; }
       if (hd.stores) R.drawPlane(hd.stores, this.modelM, L);
@@ -270,6 +285,7 @@ class Plane {
         R.drawHD(it.hm.m, STORE_M, ml, it.hm.g0, it.hm.g1, it.hm.tint);
       }
     }
+    R.sunVis = 1;
   }
   // where each hi-detail missile hangs (aircraft frame), cached per aircraft type and model; null until the
   // missile library has loaded. The missile keeps the nose where the simple one had it and its top at the rail.
@@ -291,15 +307,22 @@ class Plane {
     const m = R.cam.vp, p = this.pos, w = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15];
     return w <= 1 || r * R.cam.px / w > px;
   }
+  // position lights: red left, green right, white flash on the fin
+  lamps(now) {
+    if (this.st.prop) return; const d = this.pos.dist(R.cam.pos); if (d > 5000) return; const s = Math.max(0.42, d * 0.0042), dim = 0.55 + 0.9 * (1 - this.sunK);
+    for (const t of this.vm.tips.slice(0, 2)) { const p = this.tipWorld(t, _c), r = t.p[0] > 0; FX.glow(p.x, p.y, p.z, s * 1.6, r ? 0.05 : 1, r ? 1 : 0.06, r ? 0.3 : 0.03, 0.5 * dim); }
+    const ph = (now * 0.001 + this.flSeed) % 1.15; if (ph < 0.07 || (ph > 0.16 && ph < 0.21)) { const y = this.hd && this.hd.accY < 50 ? this.hd.accY : this.model.radius * 0.2, p = _c.set(0, Math.min(y, 3.4), this.model.length * 0.4).rot(this.q).add(this.pos); FX.glow(p.x, p.y, p.z, Math.max(3, d * 0.012), 1, 0.96, 0.92, 1.1 * dim); }
+  }
   drawFlames(now) {
     // twice the radius: the plume reaches well past the tail
     if (!this.alive || !R.visible(this.pos, this.model.radius * 2)) return;
+    this.lamps(now);
     const st = this.st, m = this.vm || this.model;
     if (st.prop) {
       for (const p of m.props) {
         _a.set(0, p.y, p.z - 0.02).rot(this.q).add(this.pos);
         M4.fromQP(FLAME_M, this.q, _a);
-        R.drawFlame(SHARED.disc, FLAME_M, p.r, p.r, 1, 0.9, 1);
+        R.sunVis = this.sunK; R.drawFlame(SHARED.disc, FLAME_M, p.r, p.r, 1, 0.9, 1, null, 0, 0, null, now * 0.0011); R.sunVis = 1;
       }
       return;
     }
@@ -316,13 +339,13 @@ class Plane {
       // afterburner: long plume with shock diamonds ~1.2 nozzle diameters apart; dry: short; slow, small length flicker
       const r = Math.max(f.r, 0.3), w = r * lerp(0.85, 1.02, k);
       const L = r * lerp(2.2 + 2 * dry, 12.5, k) * (1 + 0.035 * Math.sin(t * 8.7 + sd) + 0.02 * Math.sin(t * 14.9 + sd * 1.9));
-      R.drawFlame(SHARED.flame, FLAME_M, w, w, L, inten, 0, pal, L / (r * 2.4), k, _b, (t * 14 - sd) % TAU);
+      R.drawFlame(SHARED.flame, FLAME_M, w * (f.kx || 1), w * (f.ky || 1), L, inten, 0, pal, L / (r * 2.4), k, _b, (t * 14 - sd) % TAU);
       // the glowing nozzle seen from behind (it would be hidden inside the nozzle when seen from the side)
       const back = smooth(0.2, 0.5, _b.z / (_b.len() || 1));
       if (back <= 0) continue;
       _a.set(f.p[0], f.p[1], f.p[2] + 0.02).rot(this.q).add(this.pos);
       M4.fromQP(FLAME_M, this.q, _a);
-      R.drawFlame(SHARED.disc, FLAME_M, f.r * 0.98, f.r * 0.98, 1, lerp(0.15 + 0.35 * dry, 0.85, k) * back, 2, pal);
+      R.drawFlame(SHARED.disc, FLAME_M, f.r * 0.98 * (f.kx || 1), f.r * 0.98 * (f.ky || 1), 1, lerp(0.15 + 0.35 * dry, 0.85, k) * back, 2, pal);
     }
   }
 }

@@ -15,6 +15,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse',
       quality: [1, 2, 3].includes(S.quality) ? S.quality : (matchMedia('(pointer: coarse)').matches ? 1 : 2), reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
+      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -77,8 +78,14 @@ const UI = {
     const vol = $('volIn'); vol.value = P.vol; vol.addEventListener('input', () => { P.vol = +vol.value; AU.setVolume(P.vol); this.save(); });
     const inv = $('invIn'); inv.checked = P.invert; inv.addEventListener('change', () => { P.invert = inv.checked; this.save(); });
     const mot = $('motionIn'); mot.checked = P.reduceMotion; mot.addEventListener('change', () => { P.reduceMotion = mot.checked; this.save(); });
+    // settings and help: the same sheets from the main menu and in flight
+    const sheet = (ov, open, close) => { const el = $(ov), set = on => { el.hidden = !on; if (on && Input.releaseLock) Input.releaseLock(); }; open.forEach(b => $(b).addEventListener('click', () => { set(true); AU.click(); })); $(close).addEventListener('click', () => set(false)); el.addEventListener('pointerdown', e => { if (e.target === el) set(false); }); return set; };
+    this.sheets = [sheet('setOv', ['setBtn', 'setBtn2'], 'setClose'), sheet('helpOv', ['helpBtn', 'helpBtn2'], 'helpClose')];
+    window.addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (!$('setOv').hidden || !$('helpOv').hidden) { this.sheets.forEach(f => f(false)); e.stopImmediatePropagation(); } }, true);
+    const sayIn = $('sayIn'); sayIn.checked = P.say; AU.say = P.say; sayIn.addEventListener('change', () => { P.say = AU.say = sayIn.checked; this.save(); });
+    this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; this.save(); });
-    this.seg('qualSeg', String(P.quality), v => { P.quality = +v; FX.budget = P.quality === 1 ? 0.5 : 1; this.save(); if (P.quality > 1) HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
+    this.seg('qualSeg', String(P.quality), v => { P.quality = +v; P.autoQ = false; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.qualNote(); this.save(); HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
     this.seg('teamSeg', '1', v => { const me = Game.me; if (me && Game.rules.mode === 'tdm') { me.team = +v; me.updateAccent(); if (me.alive) Game.spawnLocal(me, performance.now()); this.refreshPause(); } });
     const hostSet = (k, v) => { if (!this.canEditRules()) return; const r = {}; r[k] = v; Game.setRules(r, performance.now()); };
     this.seg('rMode', 'ffa', v => hostSet('mode', v)); this.seg('rEra', 'jet', v => hostSet('era', v));
@@ -89,8 +96,12 @@ const UI = {
     window.addEventListener('keyup', e => { if (e.code === 'Tab' && this.boardHeld) { this.boardHeld = false; if (!(Game.rstate === 'over')) this.showBoard(false); } });
     Input.scheme = Input.touch ? 'touch' : P.scheme;
     FX.budget = P.quality === 1 ? 0.5 : 1;
-    this.renderRooms(); this.netStatus();
+    this.qualNote(); this.renderRooms(); this.netStatus();
   },
+  qualNote() { document.body.classList.toggle('lite', this.prefs.quality === 1); const el = $('qualNote'); if (el) el.textContent = ['', '手機和較舊的電腦適用：精細模型只用在近距離的飛機，雲和特效比較省。', '一般電腦適用。畫面不順時會自動微調解析度。', '有獨立顯示卡的電腦適用：最高解析度、最細的雲和陰影。'][this.prefs.quality] || ''; },
+  // called when even the lowest resolution of this level is too slow
+  lowerQuality() { const P = this.prefs; if (!P.autoQ || P.quality <= 1) return; P.quality--; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; $('qualSeg')._set(String(P.quality)); this.qualNote(); this.save(); this.toast('為了保持順暢，畫質已自動調成「' + ['', '流暢', '標準'][P.quality] + '」，可以在設定裡改回來。'); },
+  boot(p, note) { const b = $('bootBar'); if (b) b.style.width = Math.round(p * 100) + '%'; if (note && $('bootNote')) $('bootNote').textContent = note; if (p >= 1) $('boot').classList.add('done'); },
   save() { const P = this.prefs; Store.write(Object.assign({}, P)); },
   seg(id, val, cb) {
     const el = $(id); if (!el) return;
@@ -112,7 +123,7 @@ const UI = {
     host.textContent = '';
     const cur = this.selectedFor(era);
     for (const d of this.list(era)) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = d.name; b.setAttribute('aria-pressed', String(d === cur));
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; { const o = Outline.get(d), cv = document.createElement('canvas'), nm = document.createElement('span'); cv.width = cv.height = 80; cv.getContext('2d').drawImage(o.cv, 0, 0, 80, 80); nm.textContent = d.name.replace(/戰鬥機$/, '').replace(/^F-CK-1 /, ''); if (!R.direct) b.append(cv); b.append(nm); b.title = d.name; } b.setAttribute('aria-pressed', String(d === cur));
       b.addEventListener('click', () => {
         if (era === 'prop') this.prefs.acProp = d.id; else this.prefs.acJet = d.id;
         host.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
@@ -137,38 +148,38 @@ const UI = {
     HD.want(def.id, true);
   },
   renderSpec() {
-    const d = this.selectedFor(this.era), el = $('spec'), L = this.list(this.era), st = d.st, jet = d.era === 'jet';
-    const rng = f => { const v = L.map(f); return [Math.min(...v), Math.max(...v)]; };
-    const bar = (v, [a, b]) => clamp(Math.round(4 + 6 * (b > a ? (v - a) / (b - a) : 1)), 1, 10);
-    const kmh = v => Math.round(v).toLocaleString('en-US');
-    const turn = x => x.st.wb + x.st.roll * 0.02;
-    const rows = [['極速', bar(st.vab, rng(x => x.st.vab))], ['轉向', bar(turn(d), rng(turn))], ['加速', bar(st.aab, rng(x => x.st.aab))], ['耐久', bar(st.hp, rng(x => x.st.hp))]];
-    if (jet) rows.push(['雷達', bar(st.radar, rng(x => x.st.radar))]);
-    else rows.push(['火力', bar(st.gunRate * st.gunDmg, rng(x => x.st.gunRate * x.st.gunDmg))]);
-    el.textContent = '';
-    const lab = document.createElement('div'); lab.className = 'lab'; lab.innerHTML = '<span>Spec <small>規格</small></span>';
-    const idx = document.createElement('small'); idx.textContent = `${L.indexOf(d) + 1} / ${L.length}`; lab.appendChild(idx);
-    const h = document.createElement('h2'); h.textContent = d.name;
-    const en = document.createElement('div'); en.className = 'en'; en.textContent = d.en;
-    const dl = document.createElement('dl'); dl.className = 'facts';
-    const facts = [['國家／首飛', `${d.country}／${d.first} 年`], ['生命值', String(st.hp)],
-      ['極速', `${kmh(st.vab)} km/h（${jet ? '後燃' : 'WEP'}）／${kmh(st.vmax)} km/h`],
-      ['最佳轉向', `${st.wb}°/秒（${kmh(st.vc)} km/h 附近）`], ['滾轉', `${st.roll}°/秒`], ['失速', `${kmh(st.vs)} km/h`],
-      [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
+    const d = this.selectedFor(this.era), el = $('spec'), L = this.list(this.era), st = d.st, jet = d.era === 'jet', E = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+    const fmt = v => Math.round(v).toLocaleString('en-US'); el.textContent = '';
+    const lab = E('div', 'lab'); lab.innerHTML = '<span>Data sheet <small>規格</small></span>'; lab.append(E('small', '', `${L.indexOf(d) + 1} / ${L.length}`));
+    const tags = E('div', 'tags'); [d.country, d.first + ' 年首飛', `機長 ${d.len} m`, `翼展 ${d.span} m`].concat(d.est ? ['估計值'] : []).forEach(t => tags.append(E('i', '', t)));
+    // bars run from the weakest to the strongest aircraft of the era; the amber mark is the average
+    const M = E('div', 'meters'), rows = [['極速', x => x.st.vab, 'km/h'], ['轉向', x => x.st.wb, '°/秒'], ['滾轉', x => x.st.roll, '°/秒'], ['加速', x => x.st.aab, 'm/s²'], ['爬升', x => x.st.vcl, 'km/h'], ['耐久', x => x.st.hp, '']];
+    if (!jet) rows.push(['火力', x => x.st.gunRate * x.st.gunDmg * 1.35, '/秒']);
+    for (const [k, f, u] of rows) { const all = L.map(f), lo = Math.min(...all), hi = Math.max(...all), q = v => 22 + 78 * (hi > lo ? (v - lo) / (hi - lo) : 1), bar = E('div', 'meter'), i = E('i'), m = E('u'), b = E('b', '', fmt(f(d))); i.style.width = q(f(d)) + '%'; m.style.left = q(all.reduce((a, c) => a + c, 0) / all.length) + '%'; bar.append(i, m); if (u) b.append(E('small', '', u)); M.append(E('span', '', k), bar, b); }
+    const fig = E('figure'), cv = E('canvas', 'em'), cap = E('figcaption'); cv.width = 640; cv.height = 256; cap.append(E('span', '', '轉向速率（°/秒）與空速（km/h）'), E('span', '', '虛線：過載 G')); fig.append(cv, cap); this.drawEM(cv, d, L);
+    el.append(lab, E('h2', '', d.name), E('div', 'en', d.en), tags, M, fig);
+    if (d.wR || d.wI) {
+      const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; this.drawStations(lc, d); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}`)); arms.append(q); } box.append(lc, arms); el.append(box);
+    }
+    const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
     if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['熱焰彈', `冷卻 ${st.flareCd} 秒，持續 ${st.flareDur} 秒`]);
-    facts.push(['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun]);
-    if (jet) facts.push(['飛彈', d.loadText]);
-    for (const [k, v] of facts) { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); }
-    const bars = document.createElement('div'); bars.className = 'bars';
-    for (const [k, n] of rows) { const s = document.createElement('span'); s.textContent = k; const b = document.createElement('div'); b.className = 'bar'; b.setAttribute('aria-label', `${k} ${n}/10`);
-      for (let i = 0; i < 10; i++) { const it = document.createElement('i'); if (i < n) it.className = 'on'; b.appendChild(it); } bars.append(s, b); }
-    const note = document.createElement('p'); note.textContent = d.note + (d.est && !d.note.includes('估計') ? '（數值為估計值）' : '');
-    el.append(lab, h, en, dl, bars, note);
-    const cr = HD_CREDIT[d.id];
-    if (cr) { const c = document.createElement('p'); c.className = 'credit'; c.textContent = `3D 模型：${cr[0]}，作者 ${cr[1]}（${cr[2]}，Sketchfab）`; el.append(c); }
-    const mc = [d.wR, d.wI].map(w => { const m = w && MSL_HD[w.m.id] && MSL_CREDIT[MSL_HD[w.m.id][0]]; return m ? `${m[0]}，作者 ${m[1]}（${m[2] || 'CC BY 4.0'}）` : ''; })
-      .filter((v, i, a) => v && a.indexOf(v) === i);
-    if (mc.length) { const c = document.createElement('p'); c.className = 'credit'; c.textContent = '飛彈模型：' + mc.join('；') + '，Sketchfab'; el.append(c); }
+    for (const [k, v] of facts) dl.append(E('dt', '', k), E('dd', '', v));
+    el.append(dl, E('p', '', d.note + (d.est && !d.note.includes('估計') ? '（數值為估計值）' : '')));
+    const cr = HD_CREDIT[d.id]; if (cr) el.append(E('p', 'credit', `3D 模型：${cr[0]}，作者 ${cr[1]}（${cr[2]}，Sketchfab）`));
+    const mc = [d.wR, d.wI].map(w => { const m = w && MSL_HD[w.m.id] && MSL_CREDIT[MSL_HD[w.m.id][0]]; return m ? `${m[0]}，作者 ${m[1]}（${m[2] || 'CC BY 4.0'}）` : ''; }).filter((v, i, a) => v && a.indexOf(v) === i);
+    if (mc.length) el.append(E('p', 'credit', '飛彈模型：' + mc.join('；') + '，Sketchfab'));
+  },
+  // turn performance chart: this aircraft against the others of its era, with lines of equal G
+  drawEM(cv, d, L) {
+    const c = cv.getContext('2d'), W = cv.width, H = cv.height, vm = d.era === 'jet' ? 1600 : 760, tm = d.era === 'jet' ? 46 : 42, X = v => 46 + (W - 60) * v / vm, Y = t => H - 30 - (H - 46) * t / tm, line = (def, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); let on = false; for (let v = def.st.vs; v <= def.st.vab; v += vm / 200) { const t = Plane.prototype.turnRate.call({ perf: def.perf }, v / 3.6) * RAD, x = X(v), y = Y(t); if (on) c.lineTo(x, y); else { c.moveTo(x, y); on = true; } } c.stroke(); };
+    c.clearRect(0, 0, W, H); c.font = '17px "B612 Mono", monospace'; c.fillStyle = 'rgba(163,181,191,0.75)'; c.strokeStyle = 'rgba(168,196,214,0.13)'; c.lineWidth = 1.5; c.textAlign = 'center'; for (let v = 0; v <= vm; v += vm > 1000 ? 400 : 200) { c.beginPath(); c.moveTo(X(v), 12); c.lineTo(X(v), H - 30); c.stroke(); c.fillText(v, clamp(X(v), 24, W - 24), H - 10); } c.textAlign = 'right'; for (let t = 0; t <= tm; t += 10) { c.beginPath(); c.moveTo(46, Y(t)); c.lineTo(W - 14, Y(t)); c.stroke(); if (t) c.fillText(t, 38, Y(t) + 6); }
+    c.save(); c.beginPath(); c.rect(46, 12, W - 60, H - 42); c.clip(); c.setLineDash([5, 8]); c.strokeStyle = 'rgba(168,196,214,0.34)'; c.textAlign = 'left'; for (const g of d.era === 'jet' ? [4, 8, 12] : [3, 6, 9]) { c.beginPath(); for (let v = 40; v <= vm; v += 20) { const y = Y(g * 9.81 / (v / 3.6) * RAD); if (v === 40) c.moveTo(X(v), y); else c.lineTo(X(v), y); } c.stroke(); const vx = vm * 0.9; c.fillText(g + 'G', X(vx), Y(g * 9.81 / (vx / 3.6) * RAD) - 7); } c.setLineDash([]);
+    for (const o of L) if (o !== d) line(o, 'rgba(163,190,205,0.2)', 2); line(d, 'rgba(255,180,60,0.28)', 9); line(d, '#ffb43c', 3.4); c.restore();
+  },
+  // the outline from above with the missiles at their stations (amber = infrared, white = radar)
+  drawStations(cv, d) {
+    const c = cv.getContext('2d'), n = cv.width, o = Outline.get(d), m = acModel(d), k = n / 2 / o.r * 0.96, r = n / 2; c.clearRect(0, 0, n, n); c.save(); c.globalAlpha = 0.2; c.drawImage(o.cv, n * 0.02, n * 0.02, n * 0.96, n * 0.96); c.globalAlpha = 0.9; c.filter = 'grayscale(1) brightness(1.4)'; c.drawImage(o.line, n * 0.02, n * 0.02, n * 0.96, n * 0.96); c.restore();
+    for (const [w, arr, col] of [[d.wR, m.pylR, '#f3f8fa'], [d.wI, m.pylI, '#ffb43c']]) if (w) arr.slice(0, w.n).forEach(p => { const x = r + p[0] * k, y = r + p[2] * k, l = 13; c.fillStyle = col; c.beginPath(); c.moveTo(x, y - l); c.lineTo(x + 2.6, y - l + 6); c.lineTo(x + 2.6, y + l - 5); c.lineTo(x + 6, y + l); c.lineTo(x - 6, y + l); c.lineTo(x - 2.6, y + l - 5); c.lineTo(x - 2.6, y - l + 6); c.closePath(); c.fill(); });
   },
   renderHangar(now, dt) {
     const p = this.hangarPlane; if (!p) return;
@@ -178,11 +189,13 @@ const UI = {
     const fit = Math.max(120, Math.min(stage.width * 0.78, stage.height * 1.45));
     const fov = 30 * DEG, dist = m.radius / Math.tan(fov / 2) * (R.cssH / fit) * 0.92 * this.zoom;
     const pitch = this.pitchOverride !== undefined ? this.pitchOverride : this.camPitch;
-    C.fov = fov; C.near = 0.5; C.far = 2000;
+    C.fov = fov; C.near = 0.5; C.far = 60000;
+    // the aircraft cruises slowly through the real sky; the camera flies along with it
+    const H = this.home || (this.home = new V3(-2600, 2350, 5200)); H.z -= dt * 42; if (H.z < -16384) H.z += 32768;
+    p.pos.copy(H); p.q.ident(); p.speed = 160;
     C.pos.set(Math.sin(this.yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(this.yaw) * Math.cos(pitch) * dist);
-    C.q.lookDir(_a.copy(C.pos).scale(-1).norm(), _b.set(0, 1, 0));
+    C.q.lookDir(_a.copy(C.pos).scale(-1).norm(), _b.set(0, 1, 0)); C.pos.add(H);
     C.ox = (stage.left + stage.width / 2) - R.cssW / 2; C.oy = (stage.top + stage.height / 2) - R.cssH / 2;
-    p.pos.set(0, 0, 0); p.q.ident(); p.speed = 160;
     // pre-flight "control check" every 10 s (stick back/forward, roll right/left, rudder right/left);
     // the F-14 also folds its wings back and spreads them again
     const t = (now / 1000) % 10, o = this.ctrlOverride; // tests: [pitch, roll, yaw, speed]
@@ -191,12 +204,10 @@ const UI = {
     p.ctrl.yaw = o ? o[2] : t >= 3.2 && t < 4.6 ? Math.sin((t - 3.2) / 1.4 * TAU) : 0;
     if (p.def.id === 'f14') p.speed = o ? o[3] || 140 : (now / 1000) % 20 >= 10 ? 330 : 140;
     p.visual(dt, now);
-    R.begin([0.105, 0.12, 0.135]);
-    if (!this.floor) this.floor = buildFloor();
-    M4.fromQP(FLOOR_M, new Q(), _a.set(0, -m.radius * 0.3, 0), m.radius * 1.02);
-    R.drawLit(this.floor, FLOOR_M, { cull: false });
-    p.drawBody(true);
-    p.drawFlames(now);
+    R.frame++; R.setCamera(); Env.frame(); AO.step(4);
+    Shadow.begin(); p.look.sh = p.mslLook.sh = null; if (Shadow.on) p.castShadow(); Shadow.end();
+    Env.bind(); Env.updateProbe(); FX.lights(null); Clouds.render();
+    R.begin(); R.drawSky(); p.drawBody(true); Clouds.drawPuffs(); p.drawFlames(now); Post.run();
   },
   // ---------- go / leave ----------
   updateGo() {
@@ -229,7 +240,7 @@ const UI = {
   },
   enterFlight() {
     $('menu').hidden = true; $('ingame').hidden = false; document.body.classList.add('flying');
-    this.paused = false; this.overShown = false; this.autoGo = true;
+    this.paused = false; this.overShown = false; this.autoGo = true; CAM.mode = this.prefs.view;
     $('touch').hidden = !Input.touch;
     this.netStatus(); this.refreshInfo(true);
     if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '點一下畫面鎖定滑鼠，飛機會跟著準星轉向。Q 切換飛彈。' : '方向鍵操縱，空白鍵開火，F 發射飛彈，Q 切換飛彈。');
@@ -382,21 +393,3 @@ const UI = {
     }
   },
 };
-const FLOOR_M = M4.create();
-function buildFloor() {
-  const mb = new MB(), seg = 96;
-  const ring = (r0, r1, colFn) => {
-    for (let i = 0; i < seg; i++) {
-      const a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU, c = colFn(i);
-      mb.col = c;
-      const p = (r, a) => [Math.cos(a) * r, 0, Math.sin(a) * r], n = [0, 1, 0];
-      mb.tri(p(r0, a0), p(r1, a0), p(r1, a1), n, n, n); mb.tri(p(r0, a0), p(r1, a1), p(r0, a1), n, n, n);
-    }
-  };
-  ring(0.0001, 0.6, () => [0.2, 0.215, 0.23]);
-  ring(0.6, 0.88, () => [0.17, 0.185, 0.2]);
-  ring(0.88, 0.9, () => [0.55, 0.57, 0.58]);
-  ring(0.92, 1.0, i => (Math.floor(i / 3) % 2 ? [0.1, 0.1, 0.1] : [0.86, 0.64, 0.16]));
-  mb.col = null;
-  return R.mesh(mb.data(), 'lit');
-}

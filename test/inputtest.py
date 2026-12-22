@@ -73,6 +73,7 @@ async def wheel_tests(b):
     await pg.evaluate("() => { const d = window.__df; d.UI.prefs.acJet = 'f15'; d.UI.setEra('jet'); }")
     await pg.click('#tabPractice'); await pg.click('#goBtn'); await pg.wait_for_timeout(2500)
     await pg.mouse.move(600, 330); await pg.wait_for_timeout(200)
+    await pg.evaluate("() => { window.__df.Main.renderWorld = () => {}; }")   # drawing in software is so slow that single notches would drift apart
     ws = lambda: pg.evaluate("() => window.__df.Game.me.wsel")
 
     async def wheel(events, gap=16):   # [deltaY, deltaMode] per event

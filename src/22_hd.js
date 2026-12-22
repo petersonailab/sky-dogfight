@@ -18,19 +18,21 @@ const HD_CREDIT = {
   spit: ["Isn'treal Spitfire Mk.IX (CW) (War Thunder)", 'KojfDiscord', 'CC BY 4.0'],
   bf109: ['BF 109 F-2 Messerschmitt', 'GRIP420', 'CC BY 4.0'],
 };
+const HD_MAT = { def: [0.05, 0.42, 0.006, 1], f22: [0.35, 0.5, 0.004, 1], missiles: [0.05, 0.55, 0, 0.9], mig21: [0.6, 0.6, 0.005, 1], p51: [0.55, 0.6, 0.004, 1] };
+// corrections to the nozzle data stored in the files: centre and radius (Su-27), flat two-dimensional nozzles (F-22)
+const HD_FLAME = { su27: f => ({ p: [f.p[0], 0.06, f.p[2]], r: 0.38 }), f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
     const gl = R.gl;
-    this.ext32 = gl.getExtension('OES_element_index_uint');
-    this.aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic') || gl.getExtension('MOZ_EXT_texture_filter_anisotropic');
-    if (this.aniso) this.maxAniso = Math.min(8, gl.getParameter(this.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1);
+    this.ext32 = R.gl2 || gl.getExtension('OES_element_index_uint');
+    this.aniso = R.ext.aniso; this.maxAniso = R.maxAniso;
     try { if (new URLSearchParams(location.search).has('lowpoly')) this.off = true; } catch (e) { /* ignore */ }
     if (typeof window.__HD_BASE__ === 'string') this.base = window.__HD_BASE__;
     this.ready = true;
   },
-  // the '流暢' (smooth) quality setting keeps the light procedural models
-  lite() { return this.off || (UI.prefs && UI.prefs.quality === 1); },
+  // at the '流暢' (smooth) setting only the types that are close enough to matter are loaded, with smaller textures
+  lite() { return this.off; },
   get(id) { return this.lite() ? null : (this.models[id] || null); },
   // ask for a model; `first` puts it at the front of the queue
   want(id, first) {
@@ -42,15 +44,22 @@ const HD = {
     if (first) this.queue.unshift(id); else this.queue.push(id);
     this.pump();
   },
-  wantAll(firstId) { if (firstId) this.want(firstId, true); this.want('missiles'); for (const id of HD_IDS) this.want(id); },
+  wantAll(firstId) { if (firstId) this.want(firstId, true); this.want('missiles'); if (GFX.q > 1) for (const id of HD_IDS) this.want(id); },
   pump() {
     while (this.busy < 2 && this.queue.length) {
       const id = this.queue.shift();
       this.state[id] = 'loading'; this.busy++;
-      this.load(id).then(() => { this.state[id] = 'ready'; }, e => { this.state[id] = 'failed'; if (!this.warned) { this.warned = true; console.info('hi-detail models unavailable, using procedural ones', e && e.message); } })
+      this.load(id).then(() => { this.state[id] = 'ready'; }, e => { this.state[id] = 'failed'; this.fails = (this.fails || 0) + 1; if (!this.off && this.fails > 1 && !Object.keys(this.models).length) this.fallback(); if (!this.warned) { this.warned = true; console.info('hi-detail models unavailable, using procedural ones', e && e.message); } })
         .finally(() => { this.busy--; this.pump(); });
     }
   },
+  // the files cannot be read here (e.g. inside a Claude artifact): build the finer versions of the coded models instead
+  fallback() {
+    this.off = true; this.queue.length = 0; for (const k in AC_MODELS) delete AC_MODELS[k];
+    for (const p of Game.planes.concat(UI.hangarPlane || [])) { p.hd = null; p.siKey = ''; p.setAircraft(p.def); }
+  },
+  // phones: textures above 1024 px are halved to save memory
+  shrink(im) { if (GFX.q > 1 || im.width <= 1024) return im; const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); if (im.close) im.close(); return c; },
   async load(id) {
     if (location.protocol === 'file:') throw new Error('file://');
     const res = await fetch(this.base + id + '.bin');
@@ -63,8 +72,8 @@ const HD = {
     const base = 8 + hl;
     if (H.idx32 && !this.ext32) throw new Error('32-bit indices unsupported');
     // textures first (decoding is async), then the GPU buffers in one go
-    const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' }))));
-    const gl = R.gl;
+    const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' })).then(im => (t.nearest ? im : this.shrink(im)))));
+    const gl = R.gl; gl.activeTexture(gl.TEXTURE0);
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, base, H.vbytes), gl.STATIC_DRAW);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, H.idx32 ? new Uint32Array(buf, base + H.ioff, H.ni) : new Uint16Array(buf, base + H.ioff, H.ni), gl.STATIC_DRAW);
@@ -86,12 +95,13 @@ const HD = {
       return t;
     });
     const M = H.meta;
-    const mats = { f22: [0.12, 0.3], missiles: [0.1, 0.42] };
+    // metalness, smoothness, relief taken from the texture (m), brightness of the paint
+    const mats = HD_MAT[id] || HD_MAT.def;
     const m = {
-      id, vb, ib, tex, idx32: !!H.idx32, credit: H.credit, tris: H.ni / 3,
+      id, vb, ib, tex, idx32: !!H.idx32, credit: H.credit, tris: H.ni / 3, nv: H.nv,
       pc: new Float32Array(H.pc), ph: new Float32Array(H.ph), uvo: new Float32Array(H.uvmin), uvs: new Float32Array(H.uvrange),
       groups: H.groups.map(g => ({ start: g.start, count: g.count, tex: g.tex, color: new Float32Array(g.color), mode: g.mode, double: !!g.double, cutoff: g.cutoff,
-        mat: new Float32Array(g.mode === 2 ? [0, 0.95] : (mats[id] || [0.08, 0.34])) })),
+        mat: new Float32Array(g.mode === 2 ? [0, 0.95, 0, 1] : mats), name: g.name })),
       radius: M.radius || 3, accY: M.accY !== undefined ? M.accY : 99,
     };
     if (id === 'missiles') { m.missiles = M.missiles; this.msl = m; this.models[id] = m; return; }
@@ -102,7 +112,7 @@ const HD = {
       bones: (M.bones || [null]).slice(0, 8),
       propBone: (M.bones || []).findIndex(b => b && b.kind === 'prop'),
       vm: {
-        flames: (M.flames || []).map(f => ({ p: f.p, r: f.r })),
+        flames: (M.flames || []).map(HD_FLAME[id] || (f => ({ p: f.p, r: f.r }))),
         props: (M.props || []).map(p => ({ z: p.z, y: p.y, r: p.r })),
         // wingtips (vortex trails) follow the swing-wing bone they belong to
         tips: M.tips.map(t => ({ p: [t[0], t[1], t[2]], bone: t[3] || 0 })),
@@ -110,6 +120,8 @@ const HD = {
         pylI: M.internal ? M.internal.ir : (M.launch && M.launch.ir.length ? M.launch.ir : st.pylI),
       },
     });
+    const nb = new Float32Array(IDENT_BONES); m.bones.forEach((b, k) => { if (b && b.kind === 'hide') { const o = k * 16; nb.fill(0, o, o + 16); nb[o + 12] = b.pivot[0]; nb[o + 13] = b.pivot[1]; nb[o + 14] = b.pivot[2]; nb[o + 15] = 1; } });
+    AO.model(m, nb);
     this.models[id] = m;
   },
   // hi-detail missile for a game missile id: { m, g0, g1, sc, tint, len, r } or null (not loaded / light mode)
