@@ -48,7 +48,7 @@ const Main = {
     CAM.update(dt, now);
     this.renderWorld(now);
     HUD.draw(now, dt);
-    if (me) AU.engine(me.alive && !frozen, me.ctrl.thr, me.abOn, me.speed, !!me.st.prop, me.perf.vab);
+    if (me && !frozen) { AU.frame(me, me.alive, CAM.mode === 1 && me.alive); if (me.alive && me.g > 13) AU.voice('overg', now); } else AU.engine();
     UI.tick(now);
   },
   // one picture: shadow maps and cloud buffer first, then the scene, then the finishing passes

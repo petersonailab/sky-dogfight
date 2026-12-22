@@ -15,7 +15,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse',
       quality: [1, 2, 3].includes(S.quality) ? S.quality : (matchMedia('(pointer: coarse)').matches ? 1 : 2), reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false,
+      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -82,6 +82,7 @@ const UI = {
     const sheet = (ov, open, close) => { const el = $(ov), set = on => { el.hidden = !on; if (on && Input.releaseLock) Input.releaseLock(); }; open.forEach(b => $(b).addEventListener('click', () => { set(true); AU.click(); })); $(close).addEventListener('click', () => set(false)); el.addEventListener('pointerdown', e => { if (e.target === el) set(false); }); return set; };
     this.sheets = [sheet('setOv', ['setBtn', 'setBtn2'], 'setClose'), sheet('helpOv', ['helpBtn', 'helpBtn2'], 'helpClose')];
     window.addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (!$('setOv').hidden || !$('helpOv').hidden) { this.sheets.forEach(f => f(false)); e.stopImmediatePropagation(); } }, true);
+    const sayIn = $('sayIn'); sayIn.checked = P.say; AU.say = P.say; sayIn.addEventListener('change', () => { P.say = AU.say = sayIn.checked; this.save(); });
     this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; this.save(); });
     this.seg('qualSeg', String(P.quality), v => { P.quality = +v; P.autoQ = false; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.qualNote(); this.save(); HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });

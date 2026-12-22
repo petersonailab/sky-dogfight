@@ -39,7 +39,7 @@ const Input = {
     cv.addEventListener('wheel', e => {
       if (!Game.active || UI.paused) return;
       e.preventDefault();
-      const now = performance.now();
+      const now = e.timeStamp || performance.now();   // when it happened, not when a slow frame got round to it
       if (now - this.wheelT > 250) this.wheelDone = false;
       this.wheelT = now;
       if (!this.wheelDone && (e.deltaY || e.deltaX)) { this.wheelEdge = true; this.wheelDone = true; }
