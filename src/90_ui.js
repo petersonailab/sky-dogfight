@@ -121,7 +121,7 @@ const UI = {
   },
   qualNote() { document.body.classList.toggle('lite', this.prefs.quality === 1); const el = $('qualNote'); if (el) el.textContent = ['', '沒有獨立顯示卡或較舊的電腦適用：精細模型只用在近距離的飛機，雲和特效比較省。', '一般電腦適用。畫面不順時會自動微調解析度。', '有獨立顯示卡的電腦適用：螢幕的完整解析度、更細的雲和陰影。', '高階顯示卡適用：用 1.5 倍解析度計算再縮小，邊緣最平滑、雲最細。'][this.prefs.quality] || ''; this.cardNote(); },
   // graphics card, picture rate and size: a player who reports a problem can read it off here
-  cardNote() { const el = $('cardNote'); if (el) el.textContent = `顯示卡：${GFX.cardName() || '瀏覽器沒有提供'}${this.rate ? `・目前每秒 ${this.rate} 幀` : ''}・畫面 ${R.W} × ${R.H}`; },
+  cardNote() { const el = $('cardNote'); if (el) el.textContent = `顯示卡：${GFX.cardName() || '瀏覽器沒有提供'}${this.rate ? `・目前每秒 ${this.rate} 幀` : ''}・畫面 ${R.W} × ${R.H}${HD.off ? '' : `・精細模型 ${Object.keys(HD.models).length}／${HD_IDS.length}${HD.error && Object.keys(HD.models).length < HD_IDS.length ? `（${HD.error}）` : ''}`}`; },
   // the resolution that ran smoothly the last time on this computer is where the next visit starts
   recall() { const l = this.prefs.lvl; if (Array.isArray(l) && l[0] === GFX.q && l[1] >= 0 && l[1] < 1) GFX.setLevel(l[1]); },
   // pictures per second, counted twice a second
@@ -174,6 +174,13 @@ const UI = {
     p.mR = def.wR ? def.wR.n : 0; p.mI = def.wI ? def.wI.n : 0; p.abFuel = def.perf.abFuel;
     HD.want(def.id, true);
   },
+  // The detailed model of the aircraft in view is still on its way: after a moment a better stand-in and how far the download has got
+  modelNote(now) {
+    const id = this.hangarPlane ? this.hangarPlane.def.id : ''; if (this.mId !== id) { this.mId = id; this.mT = now; }
+    const s = HD.state[id], late = !!s && !HD.off && !HD.models[id] && now - this.mT > 700, k = HD.got[id] || 0; if (late) HD.stand(id);
+    const tx = !late ? '' : s === 'failed' ? '精細模型下載失敗，先用簡化模型' : s === 'waiting' ? '下載中斷，馬上重試…' : k < 1 ? `精細模型下載中 ${Math.round(k * 100)}%` : '精細模型準備中…'; if (tx === this.mTx) return; this.mTx = tx;
+    const el = $('hdNote'), bar = el.querySelector('i'), b = el.querySelector('button'); el.hidden = !tx; if (!tx) return; el.querySelector('span').textContent = tx; bar.hidden = s === 'failed' || s === 'waiting'; bar.firstChild.style.width = Math.round(k * 100) + '%'; b.hidden = s !== 'failed'; b.onclick = () => { HD.want(id, true); this.mT = now; };
+  },
   renderSpec() {
     const d = this.selectedFor(this.era), el = $('spec'), L = this.list(this.era), st = d.st, jet = d.era === 'jet', E = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
     const fmt = v => Math.round(v).toLocaleString('en-US'); el.textContent = '';
@@ -223,6 +230,7 @@ const UI = {
     C.pos.set(Math.sin(this.yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(this.yaw) * Math.cos(pitch) * dist);
     C.q.lookDir(_a.copy(C.pos).scale(-1).norm(), _b.set(0, 1, 0)); C.pos.add(H);
     C.ox = (stage.left + stage.width / 2) - R.cssW / 2; C.oy = (stage.top + stage.height / 2) - R.cssH / 2;
+    this.modelNote(now);
     // pre-flight "control check" every 10 s (stick back/forward, roll right/left, rudder right/left);
     // the F-14 also folds its wings back and spreads them again
     const t = (now / 1000) % 10, o = this.ctrlOverride; // tests: [pitch, roll, yaw, speed]

@@ -157,6 +157,6 @@
 
 ## 技術說明
 
-- 遊戲本體是單一 `index.html`：自製 WebGL2 繪圖引擎、合成音效，不需要安裝任何東西；天空、雲、海浪、座艙、塗裝全部由程式即時產生。精細模型放在 `models/`，載入前先用簡易模型，載不到時改用程式產生的細緻模型。不支援 WebGL2 或浮點貼圖的舊裝置會自動改用簡化的畫法（也可以在網址加 `?gl1` 強制使用）。原始碼在 `src/`，執行 `python3 build.py` 會重新產生 `index.html`；`tools/hd/` 是把 GLB 轉成 `models/*.bin` 的轉檔程式。
+- 遊戲本體是單一 `index.html`：自製 WebGL2 繪圖引擎、合成音效，不需要安裝任何東西；天空、雲、海浪、座艙、塗裝全部由程式即時產生。精細模型放在 `models/`，下載一次後存在瀏覽器裡，更新遊戲不用重新下載；載入前先用程式產生的模型，載不到時會自動重試。不支援 WebGL2 或浮點貼圖的舊裝置會自動改用簡化的畫法（也可以在網址加 `?gl1` 強制使用）。原始碼在 `src/`，執行 `python3 build.py` 會重新產生 `index.html`；`tools/hd/` 是把 GLB 轉成 `models/*.bin` 的轉檔程式。
 - 連線：公開的 MQTT over WSS 伺服器（[EMQX](https://www.emqx.com/mqtt/public-mqtt5-broker)、[HiveMQ](https://www.mqtt-dashboard.com/)）負責配對和轉送，WebRTC DataChannel 負責直連。公開伺服器上的訊息別人也看得到，呼號不要放個人資料。
 - 進階：網址加 `?nop2p` 只用伺服器轉送；加 `?mqtt=wss://你的伺服器/mqtt` 改用自己的 MQTT 伺服器（可用逗號放多個）。

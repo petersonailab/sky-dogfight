@@ -30,9 +30,13 @@ const GFX = {
     this.k = !L.msaa ? lerp(this.min, 1, this.level) : top ? lerp(0.82, 1, this.level * 2 - 1) : lerp(this.min, 0.92, this.level * 2); this.slow = this.fast = 0; this.hold = 1.3;
   },
   // called once per frame with the real frame time (s): looks for the highest workload that still holds the frame rate
-  slow: 0, fast: 0, hold: 0, ema: 0.016, level: 1, ok: -1, bad: 9, probe: 0, capped: 0,
+  slow: 0, fast: 0, crawl: 0, hold: 0, ema: 0.016, level: 1, ok: -1, bad: 9, probe: 0, capped: 0,
   tick(dt) {
-    if (!this.dynamic || dt <= 0 || dt > 0.5) return;
+    if (!this.dynamic || dt <= 0) return;
+    if (dt > 0.5) { // a single pause (another tab, a long calculation) says nothing; one after the other means that this is far too much for the computer
+      if (++this.crawl < 4 || window.__DF_TEST__) return; this.crawl = 0; if (this.level > 0) { this.bad = this.level; this.setLevel(0); } else if (this.q > 1) UI.lowerQuality(); return;
+    }
+    this.crawl = 0;
     this.ema += (dt - this.ema) * 0.08; this.hold = Math.max(0, this.hold - dt); this.bad += dt * 0.002;   // what was too much once may be fine later
     if (this.hold > 0 || (this.capped && this.ema < this.capped * 1.3)) return;
     if (this.ema > 0.0195) { this.slow += dt; this.fast = 0; } else if (this.ema < 0.0172) { this.fast += dt; this.slow = 0; } else { this.slow = Math.max(0, this.slow - dt); this.fast = 0; }
