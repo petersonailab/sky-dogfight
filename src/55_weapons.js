@@ -4,7 +4,7 @@ const MSL_GIMBAL = 70 * DEG;   // seeker loses the target beyond this angle off 
 const PN_N = 4;                // proportional-navigation constant
 // Helmet sight: while the pilot looks around (pl.hms = line of sight), the lock cone of the missile table sits around the
 // eyes instead of the nose. `ir`: how far off the nose an infrared missile may be locked (radar missiles: as far as the
-// radar scans); `hold`: least half-angle around the eyes that keeps a lock; `keep`: s a finished lock survives after the
+// radar scans); `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
 // eyes went back to the front; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view;
 // `slew`, `slewT`: a missile fired sideways with this sight first swings round to the target (rad/s, for at most so many
 // seconds), then flies as in the table; ordinary launches are untouched.
@@ -133,7 +133,7 @@ const W = {
       let ok = t.alive && !t.wreck && !(pl.team && t.team === pl.team) && Game.byKey.get(t.key) === t;
       if (ok) {
         const dist = t.pos.dist(pl.pos), off = this.offAngle(pl, t), side = off <= this.hmsLimit(pl, M) + HMS.slack;
-        const seen = !!eyes && side && this.offAngle(pl, t, eyes) <= Math.max(M.fov1R, HMS.hold), kept = L.hms && L.locked && L.keep > 0 && side;
+        const seen = !!eyes && side && this.offAngle(pl, t, eyes) <= HMS.hold, kept = L.hms && L.locked && L.keep > 0 && side;
         ok = dist <= M.range && dist > 150 && (off <= M.fov1R || seen || kept) && (this.detects(pl, t) || (L.hms && dist <= HMS.see));
         if (seen) L.hms = true;
         else if (ok && eyes) { const q = this.pickLock(pl, M, eyes); if (q) set(q, true); }   // looking at somebody else: the eyes decide

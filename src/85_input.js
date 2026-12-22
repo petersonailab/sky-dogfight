@@ -138,7 +138,7 @@ const Input = {
     // follow a target
     if (S.tgt && !(S.tgt.alive && !S.tgt.wreck && Game.byKey.get(S.tgt.key) === S.tgt && W.detects(pl, S.tgt))) { S.tgt = null; S.wait = 0.9; }
     if (auto && !S.tgt && (S.wait -= dt) <= 0) { S.wait = 0.3; S.tgt = this.nearestFoe(pl); }
-    const T = S.tgt || (pl.lock.hms ? pl.lock.t : null);
+    const T = S.tgt || (pl.lock.hms && pl.lock.t && W.offAngle(pl, pl.lock.t, S.dir) <= HMS.hold ? pl.lock.t : null);   // look further away and the head lets go
     if (T) {
       const to = _a.subV(T.pos, pl.pos).norm(); if (S.pt === T) turnTo(S.dir, S.prev, to, 1); S.pt = T; S.prev.copy(to);
       const pull = S.tgt ? 11 : S.idle > 0.12 ? 3.5 : 0; if (pull) turnTo(S.dir, S.dir, to, 1 - Math.exp(-dt * pull));
@@ -259,7 +259,8 @@ const CAM = {
   nq: new Q(), np: new V3(), fq: new Q(), fo: new V3(), head: new Q(), mix: 0, wasFree: false, wasIn: false, vd: new V3(0, 0, -1), at: new V3(),
   toggle() { this.mode = (this.mode + 1) % 2; UI.toast(this.mode ? '座艙視角' : '追蹤視角'); },
   shake(a) { if (!UI.prefs.reduceMotion) this.shakeA = Math.min(1.5, this.shakeA + a); },
-  reset() { const pl = Game.view; if (!pl) return; this.q.copy(pl.q); this.nq.copy(pl.q); this.upS.set(0, 1, 0); this.mix = 0; this.wasFree = false; this.head.ident(); this.at.copy(pl.pos); this.place(pl, 1, 1 / 60); },
+  // a new aircraft: fly straight on, not towards the last aim point of the old one
+  reset() { const pl = Game.view; if (!pl) return; Input.syncAim(); this.q.copy(pl.q); this.nq.copy(pl.q); this.upS.set(0, 1, 0); this.mix = 0; this.wasFree = Input.look.on = false; this.head.ident(); this.at.copy(pl.pos); this.place(pl, 1, 1 / 60); },
   // points an orientation along v (unit) by the shortest way and lets it roll back upright. Nothing flips when v passes
   // straight overhead: the picture just turns round gently afterwards
   aim(q, v, dt) {
