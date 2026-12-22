@@ -1,14 +1,13 @@
 // ===================== guns, missiles, flares, radar & lock-on =====================
 const MSL_DROP = 0.2;          // s of free fall after release before the motor lights
-const MSL_GIMBAL = 70 * DEG;   // seeker loses the target beyond this angle off the missile's axis
 const PN_N = 4;                // proportional-navigation constant
 // Helmet sight: while the pilot looks around (pl.hms = line of sight), the lock cone of the missile table sits around the
-// eyes instead of the nose. `ir`: how far off the nose an infrared missile may be locked (radar missiles: as far as the
-// radar scans); `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
+// eyes instead of the nose, as far off it as the seeker can look (radar missiles: as far as the radar scans).
+// `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
 // eyes went back to the front; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view;
 // `slew`, `slewT`: a missile fired sideways with this sight first swings round to the target (rad/s, for at most so many
 // seconds), then flies as in the table; ordinary launches are untouched.
-const HMS = { ir: 60 * DEG, hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG, slew: 130 * DEG, slewT: 1.0 };
+const HMS = { hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG, slew: 130 * DEG, slewT: 1.0 };
 const _w1 = new V3(), _w2 = new V3(), _w3 = new V3(), _w4 = new V3(), _w5 = new V3(), _w6 = new V3();
 
 const W = {
@@ -120,7 +119,7 @@ const W = {
     return Math.acos(clamp(d.dot(dir || pl.fwd(_w2)) / (dist || 1), -1, 1));
   },
   // how far off the nose the helmet sight can lock with this missile
-  hmsLimit(pl, M) { return M.type === 'ir' ? HMS.ir : Math.min(HMS.ir, pl.perf.scan); },
+  hmsLimit(pl, M) { return M.type === 'ir' ? M.gimR : Math.min(M.gimR, pl.perf.scan); },
   // ---------- lock-on ----------
   updateLock(pl, dt, now) {
     const L = pl.lock, w = pl.curW(), eyes = pl.hms, set = (t, hms) => { L.t = t; L.p = 0; L.locked = false; L.hms = hms; };
@@ -172,7 +171,7 @@ const W = {
     const down = pl.up(_b).scale(-8);
     const tgt = pl.lock.locked && pl.lock.w === M ? pl.lock.t : null;
     const ms = { id: ++this.mid, key: Net.myPeer + ':' + this.mid, owner: pl, ownerKey: pl.key, ownerIdx: pl.idx, local: true, def: M,
-      pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, alive: true, q: new Q().copy(pl.q), team: pl.team,
+      pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, run: 0, alive: true, q: new Q().copy(pl.q), team: pl.team,
       slew: tgt && pl.lock.hms && this.offAngle(pl, tgt) > M.fov0R ? HMS.slewT : 0 };
     this.missiles.push(ms);
     if (pl.mslLeft(type) <= 0) { const other = type === 'ir' ? 'rad' : 'ir'; if (pl.mslLeft(other) > 0) pl.wsel = other; }
@@ -196,13 +195,13 @@ const W = {
       if (m.vel.lenSq() > 1) m.q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0));
       // smoke while the motor burns: a ribbon that widens with age, plus a few puffs that give it body
       if (m.t > MSL_DROP && m.t < MSL_DROP + m.def.accT + 2.2) {
-        if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: 0.85, gap: 24 });
+        if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: m.def.thin ? 0.38 : 0.85, gap: 24 });   // thin: motor with little smoke
         const e = MSL_DROP + m.def.accT, th = m.t < e ? 1 : 0.55 * (1 - (m.t - e) / 2.2); Trails.add(m.trail, m.pos.x, m.pos.y, m.pos.z, th);
         const seg = m.prev.dist(m.pos), n = Math.min(4, Math.max(1, Math.round(seg / 16 * FX.budget)));
         for (let k = 0; k < n; k++) {
           const t = (k + Math.random()) / n;
           FX.emit(m.prev.x + (m.pos.x - m.prev.x) * t, m.prev.y + (m.pos.y - m.prev.y) * t, m.prev.z + (m.pos.z - m.prev.z) * t,
-            rnd(-1.2, 1.2), rnd(-1, 1.2), rnd(-1.2, 1.2), rnd(1.4, 2.4), 1.2, 6.5, 0.94, 0.94, 0.93, 0.3 * th, 0.4, -0.4, 0, 2);
+            rnd(-1.2, 1.2), rnd(-1, 1.2), rnd(-1.2, 1.2), rnd(1.4, 2.4), 1.2, 6.5, 0.94, 0.94, 0.93, (m.def.thin ? 0.12 : 0.3) * th, 0.4, -0.4, 0, 2);
         }
       } else if (m.trail) { m.trail.live = false; m.trail = null; }
       this.fuseCheck(m, now);
@@ -216,7 +215,7 @@ const W = {
   guide(m, dt, now) {
     const D = m.def;
     m.t += dt;
-    if (m.t > D.life) { this.detonate(m, m.pos, false); return; }
+    if (m.t > D.life || m.run > D.far * 1000) { this.detonate(m, m.pos, false); return; }
     if (m.t < MSL_DROP) { m.vel.y -= 9.81 * dt; m.pos.addS(m.vel, dt); return; }
     const ta = m.t - MSL_DROP;
     const ns = ta < D.accT ? lerp(m.v0, D.v, ta / D.accT) : D.v;
@@ -224,7 +223,7 @@ const W = {
     const T = m.target;
     if (T && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
       const r = _w4.subV(T.pos, m.pos), rl = r.len() || 1, off = Math.acos(clamp(r.dot(vdir) / rl, -1, 1));
-      if (off > (m.slew > 0 ? 110 * DEG : MSL_GIMBAL)) m.target = null;
+      if (off > (m.slew > 0 ? 110 * DEG : D.gimR)) m.target = null;
       else if (m.slew > 0) { // fired to the side: swing round to a point ahead of the target while still slow
         m.slew -= dt; r.addS(T.vel, rl / D.v).norm(); const a = Math.acos(clamp(r.dot(vdir), -1, 1)), s = Math.min(a, HMS.slew * dt), up = _w5.copy(r).addS(vdir, -r.dot(vdir)), l = up.len();
         if (l > 1e-6) vdir.scale(Math.cos(s)).addS(up, Math.sin(s) / l).norm(); if (a - s < 2 * DEG) m.slew = 0;
@@ -243,15 +242,15 @@ const W = {
         }
       }
     }
-    m.vel.copy(vdir).scale(ns);
+    m.vel.copy(vdir).scale(ns); m.run += ns * dt;
     m.pos.addS(m.vel, dt);
   },
-  // proximity fuse (blast radius from the table) — evaluated by the side that owns the target
+  // proximity fuse (distance from the skin of the aircraft, whose size is added) — evaluated by the side that owns the target
   fuseCheck(m, now) {
     if (!m.alive || (m.local && m.t < MSL_DROP + 0.15)) return;
-    const T = m.target, blast = m.def.blast;
+    const T = m.target, D = m.def;
     if (m.local && T && T.flare) {
-      if (m.pos.dist(T.pos) < blast) this.detonate(m, m.pos, true);
+      if (m.pos.dist(T.pos) < (D.blast || D.prox)) this.detonate(m, m.pos, true);
       return;
     }
     const tk = m.local ? (T && !T.flare ? T.key : '') : m.targetKey;
@@ -259,8 +258,8 @@ const W = {
     for (const pl of Game.planes) {
       if (!pl.local || pl.key !== tk || !pl.alive || pl.wreck || pl === m.owner || (m.team && pl.team === m.team)) continue;
       const d = segDist(m.prev, m.pos, pl.pos);
-      if (d < blast) {
-        const dmg = m.def.dmg; // inside the blast radius the listed damage applies
+      if (d < (D.blast || D.prox + pl.hitR)) {
+        const dmg = D.dmg; // the listed damage, wherever it goes off
         const at = _a.copy(m.prev).lerp(m.pos, 0.5).clone();
         if (m.local) this.detonate(m, at, true);
         else { m.alive = false; this.markDead(m.key); FX.explosion(at, 0.7); Net.recordDet(m.key, at); if (Game.view) AU.boom(at.dist(Game.view.pos), true); }
@@ -343,12 +342,12 @@ const W = {
       const f = { flare: true, pos: pos.clone(), vel: v, life, ownerKey, alive: true, key: 'f' + (++this.fid) };
       this.flares.push(f); made.push(f);
     }
-    // decoy MY missiles that are chasing that aircraft (IR seekers are fooled more often than radar)
+    // decoy MY missiles that are chasing that aircraft (how easily depends on the missile)
     for (const m of this.missiles) {
       if (!m.local || !m.alive || !m.target || m.target.flare || m.target.key !== ownerKey) continue;
       const d = m.pos.dist(pos);
       if (d > 3500) continue;
-      const chance = m.def.type === 'ir' ? 0.85 : 0.5;
+      const chance = m.def.decoy;
       if (Math.random() < chance) m.target = pick(made);
     }
     return made;

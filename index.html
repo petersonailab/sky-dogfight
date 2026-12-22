@@ -2546,36 +2546,46 @@ class MB {
 // After building, everything is shifted so the model's local forward is -Z.
 
 // ---------- missiles ----------
-// speed km/h, lock range km, angles in degrees, times in seconds.
-// fov0: the target has to be inside this cone (half-angle) to START a lock;
-// fov1: while locking / locked the target has to stay inside this cone.
-// lockTr: [km, s, km, s] — lock time that grows with range (between the two points, held outside them).
-// Lock ranges by rule: every radar missile 11.5 km, every short-range IR missile 5 km.
+// Damage, lock range, lock time and lock cones: arcade figures (first table the user supplied; every radar missile locks at
+// 11.5 km, every short-range IR missile at 5 km). Everything else follows the user's second table (War Thunder values):
+//   mach   top speed; accT: s from launch speed to top speed (burn time of the first motor stage)
+//   g      overload, turned into a fixed turn rate: 30 G (AIM-9M) = 15 degrees per second, the others in proportion
+//   prox   m from the skin of the aircraft at which it goes off; far: km it can fly at most
+//   fov    view of an infrared seeker; the cone to START a lock (fov0, half-angle) is twice that
+//   gim    how far the seeker can look to the side: in flight it loses the target beyond, and it is the limit of the helmet sight
+//   decoy  chance that one set of flares draws it away (from the kind of flare protection in the table; radar missiles 50 %)
+// fov1: while locking / locked the target has to stay inside this cone. lockTr: [km, s, km, s] - lock time that grows with range.
 const LOCK_RAD = 11.5, LOCK_IR_SHORT = 5.0;
 const MISSILES = {
-  aim120: { name: 'AIM-120 AMRAAM', short: 'AIM-120', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, spd: 4680, accT: 1.0, turn: 15, blast: 20, fov0: 6, fov1: 23, lockT: 1.5, shape: 'rad' },
-  aim9m: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, spd: 3402, accT: 0.6, turn: 15, blast: 11, fov0: 7, fov1: 15, lockT: 1.3, shape: 'ir' },
-  aim54: { name: 'AIM-54 Phoenix', short: 'AIM-54', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, spd: 6120, accT: 1.5, turn: 15, blast: 20, fov0: 5, fov1: 34, lockT: 1.5, shape: 'big' },
-  meteor: { name: 'Meteor', short: 'METEOR', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, spd: 5400, accT: 1.0, turn: 15, blast: 20, fov0: 6, fov1: 35, lockT: 1.5, shape: 'rad' },
-  irist: { name: 'IRIS-T', short: 'IRIS-T', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 131, spd: 3402, accT: 0.6, turn: 15, blast: 11, fov0: 7, fov1: 15, lockT: 1.3, shape: 'ir' },
-  r27r: { name: 'R-27R Alamo', short: 'R-27R', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 149, spd: 4914, accT: 1.0, turn: 15, blast: 15, fov0: 5, fov1: 10, lockT: 1.0, shape: 'rad' },
-  r73: { name: 'R-73 Archer', short: 'R-73', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, spd: 3402, accT: 0.6, turn: 15, blast: 11, fov0: 7, fov1: 15, lockT: 1.3, shape: 'ir' },
-  s530d: { name: 'Super 530D', short: 'S530D', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 167, spd: 4914, accT: 1.0, turn: 15, blast: 15, fov0: 7, fov1: 7, lockT: 0.6, shape: 'rad' },
-  magic: { name: 'R.550 Magic', short: 'MAGIC', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 140, spd: 3402, accT: 0.6, turn: 15, blast: 11, fov0: 7, fov1: 15, lockT: 1.3, shape: 'ir' },
-  // Rafale: medium-range IR missile, much more agile than the others; lock time grows with range
-  micair: { name: 'MICA IR', short: 'MICA IR', type: 'ir', cls: '中程', lock: 11.5, dmg: 152, spd: 4914, accT: 1.0, turn: 47, blast: 16, fov0: 10, fov1: 20, lockT: 1.1, lockTr: [2, 1.1, 7, 2.0], shape: 'rad' },
-  r77: { name: 'R-77 Adder', short: 'R-77', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, spd: 4680, accT: 1.0, turn: 15, blast: 20, fov0: 5, fov1: 20, lockT: 1.6, shape: 'rad' },
-  aim7: { name: 'AIM-7 Sparrow', short: 'AIM-7', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 162, spd: 6084, accT: 1.0, turn: 15, blast: 15, fov0: 4, fov1: 9, lockT: 1.0, shape: 'rad' },
-  // the F-15's Sidewinders come with their own figures (less damage, smaller blast than the F-16's)
-  aim9m15: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 121, spd: 3402, accT: 0.6, turn: 15, blast: 10, fov0: 7, fov1: 15, lockT: 1.3, shape: 'ir' },
-  // MiG-21 weapons: estimated in the same style (no figures were supplied for them)
-  r3r: { name: 'R-3R', short: 'R-3R', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 125, spd: 3960, accT: 1.0, turn: 15, blast: 12, fov0: 5, fov1: 9, lockT: 1.2, shape: 'rad', est: true },
-  r60: { name: 'R-60', short: 'R-60', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 118, spd: 3060, accT: 0.5, turn: 15, blast: 9, fov0: 7, fov1: 15, lockT: 1.2, shape: 'ir', est: true },
+  aim120: { name: 'AIM-120C-5 AMRAAM', short: 'AIM-120', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, lockT: 1.5, fov0: 6, fov1: 23, mach: 4.4, g: 35, accT: 7.75, prox: 12, gim: 55, far: 120, shape: 'rad' },
+  aim9m: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, lockT: 1.3, fov: 3.6, fov1: 15, mach: 2.5, g: 30, accT: 5.3, prox: 5, gim: 45, far: 18, decoy: 0.55, thin: true, shape: 'ir' },
+  aim54: { name: 'AIM-54C Phoenix', short: 'AIM-54', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, lockT: 1.5, fov0: 5, fov1: 34, mach: 5.7, g: 25, accT: 27.8, prox: 17, gim: 60, far: 185, shape: 'big' },
+  // not in the second table: all of its figures are the first ones (blast: m from the middle of the aircraft)
+  meteor: { name: 'Meteor', short: 'METEOR', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, lockT: 1.5, fov0: 6, fov1: 35, spd: 5400, turn: 15, accT: 1.0, blast: 20, gim: 70, shape: 'rad' },
+  irist: { name: 'IRIS-T', short: 'IRIS-T', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 131, lockT: 1.3, fov: 5, fov1: 15, mach: 3, g: 50, accT: 5, prox: 6, gim: 90, far: 25, decoy: 0.3, shape: 'ir' },
+  r27r: { name: 'R-27R Alamo', short: 'R-27R', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 149, lockT: 1.0, fov0: 5, fov1: 10, mach: 3.5, g: 35, accT: 6, prox: 8, gim: 55, far: 55, shape: 'rad' },
+  r73: { name: 'R-73 Archer', short: 'R-73', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, lockT: 1.3, fov: 4.5, fov1: 15, mach: 2.5, g: 60, accT: 4.8, prox: 6, gim: 75, far: 25, decoy: 0.55, shape: 'ir' },
+  s530d: { name: 'Super 530D', short: 'S530D', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 167, lockT: 0.6, fov0: 7, fov1: 7, mach: 5, g: 30, accT: 2, prox: 8, gim: 55, far: 40, shape: 'rad' },
+  magic: { name: 'R.550 Magic 2', short: 'MAGIC', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 140, lockT: 1.3, fov: 2.4, fov1: 15, mach: 3, g: 35, accT: 2, prox: 8, gim: 45, far: 18, decoy: 0.55, shape: 'ir' },
+  micair: { name: 'MICA IR', short: 'MICA IR', type: 'ir', cls: '中程', lock: 11.5, dmg: 152, lockT: 1.1, lockTr: [2, 1.1, 7, 2.0], fov: 5, fov1: 20, mach: 4.5, g: 50, accT: 3.5, prox: 12, gim: 60, far: 60, decoy: 0.3, shape: 'rad' },
+  r77: { name: 'R-77 Adder', short: 'R-77', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, lockT: 1.6, fov0: 5, fov1: 20, mach: 4, g: 50, accT: 6, prox: 10, gim: 55, far: 80, shape: 'rad' },
+  aim7: { name: 'AIM-7M Sparrow', short: 'AIM-7', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 162, lockT: 1.0, fov0: 4, fov1: 9, mach: 4, g: 25, accT: 4.5, prox: 8, gim: 60, far: 70, shape: 'rad' },
+  // the F-15's Sidewinders do less damage than the F-16's
+  aim9m15: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 121, lockT: 1.3, fov: 3.6, fov1: 15, mach: 2.5, g: 30, accT: 5.3, prox: 5, gim: 45, far: 18, decoy: 0.55, thin: true, shape: 'ir' },
+  // MiG-21 weapons: damage and lock times are estimates (no figures were supplied for them)
+  r3r: { name: 'R-3R', short: 'R-3R', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 125, lockT: 1.2, fov0: 5, fov1: 9, mach: 1.7, g: 11, accT: 2.2, prox: 5, gim: 30, far: 11, shape: 'rad', est: true },
+  r60: { name: 'R-60M', short: 'R-60', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 118, lockT: 1.2, fov: 5, fov1: 15, mach: 2.5, g: 30, accT: 3, prox: 3, gim: 45, far: 16, decoy: 0.85, shape: 'ir', est: true },
 };
 for (const id in MISSILES) {
   const m = MISSILES[id];
-  m.id = id; m.v = m.spd / 3.6; m.range = m.lock * 1000; m.turnR = m.turn * DEG; m.fov0R = m.fov0 * DEG; m.fov1R = m.fov1 * DEG;
+  m.id = id; if (m.mach) m.spd = Math.round(m.mach * 1224); else m.mach = m.spd / 1224; if (m.g) m.turn = m.g * 0.5; if (m.fov) m.fov0 = m.fov * 2; if (!m.decoy) m.decoy = 0.5;
+  m.v = m.spd / 3.6; m.range = m.lock * 1000; m.turnR = m.turn * DEG; m.fov0R = m.fov0 * DEG; m.fov1R = m.fov1 * DEG; m.gimR = m.gim * DEG;
   m.life = m.range / m.v * 1.6 + m.accT + 2.5;
+}
+// seconds a missile takes for `dist` metres: steady acceleration to its top speed, then constant speed
+function flightTime(M, v0, dist) {
+  const a = Math.max(1, (M.v - v0) / M.accT), s = (v0 + M.v) / 2 * M.accT;
+  return dist <= s ? (Math.sqrt(v0 * v0 + 2 * a * dist) - v0) / a : M.accT + (dist - s) / M.v;
 }
 // seconds to lock a target `dist` metres away
 function lockTime(m, dist) {
@@ -2706,7 +2716,7 @@ const AC_DEFS = [
   },
   {
     id: 'f14', era: 'jet', name: 'F-14A 雄貓', en: 'F-14A TOMCAT', country: '美國', first: 1970, len: 19.1, span: 19.55,
-    gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈速度最快、彈體最大。',
+    gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大，但加速很慢，適合從遠處發射。',
     paint: { pattern: 0, top: '#b3b2a9', bot: '#e3e3dc', c2: '#b3b2a9', c3: '#b3b2a9', scale: 0.3, rad: '#c9c8bf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
     st: { hp: 251, vab: 1240, vmax: 739, vtab: 580, vt: 431, vc: 666, vr: 180, vs: 288, vcl: 496, aab: 41, acc: 25, wb: 36, wh: 14, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
@@ -2864,7 +2874,7 @@ const AC_DEFS = [
   },
   {
     id: 'rafale', era: 'jet', name: '陣風 F3-R', en: 'RAFALE F3-R', country: '法國', first: 1986, len: 15.27, span: 10.9,
-    gun: 'GIAT 30M791 30 mm 機砲', note: '法國的鴨翼三角翼雙發戰機。全掛 8 枚 MICA IR 紅外線飛彈：中程也能鎖定（11.5 公里），彈體轉向 47°/秒，又急又準。',
+    gun: 'GIAT 30M791 30 mm 機砲', note: '法國的鴨翼三角翼雙發戰機。全掛 8 枚 MICA IR 紅外線飛彈：中程也能鎖定（11.5 公里），轉向靈活，也不容易被熱焰彈騙走。',
     // dark grey like the hi-detail textures, darker radome, gold-tinted canopy
     paint: { pattern: 0, top: '#4c5257', bot: '#40454a', c2: '#4c5257', c3: '#4c5257', scale: 0.3, rad: '#35393c', radZ: 2.0, glass: '#6e5a36', metal: 0.07, gloss: 0.34 },
     // GIAT 30: 24 rounds/s, 365 damage/s; overheats after 2.55 s of fire, cools 21 %/s, 4.76 s to recover
@@ -4335,15 +4345,14 @@ function steerTo(pl, target, ctrl, aggr = 1) {
 // ---- 55_weapons.js ----
 // ===================== guns, missiles, flares, radar & lock-on =====================
 const MSL_DROP = 0.2;          // s of free fall after release before the motor lights
-const MSL_GIMBAL = 70 * DEG;   // seeker loses the target beyond this angle off the missile's axis
 const PN_N = 4;                // proportional-navigation constant
 // Helmet sight: while the pilot looks around (pl.hms = line of sight), the lock cone of the missile table sits around the
-// eyes instead of the nose. `ir`: how far off the nose an infrared missile may be locked (radar missiles: as far as the
-// radar scans); `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
+// eyes instead of the nose, as far off it as the seeker can look (radar missiles: as far as the radar scans).
+// `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
 // eyes went back to the front; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view;
 // `slew`, `slewT`: a missile fired sideways with this sight first swings round to the target (rad/s, for at most so many
 // seconds), then flies as in the table; ordinary launches are untouched.
-const HMS = { ir: 60 * DEG, hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG, slew: 130 * DEG, slewT: 1.0 };
+const HMS = { hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG, slew: 130 * DEG, slewT: 1.0 };
 const _w1 = new V3(), _w2 = new V3(), _w3 = new V3(), _w4 = new V3(), _w5 = new V3(), _w6 = new V3();
 
 const W = {
@@ -4455,7 +4464,7 @@ const W = {
     return Math.acos(clamp(d.dot(dir || pl.fwd(_w2)) / (dist || 1), -1, 1));
   },
   // how far off the nose the helmet sight can lock with this missile
-  hmsLimit(pl, M) { return M.type === 'ir' ? HMS.ir : Math.min(HMS.ir, pl.perf.scan); },
+  hmsLimit(pl, M) { return M.type === 'ir' ? M.gimR : Math.min(M.gimR, pl.perf.scan); },
   // ---------- lock-on ----------
   updateLock(pl, dt, now) {
     const L = pl.lock, w = pl.curW(), eyes = pl.hms, set = (t, hms) => { L.t = t; L.p = 0; L.locked = false; L.hms = hms; };
@@ -4507,7 +4516,7 @@ const W = {
     const down = pl.up(_b).scale(-8);
     const tgt = pl.lock.locked && pl.lock.w === M ? pl.lock.t : null;
     const ms = { id: ++this.mid, key: Net.myPeer + ':' + this.mid, owner: pl, ownerKey: pl.key, ownerIdx: pl.idx, local: true, def: M,
-      pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, alive: true, q: new Q().copy(pl.q), team: pl.team,
+      pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, run: 0, alive: true, q: new Q().copy(pl.q), team: pl.team,
       slew: tgt && pl.lock.hms && this.offAngle(pl, tgt) > M.fov0R ? HMS.slewT : 0 };
     this.missiles.push(ms);
     if (pl.mslLeft(type) <= 0) { const other = type === 'ir' ? 'rad' : 'ir'; if (pl.mslLeft(other) > 0) pl.wsel = other; }
@@ -4531,13 +4540,13 @@ const W = {
       if (m.vel.lenSq() > 1) m.q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0));
       // smoke while the motor burns: a ribbon that widens with age, plus a few puffs that give it body
       if (m.t > MSL_DROP && m.t < MSL_DROP + m.def.accT + 2.2) {
-        if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: 0.85, gap: 24 });
+        if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: m.def.thin ? 0.38 : 0.85, gap: 24 });   // thin: motor with little smoke
         const e = MSL_DROP + m.def.accT, th = m.t < e ? 1 : 0.55 * (1 - (m.t - e) / 2.2); Trails.add(m.trail, m.pos.x, m.pos.y, m.pos.z, th);
         const seg = m.prev.dist(m.pos), n = Math.min(4, Math.max(1, Math.round(seg / 16 * FX.budget)));
         for (let k = 0; k < n; k++) {
           const t = (k + Math.random()) / n;
           FX.emit(m.prev.x + (m.pos.x - m.prev.x) * t, m.prev.y + (m.pos.y - m.prev.y) * t, m.prev.z + (m.pos.z - m.prev.z) * t,
-            rnd(-1.2, 1.2), rnd(-1, 1.2), rnd(-1.2, 1.2), rnd(1.4, 2.4), 1.2, 6.5, 0.94, 0.94, 0.93, 0.3 * th, 0.4, -0.4, 0, 2);
+            rnd(-1.2, 1.2), rnd(-1, 1.2), rnd(-1.2, 1.2), rnd(1.4, 2.4), 1.2, 6.5, 0.94, 0.94, 0.93, (m.def.thin ? 0.12 : 0.3) * th, 0.4, -0.4, 0, 2);
         }
       } else if (m.trail) { m.trail.live = false; m.trail = null; }
       this.fuseCheck(m, now);
@@ -4551,7 +4560,7 @@ const W = {
   guide(m, dt, now) {
     const D = m.def;
     m.t += dt;
-    if (m.t > D.life) { this.detonate(m, m.pos, false); return; }
+    if (m.t > D.life || m.run > D.far * 1000) { this.detonate(m, m.pos, false); return; }
     if (m.t < MSL_DROP) { m.vel.y -= 9.81 * dt; m.pos.addS(m.vel, dt); return; }
     const ta = m.t - MSL_DROP;
     const ns = ta < D.accT ? lerp(m.v0, D.v, ta / D.accT) : D.v;
@@ -4559,7 +4568,7 @@ const W = {
     const T = m.target;
     if (T && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
       const r = _w4.subV(T.pos, m.pos), rl = r.len() || 1, off = Math.acos(clamp(r.dot(vdir) / rl, -1, 1));
-      if (off > (m.slew > 0 ? 110 * DEG : MSL_GIMBAL)) m.target = null;
+      if (off > (m.slew > 0 ? 110 * DEG : D.gimR)) m.target = null;
       else if (m.slew > 0) { // fired to the side: swing round to a point ahead of the target while still slow
         m.slew -= dt; r.addS(T.vel, rl / D.v).norm(); const a = Math.acos(clamp(r.dot(vdir), -1, 1)), s = Math.min(a, HMS.slew * dt), up = _w5.copy(r).addS(vdir, -r.dot(vdir)), l = up.len();
         if (l > 1e-6) vdir.scale(Math.cos(s)).addS(up, Math.sin(s) / l).norm(); if (a - s < 2 * DEG) m.slew = 0;
@@ -4578,15 +4587,15 @@ const W = {
         }
       }
     }
-    m.vel.copy(vdir).scale(ns);
+    m.vel.copy(vdir).scale(ns); m.run += ns * dt;
     m.pos.addS(m.vel, dt);
   },
-  // proximity fuse (blast radius from the table) — evaluated by the side that owns the target
+  // proximity fuse (distance from the skin of the aircraft, whose size is added) — evaluated by the side that owns the target
   fuseCheck(m, now) {
     if (!m.alive || (m.local && m.t < MSL_DROP + 0.15)) return;
-    const T = m.target, blast = m.def.blast;
+    const T = m.target, D = m.def;
     if (m.local && T && T.flare) {
-      if (m.pos.dist(T.pos) < blast) this.detonate(m, m.pos, true);
+      if (m.pos.dist(T.pos) < (D.blast || D.prox)) this.detonate(m, m.pos, true);
       return;
     }
     const tk = m.local ? (T && !T.flare ? T.key : '') : m.targetKey;
@@ -4594,8 +4603,8 @@ const W = {
     for (const pl of Game.planes) {
       if (!pl.local || pl.key !== tk || !pl.alive || pl.wreck || pl === m.owner || (m.team && pl.team === m.team)) continue;
       const d = segDist(m.prev, m.pos, pl.pos);
-      if (d < blast) {
-        const dmg = m.def.dmg; // inside the blast radius the listed damage applies
+      if (d < (D.blast || D.prox + pl.hitR)) {
+        const dmg = D.dmg; // the listed damage, wherever it goes off
         const at = _a.copy(m.prev).lerp(m.pos, 0.5).clone();
         if (m.local) this.detonate(m, at, true);
         else { m.alive = false; this.markDead(m.key); FX.explosion(at, 0.7); Net.recordDet(m.key, at); if (Game.view) AU.boom(at.dist(Game.view.pos), true); }
@@ -4678,12 +4687,12 @@ const W = {
       const f = { flare: true, pos: pos.clone(), vel: v, life, ownerKey, alive: true, key: 'f' + (++this.fid) };
       this.flares.push(f); made.push(f);
     }
-    // decoy MY missiles that are chasing that aircraft (IR seekers are fooled more often than radar)
+    // decoy MY missiles that are chasing that aircraft (how easily depends on the missile)
     for (const m of this.missiles) {
       if (!m.local || !m.alive || !m.target || m.target.flare || m.target.key !== ownerKey) continue;
       const d = m.pos.dist(pos);
       if (d > 3500) continue;
-      const chance = m.def.type === 'ir' ? 0.85 : 0.5;
+      const chance = m.def.decoy;
       if (Math.random() < chance) m.target = pick(made);
     }
     return made;
@@ -6267,7 +6276,7 @@ const HUD = {
     const x = xr - 26 * u, top = ty - half, bot = ty + half, full = M.range * 1.12, Y = r => bot - (bot - top) * clamp(r / full, 0, 1);
     n.begin().l(x, top, x, bot).l(x - 5 * u, Y(M.range), x + 5 * u, Y(M.range)).l(x - 9 * u, Y(M.range * 0.62), x, Y(M.range * 0.62)).l(x - 9 * u, Y(M.range * 0.62), x - 9 * u, Y(M.range * 0.12)).l(x - 9 * u, Y(M.range * 0.12), x, Y(M.range * 0.12));
     const yy = Y(dist); n.p(x + 2 * u, yy, x + 10 * u, yy - 5 * u, x + 10 * u, yy + 5 * u, x + 2 * u, yy).t(Math.round(vc * 3.6), x - 14 * u, yy, 8 * u, 'right');
-    n.t('F ' + (dist / 1000).toFixed(1), xb, y0 + ls, fs).t('T ' + (dist / Math.max(M.v + Math.max(0, vc) * 0.4, 200)).toFixed(0) + 'S', xb, y0 + ls * 2, fs).end(L.locked ? '#eafff0' : this.col, lw, dk);
+    n.t('F ' + (dist / 1000).toFixed(1), xb, y0 + ls, fs).t('T ' + flightTime(M, me.speed, dist * M.v / (M.v + Math.max(0, vc - me.speed))).toFixed(0) + 'S', xb, y0 + ls * 2, fs).end(L.locked ? '#eafff0' : this.col, lw, dk);
     if (!this.eyes && (this.inside || !this.small)) this.cue(me, now, this.F.x, this.F.y - (this.inside ? 58 : 98) * u, u);
   },
   // state of the lock in one word; SHOOT flashes while the target is in range
@@ -6286,7 +6295,7 @@ const HUD = {
     if (M) {
       const lim = W.hmsLimit(me, M), far = off > lim; r = Math.max(Math.tan(M.fov0R) * this.ppx, 26 * u); c.setLineDash([4 * u, 7 * u]); n.begin().arc(x, y, r).end(far ? 'rgba(255,207,74,0.6)' : T ? 'rgba(92,255,149,0.45)' : 'rgba(92,255,149,0.85)', 1.3); c.setLineDash([]);
       n.begin(); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; n.l(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + 8 * u), y + Math.sin(a) * (r + 8 * u)); } n.t('HMS ' + Math.round(off * RAD) + '°/' + Math.round(lim * RAD) + '°', x, y + r + 17 * u, 9.5 * u, 'center').end(far ? this.warn : g, lw * 0.9, dk);
-      if (far) this.text(M.type === 'rad' && me.mI > 0 && off < HMS.ir ? (Input.touch ? '按「換彈」改用紅外線彈' : '按 Q 改用紅外線彈') : '離機頭太遠，鎖不到', x, y + r + 35 * u, small ? 11 : 13, this.warn, 'center', 600);
+      if (far) this.text(M.type === 'rad' && me.mI > 0 && off < me.def.wI.m.gimR ? (Input.touch ? '按「換彈」改用紅外線彈' : '按 Q 改用紅外線彈') : '離機頭太遠，鎖不到', x, y + r + 35 * u, small ? 11 : 13, this.warn, 'center', 600);
       if (!small) this.cue(me, now, x, y - r - 17 * u, u);
     }
     if (!this.inside || (this.nose && off < 30 * DEG)) return;
@@ -6944,7 +6953,7 @@ const UI = {
     const fig = E('figure'), cv = E('canvas', 'em'), cap = E('figcaption'); cv.width = 640; cv.height = 256; cap.append(E('span', '', '轉向速率（°/秒）與空速（km/h）'), E('span', '', '虛線：過載 G')); fig.append(cv, cap); this.drawEM(cv, d, L);
     el.append(lab, E('h2', '', d.name), E('div', 'en', d.en), tags, M, fig);
     if (d.wR || d.wI) {
-      const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; this.drawStations(lc, d); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}`)); arms.append(q); } box.append(lc, arms); el.append(box);
+      const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; this.drawStations(lc, d); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}・極速 M${+w.m.mach.toFixed(1)}・轉向 ${w.m.turn}°/秒`)); arms.append(q); } box.append(lc, arms); el.append(box);
     }
     const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
     if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '離機頭 ' + [d.wI, d.wR].filter(Boolean).map(w => `${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}°（${w.m.type === 'ir' ? '紅外線' : '雷達'}彈）`).join('、') + '內可鎖定'], ['熱焰彈', `冷卻 ${st.flareCd} 秒，持續 ${st.flareDur} 秒`]);
