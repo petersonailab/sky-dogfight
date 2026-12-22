@@ -24,6 +24,7 @@
 - `src/page.html`：版面與 CSS。
 - `build.py` 產生：`index.html`（正式網站，要 commit）、`dist/skydogfight.html`（Claude Artifact 版，載不到 .bin，只有程式模型）、`test/game.html`（有測試掛鉤 `window.__df` 和模擬的 Claude room）、`test/web.html`（測真正的網路傳輸）。`python3 build.py gallery` 產生機型圖鑑 `test/gallery.html`。
 - **不要直接改 `index.html`**，改 `src/` 再執行 `build.py`。
+- `build.py` 會依原始碼內容算出五碼版本代號，顯示在「設定」和「飛行選單」的標題右邊。使用者回報問題時，先對照這個代號，確認對方看到的是不是新版。
 
 ## 測試
 - 拍照看外觀最方便的是 `python3 test/look.py`（說明在檔案開頭）：一次載入可以拍多張，模式有 `orbit`（繞著飛機）、`fly`（含 HUD）、`cockpit`（座艙）、`menu`（選單），時鐘固定以 60 幀前進，再慢的電腦拍出來都正確。例：`python3 test/look.py a:orbit:idf:yaw=150,dist=15 b:cockpit:su27 c:fly:rafale:pull=1,ab=1,n=60`。

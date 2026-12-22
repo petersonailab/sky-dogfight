@@ -211,6 +211,8 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .keys dd { margin: 0; }
 kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); background: linear-gradient(#2b353d, #161d23); border: 1px solid #46545e; border-bottom-width: 3px; border-radius: 4px; padding: 3px 8px 2px; white-space: nowrap; }
 
+.ver { margin-left: auto; font: 400 11.5px var(--mono); letter-spacing: 0.04em; color: var(--dim); white-space: nowrap; }
+
 /* touch controls */
 .touch { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
 #stickArea { position: absolute; left: 0; bottom: 0; width: 46%; height: 70%; pointer-events: auto; touch-action: none; }
@@ -346,7 +348,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 2aab2</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -383,7 +385,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 2aab2</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button></div><p class="note" id="qualNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -6655,16 +6657,17 @@ const Input = {
     const find = (list, id) => { for (let i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i]; return null; };
     if (useTouch) {
       const finger = (touches, el, K) => { let any = null; for (let i = 0; i < touches.length; i++) { const t = touches[i]; if (!el.contains(t.target)) continue; if (K.on && t.identifier === K.id) return t; any = any || t; } return any; };
-      const follow = touches => {
-        const t = finger(touches, area, S), q = finger(touches, eye, D);
-        if (!t) { if (S.on) drop(); } else if (S.on && t.identifier === S.id) drag(t.clientX, t.clientY); else grab(t.identifier, t.clientX, t.clientY);
+      // (a movement is never a new touch, so then it is the same finger whatever its number)
+      const follow = e => {
+        const t = finger(e.touches, area, S), q = finger(e.touches, eye, D), same = (f, K) => K.on && (f.identifier === K.id || e.type === 'touchmove');
+        if (!t) { if (S.on) drop(); } else if (same(t, S)) { S.id = t.identifier; drag(t.clientX, t.clientY); } else grab(t.identifier, t.clientX, t.clientY);
         // free part of the right half: a finger dragged here turns the head
-        if (!q) D.on = false; else if (D.on && q.identifier === D.id) swipe(q.clientX, q.clientY); else peek(q.identifier, q.clientX, q.clientY);
+        if (!q) D.on = false; else if (same(q, D)) { D.id = q.identifier; swipe(q.clientX, q.clientY); } else peek(q.identifier, q.clientX, q.clientY);
       };
-      for (const el of [area, eye]) el.addEventListener('touchstart', e => { e.preventDefault(); follow(e.touches); }, { passive: false });
+      for (const el of [area, eye]) el.addEventListener('touchstart', e => { e.preventDefault(); follow(e); }, { passive: false });
       // a finger may slide off the area it was put down on, so moves and releases are followed on the whole page
-      window.addEventListener('touchmove', e => follow(e.touches), { passive: true });
-      const lift = e => { follow(e.touches); for (const h of holds) h(e.touches); };
+      window.addEventListener('touchmove', follow, { passive: true });
+      const lift = e => { follow(e); for (const h of holds) h(e.touches); };
       // touchend also counts as a user gesture on iOS: a good moment to resume sound after an interruption
       window.addEventListener('touchend', e => { if (Game.active) AU.init(); lift(e); }); window.addEventListener('touchcancel', lift);
     } else {

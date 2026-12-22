@@ -15,6 +15,8 @@ ANY_ID = r'''async (id) => { const d = window.__df, S = d.Input.stick, D = d.Inp
   let s = T(id, A, 200, 260), l = T(id + 1, L, 640, 120); fire(A, 'touchstart', [s], [s]); for (let i = 1; i <= 6; i++) { s = T(id, A, 200 + 8 * i, 260); fire(A, 'touchmove', [s], [s]); await wait(16); } await wait(120); const moved = !B.hidden && S.x === 48 && K.style.transform.includes('48px') && d.Game.me.ctrl.roll > 0.5;
   fire(L, 'touchstart', [l], [s, l]); for (let i = 1; i <= 6; i++) { l = T(id + 1, L, 640 - 12 * i, 120); fire(L, 'touchmove', [l], [s, l]); await wait(16); } await wait(80); const looks = d.Input.look.on && S.x === 48; fire(L, 'touchend', [l], [s]); await wait(60); const keeps = S.on && !D.on;
   fire(A, 'touchend', [s], []); await wait(120); return [moved, looks, keeps && !S.on && B.hidden]; }'''
+CHANGING_ID = r'''async () => { const d = window.__df, S = d.Input.stick, A = document.getElementById('stickArea'), fire = (type, x, id, up) => { const t = new Touch({ identifier: id, target: A, clientX: x, clientY: 260 }); A.dispatchEvent(new TouchEvent(type, { changedTouches: [t], touches: up ? [] : [t], bubbles: true, cancelable: true })); }, wait = ms => new Promise(r => setTimeout(r, ms));
+  fire('touchstart', 200, 11); for (let i = 1; i <= 6; i++) { fire('touchmove', 200 + 8 * i, -40 + 17 * i); await wait(16); } await wait(100); const ok = S.on && S.x === 48; fire('touchend', 248, 900, true); await wait(60); return ok && !S.on; }'''
 TWO_FINGERS = r'''async () => { const d = window.__df, S = d.Input.stick, area = document.getElementById('stickArea'), gunEl = document.getElementById('tGun');
   const wait = ms => new Promise(r => setTimeout(r, ms)), T = (id, el, x, y) => new Touch({ identifier: id, target: el, clientX: x, clientY: y });
   const fire = (el, type, changed, touches) => el.dispatchEvent(new TouchEvent(type, { changedTouches: changed, touches, targetTouches: touches.filter(t => t.target === el), bubbles: true, cancelable: true }));
@@ -69,6 +71,7 @@ async def touch_tests(b):
     await touch('touchCancel', {}); await pg.wait_for_timeout(200); s = await st(); check('touchcancel releases everything', not s['on'] and not s['ab'], s)
     # two fingers: gun held, stick moved, fingers lifted one at a time
     for ok, name in await pg.evaluate(TWO_FINGERS): check(name, ok)
+    check('touch identifier that changes during the drag: stick follows', await pg.evaluate(CHANGING_ID))
     for i in (0, 1397104125, -1587217409, -2):
         for ok, name in zip(await pg.evaluate(ANY_ID, i), ('stick follows', 'second finger looks around, stick stays', 'each released on its own')): check(f'touch identifier {i}: {name}', ok)
     for e in errs[:5]: check('page error: ' + e, False)

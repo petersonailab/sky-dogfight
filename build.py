@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Concatenate src/*.js into the artifact page and test harnesses."""
-import glob, os, sys
+import glob, hashlib, os, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -36,6 +36,10 @@ def build_gallery():
 def build_game():
     page = read('src/page.html')
     js = js_bundle(src_files())
+    # version shown in the settings and in the flight menu: changes with every change of the sources, so a player can tell
+    # whether the phone still shows an old copy
+    ver = hashlib.sha1((page + js).encode()).hexdigest()[:5]
+    page = page.replace('<!--VER-->', ver)
     script = '<script>\n(() => {\n"use strict";\n' + js + '\n})();\n</script>'
     out = page.replace('<!--SCRIPT-->', script)
     os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
@@ -54,7 +58,7 @@ def build_game():
     with open(os.path.join(ROOT, 'test', 'bundle_check.js'), 'w', encoding='utf-8') as f:
         f.write('(() => {\n"use strict";\n' + js + '\n})();\n')
     build_site(page, script)
-    print('built', len(out), 'bytes')
+    print('built', len(out), 'bytes, version', ver)
 
 SITE_HEAD = '''<!doctype html>
 <html lang="zh-Hant">

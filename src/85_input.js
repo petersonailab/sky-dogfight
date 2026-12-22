@@ -196,16 +196,17 @@ const Input = {
     const find = (list, id) => { for (let i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i]; return null; };
     if (useTouch) {
       const finger = (touches, el, K) => { let any = null; for (let i = 0; i < touches.length; i++) { const t = touches[i]; if (!el.contains(t.target)) continue; if (K.on && t.identifier === K.id) return t; any = any || t; } return any; };
-      const follow = touches => {
-        const t = finger(touches, area, S), q = finger(touches, eye, D);
-        if (!t) { if (S.on) drop(); } else if (S.on && t.identifier === S.id) drag(t.clientX, t.clientY); else grab(t.identifier, t.clientX, t.clientY);
+      // (a movement is never a new touch, so then it is the same finger whatever its number)
+      const follow = e => {
+        const t = finger(e.touches, area, S), q = finger(e.touches, eye, D), same = (f, K) => K.on && (f.identifier === K.id || e.type === 'touchmove');
+        if (!t) { if (S.on) drop(); } else if (same(t, S)) { S.id = t.identifier; drag(t.clientX, t.clientY); } else grab(t.identifier, t.clientX, t.clientY);
         // free part of the right half: a finger dragged here turns the head
-        if (!q) D.on = false; else if (D.on && q.identifier === D.id) swipe(q.clientX, q.clientY); else peek(q.identifier, q.clientX, q.clientY);
+        if (!q) D.on = false; else if (same(q, D)) { D.id = q.identifier; swipe(q.clientX, q.clientY); } else peek(q.identifier, q.clientX, q.clientY);
       };
-      for (const el of [area, eye]) el.addEventListener('touchstart', e => { e.preventDefault(); follow(e.touches); }, { passive: false });
+      for (const el of [area, eye]) el.addEventListener('touchstart', e => { e.preventDefault(); follow(e); }, { passive: false });
       // a finger may slide off the area it was put down on, so moves and releases are followed on the whole page
-      window.addEventListener('touchmove', e => follow(e.touches), { passive: true });
-      const lift = e => { follow(e.touches); for (const h of holds) h(e.touches); };
+      window.addEventListener('touchmove', follow, { passive: true });
+      const lift = e => { follow(e); for (const h of holds) h(e.touches); };
       // touchend also counts as a user gesture on iOS: a good moment to resume sound after an interruption
       window.addEventListener('touchend', e => { if (Game.active) AU.init(); lift(e); }); window.addEventListener('touchcancel', lift);
     } else {
