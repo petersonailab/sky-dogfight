@@ -6700,10 +6700,13 @@ function turnTo(out, a, b, k) {
 
 const CAM = {
   mode: 0, pos: new V3(0, 300, 0), q: new Q(), shakeA: 0, upS: new V3(0, 1, 0), fov: 66, deadT: 0,
-  vd: new V3(0, 0, -1), ld: new V3(0, 0, -1), at: new V3(), head: new Q(), mix: 0,   // direction of view, last free-look direction, aircraft at the last frame, head in the cockpit, 1 = looking around .. 0 = back to normal
+  // The usual view (nq, np) is worked out all the time; while the pilot looks around, a second one (fq: orientation, in the
+  // cockpit relative to the airframe; fo: place of the camera seen from the aircraft, in the camera's own axes) takes over,
+  // and mix runs from 1 back to 0 when they look ahead again. vd: direction of view; at: aircraft at the last frame
+  nq: new Q(), np: new V3(), fq: new Q(), fo: new V3(), head: new Q(), mix: 0, wasFree: false, wasIn: false, vd: new V3(0, 0, -1), at: new V3(),
   toggle() { this.mode = (this.mode + 1) % 2; UI.toast(this.mode ? '座艙視角' : '追蹤視角'); },
   shake(a) { if (!UI.prefs.reduceMotion) this.shakeA = Math.min(1.5, this.shakeA + a); },
-  reset() { const pl = Game.view; if (!pl) return; this.q.copy(pl.q); this.upS.set(0, 1, 0); this.mix = 0; this.head.ident(); this.at.copy(pl.pos); this.place(pl, 1, 1 / 60); },
+  reset() { const pl = Game.view; if (!pl) return; this.q.copy(pl.q); this.nq.copy(pl.q); this.upS.set(0, 1, 0); this.mix = 0; this.wasFree = false; this.head.ident(); this.at.copy(pl.pos); this.place(pl, 1, 1 / 60); },
   // points an orientation along v (unit) by the shortest way and lets it roll back upright. Nothing flips when v passes
   // straight overhead: the picture just turns round gently afterwards
   aim(q, v, dt) {
@@ -6711,49 +6714,42 @@ const CAM = {
     if (a > 1e-6) { const x = _t1.crossV(f, v), l = x.len(); if (l > 1e-5) x.scale(1 / l); else x.set(0, 1, 0).rot(q); q.premul(_tq.axisAngle(x.x, x.y, x.z, a)).norm(); }
     const c = Math.sqrt(Math.max(0, 1 - v.y * v.y)); if (c < 0.02) return;
     const u = _t2.set(0, 1, 0).rot(q), w = _t3.set(-v.x * v.y, 1 - v.y * v.y, -v.z * v.y).scale(1 / c), r = Math.atan2(_t1.crossV(u, w).dot(v), u.dot(w));
-    q.premul(_tq.axisAngle(v.x, v.y, v.z, r * (1 - Math.exp(-dt * 8 * smooth(0.1, 0.6, c))))).norm();
+    const m = 220 * DEG * dt; q.premul(_tq.axisAngle(v.x, v.y, v.z, clamp(r * (1 - Math.exp(-dt * 8 * smooth(0.1, 0.6, c))), -m, m))).norm();
   },
   place(pl, k, dt) {
-    const rad = pl.model.radius, D = rad * 1.9 + 9, H = rad * 0.42 + 2.2, own = pl.alive && pl === Game.me, free = own && Input.look.on;
-    const back = Input.keys.KeyC && !free;
-    this.back = !!back; this.mix = free ? 1 : Math.max(0, this.mix - dt / 0.45); if (free) this.ld.copy(Input.look.dir);
-    if (this.mode === 1 && own) {
+    const rad = pl.model.radius, D = rad * 1.9 + 9, H = rad * 0.42 + 2.2, own = pl.alive && pl === Game.me, free = own && Input.look.on, inside = this.mode === 1 && own, moved = inside !== this.wasIn;
+    const back = Input.keys.KeyC && !free, ease = r => 1 - Math.exp(-dt * r);
+    this.back = !!back; this.mix = free ? 1 : moved ? 0 : Math.max(0, this.mix - dt / 0.5); const w = smooth(0, 1, this.mix);
+    if (free && (moved || !this.wasFree)) { this.fo.copy(this.pos).sub(this.at).irot(this.q); if (!inside) this.fq.copy(this.q); else if (moved) this.fq.ident(); else this.fq.copy(this.head); }   // starts from the picture on the screen
+    this.wasFree = free; this.wasIn = inside; const nq = this.nq, np = this.np;
+    if (inside) {
       // the pilot's head: pushed about by the G load, turning towards where the mouse points
-      const e = EYE[pl.def.id] || EYE.f16, L = Cockpit.look, sw = Cockpit.sway, calm = UI.prefs.reduceMotion ? 0.3 : 1, hd = this.head; let ty = 0, tp = -4 * DEG, sx, cz;
-      if (free) { const v = _a.copy(this.ld).irot(pl.q); this.aim(hd, v, dt); L.y = Math.atan2(v.x, -v.z); L.p = Math.asin(clamp(v.y, -1, 1)); sx = v.x; cz = -v.z; }
-      else {
-        if (Input.locked) { const v = _a.copy(Input.aimDir).irot(pl.q); ty = clamp(Math.atan2(v.x, -v.z) * 0.5, -1, 1); tp += clamp(Math.asin(clamp(v.y, -1, 1)) * 0.5, -0.3, 0.7); }
-        if (back) { ty = 2.75; tp = 0.12; } const kl = 1 - Math.exp(-dt * (back || Math.abs(L.y) > 1.2 ? 11 : 6)); L.y += (ty - L.y) * kl; L.p += (tp - L.p) * kl; sx = Math.sin(L.y); cz = Math.cos(L.y);
-        const to = _q.axisAngle(0, 1, 0, -L.y).mul(_q2.axisAngle(1, 0, 0, L.p)); if (this.mix > 0) hd.slerp(to, 1 - Math.exp(-dt * 12)); else hd.copy(to);
-      }
-      const kg = 1 - Math.exp(-dt * 7); sw.x += (clamp(-pl.rate.z * 0.007, -0.025, 0.025) * calm + sx * 0.05 - sw.x) * kg; sw.y += (clamp(-(pl.g - 1) * 0.0065, -0.045, 0.03) * calm - sw.y) * kg; sw.z += ((pl.abOn ? 0.018 : 0) * calm - (1 - cz) * 0.03 - sw.z) * kg;
-      this.q.copy(pl.q).mul(hd);
+      const e = EYE[pl.def.id] || EYE.f16, L = Cockpit.look, sw = Cockpit.sway, calm = UI.prefs.reduceMotion ? 0.3 : 1; let ty = 0, tp = -4 * DEG;
+      if (Input.locked) { const v = _a.copy(Input.aimDir).irot(pl.q); ty = clamp(Math.atan2(v.x, -v.z) * 0.5, -1, 1); tp += clamp(Math.asin(clamp(v.y, -1, 1)) * 0.5, -0.3, 0.7); }
+      if (back) { ty = 2.75; tp = 0.12; } const kl = ease(back || Math.abs(L.y) > 1.2 ? 11 : 6); L.y += (ty - L.y) * kl; L.p += (tp - L.p) * kl;
+      if (free) this.aim(this.fq, _a.copy(Input.look.dir).irot(pl.q), dt);
+      this.head.copy(_q.axisAngle(0, 1, 0, -L.y).mul(_q2.axisAngle(1, 0, 0, L.p))); if (w > 0) this.head.slerp(this.fq, w);
+      const kg = ease(7), v = _a.set(0, 0, -1).rot(this.head); sw.x += (clamp(-pl.rate.z * 0.007, -0.025, 0.025) * calm + v.x * 0.05 - sw.x) * kg; sw.y += (clamp(-(pl.g - 1) * 0.0065, -0.045, 0.03) * calm - sw.y) * kg; sw.z += ((pl.abOn ? 0.018 : 0) * calm - (1 + v.z) * 0.03 - sw.z) * kg;
+      this.q.copy(pl.q).mul(this.head);
       this.pos.set(e[0] + sw.x, e[1] + sw.y, e[2] + sw.z).rot(pl.q).add(pl.pos);
-      this.vd.set(0, 0, -1).rot(this.q); this.at.copy(pl.pos);
-      return;
+    } else {
+      if (Input.locked && own && !back) {
+        const d = Input.aimDir;
+        const cp = Math.cos(Input.aimPitch);
+        d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp);
+        this.upS.set(0, 1, 0);
+        np.lerp(_a.copy(pl.pos).addS(d, -D).addS(this.upS, H * 1.1), k);
+        nq.lookDir(_b.copy(pl.pos).addS(d, 120).sub(np).norm(), this.upS);
+      } else {
+        _q2.copy(pl.q); if (back) _q2.mul(_q.axisAngle(0, 1, 0, Math.PI));
+        nq.slerp(_q2, clamp(dt * 6.5, 0, 1));
+        np.set(0, H, D).rot(nq).add(pl.pos);
+        if (back) nq.copy(_q2);
+      }
+      if (free) { this.aim(this.fq, Input.look.dir, dt); this.fo.lerp(_c.set(0, H * 1.1, D), ease(9)); }   // round the aircraft, which stays below the middle of the picture
+      const o = _a.copy(np).sub(pl.pos).irot(nq).lerp(this.fo, w);
+      this.q.copy(nq).slerp(this.fq, w); this.pos.copy(o.rot(this.q)).add(pl.pos);
     }
-    if (free) { // round the aircraft, level with the horizon; the aircraft stays below the middle of the picture
-      const rel = _a.copy(this.pos).sub(this.at), up = _b.set(0, 1, 0).rot(this.q); rel.lerp(_c.copy(up).scale(H * 1.1).addS(this.ld, -D), 1 - Math.exp(-dt * 12));
-      this.pos.copy(pl.pos).add(rel); this.aim(this.q, _d.copy(this.ld).scale(120).sub(rel).norm(), dt);
-      this.vd.copy(this.ld); this.at.copy(pl.pos);
-      return;
-    }
-    if (Input.locked && own && !back) {
-      const d = Input.aimDir;
-      const cp = Math.cos(Input.aimPitch);
-      d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp); this.vd.copy(d);
-      if (this.mix > 0) turnTo(this.vd, d, this.ld, smooth(0, 1, this.mix));   // coming back from looking around
-      this.upS.set(0, 1, 0);
-      const target = _a.copy(pl.pos).addS(this.vd, -D).addS(this.upS, H * 1.1);
-      this.pos.lerp(target, k); this.at.copy(pl.pos);
-      const to = _q.lookDir(_b.copy(pl.pos).addS(this.vd, 120).sub(this.pos).norm(), this.upS); if (this.mix > 0) this.q.slerp(to, 1 - Math.exp(-dt * 16)); else this.q.copy(to);
-      return;
-    }
-    _q2.copy(pl.q); if (back) _q2.mul(_q.axisAngle(0, 1, 0, Math.PI));
-    this.q.slerp(_q2, clamp(dt * 6.5, 0, 1));
-    const off = _a.set(0, H, D).rot(this.q);
-    if (this.mix > 0) this.pos.sub(this.at).lerp(off, 1 - this.mix).add(pl.pos); else this.pos.copy(pl.pos).add(off);
-    if (back) this.q.copy(_q2);
     this.vd.set(0, 0, -1).rot(this.q); this.at.copy(pl.pos);
   },
   update(dt, now) {
@@ -6950,7 +6946,7 @@ const UI = {
       const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; this.drawStations(lc, d); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}`)); arms.append(q); } box.append(lc, arms); el.append(box);
     }
     const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
-    if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '看向目標就能鎖定：' + [d.wI, d.wR].filter(Boolean).map(w => `${w.m.type === 'ir' ? '紅外線' : '雷達'}彈離機頭 ${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}° 內`).join('、')], ['熱焰彈', `冷卻 ${st.flareCd} 秒，持續 ${st.flareDur} 秒`]);
+    if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '離機頭 ' + [d.wI, d.wR].filter(Boolean).map(w => `${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}°（${w.m.type === 'ir' ? '紅外線' : '雷達'}彈）`).join('、') + '內可鎖定'], ['熱焰彈', `冷卻 ${st.flareCd} 秒，持續 ${st.flareDur} 秒`]);
     for (const [k, v] of facts) dl.append(E('dt', '', k), E('dd', '', v));
     el.append(dl, E('p', '', d.note + (d.est && !d.note.includes('估計') ? '（數值為估計值）' : '')));
     const cr = HD_CREDIT[d.id]; if (cr) el.append(E('p', 'credit', `3D 模型：${cr[0]}，作者 ${cr[1]}（${cr[2]}，Sketchfab）`));

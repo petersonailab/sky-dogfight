@@ -34,7 +34,8 @@
   - `python3 test/sim2.py 60 jet 7`、`python3 test/sim2.py 60 prop 6`：AI 混戰 60 秒，檢查 NaN、撞地、武器使用
   - `python3 test/mp.py`：兩個分頁連機（模擬 room）；`python3 test/webmp.py [p2p|relay]`：真正的 MQTT／WebRTC 流程（會自己開 `node test/mqtt_broker.js`，和 `mobile_web.py` 用同一個連接埠，不能同時跑）
   - `python3 test/reloadtest.py`：飛彈補充與熱焰彈冷卻；`python3 test/guntest.py`：機砲過熱、MICA 鎖定時間、雷達與鎖定距離；`python3 test/inputtest.py`：手機搖桿與按鈕（多指觸控、手指滑出、被系統取消）和各種滑鼠滾輪換彈
-  - `python3 test/soak.py 45 jet`（或 `prop`）：會畫圖的 AI 實戰，快速換回合（換天空）、切換座艙，抓腳本錯誤和 WebGL 錯誤
+  - `python3 test/hmstest.py [keys] [lock] [phone]`：頭瞄、自由視角和按鍵；每架噴射機的鎖定角度與側向命中；手機的頭瞄鈕和右半邊拖曳（測試瀏覽器真的鎖定滑鼠後會慢到不能用、還會送出亂跳的移動，所以只確認一次，之後用假的）
+  - `python3 test/soak.py 45 jet`（或 `prop`）：會畫圖的 AI 實戰，快速換回合（換天空）、切換座艙和頭瞄，抓腳本錯誤和 WebGL 錯誤
   - 外觀截圖：`test/hdview.py <stores|flames|prop|propfront|close> <機型…>`、`test/hdsurf2.py`（舵面）、`test/mslfly.py`（飛行中的飛彈）、`test/procshots.py`（程式模型）、`test/hdshots.py`（機庫）
   - `test/perfhd.py`：精細模型與程式模型的畫面時間比較
 
@@ -44,6 +45,7 @@
 - 機砲兩種：一般是彈藥制（`ammo`）；陣風、Su-30、F-15E 是過熱制（`st.heat = { t: 連射秒數, cool: 每秒散熱比例, lock: 過熱冷卻秒數 }`，`st.spin` 加特林轉速，`st.spread` 散布全角，`st.bullet` 彈速 m/s）。`gunDmg` 由表上的每秒傷害換算（實際每發傷害是 `gunDmg × 1.35`）。測試：`test/guntest.py`。
 - `perfOf()` 把表上的數值（km/h、°/s）換成飛行模型參數。
 - 飛彈補充：`src/75_game.js` 的 `RELOAD_RAD`、`RELOAD_IR`（目前都是 7 秒補 1 枚）。熱焰彈冷卻：每架的 `st.flareCd`（噴射機都是 1.5 秒）。
+- 頭瞄（`src/55_weapons.js` 的 `HMS`）：鎖定圈大小、距離、時間都用飛彈表的數值，只是圓心從機頭改成視線 `pl.hms`。紅外線彈離機頭 60° 內，雷達彈到該機的雷達掃描角（`hmsLimit`）；放開後鎖定保留 3 秒；看著的目標 5 公里內算看得到。用頭瞄從側面發射的飛彈，離架後先用 130°/秒轉向目標（`m.slew`，不然照表上的 15°/秒根本打不到側面），之後照表飛；一般發射不受影響。AI 不用頭瞄。
 - 尾焰：`def.flame: 'ru'` 是藍色（Su-27、Su-30、MiG-21），其他是橘紅色，顏色在 `src/15_draw.js` 的 `FLAME_PAL`。
 
 ## 繪圖引擎
@@ -61,6 +63,8 @@
 - 選單的元件 id 有測試在用（`#goBtn`、`#tabPractice`、`#netNote`、`#inviteBtn`、`#nameIn`…），不要改名。
 
 ## 操作
+- 鍵盤滑鼠：左鍵／F 機砲、空白鍵飛彈、右鍵按住自由視角（頭瞄）、R 按住看向最近的敵機、C 看後方。陣亡或開選單時不記錄按鍵（不然重生會立刻發射）。
+- 自由視角在 `Input.look`／`updateLook`（每幀在 `CAM.update` 之前執行）：視線方向固定在世界座標，鎖定中會跟著目標走；滑鼠、手機拖曳（`#lookArea`）、R 和「頭瞄」鈕共用同一套。`CAM.place` 同時算一般視角（`nq`／`np`）和轉頭視角（`fq`／`fo`），用 `mix` 混合；座艙視角的頭是相對機身的 `head`。
 - 手機（有 touch events 的瀏覽器）的搖桿和按鈕用 touch events、依手指的 identifier 追蹤，不用 pointer events：iPhone Safari 上拖曳中的 pointer 事件可能中斷或收不到放開，搖桿會卡住。每次 touchend／touchcancel 都檢查還在螢幕上的手指，沒有手指就放開。
 - 滾輪換彈：每個捲動手勢（停 250 毫秒算結束）換一次，任何捲動量都算（Firefox 用行、macOS 和觸控板一開始很小）。
 
