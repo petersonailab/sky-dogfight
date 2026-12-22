@@ -73,7 +73,7 @@ const FX = {
   },
   clear() { this.n = 0; this.light.length = 0; Trails.clear(); },
   // a light source seen this frame only (burning flares, rocket motors, lamps): kind 1 without any simulation
-  glow(x, y, z, size, r, g, b, a) { const G = this.once || (this.once = new Float32Array(8 * 400)); if (this.ng >= 400) return; const o = (this.ng++) * 8; G[o] = x; G[o + 1] = y; G[o + 2] = z; G[o + 3] = size; G[o + 4] = r; G[o + 5] = g; G[o + 6] = b; G[o + 7] = a; }, ng: 0,
+  glow(x, y, z, size, r, g, b, a) { const G = this.once || (this.once = new Float32Array(8 * 800)); if (this.ng >= 800) return; const o = (this.ng++) * 8; G[o] = x; G[o + 1] = y; G[o + 2] = z; G[o + 3] = size; G[o + 4] = r; G[o + 5] = g; G[o + 6] = b; G[o + 7] = a; }, ng: 0,
   // p: position, v: velocity, life seconds, s0->s1 size (m), rgb, alpha, drag (1/s), grav (m/s^2, negative rises), kind (see top), heat (fire brightness)
   emit(px, py, pz, vx, vy, vz, life, s0, s1, r, g, b, a, drag, grav, kind, heat) {
     if (this.n >= this.MAX) return;
@@ -169,10 +169,10 @@ function rv() { // random unit-ish vector
 // A trail is a list of points left behind by something that moves; each point ages on its own (widens, thins out).
 // o: { life (s), w0, w1 (half width m), r, g, b, a, gap (m between points) }
 const Trails = {
-  list: [], free: [], bits: [], MAXV: 42000, d: null, mesh: null,
+  list: [], free: [], bits: [], MAXV: 40000, d: null, mesh: null,
   init() { this.d = new Float32Array(this.MAXV * 14); this.mesh = R.mesh(this.d, 'trail', true); this.mesh.n = 0; },
   clear() { this.list.length = 0; this.bits.length = 0; },
-  start(o) { const t = Object.assign({ pts: [], live: true, len: 0, lx: 0, ly: 0, lz: 0 }, o); this.list.push(t); if (this.list.length > 160) this.list.shift(); return t; },
+  start(o) { const t = Object.assign({ pts: [], live: true, len: 0, lx: 0, ly: 0, lz: 0 }, o); this.list.push(t); if (this.list.length > 520) this.list.shift(); return t; },
   // add the current position; amt scales the density of the smoke at this point (0 leaves a gap)
   add(t, x, y, z, amt = 1) {
     const P = t.pts, n = P.length; if (n) { const dx = x - t.lx, dy = y - t.ly, dz = z - t.lz, d = Math.hypot(dx, dy, dz); if (d < (t.gap || 14)) { t.hx = x; t.hy = y; t.hz = z; t.ha = amt; t.head = true; return; } if (d > 600) P.length = 0; t.len += d; }   // a jump (respawn, correction) starts afresh
@@ -190,24 +190,24 @@ const Trails = {
   },
   draw() {
     for (const b of this.bits) FX.glow(b.x, b.y, b.z, 2.2 * (b.h || 0) + 0.6, 1, 0.42, 0.1, 2.6 * (b.h || 0));
-    const d = this.d, cam = R.cam.pos, L = this.list; if (!L.length) return; let o = 0; const cap = this.MAXV * 14 - 14 * 6;
+    const d = this.d, cam = R.cam.pos, L = this.list; if (!L.length) return; let o = 0; const cap = this.MAXV * 14 - 14 * 5;
+    // width and density over the age of a point, as tables (there can be thousands of points)
+    if (!this.kw) { this.kw = new Float32Array(257); this.ka = new Float32Array(257); for (let i = 0; i < 257; i++) { this.kw[i] = Math.pow(i / 256, 0.55); this.ka[i] = Math.pow(1 - i / 256, 1.3); } } const KW = this.kw, KA = this.ka;
     const far = t => { const p = t.pts[t.pts.length >> 1]; return p ? (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2 : 0; }; const S = L.filter(t => t.pts.length > 1 || (t.head && t.pts.length)).map(t => [far(t), t]).sort((a, b) => b[0] - a[0]);
+    // one long triangle strip, two vertices per point; the last and first vertex of neighbouring ribbons are repeated in between
     for (const [, t] of S) {
-      const P = t.pts, n = P.length + (t.head && t.live ? 1 : 0), hd = this.hd || (this.hd = {}); if (n < 2) continue;
-      if (n > P.length) { hd.x = t.hx; hd.y = t.hy; hd.z = t.hz; hd.t = 0; hd.a = t.ha; hd.s = 1; hd.u = t.len + Math.hypot(t.hx - t.lx, t.hy - t.ly, t.hz - t.lz); }
-      const at = i => (i < P.length ? P[i] : hd); let px = null, pw = 0, pa = 0, pk = 0, dx0 = 0, dy0 = 0, dz0 = 0;
+      const P = t.pts, m = P.length, n = m + (t.head && t.live ? 1 : 0), hd = this.hd || (this.hd = {}); if (n < 2) continue;
+      if (n > m) { hd.x = t.hx; hd.y = t.hy; hd.z = t.hz; hd.t = 0; hd.a = t.ha; hd.s = 1; hd.u = t.len + Math.hypot(t.hx - t.lx, t.hy - t.ly, t.hz - t.lz); }
+      const r = t.r, g = t.g, bl = t.b, dw = t.w1 - t.w0, il = 256 / t.life; let a = P[0], q = a;
       for (let i = 0; i < n && o < cap; i++) {
-        const q = at(i), a = at(Math.max(0, i - 1)), b = at(Math.min(n - 1, i + 1)); let dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
-        const k = q.t / t.life, w = (t.w0 + (t.w1 - t.w0) * Math.pow(k, 0.55)) * q.s, al = t.a * q.a * Math.pow(Math.max(0, 1 - k), 1.3);
-        if (px) {
-          const V = (p, x, y, z, s, ww, kk, aa) => { d[o++] = p.x; d[o++] = p.y; d[o++] = p.z; d[o++] = x; d[o++] = y; d[o++] = z; d[o++] = s; d[o++] = ww; d[o++] = kk; d[o++] = p.u; d[o++] = t.r; d[o++] = t.g; d[o++] = t.b; d[o++] = aa; };
-          V(px, dx0, dy0, dz0, -1, pw, pk, pa); V(px, dx0, dy0, dz0, 1, pw, pk, pa); V(q, dx, dy, dz, 1, w, k, al); V(px, dx0, dy0, dz0, -1, pw, pk, pa); V(q, dx, dy, dz, 1, w, k, al); V(q, dx, dy, dz, -1, w, k, al);
-        }
-        px = q; pw = w; pa = al; pk = k; dx0 = dx; dy0 = dy; dz0 = dz;
+        const b = i + 1 < m ? P[i + 1] : i + 1 < n ? hd : q; let dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; const l = 1 / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1); dx *= l; dy *= l; dz *= l;
+        const ki = Math.min(256, q.t * il) | 0, w = (t.w0 + dw * KW[ki]) * q.s, al = t.a * q.a * KA[ki], k = ki / 256; if (!i && o) { d.copyWithin(o, o - 14, o); o += 14; }
+        for (let e = !i && o ? -1 : 0; e < 2; e++) { d[o] = q.x; d[o + 1] = q.y; d[o + 2] = q.z; d[o + 3] = dx; d[o + 4] = dy; d[o + 5] = dz; d[o + 6] = e > 0 ? 1 : -1; d[o + 7] = w; d[o + 8] = k; d[o + 9] = q.u; d[o + 10] = r; d[o + 11] = g; d[o + 12] = bl; d[o + 13] = al; o += 14; }
+        a = q; q = b;
       }
     }
     if (!o) return; const gl = R.gl; R.update(this.mesh, d, o); const p = R.use(R.P.trail); gl.uniform1f(p.u.uSunVis, 1);
-    R.blend('over'); gl.depthMask(false); gl.disable(gl.CULL_FACE); R.bind(p, this.mesh); gl.drawArrays(gl.TRIANGLES, 0, this.mesh.n); gl.depthMask(true); R.blend(null);
+    R.blend('over'); gl.depthMask(false); gl.disable(gl.CULL_FACE); R.bind(p, this.mesh); gl.drawArrays(gl.TRIANGLE_STRIP, 0, this.mesh.n); gl.depthMask(true); R.blend(null);
   },
 };
 

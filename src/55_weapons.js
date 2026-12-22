@@ -6,6 +6,9 @@ const MSL_SEE = 120 * DEG;     // in flight the seeker loses a target further of
 // `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
 // eyes went back to the front; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view;
 const HMS = { hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG };
+// "Three-nine" manoeuvre: a missile that a player keeps at the 3 or 9 o'clock position loses them. ang: how far from exactly
+// abeam still counts, time: s it has to stay there, fall: s until the progress is gone again. AI pilots cannot do this.
+const BEAM = { ang: 30 * DEG, time: 0.35, fall: 0.35 };
 const _w1 = new V3(), _w2 = new V3(), _w3 = new V3(), _w4 = new V3(), _w5 = new V3(), _w6 = new V3();
 
 const W = {
@@ -184,13 +187,15 @@ const W = {
       if (m.local) { // several short steps per picture: at a low frame rate a fast missile would otherwise jump past its target
         const from = m.pos.clone(), n = Math.max(1, Math.ceil(dt / 0.017));
         for (let k = 0; k < n && m.alive; k++) { const back = dt * (1 - (k + 1) / n); m.prev.copy(m.pos); this.guide(m, dt / n, back); if (m.alive) this.fuseCheck(m, now, back); }   // back: s until the end of this picture (where the aircraft already are)
-        m.prev.copy(from);
+        m.prev.copy(from); if (m.alive && m.target && !m.target.flare && this.beam(m, m.target, dt)) { m.target = null; m.lost = m.t; }   // flies on and blows up a moment later
       } else { // remote: dead-reckon from the latest snapshot
         m.t += dt;
         const age = clamp((now - m.snapT) / 1000 + m.lat, 0, 0.6);
         m.pos.copy(m.snapPos).addS(m.snapVel, age);
         m.vel.copy(m.snapVel);
         if ((now - m.seen) > 1500) { m.alive = false; this.markDead(m.key); continue; }
+        // aimed at an aircraft flown here: the manoeuvre is judged on this side, like the hit
+        const pl = !m.broke && m.targetKey && Game.byKey.get(m.targetKey); if (pl && pl.local && pl.alive && this.beam(m, pl, dt)) m.broke = true;
       }
       if (m.vel.lenSq() > 1) m.q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0));
       // smoke while the motor burns: a ribbon that widens with age, plus a few puffs that give it body
@@ -209,13 +214,21 @@ const W = {
         if (m.local) this.detonate(m, m.pos, true);
         else { m.alive = false; this.markDead(m.key); }
       }
+      // it was after me and has lost me (three-nine, flares, flew past): the HUD says so
+      const me = Game.me, on = !!me && m.alive && !m.broke && (m.local ? m.target === me : m.targetKey === me.key); if (m.onMe && !on && m.alive && me && me.alive) { me.evaded = now; AU.evade(); } m.onMe = on;
     }
+  },
+  // progress of the three-nine manoeuvre against one missile; true once the missile has lost the aircraft
+  beam(m, pl, dt) {
+    if (pl.bot || m.t < MSL_DROP) return false;
+    const d = _w1.subV(m.pos, pl.pos), abeam = Math.abs(d.dot(pl.vel)) <= Math.sin(BEAM.ang) * (d.len() || 1) * (pl.vel.len() || 1);
+    m.beam = clamp((m.beam || 0) + (abeam ? dt / BEAM.time : -dt / BEAM.fall), 0, 1); return m.beam >= 1;
   },
   // heads for the point where the target will be, turning as hard as the missile can. In a corner that would be too tight
   // it slows down just enough to make it, so it never circles round its target
   guide(m, dt, back = 0) {
     const D = m.def, T = m.target; m.t += dt;
-    if (m.t > D.life || m.run > D.far * 1000) { this.detonate(m, m.pos, false); return; }
+    if (m.t > D.life || m.run > D.far * 1000 || m.t > m.lost + 0.8) { this.detonate(m, m.pos, false); return; }
     if (m.t < MSL_DROP) { m.vel.y -= 9.81 * dt; m.pos.addS(m.vel, dt); return; }
     const ta = m.t - MSL_DROP, vdir = _w3.copy(m.vel).norm(); let ns = ta < D.accT ? lerp(m.v0, D.v, ta / D.accT) : D.v;
     if (T && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
@@ -232,10 +245,10 @@ const W = {
   },
   // proximity fuse (distance from the skin of the aircraft, whose size is added) — evaluated by the side that owns the target
   fuseCheck(m, now, back = 0) {
-    if (!m.alive || (m.local && m.t < MSL_DROP + 0.15)) return;
+    if (!m.alive || m.broke || (m.local && m.t < MSL_DROP + 0.15)) return;
     const T = m.target, D = m.def;
     if (m.local && T && T.flare) {
-      if (m.pos.dist(T.pos) < (D.blast || D.prox)) this.detonate(m, m.pos, true);
+      if (segDist(m.prev, m.pos, _w1.copy(T.pos).addS(T.vel, -back)) < (D.blast || D.prox)) this.detonate(m, m.pos, true);
       return;
     }
     const tk = m.local ? (T && !T.flare ? T.key : '') : m.targetKey;
@@ -306,50 +319,59 @@ const W = {
       FXQ.quad(m.pos.x - v.x * (z + L), m.pos.y - v.y * (z + L), m.pos.z - v.z * (z + L), m.pos.x - v.x * z, m.pos.y - v.y * z, m.pos.z - v.z * z, w, 1, 0.62, 0.26, (0.9 + 1.7 * smooth(4, 40, dist)) * on);
       const gs = Math.max(6, dist * 0.02) * smooth(2, 30, dist); FX.glow(m.pos.x - v.x * (z + 0.6), m.pos.y - v.y * (z + 0.6), m.pos.z - v.z * (z + 0.6), gs, 1, 0.6, 0.28, 0.55 * on);
     }
-    // burning magnesium: a blinding point with a wide warm glow
-    for (const f of this.flares) { const k = (0.8 + 0.2 * Math.random()) * Math.min(1, f.life * 3), d = f.pos.dist(R.cam.pos); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(3.4, d * 0.007), 1, 0.88, 0.7, 11 * k); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(30, d * 0.05), 1, 0.55, 0.26, 0.6 * k); }
+    // burning magnesium: a blinding point, an orange streak behind it and a warm glow around (dimmer where there is no tone mapping)
+    const lo = R.direct ? 0.22 : 1;
+    for (const f of this.flares) {
+      const k = (0.78 + 0.22 * Math.random()) * Math.min(1, f.life * 2.2) * lo, d = f.pos.dist(R.cam.pos), sp = f.vel.len() || 1, L = (9 + sp * 0.05) / sp, near = smooth(4, 30, d);
+      FXQ.quad(f.pos.x - f.vel.x * L, f.pos.y - f.vel.y * L, f.pos.z - f.vel.z * L, f.pos.x, f.pos.y, f.pos.z, Math.max(1.15, d * 4.6 / ppu), 1, 0.4, 0.09, 2.5 * k * near);
+      FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(2.1, d * 0.0052), 1, 0.74, 0.42, 7.5 * k * near); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(Math.min(13, d * 0.2), d * 0.034), 1, 0.4, 0.11, 0.42 * k * near);
+    }
   },
-  // ---------- flares (cooldown + burn time from the table) ----------
+  // ---------- flares (cooldown and duration from the table) ----------
+  // One press sends out a whole salvo, pair after pair to the left and right, that opens into two wings of smoke. Every
+  // missile chasing the aircraft gets one chance per salvo to go for a flare instead (how big depends on the missile).
   dropFlares(pl, now) {
     const P = pl.perf;
     if (!pl.alive || !(P.flareCd > 0) || pl.flareCdT > 0) return false;
     pl.flareCdT = P.flareCd; pl.flareT = P.flareDur;
-    const ev = this.flareBurst(pl.pos, pl.vel, pl.key, pl.q, P.flareDur);
-    Net.recordFlare(pl, pl.pos, pl.vel);
+    this.salvo(pl); Net.recordFlare(pl, pl.pos, pl.vel);
     if (pl === Game.me) AU.flare();
-    return ev;
+    return true;
   },
-  flareBurst(pos, vel, ownerKey, q, dur) {
-    const made = [], life = dur || 1.6;
-    const up = _b.set(0, 1, 0); if (q) up.rot(q);
-    for (let i = 0; i < 4; i++) {
-      const v = new V3(vel.x * 0.55 - up.x * 25 + rnd(-30, 30), vel.y * 0.55 - up.y * 25 + rnd(-30, 10), vel.z * 0.55 - up.z * 25 + rnd(-30, 30));
-      const f = { flare: true, pos: pos.clone(), vel: v, life, ownerKey, alive: true, key: 'f' + (++this.fid) };
-      this.flares.push(f); made.push(f);
+  salvo(pl) {
+    const d = R.cam.pos.dist(pl.pos), pairs = Math.round((d > 4000 ? 6 : d > 1800 ? 12 : 24) * (FX.budget < 1 ? 0.5 : 1));   // fewer far away and on phones
+    pl.salvo = { pairs, i: 0, t: 0, gap: (pl.perf.flareDur || 1.6) / pairs, seen: [] };
+  },
+  updateSalvo(pl, dt) {
+    const S = pl.salvo; let last = null; if (!pl.alive) { pl.salvo = null; return; } S.t += dt;
+    for (; S.i < S.pairs && S.t >= S.i * S.gap; S.i++) for (const side of [1, -1]) last = this.throwFlare(pl, S.i, side, S.t - S.i * S.gap);
+    if (last) for (const m of this.missiles) {
+      if (!m.local || !m.alive || m.target !== pl || S.seen.includes(m) || m.pos.dist(pl.pos) > 3500) continue;
+      S.seen.push(m); if (Math.random() < m.def.decoy) m.target = last;
     }
-    // decoy MY missiles that are chasing that aircraft (how easily depends on the missile)
-    for (const m of this.missiles) {
-      if (!m.local || !m.alive || !m.target || m.target.flare || m.target.key !== ownerKey) continue;
-      const d = m.pos.dist(pos);
-      if (d > 3500) continue;
-      const chance = m.def.decoy;
-      if (Math.random() < chance) m.target = pick(made);
-    }
-    return made;
+    if (S.i >= S.pairs) pl.salvo = null;
+  },
+  // j: number of the pair (its angle below the wing runs through the fan), late: s since it should have left
+  throwFlare(pl, j, side, late) {
+    const r = pl.right(_a), u = pl.up(_b), f = pl.fwd(_c), an = lerp(-16, 64, (j * 0.382 + 0.1) % 1) * DEG, e = rnd(50, 74);
+    const v = pl.vel.clone().addS(r, side * Math.cos(an) * e).addS(u, -Math.sin(an) * e).addS(f, -rnd(2, 22));
+    const pos = pl.pos.clone().addS(r, side * 0.9).addS(u, -0.7).addS(f, -pl.model.length * 0.24).addS(pl.vel, -late).addS(v, late), life = rnd(2.4, 3.3);
+    const x = { flare: true, pos, vel: v, life, ownerKey: pl.key, alive: true, key: 'f' + (++this.fid), lead: side > 0 && j % 5 === 0 };
+    this.flares.push(x); if (this.flares.length > 340) { const o = this.flares.shift(); o.life = 0; if (o.trail) o.trail.live = false; } return x;
   },
   updateFlares(dt) {
-    const F = this.flares;
+    for (const pl of Game.planes) if (pl.salvo) this.updateSalvo(pl, dt);
+    const F = this.flares, q = FX.budget;
     for (let i = F.length - 1; i >= 0; i--) {
       const f = F[i];
       f.life -= dt;
       if (f.life <= 0) { if (f.trail) f.trail.live = false; F.splice(i, 1); continue; }
-      f.vel.scale(Math.exp(-dt * 1.4)); f.vel.y -= 14 * dt;
+      f.vel.scale(Math.exp(-dt * 0.62)); f.vel.y -= 13 * dt;
       f.pos.addS(f.vel, dt);
       // sparks, light on nearby aircraft and a white smoke ribbon (the glow itself is drawn in drawMissileGlow)
-      f.light = (f.light || 0) - dt;
-      if (f.light <= 0) { f.light = 0.09; FX.flash(f.pos, 700, 0.12, 1, 0.8, 0.55); }
-      if (Math.random() < 0.7) FX.emit(f.pos.x, f.pos.y, f.pos.z, f.vel.x * 0.6 + rnd(-14, 14), f.vel.y * 0.6 + rnd(-14, 14), f.vel.z * 0.6 + rnd(-14, 14), rnd(0.15, 0.4), 0.16, 0.1, 1, 0.75, 0.45, 4, 1, 12, 3);
-      if (!f.trail) f.trail = Trails.start({ life: 2.6, w0: 0.35, w1: 2.6, r: 0.93, g: 0.93, b: 0.93, a: 0.7, gap: 6 }); Trails.add(f.trail, f.pos.x, f.pos.y, f.pos.z, Math.min(1, f.life * 2));
+      if (f.lead && (f.light = (f.light || 0) - dt) <= 0) { f.light = 0.09; FX.flash(f.pos, 1100, 0.12, 1, 0.78, 0.5); }
+      if (Math.random() < 0.42 * q) FX.emit(f.pos.x, f.pos.y, f.pos.z, f.vel.x * 0.7 + rnd(-13, 13), f.vel.y * 0.7 + rnd(-13, 13), f.vel.z * 0.7 + rnd(-13, 13), rnd(0.2, 0.55), 0.17, 0.1, 1, 0.7, 0.36, 4, 1, 14, 3);
+      if (!f.trail) f.trail = Trails.start({ life: 4.8, w0: 0.28, w1: 3.1, r: 0.97, g: 0.96, b: 0.95, a: 0.8, gap: q < 1 ? 11 : 7 }); Trails.add(f.trail, f.pos.x, f.pos.y, f.pos.z, Math.min(1, f.life * 1.6));
     }
   },
 };

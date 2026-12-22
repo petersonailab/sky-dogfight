@@ -14,7 +14,7 @@ JS = r'''([SECS, ERA, BOTS, SKILL]) => { const d = window.__df, G = d.Game; d.Ma
   const bh = G.bulletHit.bind(G); G.bulletHit = (...a) => { ev.gunHits++; return bh(...a); };
   const dl = G.damageLocal.bind(G); G.damageLocal = (pl, dmg, k, w, at, now) => { if (w === 1) ev.mslHits++; return dl(pl, dmg, k, w, at, now); };
   let now = performance.now() + 5000; const dt = 1/60;
-  for (let i = 0; i < SECS * 60; i++) { now += 1000 * dt; G.update(dt, now); d.FX.update(dt);
+  for (let i = 0; i < SECS * 60; i++) { now += 1000 * dt; G.update(dt, now); d.FX.update(dt); for (const m of d.W.missiles) if (m.target && m.target.flare && !m.fooled) { m.fooled = true; ev.decoys++; }
     for (const p of G.planes) { if (!p.alive) continue; if (!isFinite(p.pos.x + p.pos.y + p.pos.z + p.q.w)) ev.nan++; if (p.abOn) ev.abUse++;
       ev.minAlt = Math.min(ev.minAlt, p.pos.y - d.WORLD.groundAt(p.pos.x, p.pos.z)); ev.maxG = Math.max(ev.maxG, p.g); } }
   ev.abUse = +(ev.abUse / (SECS * 60 * G.planes.length)).toFixed(2); ev.maxG = +ev.maxG.toFixed(1); ev.minAlt = Math.round(ev.minAlt);

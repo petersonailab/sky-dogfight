@@ -170,6 +170,7 @@ const HUD = {
   warnings(me, now, small) {
     const W = this.W, H = this.H, u = this.u, n = this.pen, warns = [], ahead = me.pos.y + me.vel.y * 3.2, blink = Math.floor(now / 230) % 2 === 0, inc = this.incoming(me), rwr = this.lockedBy(me);
     if (inc.n) { warns.push(['飛彈接近', 'MISSILE', this.foe]); AU.warn(clamp(1 - inc.d / 6000, 0.05, 1)); }
+    else if (now - me.evaded < 1600) warns.push(['飛彈脫鎖', 'EVADED', this.col]);
     else if (rwr === 2) { warns.push(['被鎖定', 'LOCKED', this.foe]); AU.rwr(2); }
     else if (rwr === 1) { warns.push(['被雷達瞄準', 'SPIKE', this.warn]); AU.rwr(1); }
     const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); AU.voice('pull', now); }
@@ -180,7 +181,17 @@ const HUD = {
     if (me.st.heat && me.gunLock > 0) warns.push([`機砲過熱 ${me.gunLock.toFixed(1)}`, 'GUN HOT', this.warn]);
     let y = small ? Math.max(H * 0.2, 100) : H * 0.235; const c = this.c;
     for (const [zh, en, col] of warns) { const fs = (small ? 14 : 17) * u, hot = col === this.foe; c.font = `700 ${fs}px ${this.cjk}`; const w1 = c.measureText(zh).width, w2 = n.width(en, fs * 0.72), w = w1 + w2 + 34 * u, x = W / 2 - w / 2; c.globalAlpha = hot && !blink ? 0.55 : 1; c.fillStyle = hot ? 'rgba(74,6,4,0.72)' : 'rgba(44,30,2,0.62)'; c.fillRect(x, y - fs * 0.85, w, fs * 1.7); c.strokeStyle = col; c.lineWidth = 1.4; c.strokeRect(x, y - fs * 0.85, w, fs * 1.7); n.begin().t(en, x + 10 * u, y, fs * 0.72).end(col, 1.5 * u); c.fillStyle = col; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(zh, x + w - 10 * u, y + 0.5); c.globalAlpha = 1; y += fs * 2.05; }
-    for (const m of inc.list) this.edgeArrow(m.pos, this.foe, 15 * u, now, true);
+    for (const m of inc.list) this.edgeArrow(m.pos, this.foe, 15 * u, now, true); if (inc.n && !this.prop) this.threeNine(me, inc.list, now, y, small);
+  },
+  // how to shake off a missile: the clock around the aircraft (up = straight ahead) with a red arrow for the nearest missile
+  // and the two green arcs at 3 and 9 o'clock it has to be brought into; the arc fills up until the missile has lost us
+  threeNine(me, list, now, ty, small) {
+    const c = this.c, n = this.pen, u = this.u, x = this.W / 2, y = this.H / 2 + (small ? 14 : 0), r = small ? Math.min(this.H * 0.285, this.F.w - 8) : this.H * 0.3; let m = null, d = 1e9;   // phones: between the speed and the altitude
+     for (const q of list) { const k = q.pos.dist(me.pos); if (k < d) { d = k; m = q; } }
+    const v = _b.subV(m.pos, me.pos), f = _c.copy(me.vel).norm(), th = Math.acos(clamp(v.dot(f) / (v.len() || 1), -1, 1)), side = v.z * f.x - v.x * f.z >= 0 ? 1 : -1, a = -Math.PI / 2 + side * th, ok = Math.abs(th - Math.PI / 2) <= BEAM.ang, k = m.beam || 0, w = (small ? 4 : 6) * u;
+    for (const s of [1, -1]) { const q = s > 0 ? 0 : Math.PI, hot = ok && s === side; n.begin().arc(x, y, r, q - BEAM.ang, q + BEAM.ang).end(hot ? 'rgba(92,255,149,0.95)' : 'rgba(92,255,149,0.55)', hot ? w * 0.6 : w * 0.45, 0.35); if (hot && k > 0.02) n.begin().arc(x, y, r - w * 1.3, q - BEAM.ang, q - BEAM.ang + 2 * BEAM.ang * k).end('#ffffff', w); if (!small) n.begin().t(s > 0 ? '3' : '9', x + s * (r + 13 * u), y, 11 * u, 'center').end(this.col, 1.5 * u, 0.4); }
+    const z = (small ? 10 : 14) * u * (1 + 0.12 * Math.sin(now * 0.02)), px = x + Math.cos(a) * (r - w * 3.2), py = y + Math.sin(a) * (r - w * 3.2); c.beginPath(); c.moveTo(px + Math.cos(a) * z, py + Math.sin(a) * z); for (const t of [2.5, -2.5]) c.lineTo(px + Math.cos(a + t) * z * 0.9, py + Math.sin(a + t) * z * 0.9); c.closePath(); c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 3; c.stroke(); c.fillStyle = ok ? '#ffffff' : this.foe; c.fill();
+    const tx = ok ? '保持住！' : '三九機動：轉彎，讓紅箭頭進入綠色弧線', fs = small ? 11.5 : 14 * u; c.font = `700 ${fs}px ${this.cjk}`; if (small) ty = y + r + 14; else if (this.inside) ty = this.H * 0.235 - 29 * u; const tw = c.measureText(tx).width + 20; c.fillStyle = ok ? 'rgba(10,70,36,0.72)' : 'rgba(4,16,10,0.6)'; c.fillRect(x - tw / 2, ty - fs * 0.85, tw, fs * 1.75); c.fillStyle = ok ? '#ffffff' : this.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tx, x, ty + 0.5);
   },
   // ---------- corner displays (outside view) ----------
   bezel(x, y, s, img) { // a display in its frame with the row of keys on each side
@@ -231,10 +242,10 @@ const HUD = {
   incoming(me) {
     const out = { n: 0, d: 1e9, list: [] };
     for (const m of W.missiles) {
-      if (!m.alive) continue;
+      if (!m.alive || m.broke) continue;
       const tk = m.local ? (m.target && !m.target.flare ? m.target.key : '') : m.targetKey;
       if (tk !== me.key) continue;
-      const d = m.pos.dist(me.pos); if (d > 9000) continue;
+      const d = m.pos.dist(me.pos); if (d > 12500) continue;
       out.n++; out.d = Math.min(out.d, d); out.list.push(m);
     }
     return out;
