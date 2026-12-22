@@ -260,7 +260,7 @@ class Plane {
     }
     return out.rot(this.q).add(this.pos);
   }
-  shown(now) { return (this.alive || (this.wreck && !this.wreck.done)) && R.visible(this.pos, this.model.radius) && !(this.alive && this.invuln(now) && Math.floor(now / 110) % 2 === 0); }
+  shown(now) { return (this.alive || (this.wreck && !this.wreck.done)) && R.visible(this.pos, this.model.radius); }
   draw(now) { if (this.shown(now)) this.drawBody(false); }
   // hi-detail textured model when it has loaded and the aircraft is more than a few pixels across;
   // close up, the missiles on the pylons are hi-detail models too (the simple ones are hidden then)

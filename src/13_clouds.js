@@ -9,7 +9,7 @@ SH.cloud = {
 void main() { vec4 a = uIVP * vec4(aPos + uJit, 1.0, 1.0); vDir = a.xyz / a.w; gl_Position = vec4(aPos, 0.0, 1.0); }`,
   fs: GLSL_ENV + GLSL_VOL + `
 layout(location = 1) out vec4 oDist;
-varying vec3 vDir; uniform float uSteps; uniform float uFr; uniform float uTime;
+varying vec3 vDir; uniform float uSteps; uniform float uFr; uniform float uFade;
 // signed distance with the billows carved in; amp: size of the relief (m)
 float carve(vec3 p, float q, float s, float amp) {
   float lod = clamp(log2(s / 1500.0), 0.0, 4.0);
@@ -43,7 +43,7 @@ void main() {
   float dist = 6.0e4;
   if (w > 1e-4) { dist = sm / w; vec3 Ta, La; air(d, dist, Ta, La); L = L * Ta + La * (1.0 - T);
     // the farthest clouds dissolve into the haze instead of ending at the marching limit
-    float f = smoothstep(46000.0, 30000.0, dist); L *= f; T = mix(1.0, T, f); }
+    float f = smoothstep(46000.0, 30000.0, dist); L *= f; T = mix(1.0, T, f); L *= uFade; T = mix(1.0, T, uFade); }
   gl_FragColor = vec4(L / (1.0 + 8.0 * max(L.r, max(L.g, L.b))), T); oDist = vec4(dist, 0.0, 0.0, 1.0);
 }`,
 };

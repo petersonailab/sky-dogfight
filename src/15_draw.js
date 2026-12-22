@@ -145,7 +145,7 @@ void main() {
     if (uLite < 0.5) { float a = clamp(0.2 + F, 0.0, 0.95); vec3 d = -V, t = through(vec3(0.0), d, s), q = through(vec3(1.0), d, s) - t; gl_FragColor = outPre(c * q + t * a, a); return; }
     gl_FragColor = outSolid(through(c, -V, s), s); return;
   }
-  vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao * 1.3, sh);
+  vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao * 1.8, sh);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,
@@ -199,7 +199,7 @@ void main() {
   }
   // flat military paint, a little uneven; very dark parts (tyres, intakes, nozzle insides) stay matt, bright bare metal shines
   float n = fb(vec2(vO.z * 1.7, vO.y * 1.9 + vO.x * 2.3) + 9.0); rough = clamp(rough + (n - 0.5) * 0.16 + (0.35 - l0) * 0.1, 0.1, 0.95);
-  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.3, sh);
+  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.8, sh);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,

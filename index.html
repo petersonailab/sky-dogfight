@@ -1249,7 +1249,7 @@ const GFX = {
     2: { msaa: 4, scale: 1.5, min: 0.62, cloudDiv: 4, cloudSteps: 64, shadow: 1024, bloom: 5, fxaa: false, volN: 256, hdPx: 5 },
     3: { msaa: 4, scale: 2, min: 0.8, cloudDiv: 3, cloudSteps: 92, shadow: 2048, bloom: 6, fxaa: false, volN: 256, hdPx: 3 },
   },
-  set(q) { this.q = this.LV[q] ? q : 2; Object.assign(this, this.LV[this.q]); this.k = 1; this.slow = 0; this.fast = 0; },
+  set(q) { this.q = this.LV[q] ? q : 2; Object.assign(this, this.LV[this.q]); this.k = 1; this.slow = 0; this.fast = 0; this.from = null; this.capped = 0; this.steps = 0; this.hold = 2; },
   // render scale: device pixels per CSS pixel, times the dynamic factor
   current() { return Math.min(window.devicePixelRatio || 1, this.scale) * this.k; },
   // called once per frame with the real frame time (s); steps the resolution so the game holds its frame rate
@@ -1259,7 +1259,10 @@ const GFX = {
     this.ema += (dt - this.ema) * 0.08; this.hold = Math.max(0, this.hold - dt);
     if (this.hold > 0) return;
     if (this.ema > 0.0225) { this.slow += dt; this.fast = 0; } else if (this.ema < 0.0172) { this.fast += dt; this.slow = 0; } else { this.slow = Math.max(0, this.slow - dt); this.fast = 0; }
-    if (this.slow > 1.2 && this.k > this.min) { this.k = Math.max(this.min, this.k * (this.ema > 0.033 ? 0.78 : 0.88)); this.slow = 0; this.hold = 1; this.steps = (this.steps || 0) + 1; }
+    // did the last step down help at all? If not, something else sets the pace (a 30 Hz screen, a busy processor): undo it
+    if (this.from) { if (this.ema > this.from[1] * 0.94) { this.k = this.from[0]; this.capped = this.ema; } this.from = null; this.slow = 0; this.hold = 1; return; }
+    if (this.capped && this.ema < this.capped * 1.25) return; this.capped = 0;
+    if (this.slow > 1.2 && this.k > this.min) { this.from = [this.k, this.ema]; this.k = Math.max(this.min, this.k * (this.ema > 0.033 ? 0.78 : 0.88)); this.slow = 0; this.hold = 1.4; this.steps = (this.steps || 0) + 1; }
     else if (this.fast > 6 && this.k < 1 && (this.steps || 0) < 6) { this.k = Math.min(1, this.k * 1.1); this.fast = 0; this.hold = 1; }
     else if (this.slow > 5 && this.k <= this.min && this.q > 1 && typeof UI !== 'undefined' && UI.lowerQuality) { this.slow = 0; UI.lowerQuality(); }
   },
@@ -1278,7 +1281,7 @@ const Env = {
   sunCol: new Float32Array([0.9, 0.8, 0.7]), ambU: new Float32Array(3), ambS: new Float32Array(3), ambD: new Float32Array(3), mie: new Float32Array([1.7, 1, 0.4]), seaRef: new Float32Array(3),
   bR: new Float32Array([5.802e-6, 13.558e-6, 33.1e-6]), skyA: new Float32Array([0, 1, 0, 0.02]), bM: new Float32Array([8e-6, 1 / 1300]), sunAz: new Float32Array([1, 0]),
   flashP: new Float32Array(8), flashC: new Float32Array(6), shSun: new Float32Array([1 / 32768, 0, 700, 1]), vb: new Float32Array([1 / 32768, 700, 1 / 2880, 3580]),
-  tex: {}, jobs: [], worker: null, probe: null, probeI: 0, probeT: -1,
+  tex: {}, jobs: [], worker: null, fade: 0, probe: null, probeI: 0, probeT: -1,
   // ---------- generation (worker, or in slices on the main thread) ----------
   init() {
     const blank = (r, g, b, a) => R.texture({ w: 1, h: 1, data: new Uint8Array([r, g, b, a]) });
@@ -1289,7 +1292,6 @@ const Env = {
       if (R.gl2) this.swap('wave', { w: r.N, h: r.N, fmt: 'f16', data: r.data, mips: true, repeat: true, aniso: true });
       else { const d = new Uint8Array(r.data.length); for (let i = 0; i < d.length; i++) d[i] = clamp(Math.round((i & 3) < 2 ? r.data[i] * 32 + 128 : r.data[i] * 16), 0, 255); this.swap('wave', { w: r.N, h: r.N, data: d, mips: true, repeat: true, aniso: true }); }
     });
-    if (R.gl2 && !R.direct) this.job('noise3', {}, r => { this.swap('det', { w: r.N, h: r.N, d: r.N, data: r.data, mips: true, repeat: true }); this.detReady = true; });
     if (!R.direct) this.probe = [0, 1].map(() => R.target(256, 128, { fmt: 'f16', mips: true, repeat: true }));
   },
   swap(name, o) { const old = this.tex[name]; this.tex[name] = R.texture(o); if (old) R.gl.deleteTexture(old); },
@@ -1300,7 +1302,7 @@ const Env = {
     const el = S.sunEl * DEG, az = S.sunAz * DEG, sun = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
     let atm = null;
     this.job('atmosphere', { sunEl: S.sunEl, haze: S.haze }, r => { atm = r; if (!this.ready && this.want === S.id) this.apply(S, sun, atm, null); });
-    const n = GFX.volN;
+    const n = GFX.volN; if (!this.detReady && R.gl2 && !R.direct) this.job('noise3', {}, r => { this.swap('det', { w: r.N, h: r.N, d: r.N, data: r.data, mips: true, repeat: true }); this.detReady = true; });
     this.job('clouds', { N: R.direct ? 128 : n, NY: R.direct ? 32 : n / 4, seed: S.seed, cover: S.cover, sun }, r => { if (this.want === S.id) this.apply(S, sun, atm, r); });
   },
   apply(S, sun, atm, vol) {
@@ -1319,7 +1321,7 @@ const Env = {
       this.shSun[0] = 1 / vol.S; this.shSun[2] = vol.y0; this.shSun[3] = 1;
       this.vb[0] = 1 / vol.S; this.vb[1] = vol.y0; this.vb[2] = 1 / (vol.vy * vol.NY); this.vb[3] = vol.top;
       if (R.gl2 && !R.direct) this.swap('vol', { w: vol.N, h: vol.NY, d: vol.N, data: vol.data, repeat: true });
-      this.swap('shadow', { w: vol.N, h: vol.N, fmt: 'r8', data: vol.shadow, mips: true, repeat: true });
+      this.fade = this.fade || 0; this.swap('shadow', { w: vol.N, h: vol.N, fmt: 'r8', data: vol.shadow, mips: true, repeat: true });
       Clouds.changed();
     }
   },
@@ -1356,6 +1358,7 @@ const Env = {
   },
   // ---------- per frame ----------
   frame() {
+    if (this.volReady && this.detReady && this.fade < 1) this.fade = Math.min(1, this.fade + 0.02); else if (R.direct && this.volReady) this.fade = 1;
     const C = R.cam, A = this.atm, h = clamp(C.pos.y / 1000, 0.002, 12); if (!A) return;
     const al = A.alts, i = h < al[1] ? 0 : 1; this.skyA[0] = i; this.skyA[1] = i + 1;
     this.skyA[2] = clamp((h - al[i]) / (al[i + 1] - al[i]), 0, 1); this.skyA[3] = Math.acos(6360 / (6360 + h));
@@ -1379,6 +1382,7 @@ const Env = {
     if (u.uFlashP) gl.uniform4fv(u.uFlashP, this.flashP);
     if (u.uFlashC) gl.uniform3fv(u.uFlashC, this.flashC);
     if (u.uCSh) gl.uniform4fv(u.uCSh, this.shSun);
+    if (u.uFade) gl.uniform1f(u.uFade, this.fade);
     if (u.uVB) gl.uniform4fv(u.uVB, this.vb);
   },
   // textures every scene shader may use, bound once per frame
@@ -1551,7 +1555,7 @@ SH.cloud = {
 void main() { vec4 a = uIVP * vec4(aPos + uJit, 1.0, 1.0); vDir = a.xyz / a.w; gl_Position = vec4(aPos, 0.0, 1.0); }`,
   fs: GLSL_ENV + GLSL_VOL + `
 layout(location = 1) out vec4 oDist;
-varying vec3 vDir; uniform float uSteps; uniform float uFr; uniform float uTime;
+varying vec3 vDir; uniform float uSteps; uniform float uFr; uniform float uFade;
 // signed distance with the billows carved in; amp: size of the relief (m)
 float carve(vec3 p, float q, float s, float amp) {
   float lod = clamp(log2(s / 1500.0), 0.0, 4.0);
@@ -1585,7 +1589,7 @@ void main() {
   float dist = 6.0e4;
   if (w > 1e-4) { dist = sm / w; vec3 Ta, La; air(d, dist, Ta, La); L = L * Ta + La * (1.0 - T);
     // the farthest clouds dissolve into the haze instead of ending at the marching limit
-    float f = smoothstep(46000.0, 30000.0, dist); L *= f; T = mix(1.0, T, f); }
+    float f = smoothstep(46000.0, 30000.0, dist); L *= f; T = mix(1.0, T, f); L *= uFade; T = mix(1.0, T, uFade); }
   gl_FragColor = vec4(L / (1.0 + 8.0 * max(L.r, max(L.g, L.b))), T); oDist = vec4(dist, 0.0, 0.0, 1.0);
 }`,
 };
@@ -1923,7 +1927,7 @@ void main() {
     if (uLite < 0.5) { float a = clamp(0.2 + F, 0.0, 0.95); vec3 d = -V, t = through(vec3(0.0), d, s), q = through(vec3(1.0), d, s) - t; gl_FragColor = outPre(c * q + t * a, a); return; }
     gl_FragColor = outSolid(through(c, -V, s), s); return;
   }
-  vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao * 1.3, sh);
+  vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao * 1.8, sh);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,
@@ -1977,7 +1981,7 @@ void main() {
   }
   // flat military paint, a little uneven; very dark parts (tyres, intakes, nozzle insides) stay matt, bright bare metal shines
   float n = fb(vec2(vO.z * 1.7, vO.y * 1.9 + vO.x * 2.3) + 9.0); rough = clamp(rough + (n - 0.5) * 0.16 + (0.35 - l0) * 0.1, 0.1, 0.95);
-  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.3, sh);
+  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.8, sh);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,
@@ -4194,7 +4198,7 @@ class Plane {
     }
     return out.rot(this.q).add(this.pos);
   }
-  shown(now) { return (this.alive || (this.wreck && !this.wreck.done)) && R.visible(this.pos, this.model.radius) && !(this.alive && this.invuln(now) && Math.floor(now / 110) % 2 === 0); }
+  shown(now) { return (this.alive || (this.wreck && !this.wreck.done)) && R.visible(this.pos, this.model.radius); }
   draw(now) { if (this.shown(now)) this.drawBody(false); }
   // hi-detail textured model when it has loaded and the aircraft is more than a few pixels across;
   // close up, the missiles on the pylons are hi-detail models too (the simple ones are hidden then)
@@ -5482,7 +5486,7 @@ const Game = {
     this.round = 1; this.rstate = 'live'; this.winner = '';
     if (kind === 'practice') this.rules = { mode: o.mode || 'ffa', lim: o.lim || 10, era: o.era || 'jet', bots: o.bots ?? 3, diff: o.diff ?? 1 };
     else this.rules = { mode: 'ffa', lim: 10, era: o.era || 'jet', bots: o.bots ?? 0, diff: 1 };
-    WORLD.setEra(this.rules.era);
+    WORLD.setEra(this.rules.era); Env.load(0);
     const peer = kind === 'online' ? Net.myPeer : 'local';
     const me = new Plane({ key: peer + '.0', owner: peer, idx: 0, local: true, isMe: true, name: UI.prefs.name, color: UI.prefs.color, team: 0, ac: UI.selectedFor(this.rules.era) });
     this.me = me; this.view = me; this.addPlane(me);
@@ -5883,6 +5887,15 @@ Object.assign(MFD.dials, {
   rpm(c, S, me) { const a0 = 0.7 * Math.PI, a1 = 2.3 * Math.PI, thr = me.abOn ? 1.06 : me.ctrl.thr, v = (9 + 21 * thr) / 40; dialFace(c, S, { a0, a1, ticks: 40, maj: 5, num: i => String(i), title: 'R.P.M.', sub: 'x100' }); c.strokeStyle = '#d2402f'; c.lineWidth = 5; const l = a0 + (a1 - a0) * 0.79; c.beginPath(); c.arc(S / 2, S / 2, 100, l, a1); c.stroke(); dialNeedle(c, S, a0 + (a1 - a0) * v, 84, 5); dialGlass(c, S); },
   vsi(c, S, me) { const v = clamp(me.vel.y / 50, -1, 1); dialFace(c, S, { a0: 0.12 * Math.PI, a1: 1.88 * Math.PI, ticks: 20, maj: 5, num: i => String(Math.abs(i - 10) * 5), title: 'CLIMB', sub: 'M/S' }); dialNeedle(c, S, Math.PI + v * 0.88 * Math.PI, 84, 5); dialGlass(c, S); },
 });
+// lookout chart: what the pilot can see around the aircraft, nose up, inside a compass rose (5 km to the rim)
+MFD.dials.spot = (c, S, me) => {
+  const r = S / 2, f = me.fwd(_a), yaw = Math.atan2(f.x, -f.z), cs = Math.cos(yaw), sn = Math.sin(yaw), k = (r - 40) / 5000, n = MFD.pages.spot.pen, to = p => { const dx = p.x - me.pos.x, dz = p.z - me.pos.z; return [r + (dx * cs + dz * sn) * k, r + (-dx * sn + dz * cs) * k]; }; dialFace(c, S, {});
+  c.save(); c.translate(r, r); c.rotate(-yaw); c.strokeStyle = c.fillStyle = '#e8e2c6'; for (let i = 0; i < 36; i++) { c.save(); c.rotate(i * 10 * DEG); c.lineWidth = i % 3 ? 1.6 : 3; c.beginPath(); c.moveTo(0, -r + 18); c.lineTo(0, -r + (i % 3 ? 24 : 29)); c.stroke(); if (i % 9 === 0) { c.font = '700 20px "Saira Condensed", "Arial Narrow", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('NESW'[i / 9], 0, -r + 40); } c.restore(); } c.restore();
+  c.save(); c.beginPath(); c.arc(r, r, r - 30, 0, TAU); c.clip(); n.begin().arc(r, r, 2000 * k).arc(r, r, 4000 * k).end('rgba(232,226,198,0.3)', 1.3);
+  const B = WORLD.B, q = [[-B, -B], [B, -B], [B, B], [-B, B]].map(a => to({ x: a[0], z: a[1] })); c.setLineDash([7, 6]); n.begin().p(q[0][0], q[0][1], q[1][0], q[1][1], q[2][0], q[2][1], q[3][0], q[3][1], q[0][0], q[0][1]).end('rgba(240,160,48,0.9)', 2); c.setLineDash([]);
+  for (const t of Game.planes) { if (t === me || !t.alive || t.wreck) continue; const ally = me.team && t.team === me.team; if (!ally && !W.detects(me, t)) continue; const [x, y] = to(t.pos), tf = t.fwd(_b), rel = Math.atan2(tf.x, -tf.z) - yaw, col = ally ? '#8fc2ff' : '#ff6a55'; c.save(); c.translate(x, y); c.rotate(rel); c.fillStyle = col; c.beginPath(); c.moveTo(0, -10); c.lineTo(2, -3); c.lineTo(10, 1); c.lineTo(2, 3); c.lineTo(1, 8); c.lineTo(-1, 8); c.lineTo(-2, 3); c.lineTo(-10, 1); c.lineTo(-2, -3); c.fill(); c.restore(); const dy = t.pos.y - me.pos.y; if (Math.abs(dy) > 250) { c.fillStyle = col; c.beginPath(); const u = dy > 0 ? -1 : 1; c.moveTo(x + 14, y + u * 5); c.lineTo(x + 18, y - u * 3); c.lineTo(x + 10, y - u * 3); c.fill(); } }
+  c.restore(); c.strokeStyle = '#f0a030'; c.lineWidth = 3; c.beginPath(); c.moveTo(r, r - 11); c.lineTo(r, r + 9); c.moveTo(r - 10, r - 1); c.lineTo(r + 10, r - 1); c.moveTo(r - 4, r + 8); c.lineTo(r + 4, r + 8); c.stroke(); c.fillStyle = '#f0a030'; c.beginPath(); c.moveTo(r, 16); c.lineTo(r - 7, 5); c.lineTo(r + 7, 5); c.fill(); dialGlass(c, S);
+};
 
 // ---- 79_cockpit.js ----
 // ===================== 3-D cockpit =====================
@@ -6228,6 +6241,7 @@ const HUD = {
     else if (rwr === 1) { warns.push(['被雷達瞄準', 'SPIKE', this.warn]); AU.rwr(1); }
     const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); AU.voice('pull', now); }
     if (me.speed < me.perf.vs * 1.05) warns.push(['失速', 'STALL', this.warn]);
+    if (me.invUntil > now) warns.push([`重生保護 ${((me.invUntil - now) / 1000).toFixed(1)}`, 'SHIELD', this.col]);
     if (me.outT > 0) warns.push([`返回戰區 ${Math.ceil(6 - me.outT)}`, 'BOUNDARY', this.warn]);
     if (me.abLock) warns.push([me.st.prop ? 'WEP 冷卻中' : '後燃器冷卻中', 'A/B', this.warn]);
     if (me.st.heat && me.gunLock > 0) warns.push([`機砲過熱 ${me.gunLock.toFixed(1)}`, 'GUN HOT', this.warn]);
@@ -6244,9 +6258,9 @@ const HUD = {
   corners(me, now, small) {
     const c = this.c, W = this.W, H = this.H, u = this.u, px = s => Math.min(512, Math.round(s * this.dpr / 16) * 16);
     if (small) { // phones: a round scope top left, one status line at the bottom
-      const s = clamp(H * 0.27, 84, 132), y = 56; MFD.palette(this.prop); const p = MFD.draw('hsd', px(s * 1.3), now, 110); c.save(); c.beginPath(); c.arc(14 + s / 2, y + s / 2, s / 2, 0, TAU); c.clip(); c.globalAlpha = 0.86; c.drawImage(p.cv, 14 - s * 0.11, y - s * 0.24, s * 1.22, s * 1.22); c.restore(); this.pen.begin().arc(14 + s / 2, y + s / 2, s / 2).end(MFD.DIM, 1.5); this.status(me, small, u); return;
+      const s = clamp(H * 0.27, 84, 132), y = 56; MFD.palette(this.prop); if (this.prop) { const q = MFD.draw('spot', px(s * 1.15), now, 90); c.drawImage(q.cv, 14 - s * 0.05, y - s * 0.05, s * 1.12, s * 1.12); this.status(me, small, u); return; } const p = MFD.draw('hsd', px(s * 1.3), now, 110); c.save(); c.beginPath(); c.arc(14 + s / 2, y + s / 2, s / 2, 0, TAU); c.clip(); c.globalAlpha = 0.86; c.drawImage(p.cv, 14 - s * 0.11, y - s * 0.24, s * 1.22, s * 1.22); c.restore(); this.pen.begin().arc(14 + s / 2, y + s / 2, s / 2).end(MFD.DIM, 1.5); this.status(me, small, u); return;
     }
-    const s = 216 * u, y = H - s - 16; c.globalAlpha = 0.95; this.bezel(14, y, s, MFD.draw('hsd', px(s), now).cv);
+    const s = 216 * u, y = H - s - 16; c.globalAlpha = 0.95; if (!this.prop) this.bezel(14, y, s, MFD.draw('hsd', px(s), now).cv); else c.drawImage(MFD.draw('spot', px(s), now, 60).cv, 16, H - s * 0.94 - 14, s * 0.94, s * 0.94);
     if (this.prop) { const q = 118 * u; ['asi', 'alt', 'att'].forEach((d, i) => { const p = MFD.draw(d, px(q), now, 50); c.drawImage(p.cv, 26 + s + i * (q + 6), H - q - 14, q, q); }); }
     else { const q = 116 * u; this.bezel(24 + s, H - q - 16, q, MFD.draw('rwr', px(q), now, 70).cv); const e = 150 * u; this.bezel(W - s - 14, y, s, MFD.draw('sms', px(s), now).cv); this.bezel(W - s - 24 - e, H - e - 16, e, MFD.draw('eng', px(e), now, 90).cv); }
     c.globalAlpha = 1; this.status(me, small, u);
@@ -6306,8 +6320,9 @@ const HUD = {
       if (ally) n.arc(x, y, s * 0.9); else if (lk && me.lock.locked) n.box(x - s, y - s, s * 2, s * 2); else n.p(x - s, y - s + k, x - s, y - s, x - s + k, y - s).p(x + s - k, y - s, x + s, y - s, x + s, y - s + k).p(x + s, y + s - k, x + s, y + s, x + s - k, y + s).p(x - s + k, y + s, x - s, y + s, x - s, y + s - k);
       n.end(col, 1.5, 0.35);
       if (dist < 20000) {
+        if (t.invUntil > now) this.text('重生保護', x, y + s + (small ? 24 : 38), 10, 'rgba(255,255,255,0.8)', 'center', 500);
         this.text(t.name, x, y - s - 11, small ? 10.5 : 12, col, 'center', 600);
-        const v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1); this.fig(dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km', x, y + s + 11, small ? 10 : 11, col); if (!ally && !small && dist < 12500) this.fig(t.def.en.replace(/^(EUROFIGHTER|MIRAGE) /, '').split(' ')[0] + ' ' + (vc >= 0 ? '+' : '−') + Math.abs(Math.round(vc * 3.6)), x, y + s + 25, 10, col);
+        const v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1); this.fig(dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km', x, y + s + 11, small ? 10 : 11, col); if (!ally && !small && dist < 12500) this.fig(t.def.en.replace(/^EUROFIGHTER /, '').replace(/^(MIRAGE|BF) (\S+).*/, '$1 $2').replace(/^(?!MIRAGE|BF)(\S+).*/, '$1') + ' ' + (vc >= 0 ? '+' : '−') + Math.abs(Math.round(vc * 3.6)), x, y + s + 25, 10, col);
         const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!ally && t.local && hp < 1 && dist < 6000) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - s, y - s - 4, s * 2, 2.5); c.fillStyle = col; c.fillRect(x - s, y - s - 4, s * 2 * hp, 2.5); }
       }
       if (lk) {
@@ -7016,12 +7031,16 @@ const Main = {
   },
   frame() {
     requestAnimationFrame(t => this.frame(t));
+    if (this.ready && !Game.active && GFX.q === 1 && (this.half = !this.half)) return;   // phones: the menu runs at half rate to save the battery
     const now = performance.now();
     const raw = (now - this.last) / 1000, dt = clamp(raw, 0, 0.1); this.last = now;
     R.time = now / 1000;
-    GFX.tick(document.hidden ? 0 : raw);
+    GFX.tick(document.hidden || !this.ready ? 0 : raw);
     R.resize(GFX.current()); HUD.resize();
-    if (!this.ready) { const n = Env.jobs.length, ok = Env.volReady && (R.direct || Env.detReady); UI.boot(ok ? 1 : 0.15 + 0.75 * (1 - Math.min(5, n) / 5), ok ? '準備完成' : Env.ready ? '正在產生雲層…' : '正在計算大氣…'); if (ok || now - this.t0 > 15000) { this.ready = true; UI.boot(1); } }
+    if (!this.ready) { // the picture is shown as soon as the sky exists; the clouds form a moment later
+      const n = Env.jobs.length; UI.boot(Env.ready ? 1 : 0.2 + 0.6 * (1 - Math.min(5, n) / 5), Env.ready ? '準備完成' : '正在計算大氣與陽光…');
+      if (Env.ready || now - this.t0 > 15000) { this.ready = true; UI.boot(1); }
+    }
     try {
       if (Game.active) this.flight(dt, now);
       else { UI.renderHangar(now, dt); HUD.clear(); }
@@ -7039,8 +7058,14 @@ const Main = {
     CAM.update(dt, now);
     this.renderWorld(now);
     HUD.draw(now, dt);
+    this.strain(me, dt, now);
     if (me && !frozen) { AU.frame(me, me.alive, CAM.mode === 1 && me.alive); if (me.alive && me.g > 13) AU.voice('overg', now); } else AU.engine();
     UI.tick(now);
+  },
+  // what the pilot feels: vision narrows and greys out under extreme G (mostly seen from the cockpit), red rim when hit
+  strain(me, dt, now) {
+    const on = me && me.alive, k = UI.prefs.reduceMotion ? 0.4 : CAM.mode === 1 ? 1 : 0.55, g = on ? smooth(11, 19, me.g) : 0, hit = on ? clamp(1 - (now - me.lastHitT) / 700, 0, 1) : 0, low = on ? smooth(0.32, 0.05, me.hp / me.st.hp) * (0.5 + 0.2 * Math.sin(now * 0.006)) : 0, e = 1 - Math.exp(-dt * 2.2);
+    Post.grey += (g * 0.5 * k - Post.grey) * e; Post.tunnel += (g * 0.75 * k - Post.tunnel) * e; Post.hurt = Math.max(hit * 0.55, low * 0.5); if (!on) Post.grey = Post.tunnel = 0;
   },
   // one picture: shadow maps and cloud buffer first, then the scene, then the finishing passes
   renderWorld(now) {

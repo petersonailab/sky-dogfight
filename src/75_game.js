@@ -20,7 +20,7 @@ const Game = {
     this.round = 1; this.rstate = 'live'; this.winner = '';
     if (kind === 'practice') this.rules = { mode: o.mode || 'ffa', lim: o.lim || 10, era: o.era || 'jet', bots: o.bots ?? 3, diff: o.diff ?? 1 };
     else this.rules = { mode: 'ffa', lim: 10, era: o.era || 'jet', bots: o.bots ?? 0, diff: 1 };
-    WORLD.setEra(this.rules.era);
+    WORLD.setEra(this.rules.era); Env.load(0);
     const peer = kind === 'online' ? Net.myPeer : 'local';
     const me = new Plane({ key: peer + '.0', owner: peer, idx: 0, local: true, isMe: true, name: UI.prefs.name, color: UI.prefs.color, team: 0, ac: UI.selectedFor(this.rules.era) });
     this.me = me; this.view = me; this.addPlane(me);

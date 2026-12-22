@@ -7,7 +7,7 @@ const GFX = {
     2: { msaa: 4, scale: 1.5, min: 0.62, cloudDiv: 4, cloudSteps: 64, shadow: 1024, bloom: 5, fxaa: false, volN: 256, hdPx: 5 },
     3: { msaa: 4, scale: 2, min: 0.8, cloudDiv: 3, cloudSteps: 92, shadow: 2048, bloom: 6, fxaa: false, volN: 256, hdPx: 3 },
   },
-  set(q) { this.q = this.LV[q] ? q : 2; Object.assign(this, this.LV[this.q]); this.k = 1; this.slow = 0; this.fast = 0; },
+  set(q) { this.q = this.LV[q] ? q : 2; Object.assign(this, this.LV[this.q]); this.k = 1; this.slow = 0; this.fast = 0; this.from = null; this.capped = 0; this.steps = 0; this.hold = 2; },
   // render scale: device pixels per CSS pixel, times the dynamic factor
   current() { return Math.min(window.devicePixelRatio || 1, this.scale) * this.k; },
   // called once per frame with the real frame time (s); steps the resolution so the game holds its frame rate
@@ -17,7 +17,10 @@ const GFX = {
     this.ema += (dt - this.ema) * 0.08; this.hold = Math.max(0, this.hold - dt);
     if (this.hold > 0) return;
     if (this.ema > 0.0225) { this.slow += dt; this.fast = 0; } else if (this.ema < 0.0172) { this.fast += dt; this.slow = 0; } else { this.slow = Math.max(0, this.slow - dt); this.fast = 0; }
-    if (this.slow > 1.2 && this.k > this.min) { this.k = Math.max(this.min, this.k * (this.ema > 0.033 ? 0.78 : 0.88)); this.slow = 0; this.hold = 1; this.steps = (this.steps || 0) + 1; }
+    // did the last step down help at all? If not, something else sets the pace (a 30 Hz screen, a busy processor): undo it
+    if (this.from) { if (this.ema > this.from[1] * 0.94) { this.k = this.from[0]; this.capped = this.ema; } this.from = null; this.slow = 0; this.hold = 1; return; }
+    if (this.capped && this.ema < this.capped * 1.25) return; this.capped = 0;
+    if (this.slow > 1.2 && this.k > this.min) { this.from = [this.k, this.ema]; this.k = Math.max(this.min, this.k * (this.ema > 0.033 ? 0.78 : 0.88)); this.slow = 0; this.hold = 1.4; this.steps = (this.steps || 0) + 1; }
     else if (this.fast > 6 && this.k < 1 && (this.steps || 0) < 6) { this.k = Math.min(1, this.k * 1.1); this.fast = 0; this.hold = 1; }
     else if (this.slow > 5 && this.k <= this.min && this.q > 1 && typeof UI !== 'undefined' && UI.lowerQuality) { this.slow = 0; UI.lowerQuality(); }
   },
@@ -36,7 +39,7 @@ const Env = {
   sunCol: new Float32Array([0.9, 0.8, 0.7]), ambU: new Float32Array(3), ambS: new Float32Array(3), ambD: new Float32Array(3), mie: new Float32Array([1.7, 1, 0.4]), seaRef: new Float32Array(3),
   bR: new Float32Array([5.802e-6, 13.558e-6, 33.1e-6]), skyA: new Float32Array([0, 1, 0, 0.02]), bM: new Float32Array([8e-6, 1 / 1300]), sunAz: new Float32Array([1, 0]),
   flashP: new Float32Array(8), flashC: new Float32Array(6), shSun: new Float32Array([1 / 32768, 0, 700, 1]), vb: new Float32Array([1 / 32768, 700, 1 / 2880, 3580]),
-  tex: {}, jobs: [], worker: null, probe: null, probeI: 0, probeT: -1,
+  tex: {}, jobs: [], worker: null, fade: 0, probe: null, probeI: 0, probeT: -1,
   // ---------- generation (worker, or in slices on the main thread) ----------
   init() {
     const blank = (r, g, b, a) => R.texture({ w: 1, h: 1, data: new Uint8Array([r, g, b, a]) });
@@ -47,7 +50,6 @@ const Env = {
       if (R.gl2) this.swap('wave', { w: r.N, h: r.N, fmt: 'f16', data: r.data, mips: true, repeat: true, aniso: true });
       else { const d = new Uint8Array(r.data.length); for (let i = 0; i < d.length; i++) d[i] = clamp(Math.round((i & 3) < 2 ? r.data[i] * 32 + 128 : r.data[i] * 16), 0, 255); this.swap('wave', { w: r.N, h: r.N, data: d, mips: true, repeat: true, aniso: true }); }
     });
-    if (R.gl2 && !R.direct) this.job('noise3', {}, r => { this.swap('det', { w: r.N, h: r.N, d: r.N, data: r.data, mips: true, repeat: true }); this.detReady = true; });
     if (!R.direct) this.probe = [0, 1].map(() => R.target(256, 128, { fmt: 'f16', mips: true, repeat: true }));
   },
   swap(name, o) { const old = this.tex[name]; this.tex[name] = R.texture(o); if (old) R.gl.deleteTexture(old); },
@@ -58,7 +60,7 @@ const Env = {
     const el = S.sunEl * DEG, az = S.sunAz * DEG, sun = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
     let atm = null;
     this.job('atmosphere', { sunEl: S.sunEl, haze: S.haze }, r => { atm = r; if (!this.ready && this.want === S.id) this.apply(S, sun, atm, null); });
-    const n = GFX.volN;
+    const n = GFX.volN; if (!this.detReady && R.gl2 && !R.direct) this.job('noise3', {}, r => { this.swap('det', { w: r.N, h: r.N, d: r.N, data: r.data, mips: true, repeat: true }); this.detReady = true; });
     this.job('clouds', { N: R.direct ? 128 : n, NY: R.direct ? 32 : n / 4, seed: S.seed, cover: S.cover, sun }, r => { if (this.want === S.id) this.apply(S, sun, atm, r); });
   },
   apply(S, sun, atm, vol) {
@@ -77,7 +79,7 @@ const Env = {
       this.shSun[0] = 1 / vol.S; this.shSun[2] = vol.y0; this.shSun[3] = 1;
       this.vb[0] = 1 / vol.S; this.vb[1] = vol.y0; this.vb[2] = 1 / (vol.vy * vol.NY); this.vb[3] = vol.top;
       if (R.gl2 && !R.direct) this.swap('vol', { w: vol.N, h: vol.NY, d: vol.N, data: vol.data, repeat: true });
-      this.swap('shadow', { w: vol.N, h: vol.N, fmt: 'r8', data: vol.shadow, mips: true, repeat: true });
+      this.fade = this.fade || 0; this.swap('shadow', { w: vol.N, h: vol.N, fmt: 'r8', data: vol.shadow, mips: true, repeat: true });
       Clouds.changed();
     }
   },
@@ -114,6 +116,7 @@ const Env = {
   },
   // ---------- per frame ----------
   frame() {
+    if (this.volReady && this.detReady && this.fade < 1) this.fade = Math.min(1, this.fade + 0.02); else if (R.direct && this.volReady) this.fade = 1;
     const C = R.cam, A = this.atm, h = clamp(C.pos.y / 1000, 0.002, 12); if (!A) return;
     const al = A.alts, i = h < al[1] ? 0 : 1; this.skyA[0] = i; this.skyA[1] = i + 1;
     this.skyA[2] = clamp((h - al[i]) / (al[i + 1] - al[i]), 0, 1); this.skyA[3] = Math.acos(6360 / (6360 + h));
@@ -137,6 +140,7 @@ const Env = {
     if (u.uFlashP) gl.uniform4fv(u.uFlashP, this.flashP);
     if (u.uFlashC) gl.uniform3fv(u.uFlashC, this.flashC);
     if (u.uCSh) gl.uniform4fv(u.uCSh, this.shSun);
+    if (u.uFade) gl.uniform1f(u.uFade, this.fade);
     if (u.uVB) gl.uniform4fv(u.uVB, this.vb);
   },
   // textures every scene shader may use, bound once per frame

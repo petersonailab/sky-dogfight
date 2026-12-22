@@ -25,12 +25,16 @@ const Main = {
   },
   frame() {
     requestAnimationFrame(t => this.frame(t));
+    if (this.ready && !Game.active && GFX.q === 1 && (this.half = !this.half)) return;   // phones: the menu runs at half rate to save the battery
     const now = performance.now();
     const raw = (now - this.last) / 1000, dt = clamp(raw, 0, 0.1); this.last = now;
     R.time = now / 1000;
-    GFX.tick(document.hidden ? 0 : raw);
+    GFX.tick(document.hidden || !this.ready ? 0 : raw);
     R.resize(GFX.current()); HUD.resize();
-    if (!this.ready) { const n = Env.jobs.length, ok = Env.volReady && (R.direct || Env.detReady); UI.boot(ok ? 1 : 0.15 + 0.75 * (1 - Math.min(5, n) / 5), ok ? '準備完成' : Env.ready ? '正在產生雲層…' : '正在計算大氣…'); if (ok || now - this.t0 > 15000) { this.ready = true; UI.boot(1); } }
+    if (!this.ready) { // the picture is shown as soon as the sky exists; the clouds form a moment later
+      const n = Env.jobs.length; UI.boot(Env.ready ? 1 : 0.2 + 0.6 * (1 - Math.min(5, n) / 5), Env.ready ? '準備完成' : '正在計算大氣與陽光…');
+      if (Env.ready || now - this.t0 > 15000) { this.ready = true; UI.boot(1); }
+    }
     try {
       if (Game.active) this.flight(dt, now);
       else { UI.renderHangar(now, dt); HUD.clear(); }
@@ -48,8 +52,14 @@ const Main = {
     CAM.update(dt, now);
     this.renderWorld(now);
     HUD.draw(now, dt);
+    this.strain(me, dt, now);
     if (me && !frozen) { AU.frame(me, me.alive, CAM.mode === 1 && me.alive); if (me.alive && me.g > 13) AU.voice('overg', now); } else AU.engine();
     UI.tick(now);
+  },
+  // what the pilot feels: vision narrows and greys out under extreme G (mostly seen from the cockpit), red rim when hit
+  strain(me, dt, now) {
+    const on = me && me.alive, k = UI.prefs.reduceMotion ? 0.4 : CAM.mode === 1 ? 1 : 0.55, g = on ? smooth(11, 19, me.g) : 0, hit = on ? clamp(1 - (now - me.lastHitT) / 700, 0, 1) : 0, low = on ? smooth(0.32, 0.05, me.hp / me.st.hp) * (0.5 + 0.2 * Math.sin(now * 0.006)) : 0, e = 1 - Math.exp(-dt * 2.2);
+    Post.grey += (g * 0.5 * k - Post.grey) * e; Post.tunnel += (g * 0.75 * k - Post.tunnel) * e; Post.hurt = Math.max(hit * 0.55, low * 0.5); if (!on) Post.grey = Post.tunnel = 0;
   },
   // one picture: shadow maps and cloud buffer first, then the scene, then the finishing passes
   renderWorld(now) {
