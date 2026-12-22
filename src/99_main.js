@@ -12,8 +12,7 @@ const Main = {
     HUD.init($('hud'));
     HD.init();
     buildSharedMeshes(); FX.init(); FXQ.init();
-    UI.init(hot);
-    WORLD.buildClouds(UI.prefs.quality >= 3 ? 140 : UI.prefs.quality === 1 ? 64 : 100);
+    UI.init(hot); GFX.set(UI.prefs.quality); Env.init(); Env.load(0);
     Input.init();
     UI.updateHangarPlane(); UI.yaw = 2.4;
     Net.init();
@@ -22,16 +21,15 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO };
   },
   frame() {
     requestAnimationFrame(t => this.frame(t));
     const now = performance.now();
-    let dt = (now - this.last) / 1000; this.last = now;
-    dt = clamp(dt, 0, 0.1);
+    const raw = (now - this.last) / 1000, dt = clamp(raw, 0, 0.1); this.last = now;
     R.time = now / 1000;
-    const q = UI.prefs.quality;
-    R.resize(q === 1 ? 1 : q === 2 ? 1.5 : 2); HUD.resize();
+    GFX.tick(document.hidden ? 0 : raw);
+    R.resize(GFX.current()); HUD.resize();
     try {
       if (Game.active) this.flight(dt, now);
       else { UI.renderHangar(now, dt); HUD.clear(); }
@@ -52,20 +50,28 @@ const Main = {
     if (me) AU.engine(me.alive && !frozen, me.ctrl.thr, me.abOn, me.speed, !!me.st.prop, me.perf.vab);
     UI.tick(now);
   },
+  // one picture: shadow maps and cloud buffer first, then the scene, then the finishing passes
   renderWorld(now) {
-    R.begin(R.env.hor);
+    const hideMe = CAM.mode === 1 && Game.me && Game.me.alive, list = Game.planes.filter(pl => !(hideMe && pl === Game.me));
+    R.frame++; R.setCamera(); Env.frame(); AO.step(4);
+    Shadow.begin(); for (const pl of list) pl.look.sh = pl.mslLook.sh = null;
+    if (Shadow.on) for (const pl of list.filter(p => p.shown(now) && R.pxSize(p.pos, p.model.radius) > 26).sort((a, b) => a.pos.distSq(R.cam.pos) - b.pos.distSq(R.cam.pos)).slice(0, 4)) pl.castShadow();
+    Shadow.end(); Env.bind(); Env.updateProbe(); FX.lights(this.abLight()); Clouds.render();
+    R.begin();
     R.drawSky();
-    R.drawLit(WORLD.cloudMesh, IDENT, { wrap: 0.8, emis: 0.36 });
-    const hideMe = CAM.mode === 1 && Game.me && Game.me.alive;
-    for (const pl of Game.planes) if (!(hideMe && pl === Game.me)) pl.draw(now);
+    for (const pl of list) pl.draw(now);
     W.drawMissiles();
-    R.drawWater();
-    FX.upload();
-    R.drawPoints(FX.smoke, false);
+    Clouds.drawPuffs();
+    for (const pl of list) pl.drawFlames(now);
     FXQ.begin(); W.drawTracers(); W.drawMissileGlow(); FXQ.end();
-    R.drawFx(FXQ.mesh);
-    for (const pl of Game.planes) if (!(hideMe && pl === Game.me)) pl.drawFlames(now);
-    R.drawPoints(FX.fire, true);
+    FX.draw(); FXQ.draw();
+    Post.run();
+  },
+  // the afterburner of the aircraft in view lights its own tail
+  abLight() {
+    const pl = Game.view; if (!pl || !pl.alive || pl.abK < 0.05 || !pl.vm || !pl.vm.flames.length || CAM.mode === 1) return null;
+    const F = pl.vm.flames, f = F[0], L = this.abl || (this.abl = {}), x = F.length > 1 ? 0 : f.p[0]; _a.set(x, f.p[1], f.p[2] + f.r * 2.5).rot(pl.q).add(pl.pos);
+    const c = (FLAME_PAL[pl.def.flame] || FLAME_PAL.us).c1; L.x = _a.x; L.y = _a.y; L.z = _a.z; L.p = 5 * pl.abK * (0.9 + 0.1 * Math.random()); L.t = 0; L.life = 1; L.soft = 3; L.r = c[0]; L.g = c[1]; L.b = c[2]; return L;
   },
 };
 

@@ -189,11 +189,13 @@ const Game = {
     w.t += dt; w.vel.scale(Math.exp(-0.3 * dt)); w.vel.y -= 9.81 * dt;
     pl.pos.addS(w.vel, dt);
     _q.fromRotVec(w.spin.x * dt, w.spin.y * dt, w.spin.z * dt); pl.q.mul(_q).norm();
-    if (Math.random() < 0.8) FX.emit(pl.pos.x, pl.pos.y, pl.pos.z, rnd(-3, 3), rnd(-2, 4), rnd(-3, 3), rnd(2.5, 4), 4, 16, 0.1, 0.1, 0.1, 0.7, 0.7, -3, 0);
-    FX.emit(pl.pos.x, pl.pos.y, pl.pos.z, rnd(-4, 4), rnd(-4, 4), rnd(-4, 4), 0.35, 4, 2, 1, 0.55, 0.15, 0.95, 0.5, 0, 1);
+    // burning wreck: thick black ribbon, billowing puffs and flames
+    if (!w.trail) w.trail = Trails.start({ life: 8, w0: 1.6, w1: 12, r: 0.17, g: 0.165, b: 0.16, a: 0.9, gap: 12 }); Trails.add(w.trail, pl.pos.x, pl.pos.y, pl.pos.z, 1);
+    w.pt = (w.pt || 0) - dt; if (w.pt <= 0) { w.pt = 0.045; const v = w.vel; FX.emit(pl.pos.x, pl.pos.y, pl.pos.z, v.x * 0.35 + rnd(-3, 3), v.y * 0.35 + rnd(-2, 4), v.z * 0.35 + rnd(-3, 3), rnd(2.2, 3.8), 3.5, 16, 0.2, 0.19, 0.18, 0.6, 0.9, -3, 0, 4);
+      FX.emit(pl.pos.x, pl.pos.y, pl.pos.z, v.x * 0.7 + rnd(-4, 4), v.y * 0.7 + rnd(-4, 4), v.z * 0.7 + rnd(-4, 4), rnd(0.3, 0.55), 3, 7.5, 0.22, 0.2, 0.18, 0.85, 0.8, -4, 2, 1); }
     const g = WORLD.groundAt(pl.pos.x, pl.pos.z);
     if (pl.pos.y < g + 1.5 || w.t > 14) {
-      w.done = true; pl.pos.y = Math.max(pl.pos.y, g);
+      w.done = true; pl.pos.y = Math.max(pl.pos.y, g); w.trail.live = false;
       FX.explosion(pl.pos, 1.2); if (g <= 0.5) FX.splash(pl.pos, true);
       if (this.view) AU.boom(pl.pos.dist(this.view.pos), true);
     }

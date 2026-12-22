@@ -18,13 +18,13 @@ const HD_CREDIT = {
   spit: ["Isn'treal Spitfire Mk.IX (CW) (War Thunder)", 'KojfDiscord', 'CC BY 4.0'],
   bf109: ['BF 109 F-2 Messerschmitt', 'GRIP420', 'CC BY 4.0'],
 };
+const HD_MAT = { def: [0.05, 0.42, 0.006, 1], f22: [0.35, 0.5, 0.004, 1], missiles: [0.05, 0.55, 0, 0.9], mig21: [0.6, 0.6, 0.005, 1], p51: [0.55, 0.6, 0.004, 1] };
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
     const gl = R.gl;
-    this.ext32 = gl.getExtension('OES_element_index_uint');
-    this.aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic') || gl.getExtension('MOZ_EXT_texture_filter_anisotropic');
-    if (this.aniso) this.maxAniso = Math.min(8, gl.getParameter(this.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1);
+    this.ext32 = R.gl2 || gl.getExtension('OES_element_index_uint');
+    this.aniso = R.ext.aniso; this.maxAniso = R.maxAniso;
     try { if (new URLSearchParams(location.search).has('lowpoly')) this.off = true; } catch (e) { /* ignore */ }
     if (typeof window.__HD_BASE__ === 'string') this.base = window.__HD_BASE__;
     this.ready = true;
@@ -64,7 +64,7 @@ const HD = {
     if (H.idx32 && !this.ext32) throw new Error('32-bit indices unsupported');
     // textures first (decoding is async), then the GPU buffers in one go
     const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' }))));
-    const gl = R.gl;
+    const gl = R.gl; gl.activeTexture(gl.TEXTURE0);
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, base, H.vbytes), gl.STATIC_DRAW);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, H.idx32 ? new Uint32Array(buf, base + H.ioff, H.ni) : new Uint16Array(buf, base + H.ioff, H.ni), gl.STATIC_DRAW);
@@ -86,12 +86,13 @@ const HD = {
       return t;
     });
     const M = H.meta;
-    const mats = { f22: [0.12, 0.3], missiles: [0.1, 0.42] };
+    // metalness, smoothness, relief taken from the texture (m), brightness of the paint
+    const mats = HD_MAT[id] || HD_MAT.def;
     const m = {
-      id, vb, ib, tex, idx32: !!H.idx32, credit: H.credit, tris: H.ni / 3,
+      id, vb, ib, tex, idx32: !!H.idx32, credit: H.credit, tris: H.ni / 3, nv: H.nv,
       pc: new Float32Array(H.pc), ph: new Float32Array(H.ph), uvo: new Float32Array(H.uvmin), uvs: new Float32Array(H.uvrange),
       groups: H.groups.map(g => ({ start: g.start, count: g.count, tex: g.tex, color: new Float32Array(g.color), mode: g.mode, double: !!g.double, cutoff: g.cutoff,
-        mat: new Float32Array(g.mode === 2 ? [0, 0.95] : (mats[id] || [0.08, 0.34])) })),
+        mat: new Float32Array(g.mode === 2 ? [0, 0.95, 0, 1] : mats), name: g.name })),
       radius: M.radius || 3, accY: M.accY !== undefined ? M.accY : 99,
     };
     if (id === 'missiles') { m.missiles = M.missiles; this.msl = m; this.models[id] = m; return; }
@@ -110,6 +111,8 @@ const HD = {
         pylI: M.internal ? M.internal.ir : (M.launch && M.launch.ir.length ? M.launch.ir : st.pylI),
       },
     });
+    const nb = new Float32Array(IDENT_BONES); m.bones.forEach((b, k) => { if (b && b.kind === 'hide') { const o = k * 16; nb.fill(0, o, o + 16); nb[o + 12] = b.pivot[0]; nb[o + 13] = b.pivot[1]; nb[o + 14] = b.pivot[2]; nb[o + 15] = 1; } });
+    AO.model(m, nb);
     this.models[id] = m;
   },
   // hi-detail missile for a game missile id: { m, g0, g1, sc, tint, len, r } or null (not loaded / light mode)

@@ -78,7 +78,7 @@ const UI = {
     const inv = $('invIn'); inv.checked = P.invert; inv.addEventListener('change', () => { P.invert = inv.checked; this.save(); });
     const mot = $('motionIn'); mot.checked = P.reduceMotion; mot.addEventListener('change', () => { P.reduceMotion = mot.checked; this.save(); });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; this.save(); });
-    this.seg('qualSeg', String(P.quality), v => { P.quality = +v; FX.budget = P.quality === 1 ? 0.5 : 1; this.save(); if (P.quality > 1) HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
+    this.seg('qualSeg', String(P.quality), v => { P.quality = +v; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.save(); if (P.quality > 1) HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
     this.seg('teamSeg', '1', v => { const me = Game.me; if (me && Game.rules.mode === 'tdm') { me.team = +v; me.updateAccent(); if (me.alive) Game.spawnLocal(me, performance.now()); this.refreshPause(); } });
     const hostSet = (k, v) => { if (!this.canEditRules()) return; const r = {}; r[k] = v; Game.setRules(r, performance.now()); };
     this.seg('rMode', 'ffa', v => hostSet('mode', v)); this.seg('rEra', 'jet', v => hostSet('era', v));
@@ -178,11 +178,13 @@ const UI = {
     const fit = Math.max(120, Math.min(stage.width * 0.78, stage.height * 1.45));
     const fov = 30 * DEG, dist = m.radius / Math.tan(fov / 2) * (R.cssH / fit) * 0.92 * this.zoom;
     const pitch = this.pitchOverride !== undefined ? this.pitchOverride : this.camPitch;
-    C.fov = fov; C.near = 0.5; C.far = 2000;
+    C.fov = fov; C.near = 0.5; C.far = 60000;
+    // the aircraft cruises slowly through the real sky; the camera flies along with it
+    const H = this.home || (this.home = new V3(-2600, 2350, 5200)); H.z -= dt * 42; if (H.z < -16384) H.z += 32768;
+    p.pos.copy(H); p.q.ident(); p.speed = 160;
     C.pos.set(Math.sin(this.yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(this.yaw) * Math.cos(pitch) * dist);
-    C.q.lookDir(_a.copy(C.pos).scale(-1).norm(), _b.set(0, 1, 0));
+    C.q.lookDir(_a.copy(C.pos).scale(-1).norm(), _b.set(0, 1, 0)); C.pos.add(H);
     C.ox = (stage.left + stage.width / 2) - R.cssW / 2; C.oy = (stage.top + stage.height / 2) - R.cssH / 2;
-    p.pos.set(0, 0, 0); p.q.ident(); p.speed = 160;
     // pre-flight "control check" every 10 s (stick back/forward, roll right/left, rudder right/left);
     // the F-14 also folds its wings back and spreads them again
     const t = (now / 1000) % 10, o = this.ctrlOverride; // tests: [pitch, roll, yaw, speed]
@@ -191,12 +193,10 @@ const UI = {
     p.ctrl.yaw = o ? o[2] : t >= 3.2 && t < 4.6 ? Math.sin((t - 3.2) / 1.4 * TAU) : 0;
     if (p.def.id === 'f14') p.speed = o ? o[3] || 140 : (now / 1000) % 20 >= 10 ? 330 : 140;
     p.visual(dt, now);
-    R.begin([0.105, 0.12, 0.135]);
-    if (!this.floor) this.floor = buildFloor();
-    M4.fromQP(FLOOR_M, new Q(), _a.set(0, -m.radius * 0.3, 0), m.radius * 1.02);
-    R.drawLit(this.floor, FLOOR_M, { cull: false });
-    p.drawBody(true);
-    p.drawFlames(now);
+    R.frame++; R.setCamera(); Env.frame(); AO.step(4);
+    Shadow.begin(); p.look.sh = p.mslLook.sh = null; if (Shadow.on) p.castShadow(); Shadow.end();
+    Env.bind(); Env.updateProbe(); FX.lights(null); Clouds.render();
+    R.begin(); R.drawSky(); p.drawBody(true); Clouds.drawPuffs(); p.drawFlames(now); Post.run();
   },
   // ---------- go / leave ----------
   updateGo() {
@@ -382,21 +382,3 @@ const UI = {
     }
   },
 };
-const FLOOR_M = M4.create();
-function buildFloor() {
-  const mb = new MB(), seg = 96;
-  const ring = (r0, r1, colFn) => {
-    for (let i = 0; i < seg; i++) {
-      const a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU, c = colFn(i);
-      mb.col = c;
-      const p = (r, a) => [Math.cos(a) * r, 0, Math.sin(a) * r], n = [0, 1, 0];
-      mb.tri(p(r0, a0), p(r1, a0), p(r1, a1), n, n, n); mb.tri(p(r0, a0), p(r1, a1), p(r0, a1), n, n, n);
-    }
-  };
-  ring(0.0001, 0.6, () => [0.2, 0.215, 0.23]);
-  ring(0.6, 0.88, () => [0.17, 0.185, 0.2]);
-  ring(0.88, 0.9, () => [0.55, 0.57, 0.58]);
-  ring(0.92, 1.0, i => (Math.floor(i / 3) % 2 ? [0.1, 0.1, 0.1] : [0.86, 0.64, 0.16]));
-  mb.col = null;
-  return R.mesh(mb.data(), 'lit');
-}
