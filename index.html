@@ -348,7 +348,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 2aab2</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 c3d9a</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -385,7 +385,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 2aab2</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 c3d9a</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button></div><p class="note" id="qualNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -2557,10 +2557,13 @@ class MB {
 //   g      overload, turned into a fixed turn rate: 30 G (AIM-9M) = 15 degrees per second, the others in proportion
 //   prox   m from the skin of the aircraft at which it goes off; far: km it can fly at most
 //   fov    view of an infrared seeker; the cone to START a lock (fov0, half-angle) is twice that
-//   gim    how far the seeker can look to the side: in flight it loses the target beyond, and it is the limit of the helmet sight
+//   gim    how far the seeker can look to the side: the limit of the helmet sight
 //   decoy  chance that one set of flares draws it away (from the kind of flare protection in the table; radar missiles 50 %)
 // fov1: while locking / locked the target has to stay inside this cone. lockTr: [km, s, km, s] - lock time that grows with range.
 const LOCK_RAD = 11.5, LOCK_IR_SHORT = 5.0;
+// The user wants every missile extremely agile and fast. The figures in the table below still decide which one is better at
+// what; this lifts all of them: top speed + mach, turn rate = turn + turnK x table, seconds to top speed = acc + accK x table.
+const MSL_HOT = { mach: 3, turn: 70, turnK: 2.5, acc: 0.6, accK: 0.05 };
 const MISSILES = {
   aim120: { name: 'AIM-120C-5 AMRAAM', short: 'AIM-120', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, lockT: 1.5, fov0: 6, fov1: 23, mach: 4.4, g: 35, accT: 7.75, prox: 12, gim: 55, far: 120, shape: 'rad' },
   aim9m: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, lockT: 1.3, fov: 3.6, fov1: 15, mach: 2.5, g: 30, accT: 5.3, prox: 5, gim: 45, far: 18, decoy: 0.55, thin: true, shape: 'ir' },
@@ -2583,7 +2586,8 @@ const MISSILES = {
 };
 for (const id in MISSILES) {
   const m = MISSILES[id];
-  m.id = id; if (m.mach) m.spd = Math.round(m.mach * 1224); else m.mach = m.spd / 1224; if (m.g) m.turn = m.g * 0.5; if (m.fov) m.fov0 = m.fov * 2; if (!m.decoy) m.decoy = 0.5;
+  m.id = id; if (!m.mach) m.mach = m.spd / 1224; if (m.g) m.turn = m.g * 0.5;
+  m.mach += MSL_HOT.mach; m.spd = Math.round(m.mach * 1224); m.turn = Math.round(MSL_HOT.turn + MSL_HOT.turnK * m.turn); m.accT = MSL_HOT.acc + MSL_HOT.accK * m.accT; if (m.fov) m.fov0 = m.fov * 2; if (!m.decoy) m.decoy = 0.5;
   m.v = m.spd / 3.6; m.range = m.lock * 1000; m.turnR = m.turn * DEG; m.fov0R = m.fov0 * DEG; m.fov1R = m.fov1 * DEG; m.gimR = m.gim * DEG;
   m.life = m.range / m.v * 1.6 + m.accT + 2.5;
 }
@@ -2721,7 +2725,7 @@ const AC_DEFS = [
   },
   {
     id: 'f14', era: 'jet', name: 'F-14A 雄貓', en: 'F-14A TOMCAT', country: '美國', first: 1970, len: 19.1, span: 19.55,
-    gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大，但加速很慢，適合從遠處發射。',
+    gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大。',
     paint: { pattern: 0, top: '#b3b2a9', bot: '#e3e3dc', c2: '#b3b2a9', c3: '#b3b2a9', scale: 0.3, rad: '#c9c8bf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
     st: { hp: 251, vab: 1240, vmax: 739, vtab: 580, vt: 431, vc: 666, vr: 180, vs: 288, vcl: 496, aab: 41, acc: 25, wb: 36, wh: 14, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
@@ -4350,14 +4354,12 @@ function steerTo(pl, target, ctrl, aggr = 1) {
 // ---- 55_weapons.js ----
 // ===================== guns, missiles, flares, radar & lock-on =====================
 const MSL_DROP = 0.2;          // s of free fall after release before the motor lights
-const PN_N = 4;                // proportional-navigation constant
+const MSL_SEE = 120 * DEG;     // in flight the seeker loses a target further off the missile's axis than this
 // Helmet sight: while the pilot looks around (pl.hms = line of sight), the lock cone of the missile table sits around the
 // eyes instead of the nose, as far off it as the seeker can look (radar missiles: as far as the radar scans).
 // `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
 // eyes went back to the front; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view;
-// `slew`, `slewT`: a missile fired sideways with this sight first swings round to the target (rad/s, for at most so many
-// seconds), then flies as in the table; ordinary launches are untouched.
-const HMS = { hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG, slew: 130 * DEG, slewT: 1.0 };
+const HMS = { hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG };
 const _w1 = new V3(), _w2 = new V3(), _w3 = new V3(), _w4 = new V3(), _w5 = new V3(), _w6 = new V3();
 
 const W = {
@@ -4521,8 +4523,7 @@ const W = {
     const down = pl.up(_b).scale(-8);
     const tgt = pl.lock.locked && pl.lock.w === M ? pl.lock.t : null;
     const ms = { id: ++this.mid, key: Net.myPeer + ':' + this.mid, owner: pl, ownerKey: pl.key, ownerIdx: pl.idx, local: true, def: M,
-      pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, run: 0, alive: true, q: new Q().copy(pl.q), team: pl.team,
-      slew: tgt && pl.lock.hms && this.offAngle(pl, tgt) > M.fov0R ? HMS.slewT : 0 };
+      pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, run: 0, alive: true, q: new Q().copy(pl.q), team: pl.team };
     this.missiles.push(ms);
     if (pl.mslLeft(type) <= 0) { const other = type === 'ir' ? 'rad' : 'ir'; if (pl.mslLeft(other) > 0) pl.wsel = other; }
     if (pl === Game.me) AU.launch(); else if (Game.view) AU.boom(pl.pos.dist(Game.view.pos) * 3, false);
@@ -4534,8 +4535,11 @@ const W = {
       const m = M[i];
       if (!m.alive) { if (m.trail) m.trail.live = false; M.splice(i, 1); continue; }
       m.prev.copy(m.pos);
-      if (m.local) this.guide(m, dt, now);
-      else { // remote: dead-reckon from the latest snapshot
+      if (m.local) { // several short steps per picture: at a low frame rate a fast missile would otherwise jump past its target
+        const from = m.pos.clone(), n = Math.max(1, Math.ceil(dt / 0.017));
+        for (let k = 0; k < n && m.alive; k++) { const back = dt * (1 - (k + 1) / n); m.prev.copy(m.pos); this.guide(m, dt / n, back); if (m.alive) this.fuseCheck(m, now, back); }   // back: s until the end of this picture (where the aircraft already are)
+        m.prev.copy(from);
+      } else { // remote: dead-reckon from the latest snapshot
         m.t += dt;
         const age = clamp((now - m.snapT) / 1000 + m.lat, 0, 0.6);
         m.pos.copy(m.snapPos).addS(m.snapVel, age);
@@ -4554,49 +4558,34 @@ const W = {
             rnd(-1.2, 1.2), rnd(-1, 1.2), rnd(-1.2, 1.2), rnd(1.4, 2.4), 1.2, 6.5, 0.94, 0.94, 0.93, (m.def.thin ? 0.12 : 0.3) * th, 0.4, -0.4, 0, 2);
         }
       } else if (m.trail) { m.trail.live = false; m.trail = null; }
-      this.fuseCheck(m, now);
+      if (!m.local) this.fuseCheck(m, now);
       if (m.alive && m.pos.y < WORLD.groundAt(m.pos.x, m.pos.z)) {
         if (m.local) this.detonate(m, m.pos, true);
         else { m.alive = false; this.markDead(m.key); }
       }
     }
   },
-  // proportional navigation, limited by the missile's turn rate (°/s from the table)
-  guide(m, dt, now) {
-    const D = m.def;
-    m.t += dt;
+  // heads for the point where the target will be, turning as hard as the missile can. In a corner that would be too tight
+  // it slows down just enough to make it, so it never circles round its target
+  guide(m, dt, back = 0) {
+    const D = m.def, T = m.target; m.t += dt;
     if (m.t > D.life || m.run > D.far * 1000) { this.detonate(m, m.pos, false); return; }
     if (m.t < MSL_DROP) { m.vel.y -= 9.81 * dt; m.pos.addS(m.vel, dt); return; }
-    const ta = m.t - MSL_DROP;
-    const ns = ta < D.accT ? lerp(m.v0, D.v, ta / D.accT) : D.v;
-    const vdir = _w3.copy(m.vel).norm();
-    const T = m.target;
+    const ta = m.t - MSL_DROP, vdir = _w3.copy(m.vel).norm(); let ns = ta < D.accT ? lerp(m.v0, D.v, ta / D.accT) : D.v;
     if (T && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
-      const r = _w4.subV(T.pos, m.pos), rl = r.len() || 1, off = Math.acos(clamp(r.dot(vdir) / rl, -1, 1));
-      if (off > (m.slew > 0 ? 110 * DEG : D.gimR)) m.target = null;
-      else if (m.slew > 0) { // fired to the side: swing round to a point ahead of the target while still slow
-        m.slew -= dt; r.addS(T.vel, rl / D.v).norm(); const a = Math.acos(clamp(r.dot(vdir), -1, 1)), s = Math.min(a, HMS.slew * dt), up = _w5.copy(r).addS(vdir, -r.dot(vdir)), l = up.len();
-        if (l > 1e-6) vdir.scale(Math.cos(s)).addS(up, Math.sin(s) / l).norm(); if (a - s < 2 * DEG) m.slew = 0;
-      } else {
-        const vr = _w5.subV(T.vel, m.vel);
-        const los = _w6.crossV(r, vr).scale(1 / Math.max(rl * rl, 1));
-        const acc = _w5.crossV(los, m.vel).scale(PN_N);
-        // a little pure pursuit helps when the launch heading is well off the line of sight
-        acc.addS(_w6.copy(r).scale(1 / rl).sub(vdir), ns * 0.8);
-        acc.addS(vdir, -acc.dot(vdir));
-        const al = acc.len();
-        if (al > 1e-6) {
-          const ang = Math.min(al / Math.max(ns, 50), D.turnR) * dt;
-          acc.scale(1 / al);
-          vdir.scale(Math.cos(ang)).addS(acc, Math.sin(ang)).norm();
-        }
+      const r = _w4.subV(T.pos, m.pos).addS(T.vel, -back), rl = r.len() || 1;
+      if (Math.acos(clamp(r.dot(vdir) / rl, -1, 1)) > MSL_SEE) m.target = null;
+      else {
+        r.addS(T.vel, rl / Math.max(ns, 300)).norm(); const a = Math.acos(clamp(r.dot(vdir), -1, 1)), s = Math.min(a, D.turnR * dt), side = _w5.copy(r).addS(vdir, -r.dot(vdir)), l = side.len();
+        if (l > 1e-6) vdir.scale(Math.cos(s)).addS(side, Math.sin(s) / l).norm();
+        if (a > 0.05) ns = Math.min(ns, Math.max(300, D.turnR * rl / (2 * Math.sin(Math.min(a, Math.PI / 2)))));
       }
     }
     m.vel.copy(vdir).scale(ns); m.run += ns * dt;
     m.pos.addS(m.vel, dt);
   },
   // proximity fuse (distance from the skin of the aircraft, whose size is added) — evaluated by the side that owns the target
-  fuseCheck(m, now) {
+  fuseCheck(m, now, back = 0) {
     if (!m.alive || (m.local && m.t < MSL_DROP + 0.15)) return;
     const T = m.target, D = m.def;
     if (m.local && T && T.flare) {
@@ -4607,7 +4596,7 @@ const W = {
     if (!tk) return; // unguided or decoyed: harmless
     for (const pl of Game.planes) {
       if (!pl.local || pl.key !== tk || !pl.alive || pl.wreck || pl === m.owner || (m.team && pl.team === m.team)) continue;
-      const d = segDist(m.prev, m.pos, pl.pos);
+      const d = segDist(m.prev, m.pos, _w1.copy(pl.pos).addS(pl.vel, -back)) - (m.local ? 0 : m.vel.len() * 0.012);   // somebody else's missile: where it is drawn is an estimate
       if (d < (D.blast || D.prox + pl.hitR)) {
         const dmg = D.dmg; // the listed damage, wherever it goes off
         const at = _a.copy(m.prev).lerp(m.pos, 0.5).clone();

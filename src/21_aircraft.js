@@ -9,10 +9,13 @@
 //   g      overload, turned into a fixed turn rate: 30 G (AIM-9M) = 15 degrees per second, the others in proportion
 //   prox   m from the skin of the aircraft at which it goes off; far: km it can fly at most
 //   fov    view of an infrared seeker; the cone to START a lock (fov0, half-angle) is twice that
-//   gim    how far the seeker can look to the side: in flight it loses the target beyond, and it is the limit of the helmet sight
+//   gim    how far the seeker can look to the side: the limit of the helmet sight
 //   decoy  chance that one set of flares draws it away (from the kind of flare protection in the table; radar missiles 50 %)
 // fov1: while locking / locked the target has to stay inside this cone. lockTr: [km, s, km, s] - lock time that grows with range.
 const LOCK_RAD = 11.5, LOCK_IR_SHORT = 5.0;
+// The user wants every missile extremely agile and fast. The figures in the table below still decide which one is better at
+// what; this lifts all of them: top speed + mach, turn rate = turn + turnK x table, seconds to top speed = acc + accK x table.
+const MSL_HOT = { mach: 3, turn: 70, turnK: 2.5, acc: 0.6, accK: 0.05 };
 const MISSILES = {
   aim120: { name: 'AIM-120C-5 AMRAAM', short: 'AIM-120', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, lockT: 1.5, fov0: 6, fov1: 23, mach: 4.4, g: 35, accT: 7.75, prox: 12, gim: 55, far: 120, shape: 'rad' },
   aim9m: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, lockT: 1.3, fov: 3.6, fov1: 15, mach: 2.5, g: 30, accT: 5.3, prox: 5, gim: 45, far: 18, decoy: 0.55, thin: true, shape: 'ir' },
@@ -35,7 +38,8 @@ const MISSILES = {
 };
 for (const id in MISSILES) {
   const m = MISSILES[id];
-  m.id = id; if (m.mach) m.spd = Math.round(m.mach * 1224); else m.mach = m.spd / 1224; if (m.g) m.turn = m.g * 0.5; if (m.fov) m.fov0 = m.fov * 2; if (!m.decoy) m.decoy = 0.5;
+  m.id = id; if (!m.mach) m.mach = m.spd / 1224; if (m.g) m.turn = m.g * 0.5;
+  m.mach += MSL_HOT.mach; m.spd = Math.round(m.mach * 1224); m.turn = Math.round(MSL_HOT.turn + MSL_HOT.turnK * m.turn); m.accT = MSL_HOT.acc + MSL_HOT.accK * m.accT; if (m.fov) m.fov0 = m.fov * 2; if (!m.decoy) m.decoy = 0.5;
   m.v = m.spd / 3.6; m.range = m.lock * 1000; m.turnR = m.turn * DEG; m.fov0R = m.fov0 * DEG; m.fov1R = m.fov1 * DEG; m.gimR = m.gim * DEG;
   m.life = m.range / m.v * 1.6 + m.accT + 2.5;
 }
@@ -173,7 +177,7 @@ const AC_DEFS = [
   },
   {
     id: 'f14', era: 'jet', name: 'F-14A 雄貓', en: 'F-14A TOMCAT', country: '美國', first: 1970, len: 19.1, span: 19.55,
-    gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大，但加速很慢，適合從遠處發射。',
+    gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大。',
     paint: { pattern: 0, top: '#b3b2a9', bot: '#e3e3dc', c2: '#b3b2a9', c3: '#b3b2a9', scale: 0.3, rad: '#c9c8bf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
     st: { hp: 251, vab: 1240, vmax: 739, vtab: 580, vt: 431, vc: 666, vr: 180, vs: 288, vcl: 496, aab: 41, acc: 25, wb: 36, wh: 14, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
