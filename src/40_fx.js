@@ -55,7 +55,7 @@ SH.fx = {
   vs: `attribute vec3 aPos; attribute vec4 aCol; attribute vec2 aUV; uniform mat4 uVP; uniform vec3 uCamV;
 varying vec4 vC; varying vec2 vUV; varying float vS; void main() { vC = aCol; vUV = aUV; vS = length(aPos - uCamV); gl_Position = uVP * vec4(aPos, 1.0); }`,
   fs: GLSL_OUT + GLSL_VEIL + `varying vec4 vC; varying vec2 vUV; varying float vS;
-void main() { float e = 1.0 - abs(vUV.y), a = vC.a * (e * e * 0.6 + pow(e, 7.0) * 2.4) * mix(0.12, 1.0, vUV.x * vUV.x); vec3 c = mix(vC.rgb, vec3(1.0, 0.93, 0.8), pow(e, 5.0) * 0.6);
+void main() { float cap = max(vUV.x - 0.9, 0.0) * 10.0, e = max(1.0 - sqrt(vUV.y * vUV.y + cap * cap), 0.0), a = vC.a * (e * e * 0.6 + pow(e, 7.0) * 2.4) * mix(0.12, 1.0, vUV.x * vUV.x); vec3 c = mix(vC.rgb, vec3(1.0, 0.93, 0.8), pow(e, 5.0) * 0.6);
 #ifdef HDR
   gl_FragColor = outAdd(c * a * veil(vS));
 #else

@@ -19,6 +19,8 @@ const HD_CREDIT = {
   bf109: ['BF 109 F-2 Messerschmitt', 'GRIP420', 'CC BY 4.0'],
 };
 const HD_MAT = { def: [0.05, 0.42, 0.006, 1], f22: [0.35, 0.5, 0.004, 1], missiles: [0.05, 0.55, 0, 0.9], mig21: [0.6, 0.6, 0.005, 1], p51: [0.55, 0.6, 0.004, 1] };
+// corrections to the nozzle data stored in the files: centre and radius (Su-27), flat two-dimensional nozzles (F-22)
+const HD_FLAME = { su27: f => ({ p: [f.p[0], 0.06, f.p[2]], r: 0.38 }), f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -110,7 +112,7 @@ const HD = {
       bones: (M.bones || [null]).slice(0, 8),
       propBone: (M.bones || []).findIndex(b => b && b.kind === 'prop'),
       vm: {
-        flames: (M.flames || []).map(f => ({ p: f.p, r: f.r })),
+        flames: (M.flames || []).map(HD_FLAME[id] || (f => ({ p: f.p, r: f.r }))),
         props: (M.props || []).map(p => ({ z: p.z, y: p.y, r: p.r })),
         // wingtips (vortex trails) follow the swing-wing bone they belong to
         tips: M.tips.map(t => ({ p: [t[0], t[1], t[2]], bone: t[3] || 0 })),

@@ -1358,7 +1358,7 @@ const Env = {
   },
   // ---------- per frame ----------
   frame() {
-    if (this.volReady && this.detReady && this.fade < 1) this.fade = Math.min(1, this.fade + 0.02); else if (R.direct && this.volReady) this.fade = 1;
+    const now = performance.now(), fd = Math.min(0.3, (now - (this.ft || now)) / 1300); this.ft = now; if (this.volReady && this.detReady && this.fade < 1) this.fade = Math.min(1, this.fade + fd);
     const C = R.cam, A = this.atm, h = clamp(C.pos.y / 1000, 0.002, 12); if (!A) return;
     const al = A.alts, i = h < al[1] ? 0 : 1; this.skyA[0] = i; this.skyA[1] = i + 1;
     this.skyA[2] = clamp((h - al[i]) / (al[i + 1] - al[i]), 0, 1); this.skyA[3] = Math.acos(6360 / (6360 + h));
@@ -1451,7 +1451,7 @@ vec3 sea(vec3 d, float s) {
   // rises, streaks out and fades within a few seconds
   float cs = 21.0, wc = smoothstep(2.2, 9.0, cs * uPx / s); if (wc > 0.0) {
     vec2 k = q / cs, id = floor(k); vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)))) * 43758.5453);
-    float ph = fract(t * 0.16 + h.z), on = step(h.x, 0.05 + 0.2 * gust * gust) * smoothstep(0.0, 0.12, ph) * smoothstep(1.0, 0.35, ph); vec2 e = (fract(k) - 0.5 - (h.yz - 0.5) * 0.44) * cs; e = vec2(e.x * 0.8 + e.y * 0.6, e.y * 0.8 - e.x * 0.6);
+    float ph = fract(t * 0.16 + h.z), on = step(h.x, 0.02 + 0.15 * gust * gust) * smoothstep(0.0, 0.12, ph) * smoothstep(1.0, 0.35, ph); vec2 e = (fract(k) - 0.5 - (h.yz - 0.5) * 0.44) * cs; e = vec2(e.x * 0.8 + e.y * 0.6, e.y * 0.8 - e.x * 0.6);
     float sz = 1.1 + 2.1 * h.y, r = length(e * vec2(0.55 + 0.4 * ph, 1.25)) / sz + (texture2D(uNoise, q / 37.0).r - 0.5) * 2.2; L = mix(L, E * 0.3183 * 0.62, on * wc * smoothstep(1.0, 0.35, r) * 0.85); }
 #endif
   return L;
@@ -2629,7 +2629,7 @@ const AC_DEFS = [
       a.wing([[1.5, 15.65, 17.6, 0.2], [2.0, 15.15, 18.15, 0.24], [2.88, 15.85, 18.92, 0.18], [4.55, 17.2, 18.38, 0.06]], { y: 0.2, dih: -1.5, bones: [sR, sL] });
       a.fin([[0, 12.82, 17.1, 0.16], [3.28, 14.25, 15.49, 0.08]], { x: 1.36, y: 0.24, cant: 28, twin: true, accentFrom: 2.7 });
       // flat 2-D nozzles ending well ahead of the stabilator tips
-      for (const s of [1, -1]) { a.mat(MAT.DARK); a.b.box([0.7 * s, 0.125, 16.1], 1.0, 0.52, 1.0); a.mat(MAT.BLACK); a.b.disc([0.7 * s, 0.125, 16.62], 0.42, 0.1, [0, 0, 1]); a.mat(MAT.PAINT); a.flame(0.7 * s, 0.125, 16.62, 0.24); }
+      for (const s of [1, -1]) { a.mat(MAT.DARK); a.b.box([0.7 * s, 0.125, 16.1], 1.0, 0.52, 1.0); a.mat(MAT.BLACK); a.b.disc([0.7 * s, 0.125, 16.62], 0.42, 0.1, [0, 0, 1]); a.mat(MAT.PAINT); a.flame(0.7 * s, 0.125, 16.62, 0.24, 1.7, 0.6); }
       a.canopy(4.0, 0.55, 0.5, 0.55, 2.0);
       a.gun(1.65, 0.25, 8.2);
       a.tip(6.87, -0.06, 13.62); a.tip(-6.87, -0.06, 13.62);
@@ -3170,7 +3170,7 @@ function buildAircraftModel(def, fine) {
       b.mat = MAT.BLACK; b.disc([x, y, z0 + len - 0.08], r1 * 0.9, r1 * 0.9, [0, 0, 1]); b.mat = MAT.PAINT;
       meta.flames.push({ p: [x, y, z0 + len], r: r1 * 0.88 });
     },
-    flame(x, y, z, r) { meta.flames.push({ p: [x, y, z], r }); },
+    flame(x, y, z, r, kx, ky) { meta.flames.push({ p: [x, y, z], r, kx, ky }); },
     gun(x, y, z) { meta.guns.push([x, y, z]); },
     tip(x, y, z, bone) { meta.tips.push({ p: [x, y, z], bone: bone || 0 }); },
     rail(x, y, z0, z1) { b.mat = MAT.PAINT; b.box([x, y, (z0 + z1) / 2], 0.1, 0.12, z1 - z0); },
@@ -3218,7 +3218,7 @@ function buildAircraftModel(def, fine) {
   const sh = p => [p[0], p[1], p[2] - shift];
   meta.bones = meta.bones.map(bn => bn && Object.assign({}, bn, { pivot: sh(bn.pivot) }));
   meta.guns = meta.guns.map(sh); meta.pylR = meta.pylR.map(sh); meta.pylI = meta.pylI.map(sh);
-  meta.flames = meta.flames.map(f => ({ p: sh(f.p), r: f.r }));
+  meta.flames = meta.flames.map(f => Object.assign({}, f, { p: sh(f.p) }));
   meta.tips = meta.tips.map(t => ({ p: sh(t.p), bone: t.bone }));
   meta.props = meta.props.map(p => ({ z: p.z - shift, y: p.y, r: p.r }));
   meta.stores = meta.stores.map(s => Object.assign({}, s, { z: s.z - shift }));
@@ -3288,7 +3288,7 @@ function acModel(def) {
   m = buildAircraftModel(def, own);
   m.mesh = R.mesh(m.data, 'plane'); m.mesh.glass = m.nOpaque;
   m.paint = paintUniforms(def, m.shift); if (own && typeof Skins !== 'undefined') m.paint.skin = Skins.make(def, m);
-  m.data = null; if (typeof AO !== 'undefined') AO.plane(m.mesh, m.radius);
+  m.data = null; if (own && typeof AO !== 'undefined') AO.plane(m.mesh, m.radius);
   AC_MODELS[def.id] = m;
   return m;
 }
@@ -3341,6 +3341,8 @@ const HD_CREDIT = {
   bf109: ['BF 109 F-2 Messerschmitt', 'GRIP420', 'CC BY 4.0'],
 };
 const HD_MAT = { def: [0.05, 0.42, 0.006, 1], f22: [0.35, 0.5, 0.004, 1], missiles: [0.05, 0.55, 0, 0.9], mig21: [0.6, 0.6, 0.005, 1], p51: [0.55, 0.6, 0.004, 1] };
+// corrections to the nozzle data stored in the files: centre and radius (Su-27), flat two-dimensional nozzles (F-22)
+const HD_FLAME = { su27: f => ({ p: [f.p[0], 0.06, f.p[2]], r: 0.38 }), f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -3432,7 +3434,7 @@ const HD = {
       bones: (M.bones || [null]).slice(0, 8),
       propBone: (M.bones || []).findIndex(b => b && b.kind === 'prop'),
       vm: {
-        flames: (M.flames || []).map(f => ({ p: f.p, r: f.r })),
+        flames: (M.flames || []).map(HD_FLAME[id] || (f => ({ p: f.p, r: f.r }))),
         props: (M.props || []).map(p => ({ z: p.z, y: p.y, r: p.r })),
         // wingtips (vortex trails) follow the swing-wing bone they belong to
         tips: M.tips.map(t => ({ p: [t[0], t[1], t[2]], bone: t[3] || 0 })),
@@ -3654,7 +3656,7 @@ SH.fx = {
   vs: `attribute vec3 aPos; attribute vec4 aCol; attribute vec2 aUV; uniform mat4 uVP; uniform vec3 uCamV;
 varying vec4 vC; varying vec2 vUV; varying float vS; void main() { vC = aCol; vUV = aUV; vS = length(aPos - uCamV); gl_Position = uVP * vec4(aPos, 1.0); }`,
   fs: GLSL_OUT + GLSL_VEIL + `varying vec4 vC; varying vec2 vUV; varying float vS;
-void main() { float e = 1.0 - abs(vUV.y), a = vC.a * (e * e * 0.6 + pow(e, 7.0) * 2.4) * mix(0.12, 1.0, vUV.x * vUV.x); vec3 c = mix(vC.rgb, vec3(1.0, 0.93, 0.8), pow(e, 5.0) * 0.6);
+void main() { float cap = max(vUV.x - 0.9, 0.0) * 10.0, e = max(1.0 - sqrt(vUV.y * vUV.y + cap * cap), 0.0), a = vC.a * (e * e * 0.6 + pow(e, 7.0) * 2.4) * mix(0.12, 1.0, vUV.x * vUV.x); vec3 c = mix(vC.rgb, vec3(1.0, 0.93, 0.8), pow(e, 5.0) * 0.6);
 #ifdef HDR
   gl_FragColor = outAdd(c * a * veil(vS));
 #else
@@ -4277,13 +4279,13 @@ class Plane {
       // afterburner: long plume with shock diamonds ~1.2 nozzle diameters apart; dry: short; slow, small length flicker
       const r = Math.max(f.r, 0.3), w = r * lerp(0.85, 1.02, k);
       const L = r * lerp(2.2 + 2 * dry, 12.5, k) * (1 + 0.035 * Math.sin(t * 8.7 + sd) + 0.02 * Math.sin(t * 14.9 + sd * 1.9));
-      R.drawFlame(SHARED.flame, FLAME_M, w, w, L, inten, 0, pal, L / (r * 2.4), k, _b, (t * 14 - sd) % TAU);
+      R.drawFlame(SHARED.flame, FLAME_M, w * (f.kx || 1), w * (f.ky || 1), L, inten, 0, pal, L / (r * 2.4), k, _b, (t * 14 - sd) % TAU);
       // the glowing nozzle seen from behind (it would be hidden inside the nozzle when seen from the side)
       const back = smooth(0.2, 0.5, _b.z / (_b.len() || 1));
       if (back <= 0) continue;
       _a.set(f.p[0], f.p[1], f.p[2] + 0.02).rot(this.q).add(this.pos);
       M4.fromQP(FLAME_M, this.q, _a);
-      R.drawFlame(SHARED.disc, FLAME_M, f.r * 0.98, f.r * 0.98, 1, lerp(0.15 + 0.35 * dry, 0.85, k) * back, 2, pal);
+      R.drawFlame(SHARED.disc, FLAME_M, f.r * 0.98 * (f.kx || 1), f.r * 0.98 * (f.ky || 1), 1, lerp(0.15 + 0.35 * dry, 0.85, k) * back, 2, pal);
     }
   }
 }
@@ -4612,8 +4614,8 @@ const W = {
       if (!m.alive || m.t < MSL_DROP || m.t > MSL_DROP + m.def.accT + 2.2) continue;
       // rocket flame: white-yellow while the motor boosts, dimmer while it sustains
       const v = _a.copy(m.vel).norm(), dist = m.pos.dist(R.cam.pos), on = m.t < MSL_DROP + m.def.accT ? 1 : 0.45, w = Math.max(0.55, dist * 3.2 / ppu) * (0.9 + 0.2 * Math.random()), L = (3.2 + w * 3) * (0.6 + 0.4 * on), z = 1.5;
-      FXQ.quad(m.pos.x - v.x * (z + L), m.pos.y - v.y * (z + L), m.pos.z - v.z * (z + L), m.pos.x - v.x * z, m.pos.y - v.y * z, m.pos.z - v.z * z, w, 1, 0.62, 0.26, 2.6 * on);
-      const gs = Math.max(6, dist * 0.02); FX.glow(m.pos.x - v.x * (z + 0.6), m.pos.y - v.y * (z + 0.6), m.pos.z - v.z * (z + 0.6), gs, 1, 0.6, 0.28, 0.55 * on);
+      FXQ.quad(m.pos.x - v.x * (z + L), m.pos.y - v.y * (z + L), m.pos.z - v.z * (z + L), m.pos.x - v.x * z, m.pos.y - v.y * z, m.pos.z - v.z * z, w, 1, 0.62, 0.26, (0.9 + 1.7 * smooth(4, 40, dist)) * on);
+      const gs = Math.max(6, dist * 0.02) * smooth(2, 30, dist); FX.glow(m.pos.x - v.x * (z + 0.6), m.pos.y - v.y * (z + 0.6), m.pos.z - v.z * (z + 0.6), gs, 1, 0.6, 0.28, 0.55 * on);
     }
     // burning magnesium: a blinding point with a wide warm glow
     for (const f of this.flares) { const k = (0.8 + 0.2 * Math.random()) * Math.min(1, f.life * 3), d = f.pos.dist(R.cam.pos); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(3.4, d * 0.007), 1, 0.88, 0.7, 11 * k); FX.glow(f.pos.x, f.pos.y, f.pos.z, Math.max(30, d * 0.05), 1, 0.55, 0.26, 0.6 * k); }

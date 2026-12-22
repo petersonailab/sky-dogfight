@@ -116,7 +116,7 @@ const Env = {
   },
   // ---------- per frame ----------
   frame() {
-    if (this.volReady && this.detReady && this.fade < 1) this.fade = Math.min(1, this.fade + 0.02); else if (R.direct && this.volReady) this.fade = 1;
+    const now = performance.now(), fd = Math.min(0.3, (now - (this.ft || now)) / 1300); this.ft = now; if (this.volReady && this.detReady && this.fade < 1) this.fade = Math.min(1, this.fade + fd);
     const C = R.cam, A = this.atm, h = clamp(C.pos.y / 1000, 0.002, 12); if (!A) return;
     const al = A.alts, i = h < al[1] ? 0 : 1; this.skyA[0] = i; this.skyA[1] = i + 1;
     this.skyA[2] = clamp((h - al[i]) / (al[i + 1] - al[i]), 0, 1); this.skyA[3] = Math.acos(6360 / (6360 + h));
@@ -209,7 +209,7 @@ vec3 sea(vec3 d, float s) {
   // rises, streaks out and fades within a few seconds
   float cs = 21.0, wc = smoothstep(2.2, 9.0, cs * uPx / s); if (wc > 0.0) {
     vec2 k = q / cs, id = floor(k); vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)))) * 43758.5453);
-    float ph = fract(t * 0.16 + h.z), on = step(h.x, 0.05 + 0.2 * gust * gust) * smoothstep(0.0, 0.12, ph) * smoothstep(1.0, 0.35, ph); vec2 e = (fract(k) - 0.5 - (h.yz - 0.5) * 0.44) * cs; e = vec2(e.x * 0.8 + e.y * 0.6, e.y * 0.8 - e.x * 0.6);
+    float ph = fract(t * 0.16 + h.z), on = step(h.x, 0.02 + 0.15 * gust * gust) * smoothstep(0.0, 0.12, ph) * smoothstep(1.0, 0.35, ph); vec2 e = (fract(k) - 0.5 - (h.yz - 0.5) * 0.44) * cs; e = vec2(e.x * 0.8 + e.y * 0.6, e.y * 0.8 - e.x * 0.6);
     float sz = 1.1 + 2.1 * h.y, r = length(e * vec2(0.55 + 0.4 * ph, 1.25)) / sz + (texture2D(uNoise, q / 37.0).r - 0.5) * 2.2; L = mix(L, E * 0.3183 * 0.62, on * wc * smoothstep(1.0, 0.35, r) * 0.85); }
 #endif
   return L;

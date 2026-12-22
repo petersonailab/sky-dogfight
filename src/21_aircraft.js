@@ -101,7 +101,7 @@ const AC_DEFS = [
       a.wing([[1.5, 15.65, 17.6, 0.2], [2.0, 15.15, 18.15, 0.24], [2.88, 15.85, 18.92, 0.18], [4.55, 17.2, 18.38, 0.06]], { y: 0.2, dih: -1.5, bones: [sR, sL] });
       a.fin([[0, 12.82, 17.1, 0.16], [3.28, 14.25, 15.49, 0.08]], { x: 1.36, y: 0.24, cant: 28, twin: true, accentFrom: 2.7 });
       // flat 2-D nozzles ending well ahead of the stabilator tips
-      for (const s of [1, -1]) { a.mat(MAT.DARK); a.b.box([0.7 * s, 0.125, 16.1], 1.0, 0.52, 1.0); a.mat(MAT.BLACK); a.b.disc([0.7 * s, 0.125, 16.62], 0.42, 0.1, [0, 0, 1]); a.mat(MAT.PAINT); a.flame(0.7 * s, 0.125, 16.62, 0.24); }
+      for (const s of [1, -1]) { a.mat(MAT.DARK); a.b.box([0.7 * s, 0.125, 16.1], 1.0, 0.52, 1.0); a.mat(MAT.BLACK); a.b.disc([0.7 * s, 0.125, 16.62], 0.42, 0.1, [0, 0, 1]); a.mat(MAT.PAINT); a.flame(0.7 * s, 0.125, 16.62, 0.24, 1.7, 0.6); }
       a.canopy(4.0, 0.55, 0.5, 0.55, 2.0);
       a.gun(1.65, 0.25, 8.2);
       a.tip(6.87, -0.06, 13.62); a.tip(-6.87, -0.06, 13.62);
@@ -642,7 +642,7 @@ function buildAircraftModel(def, fine) {
       b.mat = MAT.BLACK; b.disc([x, y, z0 + len - 0.08], r1 * 0.9, r1 * 0.9, [0, 0, 1]); b.mat = MAT.PAINT;
       meta.flames.push({ p: [x, y, z0 + len], r: r1 * 0.88 });
     },
-    flame(x, y, z, r) { meta.flames.push({ p: [x, y, z], r }); },
+    flame(x, y, z, r, kx, ky) { meta.flames.push({ p: [x, y, z], r, kx, ky }); },
     gun(x, y, z) { meta.guns.push([x, y, z]); },
     tip(x, y, z, bone) { meta.tips.push({ p: [x, y, z], bone: bone || 0 }); },
     rail(x, y, z0, z1) { b.mat = MAT.PAINT; b.box([x, y, (z0 + z1) / 2], 0.1, 0.12, z1 - z0); },
@@ -690,7 +690,7 @@ function buildAircraftModel(def, fine) {
   const sh = p => [p[0], p[1], p[2] - shift];
   meta.bones = meta.bones.map(bn => bn && Object.assign({}, bn, { pivot: sh(bn.pivot) }));
   meta.guns = meta.guns.map(sh); meta.pylR = meta.pylR.map(sh); meta.pylI = meta.pylI.map(sh);
-  meta.flames = meta.flames.map(f => ({ p: sh(f.p), r: f.r }));
+  meta.flames = meta.flames.map(f => Object.assign({}, f, { p: sh(f.p) }));
   meta.tips = meta.tips.map(t => ({ p: sh(t.p), bone: t.bone }));
   meta.props = meta.props.map(p => ({ z: p.z - shift, y: p.y, r: p.r }));
   meta.stores = meta.stores.map(s => Object.assign({}, s, { z: s.z - shift }));
@@ -760,7 +760,7 @@ function acModel(def) {
   m = buildAircraftModel(def, own);
   m.mesh = R.mesh(m.data, 'plane'); m.mesh.glass = m.nOpaque;
   m.paint = paintUniforms(def, m.shift); if (own && typeof Skins !== 'undefined') m.paint.skin = Skins.make(def, m);
-  m.data = null; if (typeof AO !== 'undefined') AO.plane(m.mesh, m.radius);
+  m.data = null; if (own && typeof AO !== 'undefined') AO.plane(m.mesh, m.radius);
   AC_MODELS[def.id] = m;
   return m;
 }
