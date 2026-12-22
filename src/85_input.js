@@ -2,12 +2,12 @@
 const Input = {
   keys: Object.create(null), mx: 0, my: 0, mouseIn: false, lmb: false, rmb: false,
   locked: false, lockFailed: false, aimYaw: 0, aimPitch: 0, aimDir: new V3(0, 0, -1), aimInit: false,
-  touch: false, stick: { id: -1, ox: 0, oy: 0, x: 0, y: 0 }, tGun: false, tAB: false, thrT: 0.85,
+  touch: false, stick: { on: false, id: 0, ox: 0, oy: 0, x: 0, y: 0 }, tGun: false, tAB: false, thrT: 0.85,
   edge: Object.create(null), scheme: 'mouse', wheelT: -1e9, wheelDone: false, wheelEdge: false,
   // free look with the helmet sight. dir: line of sight (world); tgt: enemy the head follows by itself; dx, dy: mouse or
   // finger movement not used yet (radians); idle: s since the last movement; pt, prev: target being followed, where it was
   look: { on: false, auto: false, dir: new V3(0, 0, -1), tgt: null, dx: 0, dy: 0, push: 0, idle: 0, pt: null, prev: new V3(), wait: 0 },
-  tHms: false, drag: { id: -1, x: 0, y: 0, way: 0, left: 0 },
+  tHms: false, drag: { on: false, id: 0, x: 0, y: 0, way: 0, left: 0 },
   init() {
     const cv = R.cv;
     window.addEventListener('keydown', e => {
@@ -86,14 +86,14 @@ const Input = {
     if (K.KeyS) c.thr = Math.max(0.15, c.thr - dt * 0.6);
     const keyStick = kp !== 0 || kr !== 0;
     const ts = this.stick;
-    if (this.touch && ts.id >= 0) {
+    if (this.touch && ts.on) {
       const p = clamp(ts.y / 60, -1, 1) * inv, r = clamp(ts.x / 60, -1, 1);
       c.pitch = Math.sign(p) * p * p; c.roll = Math.sign(r) * Math.abs(r) ** 1.5; c.yaw = 0;
       this.syncAim();
     } else if (keyStick || this.scheme === 'keys' || this.touch) {
       c.pitch = kp; c.roll = kr; c.yaw = ky;
       if (!kr && !this.touch && Math.abs(c.roll) < 0.01) { const right = pl.right(_a); if (Math.abs(right.y) < 0.5) c.roll = clamp(right.y * 1.2, -0.35, 0.35); }
-      if (this.touch && ts.id < 0) { const right = pl.right(_a); c.roll = clamp(right.y * 1.4, -0.5, 0.5); c.pitch = 0; }
+      if (this.touch) { const right = pl.right(_a); c.roll = clamp(right.y * 1.4, -0.5, 0.5); c.pitch = 0; }
       this.syncAim();
     } else {
       let dir = null;
@@ -124,7 +124,7 @@ const Input = {
   // piece of sky while the aircraft manoeuvres, and goes along with a target that is being locked.
   updateLook(pl, dt) {
     const S = this.look, D = this.drag, auto = !!this.keys.KeyR || this.tHms, alive = pl && pl.alive && !UI.paused;
-    if (D.id < 0 && D.left > 0 && !(pl && pl.lock.hms && pl.lock.t && !pl.lock.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
+    if (!D.on && D.left > 0 && !(pl && pl.lock.hms && pl.lock.t && !pl.lock.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
     const on = alive && (this.rmb || auto || D.left > 0);
     if (!on) { S.on = S.auto = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) pl.hms = null; return; }
     if (!S.on) { S.on = true; S.dir.copy(CAM.vd); S.tgt = S.pt = null; S.push = 0; S.idle = 1; }
@@ -179,47 +179,48 @@ const Input = {
     if (!area) return;
     const S = this.stick;
     const grab = (id, x, y) => {
-      AU.init(); S.id = id; S.ox = x; S.oy = y; S.x = 0; S.y = 0;
+      AU.init(); S.on = true; S.id = id; S.ox = x; S.oy = y; S.x = 0; S.y = 0;
       base.style.left = (x - 60) + 'px'; base.style.top = (y - 60) + 'px'; base.hidden = false;
       knob.style.transform = 'translate(0px,0px)';
     };
     const drag = (x, y) => { S.x = clamp(x - S.ox, -60, 60); S.y = clamp(y - S.oy, -60, 60); knob.style.transform = `translate(${S.x}px,${S.y}px)`; };
-    const drop = () => { S.id = -1; S.x = S.y = 0; base.hidden = true; };
-    const D = this.drag, eye = $('lookArea'), peek = (id, x, y) => { AU.init(); D.id = id; D.x = x; D.y = y; D.way = 0; };
+    const drop = () => { S.on = false; S.x = S.y = 0; base.hidden = true; };
+    const D = this.drag, eye = $('lookArea'), peek = (id, x, y) => { AU.init(); D.on = true; D.id = id; D.x = x; D.y = y; D.way = 0; };
     const swipe = (x, y) => { const k = UI.prefs.sens * 0.0056, dx = x - D.x, dy = y - D.y; D.x = x; D.y = y; D.way += Math.hypot(dx, dy); if (D.way < 9) return; D.left = 1.3; this.look.dx += dx * k; this.look.dy += dy * k * (UI.prefs.invert ? -1 : 1); };
     const holds = [];   // per hold button: release it unless its finger is still among these touches
-    // Where the browser has touch events (phones, tablets) every finger is followed by its own touch identifier:
-    // on iPhone Safari the pointer events of a dragged finger could stop arriving, or lose their release, while
-    // other fingers worked the buttons, which left the stick frozen or stuck. A finger that is no longer on the
-    // screen never holds anything: every touchend/touchcancel checks the remaining touches.
+    // Where the browser has touch events (phones, tablets) the stick belongs to the finger that was put down on it: every
+    // event looks through the fingers on the screen for one whose touch began there, and a finger that is gone never holds
+    // anything. The touch identifier only tells two fingers apart. Never test it for its sign or size: iPhones keep
+    // counting it up, past the largest integer into the negative numbers.
     const useTouch = 'ontouchstart' in window;
     const find = (list, id) => { for (let i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i]; return null; };
     if (useTouch) {
-      area.addEventListener('touchstart', e => {
-        e.preventDefault();
-        if (S.id >= 0 && find(e.touches, S.id)) return;   // already steering with another finger
-        const t = e.changedTouches[0]; grab(t.identifier, t.clientX, t.clientY);
-      }, { passive: false });
-      // the finger may slide off the stick area, so moves and releases are followed on the whole page
-      window.addEventListener('touchmove', e => { const t = S.id >= 0 && find(e.changedTouches, S.id); if (t) drag(t.clientX, t.clientY); }, { passive: true });
-      const lift = e => { if (S.id >= 0 && !find(e.touches, S.id)) drop(); if (D.id >= 0 && !find(e.touches, D.id)) D.id = -1; for (const h of holds) h(e.touches); };
-      // free part of the right half: a finger dragged here turns the head
-      eye.addEventListener('touchstart', e => { e.preventDefault(); if (D.id >= 0 && find(e.touches, D.id)) return; const t = e.changedTouches[0]; peek(t.identifier, t.clientX, t.clientY); }, { passive: false });
-      window.addEventListener('touchmove', e => { const t = D.id >= 0 && find(e.changedTouches, D.id); if (t) swipe(t.clientX, t.clientY); }, { passive: true });
+      const finger = (touches, el, K) => { let any = null; for (let i = 0; i < touches.length; i++) { const t = touches[i]; if (!el.contains(t.target)) continue; if (K.on && t.identifier === K.id) return t; any = any || t; } return any; };
+      // (a movement is never a new touch, so then it is the same finger whatever its number)
+      const follow = e => {
+        const t = finger(e.touches, area, S), q = finger(e.touches, eye, D), same = (f, K) => K.on && (f.identifier === K.id || e.type === 'touchmove');
+        if (!t) { if (S.on) drop(); } else if (same(t, S)) { S.id = t.identifier; drag(t.clientX, t.clientY); } else grab(t.identifier, t.clientX, t.clientY);
+        // free part of the right half: a finger dragged here turns the head
+        if (!q) D.on = false; else if (same(q, D)) { D.id = q.identifier; swipe(q.clientX, q.clientY); } else peek(q.identifier, q.clientX, q.clientY);
+      };
+      for (const el of [area, eye]) el.addEventListener('touchstart', e => { e.preventDefault(); follow(e); }, { passive: false });
+      // a finger may slide off the area it was put down on, so moves and releases are followed on the whole page
+      window.addEventListener('touchmove', follow, { passive: true });
+      const lift = e => { follow(e); for (const h of holds) h(e.touches); };
       // touchend also counts as a user gesture on iOS: a good moment to resume sound after an interruption
       window.addEventListener('touchend', e => { if (Game.active) AU.init(); lift(e); }); window.addEventListener('touchcancel', lift);
     } else {
       area.addEventListener('pointerdown', e => {
-        if (S.id >= 0) return;
+        if (S.on) return;
         area.setPointerCapture(e.pointerId); grab(e.pointerId, e.clientX, e.clientY);
       });
-      const move = e => { if (e.pointerId === S.id) drag(e.clientX, e.clientY); };
+      const move = e => { if (S.on && e.pointerId === S.id) drag(e.clientX, e.clientY); };
       const end = e => { if (e.pointerId === S.id) drop(); };
       area.addEventListener('pointermove', move); area.addEventListener('pointerup', end); area.addEventListener('pointercancel', end);
       area.addEventListener('lostpointercapture', end);
-      eye.addEventListener('pointerdown', e => { if (D.id >= 0) return; eye.setPointerCapture(e.pointerId); peek(e.pointerId, e.clientX, e.clientY); });
-      eye.addEventListener('pointermove', e => { if (e.pointerId === D.id) swipe(e.clientX, e.clientY); });
-      for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) eye.addEventListener(k, e => { if (e.pointerId === D.id) D.id = -1; });
+      eye.addEventListener('pointerdown', e => { if (D.on) return; eye.setPointerCapture(e.pointerId); peek(e.pointerId, e.clientX, e.clientY); });
+      eye.addEventListener('pointermove', e => { if (D.on && e.pointerId === D.id) swipe(e.clientX, e.clientY); });
+      for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) eye.addEventListener(k, e => { if (e.pointerId === D.id) D.on = false; });
     }
     const hold = (id, on, off) => { const el = $(id); if (!el) return;
       const press = () => { AU.init(); el.classList.add('on'); on(); }, up = () => { el.classList.remove('on'); if (off) off(); };

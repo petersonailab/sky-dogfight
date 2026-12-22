@@ -211,9 +211,12 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .keys dd { margin: 0; }
 kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); background: linear-gradient(#2b353d, #161d23); border: 1px solid #46545e; border-bottom-width: 3px; border-radius: 4px; padding: 3px 8px 2px; white-space: nowrap; }
 
+.ver { margin-left: auto; font: 400 11.5px var(--mono); letter-spacing: 0.04em; color: var(--dim); white-space: nowrap; }
+
 /* touch controls */
 .touch { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
 #stickArea { position: absolute; left: 0; bottom: 0; width: 46%; height: 70%; pointer-events: auto; touch-action: none; }
+#pad { position: absolute; inset: 0; transform-origin: 100% 100%; }
 #lookArea { position: absolute; right: 0; top: calc(var(--t) + 58px); bottom: 0; width: 54%; pointer-events: auto; touch-action: none; }
 #stickBase { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 1.5px solid rgba(214,232,240,0.42); background: radial-gradient(circle, rgba(8,14,20,0.12) 30%, rgba(8,14,20,0.42)); pointer-events: none; }
 #stickBase::before, #stickBase::after { content: ""; position: absolute; background: rgba(214,232,240,0.28); } #stickBase::before { left: 50%; top: 8px; bottom: 8px; width: 1px; } #stickBase::after { top: 50%; left: 8px; right: 8px; height: 1px; }
@@ -227,7 +230,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 #tSwap { right: calc(var(--r) + 40px); bottom: calc(var(--b) + 200px); width: 48px; height: 48px; font-size: 11.5px; }
 #tView { right: calc(var(--r) + 106px); bottom: calc(var(--b) + 241px); width: 44px; height: 44px; font-size: 11.5px; }
 #tHms { right: calc(var(--r) + 101px); bottom: calc(var(--b) + 177px); width: 54px; height: 54px; border-color: rgba(92,255,149,0.75); }
-.thr { position: absolute; right: calc(var(--r) + 198px); bottom: calc(var(--b) + 30px); pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--dim); }
+.thr { position: absolute; right: calc(var(--r) + 198px); bottom: calc(var(--b) + 30px); pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--paper); text-shadow: 0 1px 4px #000, 0 0 2px #000; }
 .thr input { writing-mode: vertical-lr; direction: rtl; width: 30px; height: 104px; accent-color: var(--amber); }
 .rotate-hint { position: fixed; z-index: 9; left: 16px; right: 16px; bottom: calc(var(--b) + 16px); text-align: center; font-size: 12px; color: var(--paper); text-shadow: 0 1px 5px #000; pointer-events: none; margin: 0; }
 
@@ -345,7 +348,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 2aab2</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -366,6 +369,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
     <div id="stickArea"></div>
     <div id="lookArea"></div>
     <div id="stickBase" hidden><div id="stickKnob"></div></div>
+    <div id="pad">
     <button type="button" class="tbtn" id="tGun">機砲</button>
     <button type="button" class="tbtn" id="tMsl">飛彈</button>
     <button type="button" class="tbtn" id="tFlare">熱焰</button>
@@ -374,13 +378,14 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
     <button type="button" class="tbtn" id="tHms" aria-pressed="false" aria-label="頭瞄：看向最近的敵機">頭瞄</button>
     <button type="button" class="tbtn" id="tAB">後燃</button>
     <label class="thr"><input type="range" id="tThr" min="15" max="100" value="85" aria-label="油門">油門</label>
+    </div>
   </div>
   <p class="rotate-hint" id="rotateHint" hidden>橫放手機會比較好飛</p>
 </div>
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 2aab2</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button></div><p class="note" id="qualNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -6207,7 +6212,7 @@ const HUD = {
     const P = this.tmp, W = this.W, H = this.H, F = this.F || (this.F = {}); this.nose = false; this.bx = W / 2; this.by = H / 2;
     if (R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(me.fwd(_a), 1000), P) && P.on) { this.bx = P.x; this.by = P.y; this.nose = true; }
     if (this.inside) { F.x = this.bx; F.y = this.by; F.w = HUDG.w * this.ppx * 0.655; F.h = HUDG.up * this.ppx; F.u = Math.min(this.u, F.w / 172); const g = _b.set(0, (HUDG.up - HUDG.dn) * 0.3, -0.585).applyM(Cockpit.m); F.gx = this.bx; F.gy = this.by; if (R.project(g, P)) { F.gx = P.x; F.gy = P.y; } }
-    else { F.x = W / 2; F.y = H * 0.5; F.u = this.u; F.w = Math.min(290 * this.u, W / 2 - (this.small ? 66 : 96)); F.h = H * 0.5 - (this.small ? 40 : 46); }
+    else { F.x = W / 2; F.y = H * 0.5; F.u = this.u; F.w = Math.min(290 * this.u, W / 2 - (this.small ? 66 : 96)); if (Input.touch) F.w = Math.max(84, Math.min(F.w, W / 2 - UI.pad - 66 * this.u - 4)); F.h = H * 0.5 - (this.small ? 58 : 46); }   // phones: numbers left of the buttons, compass below the bar at the top
   },
   // ---------- jet HUD ----------
   drawSelf(now, small) {
@@ -6342,7 +6347,7 @@ const HUD = {
     if (me.outT > 0) warns.push([`返回戰區 ${Math.ceil(6 - me.outT)}`, 'BOUNDARY', this.warn]);
     if (me.abLock) warns.push([me.st.prop ? 'WEP 冷卻中' : '後燃器冷卻中', 'A/B', this.warn]);
     if (me.st.heat && me.gunLock > 0) warns.push([`機砲過熱 ${me.gunLock.toFixed(1)}`, 'GUN HOT', this.warn]);
-    let y = H * (small ? 0.2 : 0.235); const c = this.c;
+    let y = small ? Math.max(H * 0.2, 100) : H * 0.235; const c = this.c;
     for (const [zh, en, col] of warns) { const fs = (small ? 14 : 17) * u, hot = col === this.foe; c.font = `700 ${fs}px ${this.cjk}`; const w1 = c.measureText(zh).width, w2 = n.width(en, fs * 0.72), w = w1 + w2 + 34 * u, x = W / 2 - w / 2; c.globalAlpha = hot && !blink ? 0.55 : 1; c.fillStyle = hot ? 'rgba(74,6,4,0.72)' : 'rgba(44,30,2,0.62)'; c.fillRect(x, y - fs * 0.85, w, fs * 1.7); c.strokeStyle = col; c.lineWidth = 1.4; c.strokeRect(x, y - fs * 0.85, w, fs * 1.7); n.begin().t(en, x + 10 * u, y, fs * 0.72).end(col, 1.5 * u); c.fillStyle = col; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(zh, x + w - 10 * u, y + 0.5); c.globalAlpha = 1; y += fs * 2.05; }
     for (const m of inc.list) this.edgeArrow(m.pos, this.foe, 15 * u, now, true);
   },
@@ -6355,7 +6360,7 @@ const HUD = {
   corners(me, now, small) {
     const c = this.c, W = this.W, H = this.H, u = this.u, px = s => Math.min(512, Math.round(s * this.dpr / 16) * 16);
     if (small) { // phones: a round scope top left, one status line at the bottom
-      const s = clamp(H * 0.27, 84, 132), y = 56; MFD.palette(this.prop); if (this.prop) { const q = MFD.draw('spot', px(s * 1.15), now, 90); c.drawImage(q.cv, 14 - s * 0.05, y - s * 0.05, s * 1.12, s * 1.12); this.status(me, small, u); return; } const p = MFD.draw('hsd', px(s * 1.3), now, 110); c.save(); c.beginPath(); c.arc(14 + s / 2, y + s / 2, s / 2, 0, TAU); c.clip(); c.globalAlpha = 0.86; c.drawImage(p.cv, 14 - s * 0.11, y - s * 0.24, s * 1.22, s * 1.22); c.restore(); this.pen.begin().arc(14 + s / 2, y + s / 2, s / 2).end(MFD.DIM, 1.5); this.status(me, small, u); return;
+      const s = clamp(H * 0.27, 84, 132), y = 56, x = 14 + UI.notch[0]; MFD.palette(this.prop); if (this.prop) { const q = MFD.draw('spot', px(s * 1.15), now, 90); c.drawImage(q.cv, x - s * 0.05, y - s * 0.05, s * 1.12, s * 1.12); this.status(me, small, u); return; } const p = MFD.draw('hsd', px(s * 1.3), now, 110); c.save(); c.beginPath(); c.arc(x + s / 2, y + s / 2, s / 2, 0, TAU); c.clip(); c.globalAlpha = 0.86; c.drawImage(p.cv, x - s * 0.11, y - s * 0.24, s * 1.22, s * 1.22); c.restore(); this.pen.begin().arc(x + s / 2, y + s / 2, s / 2).end(MFD.DIM, 1.5); this.status(me, small, u); return;
     }
     const s = 216 * u, y = H - s - 16; c.globalAlpha = 0.95; if (!this.prop) this.bezel(14, y, s, MFD.draw('hsd', px(s), now).cv); else c.drawImage(MFD.draw('spot', px(s), now, 60).cv, 16, H - s * 0.94 - 14, s * 0.94, s * 0.94);
     if (this.prop) { const q = 118 * u; ['asi', 'alt', 'att'].forEach((d, i) => { const p = MFD.draw(d, px(q), now, 50); c.drawImage(p.cv, 26 + s + i * (q + 6), H - q - 14, q, q); }); }
@@ -6438,7 +6443,7 @@ const HUD = {
     if (dist && !this.small) this.pen.begin().t((dist / 1000).toFixed(1), x - Math.cos(a) * size * 1.9, y - Math.sin(a) * size * 1.9, 7.5 * this.u, 'center').end(color, 1.1, 0.35);
   },
   drawFeed(now, small) {
-    const W = this.W, c = this.c, fs = small ? 11 : 12.5, h = small ? 19 : 23; let y = small ? 62 : 78;
+    const W = this.W - UI.notch[1], c = this.c, fs = small ? 11 : 12.5, h = small ? 19 : 23; let y = small ? 62 : 78;
     for (const f of Game.feed) {
       const age = now - f.t; if (age > 7000) continue; c.globalAlpha = age > 6000 ? 1 - (age - 6000) / 1000 : 1; c.font = `600 ${fs}px ${this.cjk}`;
       const parts = f.k ? [[f.k, f.kc], [f.w, '#c9d2d6'], [f.v, f.vc]] : [[f.v, f.vc], [f.w, '#c9d2d6']], ws = parts.map(p => c.measureText(p[0]).width), tot = ws.reduce((a, b) => a + b, 0) + 12 * (parts.length - 1) + 20; let x = W - 14 - tot;
@@ -6458,12 +6463,12 @@ const HUD = {
 const Input = {
   keys: Object.create(null), mx: 0, my: 0, mouseIn: false, lmb: false, rmb: false,
   locked: false, lockFailed: false, aimYaw: 0, aimPitch: 0, aimDir: new V3(0, 0, -1), aimInit: false,
-  touch: false, stick: { id: -1, ox: 0, oy: 0, x: 0, y: 0 }, tGun: false, tAB: false, thrT: 0.85,
+  touch: false, stick: { on: false, id: 0, ox: 0, oy: 0, x: 0, y: 0 }, tGun: false, tAB: false, thrT: 0.85,
   edge: Object.create(null), scheme: 'mouse', wheelT: -1e9, wheelDone: false, wheelEdge: false,
   // free look with the helmet sight. dir: line of sight (world); tgt: enemy the head follows by itself; dx, dy: mouse or
   // finger movement not used yet (radians); idle: s since the last movement; pt, prev: target being followed, where it was
   look: { on: false, auto: false, dir: new V3(0, 0, -1), tgt: null, dx: 0, dy: 0, push: 0, idle: 0, pt: null, prev: new V3(), wait: 0 },
-  tHms: false, drag: { id: -1, x: 0, y: 0, way: 0, left: 0 },
+  tHms: false, drag: { on: false, id: 0, x: 0, y: 0, way: 0, left: 0 },
   init() {
     const cv = R.cv;
     window.addEventListener('keydown', e => {
@@ -6542,14 +6547,14 @@ const Input = {
     if (K.KeyS) c.thr = Math.max(0.15, c.thr - dt * 0.6);
     const keyStick = kp !== 0 || kr !== 0;
     const ts = this.stick;
-    if (this.touch && ts.id >= 0) {
+    if (this.touch && ts.on) {
       const p = clamp(ts.y / 60, -1, 1) * inv, r = clamp(ts.x / 60, -1, 1);
       c.pitch = Math.sign(p) * p * p; c.roll = Math.sign(r) * Math.abs(r) ** 1.5; c.yaw = 0;
       this.syncAim();
     } else if (keyStick || this.scheme === 'keys' || this.touch) {
       c.pitch = kp; c.roll = kr; c.yaw = ky;
       if (!kr && !this.touch && Math.abs(c.roll) < 0.01) { const right = pl.right(_a); if (Math.abs(right.y) < 0.5) c.roll = clamp(right.y * 1.2, -0.35, 0.35); }
-      if (this.touch && ts.id < 0) { const right = pl.right(_a); c.roll = clamp(right.y * 1.4, -0.5, 0.5); c.pitch = 0; }
+      if (this.touch) { const right = pl.right(_a); c.roll = clamp(right.y * 1.4, -0.5, 0.5); c.pitch = 0; }
       this.syncAim();
     } else {
       let dir = null;
@@ -6580,7 +6585,7 @@ const Input = {
   // piece of sky while the aircraft manoeuvres, and goes along with a target that is being locked.
   updateLook(pl, dt) {
     const S = this.look, D = this.drag, auto = !!this.keys.KeyR || this.tHms, alive = pl && pl.alive && !UI.paused;
-    if (D.id < 0 && D.left > 0 && !(pl && pl.lock.hms && pl.lock.t && !pl.lock.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
+    if (!D.on && D.left > 0 && !(pl && pl.lock.hms && pl.lock.t && !pl.lock.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
     const on = alive && (this.rmb || auto || D.left > 0);
     if (!on) { S.on = S.auto = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) pl.hms = null; return; }
     if (!S.on) { S.on = true; S.dir.copy(CAM.vd); S.tgt = S.pt = null; S.push = 0; S.idle = 1; }
@@ -6635,47 +6640,48 @@ const Input = {
     if (!area) return;
     const S = this.stick;
     const grab = (id, x, y) => {
-      AU.init(); S.id = id; S.ox = x; S.oy = y; S.x = 0; S.y = 0;
+      AU.init(); S.on = true; S.id = id; S.ox = x; S.oy = y; S.x = 0; S.y = 0;
       base.style.left = (x - 60) + 'px'; base.style.top = (y - 60) + 'px'; base.hidden = false;
       knob.style.transform = 'translate(0px,0px)';
     };
     const drag = (x, y) => { S.x = clamp(x - S.ox, -60, 60); S.y = clamp(y - S.oy, -60, 60); knob.style.transform = `translate(${S.x}px,${S.y}px)`; };
-    const drop = () => { S.id = -1; S.x = S.y = 0; base.hidden = true; };
-    const D = this.drag, eye = $('lookArea'), peek = (id, x, y) => { AU.init(); D.id = id; D.x = x; D.y = y; D.way = 0; };
+    const drop = () => { S.on = false; S.x = S.y = 0; base.hidden = true; };
+    const D = this.drag, eye = $('lookArea'), peek = (id, x, y) => { AU.init(); D.on = true; D.id = id; D.x = x; D.y = y; D.way = 0; };
     const swipe = (x, y) => { const k = UI.prefs.sens * 0.0056, dx = x - D.x, dy = y - D.y; D.x = x; D.y = y; D.way += Math.hypot(dx, dy); if (D.way < 9) return; D.left = 1.3; this.look.dx += dx * k; this.look.dy += dy * k * (UI.prefs.invert ? -1 : 1); };
     const holds = [];   // per hold button: release it unless its finger is still among these touches
-    // Where the browser has touch events (phones, tablets) every finger is followed by its own touch identifier:
-    // on iPhone Safari the pointer events of a dragged finger could stop arriving, or lose their release, while
-    // other fingers worked the buttons, which left the stick frozen or stuck. A finger that is no longer on the
-    // screen never holds anything: every touchend/touchcancel checks the remaining touches.
+    // Where the browser has touch events (phones, tablets) the stick belongs to the finger that was put down on it: every
+    // event looks through the fingers on the screen for one whose touch began there, and a finger that is gone never holds
+    // anything. The touch identifier only tells two fingers apart. Never test it for its sign or size: iPhones keep
+    // counting it up, past the largest integer into the negative numbers.
     const useTouch = 'ontouchstart' in window;
     const find = (list, id) => { for (let i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i]; return null; };
     if (useTouch) {
-      area.addEventListener('touchstart', e => {
-        e.preventDefault();
-        if (S.id >= 0 && find(e.touches, S.id)) return;   // already steering with another finger
-        const t = e.changedTouches[0]; grab(t.identifier, t.clientX, t.clientY);
-      }, { passive: false });
-      // the finger may slide off the stick area, so moves and releases are followed on the whole page
-      window.addEventListener('touchmove', e => { const t = S.id >= 0 && find(e.changedTouches, S.id); if (t) drag(t.clientX, t.clientY); }, { passive: true });
-      const lift = e => { if (S.id >= 0 && !find(e.touches, S.id)) drop(); if (D.id >= 0 && !find(e.touches, D.id)) D.id = -1; for (const h of holds) h(e.touches); };
-      // free part of the right half: a finger dragged here turns the head
-      eye.addEventListener('touchstart', e => { e.preventDefault(); if (D.id >= 0 && find(e.touches, D.id)) return; const t = e.changedTouches[0]; peek(t.identifier, t.clientX, t.clientY); }, { passive: false });
-      window.addEventListener('touchmove', e => { const t = D.id >= 0 && find(e.changedTouches, D.id); if (t) swipe(t.clientX, t.clientY); }, { passive: true });
+      const finger = (touches, el, K) => { let any = null; for (let i = 0; i < touches.length; i++) { const t = touches[i]; if (!el.contains(t.target)) continue; if (K.on && t.identifier === K.id) return t; any = any || t; } return any; };
+      // (a movement is never a new touch, so then it is the same finger whatever its number)
+      const follow = e => {
+        const t = finger(e.touches, area, S), q = finger(e.touches, eye, D), same = (f, K) => K.on && (f.identifier === K.id || e.type === 'touchmove');
+        if (!t) { if (S.on) drop(); } else if (same(t, S)) { S.id = t.identifier; drag(t.clientX, t.clientY); } else grab(t.identifier, t.clientX, t.clientY);
+        // free part of the right half: a finger dragged here turns the head
+        if (!q) D.on = false; else if (same(q, D)) { D.id = q.identifier; swipe(q.clientX, q.clientY); } else peek(q.identifier, q.clientX, q.clientY);
+      };
+      for (const el of [area, eye]) el.addEventListener('touchstart', e => { e.preventDefault(); follow(e); }, { passive: false });
+      // a finger may slide off the area it was put down on, so moves and releases are followed on the whole page
+      window.addEventListener('touchmove', follow, { passive: true });
+      const lift = e => { follow(e); for (const h of holds) h(e.touches); };
       // touchend also counts as a user gesture on iOS: a good moment to resume sound after an interruption
       window.addEventListener('touchend', e => { if (Game.active) AU.init(); lift(e); }); window.addEventListener('touchcancel', lift);
     } else {
       area.addEventListener('pointerdown', e => {
-        if (S.id >= 0) return;
+        if (S.on) return;
         area.setPointerCapture(e.pointerId); grab(e.pointerId, e.clientX, e.clientY);
       });
-      const move = e => { if (e.pointerId === S.id) drag(e.clientX, e.clientY); };
+      const move = e => { if (S.on && e.pointerId === S.id) drag(e.clientX, e.clientY); };
       const end = e => { if (e.pointerId === S.id) drop(); };
       area.addEventListener('pointermove', move); area.addEventListener('pointerup', end); area.addEventListener('pointercancel', end);
       area.addEventListener('lostpointercapture', end);
-      eye.addEventListener('pointerdown', e => { if (D.id >= 0) return; eye.setPointerCapture(e.pointerId); peek(e.pointerId, e.clientX, e.clientY); });
-      eye.addEventListener('pointermove', e => { if (e.pointerId === D.id) swipe(e.clientX, e.clientY); });
-      for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) eye.addEventListener(k, e => { if (e.pointerId === D.id) D.id = -1; });
+      eye.addEventListener('pointerdown', e => { if (D.on) return; eye.setPointerCapture(e.pointerId); peek(e.pointerId, e.clientX, e.clientY); });
+      eye.addEventListener('pointermove', e => { if (D.on && e.pointerId === D.id) swipe(e.clientX, e.clientY); });
+      for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) eye.addEventListener(k, e => { if (e.pointerId === D.id) D.on = false; });
     }
     const hold = (id, on, off) => { const el = $(id); if (!el) return;
       const press = () => { AU.init(); el.classList.add('on'); on(); }, up = () => { el.classList.remove('on'); if (off) off(); };
@@ -6888,9 +6894,21 @@ const UI = {
     $('rBotPlus').addEventListener('click', () => hostSet('bots', Math.min(8, Game.rules.bots + 1)));
     window.addEventListener('keydown', e => { if (e.code === 'Tab' && Game.active) { e.preventDefault(); if (!this.boardHeld) { this.boardHeld = true; this.showBoard(true); } } });
     window.addEventListener('keyup', e => { if (e.code === 'Tab' && this.boardHeld) { this.boardHeld = false; if (!(Game.rstate === 'over')) this.showBoard(false); } });
-    Input.scheme = Input.touch ? 'touch' : P.scheme;
+    Input.scheme = Input.touch ? 'touch' : P.scheme; window.addEventListener('resize', () => this.fit()); setTimeout(() => this.fit(), 0);
     FX.budget = P.quality === 1 ? 0.5 : 1;
     this.qualNote(); this.renderRooms(); this.netStatus();
+  },
+  // phones: keeps the buttons on the right clear of the bar at the top. pad: width they take up (the HUD stays out of it);
+  // notch: what the camera cut-out takes on the left and on the right
+  pad: 232, notch: [0, 0],
+  fit() {
+    // some browsers (Chrome on an iPhone held sideways) keep the page clear of the notch and report its width all the same
+    const st = document.documentElement.style, clear = Input.touch && innerWidth > innerHeight && Math.max(screen.width, screen.height) - innerWidth > 30;
+    for (const k of ['--l', '--r']) if (clear) st.setProperty(k, '0px'); else st.removeProperty(k);
+    const bar = getComputedStyle(document.querySelector('.topbar')); this.notch = [bar.paddingLeft, bar.paddingRight].map(v => Input.touch ? Math.max(0, (parseFloat(v) || 14) - 14) : 0);
+    const p = $('pad'); if (!Input.touch || !Game.active) return; p.style.transform = '';
+    const top = $('pauseBtn').getBoundingClientRect().bottom + 8, k = clamp((innerHeight - top) / (innerHeight - $('tView').getBoundingClientRect().top), 0.6, 1);
+    if (k < 1) p.style.transform = `scale(${k.toFixed(3)})`; this.pad = innerWidth - p.querySelector('.thr').getBoundingClientRect().left + 4;
   },
   qualNote() { document.body.classList.toggle('lite', this.prefs.quality === 1); const el = $('qualNote'); if (el) el.textContent = ['', '手機和較舊的電腦適用：精細模型只用在近距離的飛機，雲和特效比較省。', '一般電腦適用。畫面不順時會自動微調解析度。', '有獨立顯示卡的電腦適用：最高解析度、最細的雲和陰影。'][this.prefs.quality] || ''; },
   // called when even the lowest resolution of this level is too slow
@@ -7035,7 +7053,7 @@ const UI = {
   enterFlight() {
     $('menu').hidden = true; $('ingame').hidden = false; document.body.classList.add('flying');
     this.paused = false; this.overShown = false; this.autoGo = true; CAM.mode = this.prefs.view;
-    $('touch').hidden = !Input.touch;
+    $('touch').hidden = !Input.touch; this.fit();
     this.netStatus(); this.refreshInfo(true);
     if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '點一下畫面鎖定滑鼠，飛機會跟著準星轉向。空白鍵發射飛彈，按住右鍵用頭瞄轉頭看。' : '方向鍵操縱，F 機砲，空白鍵發射飛彈，按住 R 用頭瞄看最近的敵機。');
     if (Input.touch && innerHeight > innerWidth) $('rotateHint').hidden = false;

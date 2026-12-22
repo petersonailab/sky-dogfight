@@ -106,7 +106,7 @@ async def phone(b):
     # stick and look at the same time (the emulator does not always tell two fingers apart, so these are sent as events)
     two = await pg.evaluate(r"""async () => { const d = window.__df, S = d.Input.stick, A = document.getElementById('stickArea'), L = document.getElementById('lookArea'), T = (id, el, x, y) => new Touch({ identifier: id, target: el, clientX: x, clientY: y }), fire = (el, type, ch, all) => el.dispatchEvent(new TouchEvent(type, { changedTouches: ch, touches: all, bubbles: true, cancelable: true })), wait = ms => new Promise(r => setTimeout(r, ms));
       let s = T(3, A, 200, 250), l = T(9, L, 600, 150); fire(A, 'touchstart', [s], [s]); fire(L, 'touchstart', [l], [s, l]); for (let i = 1; i <= 8; i++) { s = T(3, A, 200 + 7 * i, 250); l = T(9, L, 600 - 14 * i, 150); fire(A, 'touchmove', [s], [s, l]); fire(L, 'touchmove', [l], [s, l]); await wait(16); } await wait(200);
-      const both = S.x > 50 && d.Game.me.ctrl.roll > 0.5 && d.Input.look.on; fire(L, 'touchend', [l], [s]); await wait(60); const one = S.id === 3 && d.Input.drag.id === -1; fire(A, 'touchend', [s], []); await wait(60); return [both, one && S.id === -1]; }"""); check('stick and look with two thumbs', two[0]); check('each finger releases only its own control', two[1])
+      const both = S.x > 50 && d.Game.me.ctrl.roll > 0.5 && d.Input.look.on; fire(L, 'touchend', [l], [s]); await wait(60); const one = S.on && S.id === 3 && !d.Input.drag.on; fire(A, 'touchend', [s], []); await wait(60); return [both, one && !S.on]; }"""); check('stick and look with two thumbs', two[0]); check('each finger releases only its own control', two[1])
     for e in errs[:5]: check('page error: ' + e, False)
     await ctx.close()
 

@@ -4,7 +4,7 @@
 - 一律用繁體中文回覆。使用者不是程式老手：用白話說明改了什麼、要怎麼看到效果。
 - 需要查的資料直接查，不用先問要不要查。
 - 改完的流程：改 `src/` → `python3 build.py` → 跑相關測試、看截圖 → commit → 進 `main`。
-- 網站由 GitHub Pages 從 `main` 分支根目錄發布，改動進 `main` 約 1 分鐘後上線。雲端工作階段會推一個分支：提醒使用者建立 PR 並合併，網站才會更新。
+- 網站由 GitHub Pages 從 `main` 分支根目錄發布，改動進 `main` 約 1 分鐘後上線。雲端工作階段先推工作分支，測試通過後**直接建立 PR 並 squash 合併到 `main`，不用再問**（使用者 2026-12-22 同意以後都這樣做），再確認發布完成、線上的版本代號是新的，最後告訴使用者改了什麼、怎麼看到。
 
 ## 專案概要
 - 瀏覽器多人空戰遊戲，正式網址：https://petersonailab.github.io/sky-dogfight/
@@ -24,6 +24,7 @@
 - `src/page.html`：版面與 CSS。
 - `build.py` 產生：`index.html`（正式網站，要 commit）、`dist/skydogfight.html`（Claude Artifact 版，載不到 .bin，只有程式模型）、`test/game.html`（有測試掛鉤 `window.__df` 和模擬的 Claude room）、`test/web.html`（測真正的網路傳輸）。`python3 build.py gallery` 產生機型圖鑑 `test/gallery.html`。
 - **不要直接改 `index.html`**，改 `src/` 再執行 `build.py`。
+- `build.py` 會依原始碼內容算出五碼版本代號，顯示在「設定」和「飛行選單」的標題右邊。使用者回報問題時，先對照這個代號，確認對方看到的是不是新版。
 
 ## 測試
 - 拍照看外觀最方便的是 `python3 test/look.py`（說明在檔案開頭）：一次載入可以拍多張，模式有 `orbit`（繞著飛機）、`fly`（含 HUD）、`cockpit`（座艙）、`menu`（選單），時鐘固定以 60 幀前進，再慢的電腦拍出來都正確。例：`python3 test/look.py a:orbit:idf:yaw=150,dist=15 b:cockpit:su27 c:fly:rafale:pull=1,ab=1,n=60`。
@@ -66,7 +67,8 @@
 ## 操作
 - 鍵盤滑鼠：左鍵／F 機砲、空白鍵飛彈、右鍵按住自由視角（頭瞄）、R 按住看向最近的敵機、C 看後方。陣亡或開選單時不記錄按鍵（不然重生會立刻發射）。
 - 自由視角在 `Input.look`／`updateLook`（每幀在 `CAM.update` 之前執行）：視線方向固定在世界座標，鎖定中會跟著目標走；滑鼠、手機拖曳（`#lookArea`）、R 和「頭瞄」鈕共用同一套。`CAM.place` 同時算一般視角（`nq`／`np`）和轉頭視角（`fq`／`fo`），用 `mix` 混合；座艙視角的頭是相對機身的 `head`。
-- 手機（有 touch events 的瀏覽器）的搖桿和按鈕用 touch events、依手指的 identifier 追蹤，不用 pointer events：iPhone Safari 上拖曳中的 pointer 事件可能中斷或收不到放開，搖桿會卡住。每次 touchend／touchcancel 都檢查還在螢幕上的手指，沒有手指就放開。
+- 手機（有 touch events 的瀏覽器）的搖桿、轉頭區和按鈕用 touch events，不用 pointer events。搖桿和轉頭區看「哪根手指是按在這一區上的」（`Touch.target`），每個事件都重新檢查還在螢幕上的手指，沒有手指就放開。**手指的 `identifier` 只能拿來比對是不是同一根，不能判斷正負或大小**：iPhone 會一直往上加，加到溢位變成負數（以前用 -1 代表沒有手指、只認 `>= 0`，搖桿在那些手機上完全不動）。
+- 手機版面由 `UI.fit()` 調整：右側按鈕（`#pad`）在矮的螢幕上會縮小，避開上方的列；HUD 的高度數字留在按鈕左邊（`UI.pad`）；iPhone 的 Chrome 橫放時網頁本來就避開瀏海，卻還是回報瀏海寬度，所以要把 `--l`／`--r` 設成 0。
 - 滾輪換彈：每個捲動手勢（停 250 毫秒算結束）換一次，任何捲動量都算（Firefox 用行、macOS 和觸控板一開始很小）。
 
 ## 精細模型
