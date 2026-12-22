@@ -1,6 +1,6 @@
 """Pictures of any scene from one page load (the clock runs at a steady 60 frames per second, however slow the drawing is).
 
-python3 test/look.py [-s 1280x720] [-q 2] [-u query] <shot> [<shot> ...]   -> test/shots/look_<name>.png
+python3 test/look.py [-s 1280x720] [-d pixel ratio] [-q 2] [-u query] <shot> [<shot> ...]   -> test/shots/look_<name>.png
 shot = name:mode:aircraft[:options[:javascript]]
   mode     orbit    aircraft alone, camera around it          options yaw=30,pitch=14,dist=24,fov=40
            fly      normal view with HUD, three AI aircraft ahead
@@ -12,12 +12,13 @@ example: python3 test/look.py a:orbit:idf:yaw=150,dist=15 b:cockpit:su27 c:fly:r
 import sys, os, asyncio, json, time
 from playwright.async_api import async_playwright
 SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shots'); os.makedirs(SHOTS, exist_ok=True)
-args = sys.argv[1:]; size, quality, query = '1280x720', 2, ''
+args = sys.argv[1:]; size, quality, query, dpr = '1280x720', 2, '', 1
 while args and args[0].startswith('-'):
     k, v = args[0], args[1]; args = args[2:]
     if k == '-s': size = v
     elif k == '-q': quality = int(v)
     elif k == '-u': query = '?' + v
+    elif k == '-d': dpr = float(v)
 W, H = map(int, size.split('x'))
 CLOCK = """(() => { let T = 0; const real = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window); let on = false;
   performance.now = () => (on ? T : real()); window.requestAnimationFrame = f => raf(t => { if (on) T += 1000 / 60; f(t); }); window.__clock = v => { if (v && !on) T = real(); on = v; }; })();"""
@@ -38,7 +39,7 @@ async def main():
     t0 = time.time()
     async with async_playwright() as p:
         b = await p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-        pg = await b.new_page(viewport={'width': W, 'height': H}); errs = []
+        pg = await b.new_page(viewport={'width': W, 'height': H}, device_scale_factor=dpr); errs = []
         pg.on('console', lambda m: errs.append(m.text[:400]) if m.type in ('error', 'warning') and 'GPU stall' not in m.text else None)
         pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)[:400]))
         await pg.add_init_script(CLOCK); await pg.goto('http://127.0.0.1:8765/test/game.html' + query)
@@ -50,8 +51,9 @@ async def main():
                 k, v = kv.split('='); o[k] = v if k == 'sky' else float(v)
             try:
                 await pg.evaluate(SHOT, [mode, ac, o, q[4] if len(q) > 4 else '']); f0 = await pg.evaluate('__df.R.frame'); t = time.time()
-                while time.time() - t < 45 and await pg.evaluate('__df.R.frame') - f0 < o.get('n', 14): await asyncio.sleep(0.05)
-                await pg.screenshot(path=os.path.join(SHOTS, 'look_' + name + '.png'))
+                while time.time() - t < 45 * dpr and await pg.evaluate('__df.R.frame') - f0 < o.get('n', 14): await asyncio.sleep(0.05)
+                await pg.evaluate('() => { const M = __df.Main; M._f = M.frame; M.frame = () => {}; }')   # hold the picture still: big ones take long to copy
+                await pg.screenshot(path=os.path.join(SHOTS, 'look_' + name + '.png'), timeout=60000); await pg.evaluate('() => { const M = __df.Main; M.frame = M._f; M.last = performance.now(); M.frame(); }')
             except Exception as e: errs.append(name + ' ' + str(e)[:400])
         print(json.dumps({'seconds': round(time.time() - t0, 1), 'errors': errs[:6]}, ensure_ascii=False)); await b.close()
 asyncio.run(main())
