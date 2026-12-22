@@ -128,6 +128,8 @@ const R = {
   cam: { pos: new V3(0, 100, 0), q: new Q(), fov: 66 * DEG, near: 1.5, far: 70000, view: M4.create(), proj: M4.create(), vp: M4.create(), ivp: M4.create(), px: 1, aspect: 1, ox: 0, oy: 0 },
   init(cv) {
     this.cv = cv;
+    // the graphics driver was reset (common on phones after switching apps): start over
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; const again = () => { if (!document.hidden) location.reload(); }; if (document.hidden) document.addEventListener('visibilitychange', again); else setTimeout(again, 600); });
     let gl1 = false; try { gl1 = new URLSearchParams(location.search).has('gl1'); } catch (e) { /* ignore */ }
     const o = { alpha: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' };
     let gl = gl1 ? null : cv.getContext('webgl2', Object.assign({ antialias: false, depth: false }, o));
@@ -299,7 +301,7 @@ const R = {
     this.free(this.scene); this.free(this.ms); this.ms = null; this.samples = s;
     const fmt = this.noHdr ? 'rgba8' : 'f16';
     this.scene = this.target(this.W, this.H, { fmt, depth: !s });
-    if (s) { this.ms = this.target(this.W, this.H, { fmt, depth: true, samples: s }); if (!this.ms.ok) { this.free(this.ms); this.ms = null; this.samples = 0; GFX.msaa = 0; this.free(this.scene); this.scene = this.target(this.W, this.H, { fmt, depth: true }); } }
+    if (s) { this.ms = this.target(this.W, this.H, { fmt, depth: true, samples: s }); if (!this.ms.ok) { this.free(this.ms); this.ms = null; this.samples = 0; GFX.msaa = 0; GFX.fxaa = true; this.free(this.scene); this.scene = this.target(this.W, this.H, { fmt, depth: true }); } }
   },
   setCamera() {
     const C = this.cam;

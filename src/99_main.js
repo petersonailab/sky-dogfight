@@ -24,6 +24,7 @@ const Main = {
     if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow };
   },
   frame() {
+    if (R.lost) return;
     requestAnimationFrame(t => this.frame(t));
     if (this.ready && !Game.active && GFX.q === 1 && (this.half = !this.half)) return;   // phones: the menu runs at half rate to save the battery
     const now = performance.now();

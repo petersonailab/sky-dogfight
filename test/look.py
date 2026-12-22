@@ -1,0 +1,57 @@
+"""Pictures of any scene from one page load (the clock runs at a steady 60 frames per second, however slow the drawing is).
+
+python3 test/look.py [-s 1280x720] [-q 2] [-u query] <shot> [<shot> ...]   -> test/shots/look_<name>.png
+shot = name:mode:aircraft[:options[:javascript]]
+  mode     orbit    aircraft alone, camera around it          options yaw=30,pitch=14,dist=24,fov=40
+           fly      normal view with HUD, three AI aircraft ahead
+           cockpit  the same from the cockpit
+           menu     main menu
+  options  also: sky=day|gold|noon|dawn, n=<frames to wait>, ab=1 (afterburner), pull=1 (stick back), gun=1
+  js       runs before the picture with df (test hooks) and me (own aircraft)
+example: python3 test/look.py a:orbit:idf:yaw=150,dist=15 b:cockpit:su27 c:fly:rafale:pull=1,ab=1,n=60 d:menu:f22"""
+import sys, os, asyncio, json, time
+from playwright.async_api import async_playwright
+SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shots'); os.makedirs(SHOTS, exist_ok=True)
+args = sys.argv[1:]; size, quality, query = '1280x720', 2, ''
+while args and args[0].startswith('-'):
+    k, v = args[0], args[1]; args = args[2:]
+    if k == '-s': size = v
+    elif k == '-q': quality = int(v)
+    elif k == '-u': query = '?' + v
+W, H = map(int, size.split('x'))
+CLOCK = """(() => { let T = 0; const real = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window); let on = false;
+  performance.now = () => (on ? T : real()); window.requestAnimationFrame = f => raf(t => { if (on) T += 1000 / 60; f(t); }); window.__clock = v => { if (v && !on) T = real(); on = v; }; })();"""
+SHOT = """async ([mode, ac, o, js]) => { const df = window.__df, D = Math.PI / 180, d = df.AC_BY_ID[ac] || df.UI.selectedFor('jet'), wait = f => new Promise(r => { const q = () => (f() ? r() : setTimeout(q, 40)); q(); }); window.__clock(false);
+  df.CAM.update = window.__cam || (window.__cam = df.CAM.update); df.HUD.draw = window.__hud || (window.__hud = df.HUD.draw); if (df.Game.active) await df.UI.leave();
+  if (d.era === 'prop') df.UI.prefs.acProp = d.id; else df.UI.prefs.acJet = d.id; df.UI.setEra(d.era); if (o.sky) { df.Env.load(o.sky); await wait(() => df.Env.have === o.sky && !df.Env.jobs.length); }
+  if (!df.HD.off && !['idf', 'zero'].includes(d.id)) { df.HD.want(d.id, true); const t = Date.now(); await wait(() => (df.HD.models[d.id] && df.HD.models.missiles) || Date.now() - t > 15000); }
+  if (mode === 'menu') { df.UI.dragging = true; df.UI.yaw = o.yaw === undefined ? 2.6 : o.yaw * D; if (js) new Function('df', js)(df); window.__clock(true); return; }
+  df.UI.prefs.pBots = mode === 'orbit' ? 0 : 3; df.UI.prefs.pMode = 'ffa'; document.getElementById('tabPractice').click(); document.getElementById('goBtn').click(); await wait(() => df.Game.active);
+  const G = df.Game, me = G.me; G.brains.clear(); G.damageLocal = () => {}; me.invUntil = 0; me.pos.set(500, 2300, 800); me.q.ident(); me.vel.set(0, 0, -me.speed); me.trails.length = 0; document.getElementById('ingame').style.display = mode === 'orbit' ? 'none' : '';
+  G.bots.forEach((b, i) => { b.pos.set(500 + (i - 1) * 420, 2350 + i * 160, -900 - i * 900); b.q.ident(); b.vel.set(0, 0, -200); b.invUntil = 0; });
+  df.Input.apply = pl => { const c = pl.ctrl; c.pitch = o.pull ? 1 : 0; c.roll = 0; c.yaw = 0; c.ab = !!o.ab; c.gun = !!o.gun; }; df.CAM.mode = mode === 'cockpit' ? 1 : 0;
+  if (mode === 'orbit') { df.HUD.draw = () => df.HUD.clear(); df.CAM.update = () => { const C = df.R.cam, y = (o.yaw || 30) * D, p = (o.pitch === undefined ? 14 : o.pitch) * D, r = o.dist || 24; C.pos.set(me.pos.x + Math.sin(y) * Math.cos(p) * r, me.pos.y + Math.sin(p) * r, me.pos.z + Math.cos(y) * Math.cos(p) * r); C.fov = (o.fov || 40) * D; C.near = 0.3; C.far = 70000; C.ox = C.oy = 0; C.q.lookDir(new df.V3().subV(me.pos, C.pos).norm(), new df.V3(0, 1, 0)); }; }
+  if (js) await (new (Object.getPrototypeOf(async function () {}).constructor)('df', 'me', js))(df, me); df.AO.step(60); document.getElementById('toast').hidden = true; window.__clock(true); }"""
+
+
+async def main():
+    t0 = time.time()
+    async with async_playwright() as p:
+        b = await p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+        pg = await b.new_page(viewport={'width': W, 'height': H}); errs = []
+        pg.on('console', lambda m: errs.append(m.text[:400]) if m.type in ('error', 'warning') and 'GPU stall' not in m.text else None)
+        pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)[:400]))
+        await pg.add_init_script(CLOCK); await pg.goto('http://127.0.0.1:8765/test/game.html' + query)
+        await pg.wait_for_function('window.__df && __df.Env.volReady && !__df.Env.jobs.length', timeout=60000)
+        await pg.evaluate('q => { const d = window.__df; d.UI.prefs.quality = q; d.GFX.set(q); d.GFX.dynamic = false; d.Env.fade = 1; }', quality)
+        for a in args:
+            q = a.split(':', 4); name, mode, ac = q[0], q[1], q[2]; o = {}
+            for kv in filter(None, (q[3] if len(q) > 3 else '').split(',')):
+                k, v = kv.split('='); o[k] = v if k == 'sky' else float(v)
+            try:
+                await pg.evaluate(SHOT, [mode, ac, o, q[4] if len(q) > 4 else '']); f0 = await pg.evaluate('__df.R.frame'); t = time.time()
+                while time.time() - t < 45 and await pg.evaluate('__df.R.frame') - f0 < o.get('n', 14): await asyncio.sleep(0.05)
+                await pg.screenshot(path=os.path.join(SHOTS, 'look_' + name + '.png'))
+            except Exception as e: errs.append(name + ' ' + str(e)[:400])
+        print(json.dumps({'seconds': round(time.time() - t0, 1), 'errors': errs[:6]}, ensure_ascii=False)); await b.close()
+asyncio.run(main())

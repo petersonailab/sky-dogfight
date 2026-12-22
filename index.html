@@ -36,7 +36,7 @@ body.flying canvas#gl { cursor: none; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-.lab { font-family: var(--label); font-weight: 600; font-size: 12px; letter-spacing: 0.17em; text-transform: uppercase; color: var(--amber); display: flex; gap: 8px; align-items: baseline; }
+.lab { font-family: var(--label); font-weight: 600; font-size: 12px; letter-spacing: 0.17em; text-transform: uppercase; color: var(--amber); display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
 .lab small { font-family: var(--body); letter-spacing: 0.04em; color: var(--dim); font-size: 12px; font-weight: 500; text-transform: none; }
 .note { margin: 0; font-size: 12px; color: var(--dim); line-height: 1.65; }
 .note.ok { color: var(--hud); }
@@ -754,6 +754,8 @@ const R = {
   cam: { pos: new V3(0, 100, 0), q: new Q(), fov: 66 * DEG, near: 1.5, far: 70000, view: M4.create(), proj: M4.create(), vp: M4.create(), ivp: M4.create(), px: 1, aspect: 1, ox: 0, oy: 0 },
   init(cv) {
     this.cv = cv;
+    // the graphics driver was reset (common on phones after switching apps): start over
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; const again = () => { if (!document.hidden) location.reload(); }; if (document.hidden) document.addEventListener('visibilitychange', again); else setTimeout(again, 600); });
     let gl1 = false; try { gl1 = new URLSearchParams(location.search).has('gl1'); } catch (e) { /* ignore */ }
     const o = { alpha: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' };
     let gl = gl1 ? null : cv.getContext('webgl2', Object.assign({ antialias: false, depth: false }, o));
@@ -925,7 +927,7 @@ const R = {
     this.free(this.scene); this.free(this.ms); this.ms = null; this.samples = s;
     const fmt = this.noHdr ? 'rgba8' : 'f16';
     this.scene = this.target(this.W, this.H, { fmt, depth: !s });
-    if (s) { this.ms = this.target(this.W, this.H, { fmt, depth: true, samples: s }); if (!this.ms.ok) { this.free(this.ms); this.ms = null; this.samples = 0; GFX.msaa = 0; this.free(this.scene); this.scene = this.target(this.W, this.H, { fmt, depth: true }); } }
+    if (s) { this.ms = this.target(this.W, this.H, { fmt, depth: true, samples: s }); if (!this.ms.ok) { this.free(this.ms); this.ms = null; this.samples = 0; GFX.msaa = 0; GFX.fxaa = true; this.free(this.scene); this.scene = this.target(this.W, this.H, { fmt, depth: true }); } }
   },
   setCamera() {
     const C = this.cam;
@@ -4494,7 +4496,7 @@ const W = {
       if (m.vel.lenSq() > 1) m.q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0));
       // smoke while the motor burns: a ribbon that widens with age, plus a few puffs that give it body
       if (m.t > MSL_DROP && m.t < MSL_DROP + m.def.accT + 2.2) {
-        if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: 0.85, gap: 13 });
+        if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: 0.85, gap: 24 });
         const e = MSL_DROP + m.def.accT, th = m.t < e ? 1 : 0.55 * (1 - (m.t - e) / 2.2); Trails.add(m.trail, m.pos.x, m.pos.y, m.pos.z, th);
         const seg = m.prev.dist(m.pos), n = Math.min(4, Math.max(1, Math.round(seg / 16 * FX.budget)));
         for (let k = 0; k < n; k++) {
@@ -7032,6 +7034,7 @@ const Main = {
     if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow };
   },
   frame() {
+    if (R.lost) return;
     requestAnimationFrame(t => this.frame(t));
     if (this.ready && !Game.active && GFX.q === 1 && (this.half = !this.half)) return;   // phones: the menu runs at half rate to save the battery
     const now = performance.now();
