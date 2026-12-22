@@ -712,7 +712,7 @@ float sunShadow(vec3 w, vec3 n) {
   vec4 p = uShM * vec4(w + n * uShOn * 0.012, 1.0); vec3 q = p.xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 1.0;
   float px = 1.0 / float(textureSize(uShadow, 0).x), s = 0.0;
-  for (int i = 0; i < 5; i++) { vec2 o = i == 0 ? vec2(0.0) : vec2(i < 3 ? 1.0 : -1.0, i == 1 || i == 3 ? 1.0 : -1.0) * 1.1; s += texture(uShadow, vec3(q.xy + o * px, q.z - 0.0012)); }
+  for (int i = 0; i < 5; i++) { vec2 o = i == 0 ? vec2(0.0) : vec2(i < 3 ? 1.0 : -1.0, i == 1 || i == 3 ? 1.0 : -1.0) * 1.1; s += textureLod(uShadow, vec3(q.xy + o * px, q.z - 0.0012), 0.0); }
   return s * 0.2;
 }
 #else
@@ -1596,14 +1596,14 @@ SH.cloudmix = {
 varying vec3 vDir; varying vec2 vUV; uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D uC; uniform sampler2D uD;
 uniform mat4 uPVP; uniform vec3 uMove; uniform vec2 uJit; uniform vec2 uSz; uniform float uKeep;
 void main() {
-  vec2 uc = vUV - uJit * 0.5, px = 1.0 / uSz; vec4 c = texture2D(uA, uc), lo = c, hi = c; float dn = texture2D(uB, uc).r, dc = dn;
-  for (int i = 0; i < 8; i++) { int k = i < 4 ? i : i + 1; vec2 o = vec2(float(k % 3) - 1.0, float(k / 3) - 1.0) * px; vec4 q = texture2D(uA, uc + o); lo = min(lo, q); hi = max(hi, q); dn = min(dn, texture2D(uB, uc + o).r); }
+  vec2 uc = vUV - uJit * 0.5, px = 1.0 / uSz; vec4 c = textureLod(uA, uc, 0.0), lo = c, hi = c; float dn = textureLod(uB, uc, 0.0).r, dc = dn;
+  for (int i = 0; i < 8; i++) { int k = i < 4 ? i : i + 1; vec2 o = vec2(float(k % 3) - 1.0, float(k / 3) - 1.0) * px; vec4 q = textureLod(uA, uc + o, 0.0); lo = min(lo, q); hi = max(hi, q); dn = min(dn, textureLod(uB, uc + o, 0.0).r); }
   vec3 d = normalize(vDir); vec4 h = uPVP * vec4(d * min(dn, 3.0e4) + uMove, 1.0); vec2 hu = h.xy / h.w * 0.5 + 0.5;
   // how close this pixel is to the centre of the sample it takes: near ones count more, which restores detail over a few frames
   vec2 f = (fract(uc * uSz) - 0.5) * 2.0; float a = mix(0.02, 0.2, exp(-3.0 * dot(f, f)));
   if (uKeep > 1.0) a = max(a, 1.0 / (10.0 - uKeep)); if (h.w <= 0.0 || hu.x < 0.0 || hu.y < 0.0 || hu.x > 1.0 || hu.y > 1.0 || uKeep > 8.5) a = 1.0;
-  vec4 m = (lo + hi) * 0.5, e = (hi - lo) * 0.62 + 0.004; vec4 p = clamp(texture2D(uC, hu), m - e, m + e);
-  gl_FragColor = mix(p, c, a); oDist = vec4(mix(clamp(texture2D(uD, hu).r, dn * 0.6, max(dc, dn) * 1.5), dc, max(a, 0.25)), 0.0, 0.0, 1.0);
+  vec4 m = (lo + hi) * 0.5, e = (hi - lo) * 0.62 + 0.004; vec4 p = clamp(textureLod(uC, hu, 0.0), m - e, m + e);
+  gl_FragColor = mix(p, c, a); oDist = vec4(mix(clamp(textureLod(uD, hu, 0.0).r, dn * 0.6, max(dc, dn) * 1.5), dc, max(a, 0.25)), 0.0, 0.0, 1.0);
 }`,
 };
 SH.puff = {
@@ -1923,7 +1923,7 @@ void main() {
     if (uLite < 0.5) { float a = clamp(0.2 + F, 0.0, 0.95); vec3 d = -V, t = through(vec3(0.0), d, s), q = through(vec3(1.0), d, s) - t; gl_FragColor = outPre(c * q + t * a, a); return; }
     gl_FragColor = outSolid(through(c, -V, s), s); return;
   }
-  vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao, sh);
+  vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao * 1.3, sh);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,
@@ -1977,7 +1977,7 @@ void main() {
   }
   // flat military paint, a little uneven; very dark parts (tyres, intakes, nozzle insides) stay matt, bright bare metal shines
   float n = fb(vec2(vO.z * 1.7, vO.y * 1.9 + vO.x * 2.3) + 9.0); rough = clamp(rough + (n - 0.5) * 0.16 + (0.35 - l0) * 0.1, 0.1, 0.95);
-  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w, sh);
+  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.3, sh);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,
@@ -4138,9 +4138,9 @@ class Plane {
     // vapour over the wings in a hard turn (moist air below 4 km), and the cone near the speed of sound
     const M = this.speed / 330, moist = smooth(5200, 1800, this.pos.y), va = Math.max(smooth(5.2, 8, g) * moist, smooth(0.955, 0.985, M) * smooth(1.05, 1.0, M) * moist * 0.8);
     if (va > 0.05 && !st.prop && FX.budget > 0.4 && R.pxSize(this.pos, 1) > 1.5) {
-      this.vapT += dt * 150 * va; const sp = tips.length ? Math.abs(tips[0].p[0]) : 4, z0 = tips.length ? tips[0].p[2] : 1;
-      while (this.vapT > 1) { this.vapT--; const s = Math.random(), x = (s * 0.8 + 0.12) * sp * (Math.random() < 0.5 ? -1 : 1), p = _c.set(x, 0.35, z0 - (1 - s) * sp * 0.55 + rnd(-0.6, 0.9)).rot(this.q).add(this.pos), kv = 0.72;
-        FX.emit(p.x, p.y, p.z, this.vel.x * kv, this.vel.y * kv, this.vel.z * kv, rnd(0.07, 0.16), rnd(0.9, 1.5), rnd(2, 3.4) * (1.1 - s * 0.6), 0.97, 0.98, 1, 0.42 * va, 0, 0, 0, 1); }
+      this.vapT += dt * 330 * va; const sp = tips.length ? Math.abs(tips[0].p[0]) : 4, z0 = tips.length ? tips[0].p[2] : 1;
+      while (this.vapT > 1) { this.vapT--; const s = Math.random(), x = (s * 0.8 + 0.12) * sp * (Math.random() < 0.5 ? -1 : 1), p = _c.set(x, 0.35, z0 - (1 - s) * sp * 0.55 + rnd(-0.8, 1.6)).rot(this.q).add(this.pos), kv = 0.86;
+        FX.emit(p.x, p.y, p.z, this.vel.x * kv, this.vel.y * kv, this.vel.z * kv, rnd(0.08, 0.19), rnd(1.5, 2.4), rnd(2.6, 4.2) * (1.15 - s * 0.6), 0.97, 0.98, 1, 0.17 * va, 0, 0, 0, 1); }
     }
     // damage smoke: a ribbon plus puffs, dark and burning when it is bad
     const hpf = this.hp / st.hp;
@@ -4241,9 +4241,16 @@ class Plane {
     const m = R.cam.vp, p = this.pos, w = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15];
     return w <= 1 || r * R.cam.px / w > px;
   }
+  // position lights: red left, green right, white flash on the fin
+  lamps(now) {
+    if (this.st.prop) return; const d = this.pos.dist(R.cam.pos); if (d > 5000) return; const s = Math.max(0.42, d * 0.0042), dim = 0.55 + 0.9 * (1 - this.sunK);
+    for (const t of this.vm.tips.slice(0, 2)) { const p = this.tipWorld(t, _c), r = t.p[0] > 0; FX.glow(p.x, p.y, p.z, s * 1.6, r ? 0.05 : 1, r ? 1 : 0.06, r ? 0.3 : 0.03, 0.5 * dim); }
+    const ph = (now * 0.001 + this.flSeed) % 1.15; if (ph < 0.07 || (ph > 0.16 && ph < 0.21)) { const y = this.hd && this.hd.accY < 50 ? this.hd.accY : this.model.radius * 0.2, p = _c.set(0, Math.min(y, 3.4), this.model.length * 0.4).rot(this.q).add(this.pos); FX.glow(p.x, p.y, p.z, Math.max(3, d * 0.012), 1, 0.96, 0.92, 1.1 * dim); }
+  }
   drawFlames(now) {
     // twice the radius: the plume reaches well past the tail
     if (!this.alive || !R.visible(this.pos, this.model.radius * 2)) return;
+    this.lamps(now);
     const st = this.st, m = this.vm || this.model;
     if (st.prop) {
       for (const p of m.props) {
@@ -6017,7 +6024,7 @@ const Cockpit = {
     }
     // canopy frames
     mat = K.prop ? 7 : 0; const arch = (z, lean, rx, ry, w, d, y0 = -0.17) => { const p = []; for (let i = 0; i <= 22; i++) { const t = Math.PI * i / 22, x = Math.cos(t), y = Math.sin(t); p.push([rx * Math.sign(x) * Math.pow(Math.abs(x), 0.86), y0 + (ry - y0) * Math.pow(y, 0.8), z + lean * y]); } tube(p, w, d, 8, [0, 0, 1]); };
-    if (K.bow) { arch(-0.78, 0.34, eyeW, 0.46, K.bow > 1 ? 0.03 : 0.021, 0.024); mat = 3; for (const x of [-0.17, 0.17]) box([x, 0.335, -0.5], 0.1, 0.05, 0.012, 0.004, vnorm([1, 0, -x * 1.5]), [0, 1, 0]); mat = 0; for (const x of [-0.17, 0.17]) box([x, 0.335, -0.51], 0.112, 0.062, 0.012, 0.005, vnorm([1, 0, -x * 1.5]), [0, 1, 0]); if (K.bow > 1) { box([0.0, 0.08, -1.28], 0.03, 0.62, 0.03, 0.006); } }
+    if (K.bow) { arch(-0.78, 0.34, eyeW, 0.46, K.bow > 1 ? 0.03 : 0.021, 0.024); mat = 3; for (const x of [-0.17, 0.17]) box([x, 0.335, -0.5], 0.1, 0.05, 0.012, 0.004, vnorm([1, 0, -x * 1.5]), [0, 1, 0]); mat = 0; for (const x of [-0.17, 0.17]) box([x, 0.335, -0.51], 0.112, 0.062, 0.012, 0.005, vnorm([1, 0, -x * 1.5]), [0, 1, 0]); }
     if (!K.prop) { mat = 0; arch(0.55, 0.12, eyeW + 0.01, 0.42, 0.03, 0.035); }
     if (K.prop) { // flat armoured windscreen with corner posts, and hoops of the sliding canopy
       const tp = 0.2, zf = -0.95, zt = -0.62; mat = 7; for (const s of [1, -1]) { tube([[s * 0.2, -0.17, zf], [s * 0.17, tp, zt]], 0.009, 0.013, 8, [0, 0, 1]); } tube([[0.17, tp, zt], [0, tp + 0.008, zt], [-0.17, tp, zt]], 0.009, 0.012, 8, [0, 0, 1]);
@@ -6083,7 +6090,7 @@ const Cockpit = {
 const HUDG = { w: Math.tan(17 * DEG), up: Math.tan(12 * DEG), dn: Math.tan(10.5 * DEG) }; // half size of the HUD glass (tangents), shared with the cockpit model
 const HUD = {
   cv: null, c: null, W: 0, H: 0, dpr: 1, hitT: -1e9, hurts: [], pen: null, u: 1, gMax: 1,
-  col: '#5cff95', foe: '#ff6353', ally: '#74b9ff', warn: '#ffcf4a', font: '"B612 Mono", ui-monospace, Menlo, monospace', cjk: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
+  col: '#5cff95', foe: '#ff6f5f', ally: '#7cc0ff', warn: '#ffcf4a', font: '"B612 Mono", ui-monospace, Menlo, monospace', cjk: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
   tmp: { x: 0, y: 0, w: 0, on: false }, tmp2: { x: 0, y: 0, w: 0, on: false },
   init(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.pen = new Pen(this.c); },
   resize() {
@@ -6097,8 +6104,10 @@ const HUD = {
   // normal lettering (names, Chinese)
   text(s, x, y, size, color, align = 'left', weight = 500) {
     const c = this.c; c.font = `${weight} ${size}px ${this.cjk}`; c.textAlign = align; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    c.strokeStyle = 'rgba(0,8,14,0.55)'; c.lineWidth = 3; c.strokeText(s, x, y); c.fillStyle = color; c.fillText(s, x, y);
+    c.strokeStyle = 'rgba(0,8,14,0.5)'; c.lineWidth = 2.2; c.strokeText(s, x, y); c.fillStyle = color; c.fillText(s, x, y);
   },
+  // small figures next to a target
+  fig(s, x, y, size, color, align = 'center') { const c = this.c; c.font = `400 ${size}px ${this.font}`; c.textAlign = align; c.textBaseline = 'middle'; c.strokeStyle = 'rgba(0,8,14,0.5)'; c.lineWidth = 2.2; c.strokeText(s, x, y); c.fillStyle = color; c.fillText(s, x, y); },
   // compatibility for simple shapes: one path, outlined
   stroke(color, w = 1.6) { this.pen.end(color, w, 0.35); },
   draw(now, dt) {
@@ -6183,7 +6192,7 @@ const HUD = {
     n.begin().l(x, top, x, bot).l(x - 5 * u, Y(M.range), x + 5 * u, Y(M.range)).l(x - 9 * u, Y(M.range * 0.62), x, Y(M.range * 0.62)).l(x - 9 * u, Y(M.range * 0.62), x - 9 * u, Y(M.range * 0.12)).l(x - 9 * u, Y(M.range * 0.12), x, Y(M.range * 0.12));
     const yy = Y(dist); n.p(x + 2 * u, yy, x + 10 * u, yy - 5 * u, x + 10 * u, yy + 5 * u, x + 2 * u, yy).t(Math.round(vc * 3.6), x - 14 * u, yy, 8 * u, 'right');
     n.t('F ' + (dist / 1000).toFixed(1), xb, y0 + ls, fs).t('T ' + (dist / Math.max(M.v + Math.max(0, vc) * 0.4, 200)).toFixed(0) + 'S', xb, y0 + ls * 2, fs).end(L.locked ? '#eafff0' : this.col, lw, dk);
-    if (this.inside || !this.small) { const s = hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ'; if (!hot || Math.floor(now / 130) % 2 === 0) n.begin().t(s, this.F.x, this.F.y + (this.inside ? 62 : 104) * u, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, lw * 1.25, dk); }
+    if (this.inside || !this.small) { const s = hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ'; if (!hot || Math.floor(now / 130) % 2 === 0) n.begin().t(s, this.F.x, this.F.y - (this.inside ? 58 : 98) * u, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, lw * 1.25, dk); }
   },
   // gun: lead pipper with range arc on the nearest foe in front, and the funnel (where rounds fired just now are)
   gun(me, now, u, lw, dk) {
@@ -6298,7 +6307,7 @@ const HUD = {
       n.end(col, 1.5, 0.35);
       if (dist < 20000) {
         this.text(t.name, x, y - s - 11, small ? 10.5 : 12, col, 'center', 600);
-        const v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1); n.begin().t(dist < 1000 ? Math.round(dist) + 'M' : (dist / 1000).toFixed(1) + 'KM', x, y + s + 11 * u, 8.6 * u, 'center'); if (!ally && !small && dist < 12500) n.t((RWR_CODE[t.def.id] || t.def.en.split(' ')[0].slice(0, 5)) + ' ' + (vc >= 0 ? '+' : '') + Math.round(vc * 3.6), x, y + s + 23 * u, 7.4 * u, 'center'); n.end(col, 1.2, 0.4);
+        const v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1); this.fig(dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km', x, y + s + 11, small ? 10 : 11, col); if (!ally && !small && dist < 12500) this.fig(t.def.en.replace(/^(EUROFIGHTER|MIRAGE) /, '').split(' ')[0] + ' ' + (vc >= 0 ? '+' : '−') + Math.abs(Math.round(vc * 3.6)), x, y + s + 25, 10, col);
         const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!ally && t.local && hp < 1 && dist < 6000) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - s, y - s - 4, s * 2, 2.5); c.fillStyle = col; c.fillRect(x - s, y - s - 4, s * 2 * hp, 2.5); }
       }
       if (lk) {

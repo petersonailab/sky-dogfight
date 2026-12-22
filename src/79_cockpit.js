@@ -137,7 +137,7 @@ const Cockpit = {
     }
     // canopy frames
     mat = K.prop ? 7 : 0; const arch = (z, lean, rx, ry, w, d, y0 = -0.17) => { const p = []; for (let i = 0; i <= 22; i++) { const t = Math.PI * i / 22, x = Math.cos(t), y = Math.sin(t); p.push([rx * Math.sign(x) * Math.pow(Math.abs(x), 0.86), y0 + (ry - y0) * Math.pow(y, 0.8), z + lean * y]); } tube(p, w, d, 8, [0, 0, 1]); };
-    if (K.bow) { arch(-0.78, 0.34, eyeW, 0.46, K.bow > 1 ? 0.03 : 0.021, 0.024); mat = 3; for (const x of [-0.17, 0.17]) box([x, 0.335, -0.5], 0.1, 0.05, 0.012, 0.004, vnorm([1, 0, -x * 1.5]), [0, 1, 0]); mat = 0; for (const x of [-0.17, 0.17]) box([x, 0.335, -0.51], 0.112, 0.062, 0.012, 0.005, vnorm([1, 0, -x * 1.5]), [0, 1, 0]); if (K.bow > 1) { box([0.0, 0.08, -1.28], 0.03, 0.62, 0.03, 0.006); } }
+    if (K.bow) { arch(-0.78, 0.34, eyeW, 0.46, K.bow > 1 ? 0.03 : 0.021, 0.024); mat = 3; for (const x of [-0.17, 0.17]) box([x, 0.335, -0.5], 0.1, 0.05, 0.012, 0.004, vnorm([1, 0, -x * 1.5]), [0, 1, 0]); mat = 0; for (const x of [-0.17, 0.17]) box([x, 0.335, -0.51], 0.112, 0.062, 0.012, 0.005, vnorm([1, 0, -x * 1.5]), [0, 1, 0]); }
     if (!K.prop) { mat = 0; arch(0.55, 0.12, eyeW + 0.01, 0.42, 0.03, 0.035); }
     if (K.prop) { // flat armoured windscreen with corner posts, and hoops of the sliding canopy
       const tp = 0.2, zf = -0.95, zt = -0.62; mat = 7; for (const s of [1, -1]) { tube([[s * 0.2, -0.17, zf], [s * 0.17, tp, zt]], 0.009, 0.013, 8, [0, 0, 1]); } tube([[0.17, tp, zt], [0, tp + 0.008, zt], [-0.17, tp, zt]], 0.009, 0.012, 8, [0, 0, 1]);

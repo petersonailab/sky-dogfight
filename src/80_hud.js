@@ -5,7 +5,7 @@
 const HUDG = { w: Math.tan(17 * DEG), up: Math.tan(12 * DEG), dn: Math.tan(10.5 * DEG) }; // half size of the HUD glass (tangents), shared with the cockpit model
 const HUD = {
   cv: null, c: null, W: 0, H: 0, dpr: 1, hitT: -1e9, hurts: [], pen: null, u: 1, gMax: 1,
-  col: '#5cff95', foe: '#ff6353', ally: '#74b9ff', warn: '#ffcf4a', font: '"B612 Mono", ui-monospace, Menlo, monospace', cjk: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
+  col: '#5cff95', foe: '#ff6f5f', ally: '#7cc0ff', warn: '#ffcf4a', font: '"B612 Mono", ui-monospace, Menlo, monospace', cjk: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
   tmp: { x: 0, y: 0, w: 0, on: false }, tmp2: { x: 0, y: 0, w: 0, on: false },
   init(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.pen = new Pen(this.c); },
   resize() {
@@ -19,8 +19,10 @@ const HUD = {
   // normal lettering (names, Chinese)
   text(s, x, y, size, color, align = 'left', weight = 500) {
     const c = this.c; c.font = `${weight} ${size}px ${this.cjk}`; c.textAlign = align; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    c.strokeStyle = 'rgba(0,8,14,0.55)'; c.lineWidth = 3; c.strokeText(s, x, y); c.fillStyle = color; c.fillText(s, x, y);
+    c.strokeStyle = 'rgba(0,8,14,0.5)'; c.lineWidth = 2.2; c.strokeText(s, x, y); c.fillStyle = color; c.fillText(s, x, y);
   },
+  // small figures next to a target
+  fig(s, x, y, size, color, align = 'center') { const c = this.c; c.font = `400 ${size}px ${this.font}`; c.textAlign = align; c.textBaseline = 'middle'; c.strokeStyle = 'rgba(0,8,14,0.5)'; c.lineWidth = 2.2; c.strokeText(s, x, y); c.fillStyle = color; c.fillText(s, x, y); },
   // compatibility for simple shapes: one path, outlined
   stroke(color, w = 1.6) { this.pen.end(color, w, 0.35); },
   draw(now, dt) {
@@ -105,7 +107,7 @@ const HUD = {
     n.begin().l(x, top, x, bot).l(x - 5 * u, Y(M.range), x + 5 * u, Y(M.range)).l(x - 9 * u, Y(M.range * 0.62), x, Y(M.range * 0.62)).l(x - 9 * u, Y(M.range * 0.62), x - 9 * u, Y(M.range * 0.12)).l(x - 9 * u, Y(M.range * 0.12), x, Y(M.range * 0.12));
     const yy = Y(dist); n.p(x + 2 * u, yy, x + 10 * u, yy - 5 * u, x + 10 * u, yy + 5 * u, x + 2 * u, yy).t(Math.round(vc * 3.6), x - 14 * u, yy, 8 * u, 'right');
     n.t('F ' + (dist / 1000).toFixed(1), xb, y0 + ls, fs).t('T ' + (dist / Math.max(M.v + Math.max(0, vc) * 0.4, 200)).toFixed(0) + 'S', xb, y0 + ls * 2, fs).end(L.locked ? '#eafff0' : this.col, lw, dk);
-    if (this.inside || !this.small) { const s = hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ'; if (!hot || Math.floor(now / 130) % 2 === 0) n.begin().t(s, this.F.x, this.F.y + (this.inside ? 62 : 104) * u, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, lw * 1.25, dk); }
+    if (this.inside || !this.small) { const s = hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ'; if (!hot || Math.floor(now / 130) % 2 === 0) n.begin().t(s, this.F.x, this.F.y - (this.inside ? 58 : 98) * u, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, lw * 1.25, dk); }
   },
   // gun: lead pipper with range arc on the nearest foe in front, and the funnel (where rounds fired just now are)
   gun(me, now, u, lw, dk) {
@@ -220,7 +222,7 @@ const HUD = {
       n.end(col, 1.5, 0.35);
       if (dist < 20000) {
         this.text(t.name, x, y - s - 11, small ? 10.5 : 12, col, 'center', 600);
-        const v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1); n.begin().t(dist < 1000 ? Math.round(dist) + 'M' : (dist / 1000).toFixed(1) + 'KM', x, y + s + 11 * u, 8.6 * u, 'center'); if (!ally && !small && dist < 12500) n.t((RWR_CODE[t.def.id] || t.def.en.split(' ')[0].slice(0, 5)) + ' ' + (vc >= 0 ? '+' : '') + Math.round(vc * 3.6), x, y + s + 23 * u, 7.4 * u, 'center'); n.end(col, 1.2, 0.4);
+        const v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1); this.fig(dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km', x, y + s + 11, small ? 10 : 11, col); if (!ally && !small && dist < 12500) this.fig(t.def.en.replace(/^(EUROFIGHTER|MIRAGE) /, '').split(' ')[0] + ' ' + (vc >= 0 ? '+' : '−') + Math.abs(Math.round(vc * 3.6)), x, y + s + 25, 10, col);
         const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!ally && t.local && hp < 1 && dist < 6000) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - s, y - s - 4, s * 2, 2.5); c.fillStyle = col; c.fillRect(x - s, y - s - 4, s * 2 * hp, 2.5); }
       }
       if (lk) {

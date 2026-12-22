@@ -54,14 +54,14 @@ SH.cloudmix = {
 varying vec3 vDir; varying vec2 vUV; uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D uC; uniform sampler2D uD;
 uniform mat4 uPVP; uniform vec3 uMove; uniform vec2 uJit; uniform vec2 uSz; uniform float uKeep;
 void main() {
-  vec2 uc = vUV - uJit * 0.5, px = 1.0 / uSz; vec4 c = texture2D(uA, uc), lo = c, hi = c; float dn = texture2D(uB, uc).r, dc = dn;
-  for (int i = 0; i < 8; i++) { int k = i < 4 ? i : i + 1; vec2 o = vec2(float(k % 3) - 1.0, float(k / 3) - 1.0) * px; vec4 q = texture2D(uA, uc + o); lo = min(lo, q); hi = max(hi, q); dn = min(dn, texture2D(uB, uc + o).r); }
+  vec2 uc = vUV - uJit * 0.5, px = 1.0 / uSz; vec4 c = textureLod(uA, uc, 0.0), lo = c, hi = c; float dn = textureLod(uB, uc, 0.0).r, dc = dn;
+  for (int i = 0; i < 8; i++) { int k = i < 4 ? i : i + 1; vec2 o = vec2(float(k % 3) - 1.0, float(k / 3) - 1.0) * px; vec4 q = textureLod(uA, uc + o, 0.0); lo = min(lo, q); hi = max(hi, q); dn = min(dn, textureLod(uB, uc + o, 0.0).r); }
   vec3 d = normalize(vDir); vec4 h = uPVP * vec4(d * min(dn, 3.0e4) + uMove, 1.0); vec2 hu = h.xy / h.w * 0.5 + 0.5;
   // how close this pixel is to the centre of the sample it takes: near ones count more, which restores detail over a few frames
   vec2 f = (fract(uc * uSz) - 0.5) * 2.0; float a = mix(0.02, 0.2, exp(-3.0 * dot(f, f)));
   if (uKeep > 1.0) a = max(a, 1.0 / (10.0 - uKeep)); if (h.w <= 0.0 || hu.x < 0.0 || hu.y < 0.0 || hu.x > 1.0 || hu.y > 1.0 || uKeep > 8.5) a = 1.0;
-  vec4 m = (lo + hi) * 0.5, e = (hi - lo) * 0.62 + 0.004; vec4 p = clamp(texture2D(uC, hu), m - e, m + e);
-  gl_FragColor = mix(p, c, a); oDist = vec4(mix(clamp(texture2D(uD, hu).r, dn * 0.6, max(dc, dn) * 1.5), dc, max(a, 0.25)), 0.0, 0.0, 1.0);
+  vec4 m = (lo + hi) * 0.5, e = (hi - lo) * 0.62 + 0.004; vec4 p = clamp(textureLod(uC, hu, 0.0), m - e, m + e);
+  gl_FragColor = mix(p, c, a); oDist = vec4(mix(clamp(textureLod(uD, hu, 0.0).r, dn * 0.6, max(dc, dn) * 1.5), dc, max(a, 0.25)), 0.0, 0.0, 1.0);
 }`,
 };
 SH.puff = {

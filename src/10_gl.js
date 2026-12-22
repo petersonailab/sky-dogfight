@@ -86,7 +86,7 @@ float sunShadow(vec3 w, vec3 n) {
   vec4 p = uShM * vec4(w + n * uShOn * 0.012, 1.0); vec3 q = p.xyz * 0.5 + 0.5;
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z > 1.0) return 1.0;
   float px = 1.0 / float(textureSize(uShadow, 0).x), s = 0.0;
-  for (int i = 0; i < 5; i++) { vec2 o = i == 0 ? vec2(0.0) : vec2(i < 3 ? 1.0 : -1.0, i == 1 || i == 3 ? 1.0 : -1.0) * 1.1; s += texture(uShadow, vec3(q.xy + o * px, q.z - 0.0012)); }
+  for (int i = 0; i < 5; i++) { vec2 o = i == 0 ? vec2(0.0) : vec2(i < 3 ? 1.0 : -1.0, i == 1 || i == 3 ? 1.0 : -1.0) * 1.1; s += textureLod(uShadow, vec3(q.xy + o * px, q.z - 0.0012), 0.0); }
   return s * 0.2;
 }
 #else

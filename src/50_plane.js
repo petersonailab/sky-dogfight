@@ -204,9 +204,9 @@ class Plane {
     // vapour over the wings in a hard turn (moist air below 4 km), and the cone near the speed of sound
     const M = this.speed / 330, moist = smooth(5200, 1800, this.pos.y), va = Math.max(smooth(5.2, 8, g) * moist, smooth(0.955, 0.985, M) * smooth(1.05, 1.0, M) * moist * 0.8);
     if (va > 0.05 && !st.prop && FX.budget > 0.4 && R.pxSize(this.pos, 1) > 1.5) {
-      this.vapT += dt * 150 * va; const sp = tips.length ? Math.abs(tips[0].p[0]) : 4, z0 = tips.length ? tips[0].p[2] : 1;
-      while (this.vapT > 1) { this.vapT--; const s = Math.random(), x = (s * 0.8 + 0.12) * sp * (Math.random() < 0.5 ? -1 : 1), p = _c.set(x, 0.35, z0 - (1 - s) * sp * 0.55 + rnd(-0.6, 0.9)).rot(this.q).add(this.pos), kv = 0.72;
-        FX.emit(p.x, p.y, p.z, this.vel.x * kv, this.vel.y * kv, this.vel.z * kv, rnd(0.07, 0.16), rnd(0.9, 1.5), rnd(2, 3.4) * (1.1 - s * 0.6), 0.97, 0.98, 1, 0.42 * va, 0, 0, 0, 1); }
+      this.vapT += dt * 330 * va; const sp = tips.length ? Math.abs(tips[0].p[0]) : 4, z0 = tips.length ? tips[0].p[2] : 1;
+      while (this.vapT > 1) { this.vapT--; const s = Math.random(), x = (s * 0.8 + 0.12) * sp * (Math.random() < 0.5 ? -1 : 1), p = _c.set(x, 0.35, z0 - (1 - s) * sp * 0.55 + rnd(-0.8, 1.6)).rot(this.q).add(this.pos), kv = 0.86;
+        FX.emit(p.x, p.y, p.z, this.vel.x * kv, this.vel.y * kv, this.vel.z * kv, rnd(0.08, 0.19), rnd(1.5, 2.4), rnd(2.6, 4.2) * (1.15 - s * 0.6), 0.97, 0.98, 1, 0.17 * va, 0, 0, 0, 1); }
     }
     // damage smoke: a ribbon plus puffs, dark and burning when it is bad
     const hpf = this.hp / st.hp;
@@ -307,9 +307,16 @@ class Plane {
     const m = R.cam.vp, p = this.pos, w = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15];
     return w <= 1 || r * R.cam.px / w > px;
   }
+  // position lights: red left, green right, white flash on the fin
+  lamps(now) {
+    if (this.st.prop) return; const d = this.pos.dist(R.cam.pos); if (d > 5000) return; const s = Math.max(0.42, d * 0.0042), dim = 0.55 + 0.9 * (1 - this.sunK);
+    for (const t of this.vm.tips.slice(0, 2)) { const p = this.tipWorld(t, _c), r = t.p[0] > 0; FX.glow(p.x, p.y, p.z, s * 1.6, r ? 0.05 : 1, r ? 1 : 0.06, r ? 0.3 : 0.03, 0.5 * dim); }
+    const ph = (now * 0.001 + this.flSeed) % 1.15; if (ph < 0.07 || (ph > 0.16 && ph < 0.21)) { const y = this.hd && this.hd.accY < 50 ? this.hd.accY : this.model.radius * 0.2, p = _c.set(0, Math.min(y, 3.4), this.model.length * 0.4).rot(this.q).add(this.pos); FX.glow(p.x, p.y, p.z, Math.max(3, d * 0.012), 1, 0.96, 0.92, 1.1 * dim); }
+  }
   drawFlames(now) {
     // twice the radius: the plume reaches well past the tail
     if (!this.alive || !R.visible(this.pos, this.model.radius * 2)) return;
+    this.lamps(now);
     const st = this.st, m = this.vm || this.model;
     if (st.prop) {
       for (const p of m.props) {
