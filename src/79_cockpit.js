@@ -88,7 +88,9 @@ const Cockpit = {
   uv(name, u, v) { const s = this.SLOT[name], half = name === 'lights' || name === 'ded'; return [(s[0] + 0.004 + u * 0.992) / 4, (s[1] + (0.004 + v * 0.992) * (half ? 0.5 : 1)) / 4]; },
   update(me, now) {
     this.initTex(); const gl = R.gl; gl.activeTexture(gl.TEXTURE0); const K = COCK[me.def.id] || COCK.f16, C = this.cell; this.reprint(!!K.prop);
-    if (K.prop) for (const d of ['asi', 'alt', 'att', 'hdg', 'rpm', 'vsi']) this.put(d, MFD.draw(d, C, now, 45)); else for (const d of ['hsd', 'sms', 'rwr', 'eng', 'fcr'].concat(K.dials ? ['asi', 'alt', 'att', 'hdg'] : [])) this.put(d, MFD.draw(d, C, now, d === 'hsd' || d === 'fcr' ? 70 : 100));
+    // at most two displays are redrawn per frame, in turn, so the work is spread evenly
+    const L = K.prop ? ['asi', 'alt', 'att', 'hdg', 'rpm', 'vsi'] : ['hsd', 'sms', 'rwr', 'eng', 'fcr'].concat(K.dials ? ['asi', 'alt', 'att', 'hdg'] : []), first = this.type !== me.def.id; this.type = me.def.id; let left = first ? L.length : 2;
+    for (let i = 0; i < L.length && left > 0; i++) { const d = L[(this.turn = ((this.turn || 0) + 1) % L.length)], p = MFD.draw(d, C, now, K.prop || K.dials ? 45 : d === 'hsd' || d === 'fcr' ? 70 : 100); if (p.fresh) { this.put(d, p); left--; } }
     this.lights(me, now, K, C);
   },
   // caution lights and the small text display under the HUD
@@ -135,6 +137,8 @@ const Cockpit = {
       mat = 1; box([s * 0.262, -0.6, -0.12], 0.012, 0.27, 0.95, 0.003); mat = 6; { const P = []; for (let i = 0; i <= 26; i++) { const t = i / 26, z = -1.62 + t * 2.7, f = clamp((z + 1.62) / 1.05, 0, 1); P.push([s * eyeW * Math.sqrt(1 - (1 - f) * (1 - f)), -0.195 + 0.012 * t, z]); } tube(P, 0.017, 0.014, 8, [0, 1, 0]); }
       mat = 2; for (const [z, y, h, d] of [[-0.62, -0.3, 0.09, 0.16], [-0.34, -0.31, 0.075, 0.2], [-0.02, -0.3, 0.1, 0.24]]) box([s * 0.435, y, z], 0.03, h, d, 0.006); mat = 3; tube([[s * 0.42, -0.27, -0.5], [s * 0.4, -0.26, -0.42], [s * 0.4, -0.26, -0.3], [s * 0.42, -0.27, -0.22]], 0.006, 0.006, 8, [0, 1, 0]);
     }
+    // head rest of the ejection seat (seen when looking back)
+    mat = 6; box([0, -0.33, 0.27], 0.34, 0.52, 0.12, 0.03); mat = 2; box([0, -0.36, 0.36], 0.46, 0.62, 0.1, 0.02); mat = 1; for (const s of [1, -1]) box([s * 0.215, -0.2, 0.35], 0.03, 0.36, 0.09, 0.008);
     // canopy frames
     mat = K.prop ? 7 : 0; const arch = (z, lean, rx, ry, w, d, y0 = -0.17) => { const p = []; for (let i = 0; i <= 22; i++) { const t = Math.PI * i / 22, x = Math.cos(t), y = Math.sin(t); p.push([rx * Math.sign(x) * Math.pow(Math.abs(x), 0.86), y0 + (ry - y0) * Math.pow(y, 0.8), z + lean * y]); } tube(p, w, d, 8, [0, 0, 1]); };
     if (K.bow) { arch(-0.78, 0.34, eyeW, 0.46, K.bow > 1 ? 0.03 : 0.021, 0.024); mat = 3; for (const x of [-0.17, 0.17]) box([x, 0.335, -0.5], 0.1, 0.05, 0.012, 0.004, vnorm([1, 0, -x * 1.5]), [0, 1, 0]); mat = 0; for (const x of [-0.17, 0.17]) box([x, 0.335, -0.51], 0.112, 0.062, 0.012, 0.005, vnorm([1, 0, -x * 1.5]), [0, 1, 0]); }

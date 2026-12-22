@@ -48,6 +48,9 @@ const HUD = {
   // ---------- jet HUD ----------
   drawSelf(now, small) {
     const c = this.c, me = Game.me, F = this.F, u = F.u, g = this.col, n = this.pen, P = this.tmp, dk = this.inside ? 0.3 : 0.4, f = me.fwd(_a).clone(), w = me.curW(), L = me.lock, lw = clamp(1.5 * u, 1.1, 2);
+    if (this.inside && !this.nose) { // looking away from the HUD: the helmet sight repeats speed, height and G
+      const y = this.H * 0.8, k = this.u; n.begin().t(Math.round(me.speed * 3.6), this.W / 2 - 60 * k, y, 14 * k, 'right').t(Math.round(me.pos.y), this.W / 2 + 60 * k, y, 14 * k).t('G ' + me.g.toFixed(1), this.W / 2, y, 11 * k, 'center').end(g, 1.5 * k, 0.4); return;
+    }
     c.save(); if (this.inside) { const gw = HUDG.w * this.ppx * 1.0, gh = (HUDG.up + HUDG.dn) * this.ppx / 2 * 1.02; c.beginPath(); if (c.roundRect) c.roundRect(F.gx - gw, F.gy - gh, gw * 2, gh * 2, gw * 0.2); else c.rect(F.gx - gw, F.gy - gh, gw * 2, gh * 2); c.clip(); }
     n.begin(); let vx = F.x, vy = F.y, fpm = false;
     if (me.speed > 5 && R.project(_b.copy(R.cam.pos).addS(_c.copy(me.vel).norm(), 1000).add(this.cam1 ? ZERO3 : _d.copy(me.pos).sub(R.cam.pos)), P) && P.on) { vx = P.x; vy = P.y; fpm = true; }

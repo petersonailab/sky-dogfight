@@ -49,6 +49,7 @@ const Main = {
       else if (me) { me.ctrl.gun = false; if (UI.paused && me.alive) { me.ctrl.pitch *= 0.9; me.ctrl.roll = clamp(me.right(_a).y * 1.5, -0.6, 0.6); } }
       G.update(dt, now);
       FX.update(dt);
+      if (me && me.alive) this.mist(me, dt);
     }
     CAM.update(dt, now);
     this.renderWorld(now);
@@ -56,6 +57,11 @@ const Main = {
     this.strain(me, dt, now);
     if (me && !frozen) { AU.frame(me, me.alive, CAM.mode === 1 && me.alive); if (me.alive && me.g > 13) AU.voice('overg', now); } else AU.engine();
     UI.tick(now);
+  },
+  // inside a cloud: shreds of mist rush past, so the speed can still be felt
+  mist(me, dt) {
+    const o = Env.at(R.cam.pos, this.mo || (this.mo = {})); if (o.d > 10 || R.direct) return; this.mt = (this.mt || 0) + dt * 60 * FX.budget; const f = _a.copy(me.vel).norm();
+    while (this.mt > 1) { this.mt--; const d = rv(), k = 34 + Math.random() * 26, a = 110 + Math.random() * 120, g = 0.62 + 0.3 * o.sun; FX.emit(R.cam.pos.x + f.x * a + d[0] * k, R.cam.pos.y + f.y * a + d[1] * k, R.cam.pos.z + f.z * a + d[2] * k, 0, 0, 0, 0.9, 16, 26, g, g, g * 1.02, 0.2, 0, 0, 0, 14); }
   },
   // what the pilot feels: vision narrows and greys out under extreme G (mostly seen from the cockpit), red rim when hit
   strain(me, dt, now) {
