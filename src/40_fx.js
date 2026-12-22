@@ -175,7 +175,7 @@ const Trails = {
   start(o) { const t = Object.assign({ pts: [], live: true, len: 0, lx: 0, ly: 0, lz: 0 }, o); this.list.push(t); if (this.list.length > 160) this.list.shift(); return t; },
   // add the current position; amt scales the density of the smoke at this point (0 leaves a gap)
   add(t, x, y, z, amt = 1) {
-    const P = t.pts, n = P.length; if (n) { const dx = x - t.lx, dy = y - t.ly, dz = z - t.lz, d = Math.hypot(dx, dy, dz); if (d < (t.gap || 14)) { t.hx = x; t.hy = y; t.hz = z; t.ha = amt; t.head = true; return; } t.len += d; }
+    const P = t.pts, n = P.length; if (n) { const dx = x - t.lx, dy = y - t.ly, dz = z - t.lz, d = Math.hypot(dx, dy, dz); if (d < (t.gap || 14)) { t.hx = x; t.hy = y; t.hz = z; t.ha = amt; t.head = true; return; } if (d > 600) P.length = 0; t.len += d; }   // a jump (respawn, correction) starts afresh
     t.lx = x; t.ly = y; t.lz = z; t.head = false; P.push({ x, y, z, t: 0, u: t.len, a: amt, s: 0.85 + Math.random() * 0.3 }); if (P.length > 260) P.shift();
   },
   // glowing piece of wreckage that falls and smokes

@@ -32,8 +32,9 @@
 - 軟體繪圖很慢（現在約 0.3 秒一幀），一次最多同時跑兩個會畫圖的測試；遊戲每幀最多算 0.1 秒，所以遊戲時間會比真實時間慢；量時間要用遊戲時間（參考 `test/reloadtest.py`）。
 - 常用測試：
   - `python3 test/sim2.py 60 jet 7`、`python3 test/sim2.py 60 prop 6`：AI 混戰 60 秒，檢查 NaN、撞地、武器使用
-  - `python3 test/mp.py`：兩個分頁連機（模擬 room）；`python3 test/webmp.py`：真正的 MQTT／WebRTC 流程（會自己開 `node test/mqtt_broker.js`）
+  - `python3 test/mp.py`：兩個分頁連機（模擬 room）；`python3 test/webmp.py [p2p|relay]`：真正的 MQTT／WebRTC 流程（會自己開 `node test/mqtt_broker.js`，和 `mobile_web.py` 用同一個連接埠，不能同時跑）
   - `python3 test/reloadtest.py`：飛彈補充與熱焰彈冷卻；`python3 test/guntest.py`：機砲過熱、MICA 鎖定時間、雷達與鎖定距離；`python3 test/inputtest.py`：手機搖桿與按鈕（多指觸控、手指滑出、被系統取消）和各種滑鼠滾輪換彈
+  - `python3 test/soak.py 45 jet`（或 `prop`）：會畫圖的 AI 實戰，快速換回合（換天空）、切換座艙，抓腳本錯誤和 WebGL 錯誤
   - 外觀截圖：`test/hdview.py <stores|flames|prop|propfront|close> <機型…>`、`test/hdsurf2.py`（舵面）、`test/mslfly.py`（飛行中的飛彈）、`test/procshots.py`（程式模型）、`test/hdshots.py`（機庫）
   - `test/perfhd.py`：精細模型與程式模型的畫面時間比較
 

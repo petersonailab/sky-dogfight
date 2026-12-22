@@ -49,7 +49,7 @@ const HD = {
     while (this.busy < 2 && this.queue.length) {
       const id = this.queue.shift();
       this.state[id] = 'loading'; this.busy++;
-      this.load(id).then(() => { this.state[id] = 'ready'; }, e => { this.state[id] = 'failed'; if (!this.off && !Object.keys(this.models).length) this.fallback(); if (!this.warned) { this.warned = true; console.info('hi-detail models unavailable, using procedural ones', e && e.message); } })
+      this.load(id).then(() => { this.state[id] = 'ready'; }, e => { this.state[id] = 'failed'; this.fails = (this.fails || 0) + 1; if (!this.off && this.fails > 1 && !Object.keys(this.models).length) this.fallback(); if (!this.warned) { this.warned = true; console.info('hi-detail models unavailable, using procedural ones', e && e.message); } })
         .finally(() => { this.busy--; this.pump(); });
     }
   },
