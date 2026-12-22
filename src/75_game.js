@@ -124,7 +124,7 @@ const Game = {
     UI.refreshPause();
   },
   beginRound(n, now) {
-    this.round = n; this.rstate = 'live'; this.winner = '';
+    this.round = n; this.rstate = 'live'; this.winner = ''; Env.load(n - 1);   // every round has its own time of day, the same for all players
     for (const p of this.localPlanes()) { p.kills = 0; p.deaths = 0; this.spawnLocal(p, now); }
     for (const m of W.missiles) if (m.local) m.alive = false;
     this.feed = [];

@@ -293,7 +293,6 @@ void main() {
 };
 R.drawSky = function () {
   const gl = this.gl, p = this.use(this.P.sky);
-  gl.disable(gl.DEPTH_TEST); gl.depthMask(false); this.blend(null); gl.disable(gl.CULL_FACE);
-  this.full(p);
-  gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(false); this.blend(null); gl.disable(gl.CULL_FACE);   // behind the cockpit nothing is computed
+  this.full(p); gl.depthMask(true);
 };

@@ -156,7 +156,9 @@ const R = {
   },
   // ---------- programs ----------
   // everything is compiled at once so the driver can work in parallel; the link result is only looked at on first use
-  compile() { for (const k in SH) { if (SH[k].hdr && this.direct) continue; this.P[k] = this.program(k, SH[k]); } for (const k in this.P) this.ready(this.P[k]); },
+  compile() { for (const k in SH) { if ((SH[k].hdr && this.direct) || SH[k].lazy) continue; this.P[k] = this.program(k, SH[k]); } for (const k in this.P) this.ready(this.P[k]); },
+  // programs that are rarely needed are compiled on first use
+  get(name) { let p = this.P[name]; if (!p) { p = this.P[name] = this.program(name, SH[name]); this.ready(p); } return p; },
   program(name, S) {
     const gl = this.gl, def = (this.direct ? '' : '#define HDR 1\n') + (S.def || '');
     const mk = (type, src) => { const s = gl.createShader(type), vs = type === gl.VERTEX_SHADER;

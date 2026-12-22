@@ -1,9 +1,13 @@
-// ===================== head-up display (2D canvas) =====================
+// ===================== head-up display =====================
+// Jets: flight symbology in the style of a real fighter HUD (speed / altitude / heading tapes, pitch ladder, flight path
+// marker, target box, launch zone, gun funnel). In the cockpit it sits on the HUD glass; outside it floats over the scene
+// with two displays in the corners. Piston fighters get a reflector sight and round dials instead.
+const HUDG = { w: Math.tan(17 * DEG), up: Math.tan(12 * DEG), dn: Math.tan(10.5 * DEG) }; // half size of the HUD glass (tangents), shared with the cockpit model
 const HUD = {
-  cv: null, c: null, W: 0, H: 0, dpr: 1, hitT: -1e9, hurts: [], warnBlink: 0,
-  col: '#8dffb0', foe: '#ff6a5c', ally: '#6fb3ff', warn: '#ffcf4a', font: '"B612 Mono", ui-monospace, Menlo, monospace',
+  cv: null, c: null, W: 0, H: 0, dpr: 1, hitT: -1e9, hurts: [], pen: null, u: 1, gMax: 1,
+  col: '#5cff95', foe: '#ff6353', ally: '#74b9ff', warn: '#ffcf4a', font: '"B612 Mono", ui-monospace, Menlo, monospace', cjk: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
   tmp: { x: 0, y: 0, w: 0, on: false }, tmp2: { x: 0, y: 0, w: 0, on: false },
-  init(cv) { this.cv = cv; this.c = cv.getContext('2d'); },
+  init(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.pen = new Pen(this.c); },
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), W = window.innerWidth, H = window.innerHeight;
     if (this.cv.width !== Math.round(W * dpr) || this.cv.height !== Math.round(H * dpr)) { this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); }
@@ -11,169 +15,164 @@ const HUD = {
   },
   hitMark(now) { this.hitT = now; },
   hurt(from, now) { if (from) this.hurts.push({ p: from.clone(), t: now }); if (this.hurts.length > 6) this.hurts.shift(); },
-  clear() { this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.c.clearRect(0, 0, this.W, this.H); },
-  text(s, x, y, size, color, align = 'left', base = 'middle') {
-    const c = this.c; c.font = `${size}px ${this.font}`; c.textAlign = align; c.textBaseline = base;
-    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillText(s, x + 1, y + 1); c.fillStyle = color; c.fillText(s, x, y);
+  clear() { this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.c.globalAlpha = 1; this.c.clearRect(0, 0, this.W, this.H); },
+  // normal lettering (names, Chinese)
+  text(s, x, y, size, color, align = 'left', weight = 500) {
+    const c = this.c; c.font = `${weight} ${size}px ${this.cjk}`; c.textAlign = align; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(0,8,14,0.55)'; c.lineWidth = 3; c.strokeText(s, x, y); c.fillStyle = color; c.fillText(s, x, y);
   },
+  // compatibility for simple shapes: one path, outlined
+  stroke(color, w = 1.6) { this.pen.end(color, w, 0.35); },
   draw(now, dt) {
     this.clear();
     const G = Game, me = G.me; if (!me || !G.active) return;
-    const c = this.c, W = this.W, H = this.H, small = W < 700 || H < 500;
-    c.lineWidth = 1.6; c.lineCap = 'round'; c.lineJoin = 'round';
+    const W = this.W, H = this.H, small = this.small = Input.touch || W < 760 || H < 480, prop = !!me.st.prop; this.prop = prop;
+    this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.3); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
+    this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive;
+    this.warns = [];
     this.drawTargets(now, small);
-    if (me.alive) this.drawSelf(now, small);
-    this.drawRadar(now, small);
+    if (me.alive) { this.frame(me); if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); this.warnings(me, now, small); } else AU.setLock(0);
+    if (me.alive && !this.inside) this.corners(me, now, small);
     this.drawFeed(now, small);
     this.drawHurts(now);
   },
-  stroke(color, w = 1.6) { const c = this.c; c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = w + 2; c.stroke(); c.strokeStyle = color; c.lineWidth = w; c.stroke(); },
-  drawSelf(now, small) {
-    const c = this.c, me = Game.me, W = this.W, H = this.H, g = this.col, P = this.tmp;
-    // boresight (gun cross)
-    const f = me.fwd(_a);
-    if (R.project(_b.copy(me.pos).addS(f, 1000), P) && P.on) {
-      const x = P.x, y = P.y;
-      c.beginPath(); c.moveTo(x - 16, y); c.lineTo(x - 6, y); c.moveTo(x + 6, y); c.lineTo(x + 16, y); c.moveTo(x, y - 16); c.lineTo(x, y - 6); c.moveTo(x, y + 6); c.lineTo(x, y + 10);
-      this.stroke(g);
-      this.bx = x; this.by = y;
-      if (now - this.hitT < 140) { c.beginPath(); c.moveTo(x - 12, y - 12); c.lineTo(x - 5, y - 5); c.moveTo(x + 12, y - 12); c.lineTo(x + 5, y - 5); c.moveTo(x - 12, y + 12); c.lineTo(x - 5, y + 5); c.moveTo(x + 12, y + 12); c.lineTo(x + 5, y + 5); this.stroke('#ffffff', 2); }
-      // seeker cones of the selected missile: dashed = target must be inside to start a lock, thin = keep it inside while locking
-      const w = me.curW();
-      if (w && me.mslLeft(w.m.type) > 0) {
-        const ppx = (H / 2) / Math.tan(R.cam.fov / 2);
-        const r0 = Math.tan(w.m.fov0R) * ppx, r1 = Math.tan(w.m.fov1R) * ppx;
-        c.beginPath(); c.arc(x, y, r0, 0, TAU); c.setLineDash([3, 6]); this.stroke('rgba(141,255,176,0.55)', 1); c.setLineDash([]);
-        if (me.lock.t && r1 > r0 + 2) { c.beginPath(); c.arc(x, y, r1, 0, TAU); this.stroke('rgba(255,207,74,0.4)', 1); }
-      }
-    } else { this.bx = W / 2; this.by = H / 2; }
-    // flight path marker
-    if (me.speed > 5 && R.project(_b.copy(me.pos).addS(_c.copy(me.vel).norm(), 1000), P) && P.on) {
-      c.beginPath(); c.arc(P.x, P.y, 5, 0, TAU); c.moveTo(P.x - 5, P.y); c.lineTo(P.x - 13, P.y); c.moveTo(P.x + 5, P.y); c.lineTo(P.x + 13, P.y); c.moveTo(P.x, P.y - 5); c.lineTo(P.x, P.y - 10);
-      this.stroke(g, 1.3);
-    }
-    // aim reticle (mouse)
-    if (Input.locked) {
-      if (R.project(_b.copy(me.pos).addS(Input.aimDir, 1000), P) && P.on) { c.beginPath(); c.arc(P.x, P.y, 9, 0, TAU); this.stroke('rgba(255,255,255,0.85)', 1.4); }
-    } else if (!Input.touch && Input.mouseIn && Input.scheme === 'mouse' && !UI.paused) {
-      c.beginPath(); c.arc(Input.mx, Input.my, 8, 0, TAU); c.moveTo(Input.mx - 3, Input.my); c.lineTo(Input.mx + 3, Input.my); this.stroke('rgba(255,255,255,0.85)', 1.4);
-    }
-    // gun lead pipper on the nearest foe in front
-    const T = this.gunTarget(me);
-    if (T) {
-      const bs = me.st.bullet || 1000, dist = me.pos.dist(T.pos), t = dist / bs;
-      const lead = _b.copy(T.pos).addS(_c.subV(T.vel, me.vel), t);
-      if (R.project(lead, P) && P.on) {
-        const d = Math.hypot(P.x - this.bx, P.y - this.by);
-        const hot = d < 14 && dist < 900;
-        c.beginPath(); c.arc(P.x, P.y, 7, 0, TAU); c.moveTo(P.x + 1.5, P.y); c.arc(P.x, P.y, 1.5, 0, TAU);
-        this.stroke(hot ? '#ffffff' : g, hot ? 2 : 1.3);
-        if (dist < 1300) { c.beginPath(); c.arc(P.x, P.y, 13, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(1 - dist / 1300, 0, 1)); this.stroke(g, 1); }
-      }
-    }
-    // speed / altitude boxes, G, throttle
-    {
-      const kmh = Math.round(me.speed * 3.6), mach = me.speed / 340, cy = H * 0.5, bw = small ? 58 : 66, fs = small ? 15 : 17;
-      const narrow = W < 700, gap = small ? 175 : 250;
-      const lx = narrow ? 12 : W / 2 - gap - bw, rx = narrow ? W - 18 - bw : W / 2 + gap;
-      const box = (x, y, w, h) => { c.beginPath(); c.rect(x, y, w, h); this.stroke(g, 1.2); };
-      box(lx, cy - 15, bw, 30); this.text(String(kmh), lx + bw - 6, cy, fs, g, 'right');
-      this.text('km/h', lx + bw - 6, cy + 26, 11, g, 'right'); this.text('M ' + mach.toFixed(2), lx + bw - 6, cy + 42, 12, g, 'right');
-      this.text('G ' + me.g.toFixed(1), lx + bw - 6, cy - 30, 13, Math.abs(me.g) > 7 ? this.warn : g, 'right');
-      box(rx, cy - 15, bw + 6, 30); this.text(String(Math.round(me.pos.y)), rx + bw, cy, fs, g, 'right');
-      this.text('ALT m', rx + bw, cy + 26, 11, g, 'right');
-      // throttle and afterburner fuel
-      const Pf = me.perf, fuel = clamp(me.abFuel / Pf.abFuel, 0, 1), abCol = me.abLock ? this.foe : '#ffb347';
-      if (!small) {
-        const x = lx - 18, y0 = cy - 40, hgt = 80, thr = me.abOn ? 1 : me.ctrl.thr;
-        c.beginPath(); c.rect(x, y0, 6, hgt); this.stroke(g, 1);
-        c.fillStyle = me.abOn ? '#ffb347' : g; c.fillRect(x + 1, y0 + hgt * (1 - thr), 4, hgt * thr);
-        const fx = x - 12;
-        c.beginPath(); c.rect(fx, y0, 6, hgt); this.stroke('rgba(255,179,71,0.7)', 1);
-        c.fillStyle = abCol; c.fillRect(fx + 1, y0 + hgt * (1 - fuel), 4, hgt * fuel);
-        this.text(me.st.prop ? 'WEP' : 'AB', fx + 3, y0 + hgt + 12, 10, abCol, 'center');
-      } else {
-        this.text((me.st.prop ? 'WEP ' : 'AB ') + me.abFuel.toFixed(0) + 's', lx + bw - 6, cy + 58, 11, abCol, 'right');
-      }
-      if (me.abLock) this.text((me.st.prop ? 'WEP' : '後燃器') + '冷卻中', W / 2, H * 0.3 - 30, small ? 12 : 13, this.foe, 'center');
-    }
-    // heading tape
-    {
-      const hdg = ((Math.atan2(f.x, -f.z) * RAD) + 360) % 360, y = small ? 54 : 58, span = small ? 140 : 220, cx = W / 2;
-      c.save(); c.beginPath(); c.rect(cx - span, y - 20, span * 2, 34); c.clip();
-      for (let d = Math.floor((hdg - 40) / 5) * 5; d <= hdg + 40; d += 5) {
-        const x = cx + (d - hdg) * (span / 40), dd = ((d % 360) + 360) % 360;
-        c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - (dd % 10 === 0 ? 8 : 4)); this.stroke(g, 1);
-        if (dd % 30 === 0) { const lab = dd === 0 ? 'N' : dd === 90 ? 'E' : dd === 180 ? 'S' : dd === 270 ? 'W' : String(dd / 10).padStart(2, '0'); this.text(lab, x, y - 15, 11, g, 'center'); }
-      }
-      c.restore();
-      c.beginPath(); c.moveTo(cx, y + 3); c.lineTo(cx - 5, y + 10); c.lineTo(cx + 5, y + 10); c.closePath(); this.stroke(g, 1.2);
-      this.text(String(Math.round(hdg)).padStart(3, '0'), cx, y + 22, 12, g, 'center');
-    }
-    // bank scale + horizon tick around the boresight
-    {
-      const right = me.right(_c), up = me.up(_d);
-      const bank = Math.atan2(right.y, up.y);
-      const x = this.bx, y = this.by, r = 54;
-      c.beginPath();
-      for (const a of [-60, -45, -30, -15, 0, 15, 30, 45, 60]) { const t = (a - 90) * DEG; const l = a % 30 === 0 ? 8 : 4; c.moveTo(x + Math.cos(t) * r, y + Math.sin(t) * r); c.lineTo(x + Math.cos(t) * (r + l), y + Math.sin(t) * (r + l)); }
-      this.stroke('rgba(141,255,176,0.6)', 1);
-      const t = -Math.PI / 2 - bank;
-      c.beginPath(); c.moveTo(x + Math.cos(t) * (r - 2), y + Math.sin(t) * (r - 2)); c.lineTo(x + Math.cos(t + 0.06) * (r - 10), y + Math.sin(t + 0.06) * (r - 10)); c.lineTo(x + Math.cos(t - 0.06) * (r - 10), y + Math.sin(t - 0.06) * (r - 10)); c.closePath(); this.stroke(g, 1.2);
-      if (CAM.mode === 1) this.ladder(me, f);
-    }
-    // weapons + hull
-    {
-      const y = H - (small ? 22 : 30), cx = W / 2, d = me.def;
-      const hpf = clamp(me.hp / me.st.hp, 0, 1), bw = small ? 120 : 180;
-      c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(cx - bw / 2, y - 22, bw, 6);
-      c.fillStyle = hpf > 0.5 ? g : hpf > 0.25 ? this.warn : this.foe; c.fillRect(cx - bw / 2, y - 22, bw * hpf, 6);
-      this.text('機體 ' + Math.max(0, Math.round(me.hp)) + ' / ' + me.st.hp, cx, y - 34, 12, g, 'center');
-      // one line of segments: gun, radar missile, IR missile, flares (the selected missile is bright)
-      const segs = [me.st.heat ? (me.gunLock > 0 ? ['機砲過熱 ' + me.gunLock.toFixed(1) + 's', this.foe] : ['GUN 熱 ' + Math.round(me.heat * 100) + '%', me.heat > 0.7 ? this.warn : g])
-        : ['GUN ' + Math.floor(me.ammo), g]];
-      const dim = 'rgba(141,255,176,0.5)';
-      if (d.wR) segs.push([(me.wsel === 'rad' ? '▶' : '') + d.wR.m.short + ' ×' + me.mR, me.wsel === 'rad' ? '#ffffff' : dim]);
-      if (d.wI) segs.push([(me.wsel === 'ir' ? '▶' : '') + d.wI.m.short + ' ×' + me.mI, me.wsel === 'ir' ? '#ffffff' : dim]);
-      if (me.perf.flareCd > 0) segs.push(me.flareCdT > 0 ? ['熱焰 ' + me.flareCdT.toFixed(1) + 's', this.warn] : ['熱焰 就緒', g]);
-      const fs = small ? 11 : 13;
-      c.font = `${fs}px ${this.font}`;
-      const gap = small ? 14 : 22, widths = segs.map(sg => c.measureText(sg[0]).width);
-      let x = cx - (widths.reduce((a, b) => a + b, 0) + gap * (segs.length - 1)) / 2;
-      segs.forEach((sg, i) => { this.text(sg[0], x, y, fs, sg[1], 'left'); x += widths[i] + gap; });
-      if ((d.wR && d.wI) && !small) this.text('Q 切換飛彈', cx, y + 18, 10, 'rgba(141,255,176,0.45)', 'center');
-    }
-    // warnings
-    const warns = [];
-    const ahead = _b.copy(me.pos).addS(me.vel, 3.2), gA = WORLD.groundAt(ahead.x, ahead.z), g0 = WORLD.groundAt(me.pos.x, me.pos.z);
-    if (ahead.y < gA + 30 || me.pos.y - g0 < 120 && me.vel.y < -5) warns.push(['PULL UP 拉起', this.foe]);
-    if (me.speed < me.perf.vs * 1.05) warns.push(['STALL 失速', this.warn]);
-    if (me.outT > 0) warns.push(['返回戰區 ' + Math.ceil(6 - me.outT), this.warn]);
-    const inc = this.incoming(me);
-    const rwr = this.lockedBy(me);
-    if (inc.n) { warns.unshift(['MISSILE 飛彈接近', this.foe]); AU.warn(clamp(1 - inc.d / 6000, 0.05, 1)); }
-    else if (rwr === 2) { warns.unshift(['LOCKED 被鎖定', this.foe]); AU.rwr(2); }
-    else if (rwr === 1) { warns.unshift(['RADAR 被瞄準', this.warn]); AU.rwr(1); }
-    this.warnBlink += 1;
-    if (warns.length && Math.floor(now / 260) % 2 === 0) warns.forEach((w, i) => this.text(w[0], W / 2, H * 0.3 + i * 26, small ? 16 : 20, w[1], 'center'));
-    else if (warns.length) warns.forEach((w, i) => this.text(w[0], W / 2, H * 0.3 + i * 26, small ? 16 : 20, w[1] + '88', 'center'));
-    for (const m of inc.list) this.edgeArrow(m.pos, this.foe, 14, now);
+  // where the symbology goes: around the nose on the HUD glass, around the screen centre outside
+  frame(me) {
+    const P = this.tmp, W = this.W, H = this.H, F = this.F || (this.F = {}); this.nose = false; this.bx = W / 2; this.by = H / 2;
+    if (R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(me.fwd(_a), 1000), P) && P.on) { this.bx = P.x; this.by = P.y; this.nose = true; }
+    if (this.inside) { F.x = this.bx; F.y = this.by; F.w = HUDG.w * this.ppx * 0.655; F.h = HUDG.up * this.ppx; F.u = Math.min(this.u, F.w / 172); const g = _b.set(0, (HUDG.up - HUDG.dn) * 0.3, -0.585).applyM(Cockpit.m); F.gx = this.bx; F.gy = this.by; if (R.project(g, P)) { F.gx = P.x; F.gy = P.y; } }
+    else { F.x = W / 2; F.y = H * 0.5; F.u = this.u; F.w = Math.min(290 * this.u, W / 2 - (this.small ? 66 : 96)); F.h = H * 0.5 - (this.small ? 40 : 46); }
   },
-  ladder(me, f) {
-    const c = this.c, P = this.tmp, g = 'rgba(141,255,176,0.75)';
-    const yaw = Math.atan2(-f.x, -f.z);
-    for (let p = -80; p <= 80; p += 10) {
-      if (p === 0) continue;
-      const t = p * DEG, cp = Math.cos(t);
-      const dir = _c.set(-Math.sin(yaw) * cp, Math.sin(t), -Math.cos(yaw) * cp);
-      if (!R.project(_b.copy(R.cam.pos).addS(dir, 1000), P) || !P.on) continue;
-      const side = _d.set(Math.cos(yaw), 0, -Math.sin(yaw));
-      const P2 = this.tmp2; if (!R.project(_b.copy(R.cam.pos).addS(dir, 1000).addS(side, 40), P2)) continue;
-      const dx = P2.x - P.x, dy = P2.y - P.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
-      c.beginPath(); c.moveTo(P.x - ux * 70, P.y - uy * 70); c.lineTo(P.x - ux * 25, P.y - uy * 25); c.moveTo(P.x + ux * 25, P.y + uy * 25); c.lineTo(P.x + ux * 70, P.y + uy * 70);
-      if (p < 0) c.setLineDash([6, 5]); this.stroke(g, 1); c.setLineDash([]);
-      this.text(String(p), P.x + ux * 82, P.y + uy * 82, 10, g, 'center');
+  // ---------- jet HUD ----------
+  drawSelf(now, small) {
+    const c = this.c, me = Game.me, F = this.F, u = F.u, g = this.col, n = this.pen, P = this.tmp, dk = this.inside ? 0.3 : 0.4, f = me.fwd(_a).clone(), w = me.curW(), L = me.lock, lw = clamp(1.5 * u, 1.1, 2);
+    c.save(); if (this.inside) { const gw = HUDG.w * this.ppx * 1.0, gh = (HUDG.up + HUDG.dn) * this.ppx / 2 * 1.02; c.beginPath(); if (c.roundRect) c.roundRect(F.gx - gw, F.gy - gh, gw * 2, gh * 2, gw * 0.2); else c.rect(F.gx - gw, F.gy - gh, gw * 2, gh * 2); c.clip(); }
+    n.begin(); let vx = F.x, vy = F.y, fpm = false;
+    if (me.speed > 5 && R.project(_b.copy(R.cam.pos).addS(_c.copy(me.vel).norm(), 1000).add(this.cam1 ? ZERO3 : _d.copy(me.pos).sub(R.cam.pos)), P) && P.on) { vx = P.x; vy = P.y; fpm = true; }
+    if (this.nose) { const x = this.bx, y = this.by; n.l(x - 13 * u, y, x - 4 * u, y).l(x + 4 * u, y, x + 13 * u, y).l(x, y - 13 * u, x, y - 4 * u).l(x, y + 4 * u, x, y + 9 * u); }
+    if (fpm) n.arc(vx, vy, 6 * u).l(vx - 6 * u, vy, vx - 17 * u, vy).l(vx + 6 * u, vy, vx + 17 * u, vy).l(vx, vy - 6 * u, vx, vy - 13 * u);
+    // tapes: speed left, altitude right, heading on top
+    const kmh = me.speed * 3.6, alt = me.pos.y, hdg = ((Math.atan2(f.x, -f.z) * RAD) + 360) % 360, xl = F.x - F.w, xr = F.x + F.w, ty = this.inside ? F.y : F.y, half = (this.inside ? 74 : 104) * u;
+    const tape = (x, sd, v, min, maj, ppu, lab) => { for (let q = Math.ceil((v - half / ppu) / min) * min; q <= v + half / ppu; q += min) { if (q < 0) continue; const y = ty - (q - v) * ppu, big = Math.abs(q % maj) < 1e-6; n.l(x, y, x + sd * (big ? 11 : 6) * u, y); if (big && Math.abs(y - ty) > 17 * u) n.t(lab(q), x + sd * 15 * u, y, 9.5 * u, sd < 0 ? 'right' : 'left'); } n.p(x - sd * 3 * u, ty, x - sd * 11 * u, ty - 5 * u, x - sd * 11 * u, ty + 5 * u, x - sd * 3 * u, ty); };
+    if (!small) { tape(xl, -1, kmh, 20, 100, 0.52 * u, q => q); tape(xr, 1, alt, 50, 200, 0.26 * u, q => (q / 1000).toFixed(1)); }
+    const big = (small ? 15 : 13.5) * u, bw = 66 * u; n.box(xl - bw - (small ? 0 : 14 * u), ty - 12.5 * u, bw, 25 * u).box(xr + (small ? 0 : 14 * u), ty - 12.5 * u, bw, 25 * u);
+    n.t(Math.round(kmh), xl - (small ? 6 : 20) * u, ty, big, 'right').t(Math.round(alt), xr + bw + (small ? -6 : 8) * u, ty, big, 'right');
+    { // heading scale
+      const y = F.y - F.h + (this.inside ? 26 * u : small ? 4 : 10), sp = (small ? 110 : 150) * u, k = sp / 25; for (let d = Math.ceil((hdg - 25) / 5) * 5; d <= hdg + 25; d += 5) { const x = F.x + (d - hdg) * k, dd = ((d % 360) + 360) % 360; n.l(x, y, x, y - (dd % 10 === 0 ? 8 : 4) * u); if (dd % 10 === 0 && Math.abs(x - F.x) > 0) n.t(String(dd / 10).padStart(2, '0'), x, y - 16 * u, 9 * u, 'center'); }
+      n.p(F.x, y + 3 * u, F.x - 5 * u, y + 11 * u, F.x + 5 * u, y + 11 * u, F.x, y + 3 * u).t(String(Math.round(hdg) % 360).padStart(3, '0'), F.x, y + 21 * u, 11 * u, 'center');
     }
+    // bank scale under the symbology
+    const right = me.right(_c), up = me.up(_d), bank = Math.atan2(right.y, up.y), br = (this.inside ? 84 : 128) * u, bx = F.x, by = F.y + (this.inside ? 0 : 14 * u);
+    for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { const t = (90 + a) * DEG, l = (a % 30 === 0 ? 11 : 6) * u; n.l(bx + Math.cos(t) * br, by + Math.sin(t) * br, bx + Math.cos(t) * (br + l), by + Math.sin(t) * (br + l)); }
+    { const t = Math.PI / 2 - clamp(bank, -52 * DEG, 52 * DEG), a = [br - 2 * u, 0, br - 11 * u, 0.055, br - 11 * u, -0.055]; n.p(bx + Math.cos(t) * a[0], by + Math.sin(t) * a[0], bx + Math.cos(t + a[3]) * a[2], by + Math.sin(t + a[3]) * a[2], bx + Math.cos(t + a[5]) * a[4], by + Math.sin(t + a[5]) * a[4], bx + Math.cos(t) * a[0], by + Math.sin(t) * a[0]); }
+    // data blocks under the tapes
+    this.gMax = Math.max(this.gMax * Math.exp(-this.dt * 0.12), Math.abs(me.g)); const y0 = ty + (small ? 30 : half / u + 22) * u, ls = 17 * u, fs = 10.5 * u, xa = xl - (small ? 0 : 14 * u) - bw, xb = xr + (small ? 0 : 14 * u);
+    n.t('G ' + me.g.toFixed(1), xa, ty - (small ? 26 : half / u + 16) * u, fs).t('M ' + (me.speed / 340).toFixed(2), xa, y0, fs); if (!small) n.t('MAX ' + this.gMax.toFixed(1), xa, y0 + ls, fs);
+    if (w) { const left = me.mslLeft(w.m.type); if (!small) n.t((w.m.type === 'ir' ? 'SRM ' : 'MRM ') + left, xa, y0 + ls * 2, fs).t(left && Game.canFight() ? 'ARM' : 'SIM', xa, y0 + ls * 3, fs); }
+    if (alt < 1500) n.t('R ' + Math.round(alt), xb, y0, fs); else n.t('ALT', xb, y0, fs);
+    n.t((me.vel.y >= 0 ? '+' : '-') + Math.abs(Math.round(me.vel.y)), xb, ty - (small ? 26 : half / u + 16) * u, fs);
+    n.end(g, lw, dk);
+    this.ladder(me, f, vx, vy, u, dk);
+    // seeker limits: dashed = target must be inside to start a lock, thin = keep it inside while locking
+    if (w && this.nose && me.mslLeft(w.m.type) > 0) {
+      const r0 = Math.tan(w.m.fov0R) * this.ppx, r1 = Math.tan(w.m.fov1R) * this.ppx; c.setLineDash([4 * u, 7 * u]); n.begin().arc(this.bx, this.by, r0).end(L.t ? 'rgba(92,255,149,0.4)' : 'rgba(92,255,149,0.75)', 1.2); c.setLineDash([]);
+      if (L.t && r1 > r0 + 2) n.begin().arc(this.bx, this.by, r1).end('rgba(255,207,74,0.42)', 1.1);
+    }
+    this.zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs);
+    this.gun(me, now, u, lw, dk);
+    c.restore();
+  },
+  // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon
+  ladder(me, f, vx, vy, u, dk) {
+    const c = this.c, n = this.pen, P = this.tmp, P2 = this.tmp2, yaw = Math.atan2(-f.x, -f.z), pt = Math.asin(clamp(f.y, -1, 1)) * RAD, lim = (this.inside ? 0.92 : 1) * (this.small ? 120 : 168) * u, o = this.cam1 ? ZERO3 : _e.copy(me.pos).sub(R.cam.pos);
+    for (const neg of [0, 1]) {
+      n.begin(); let any = false;
+      for (let p = neg ? -85 : 0; p <= (neg ? -5 : 85); p += 5) {
+        if (Math.abs(p - pt) > 24) continue; const t = p * DEG, cp = Math.cos(t), dir = _c.set(-Math.sin(yaw) * cp, Math.sin(t), -Math.cos(yaw) * cp);
+        if (!R.project(_b.copy(R.cam.pos).add(o).addS(dir, 1000), P) || !P.on) continue; const x = P.x, y = P.y; if (Math.hypot(x - vx, y - vy) > lim) continue;
+        if (!R.project(_b.copy(R.cam.pos).add(o).addS(dir, 1000).addS(_d.set(Math.cos(yaw), 0, -Math.sin(yaw)), 40), P2)) continue;
+        const dx = P2.x - x, dy = P2.y - y, l = Math.hypot(dx, dy) || 1, ax = dx / l, ay = dy / l, a0 = (p ? 26 : 30) * u, a1 = (p ? 68 : 150) * u, k = p > 0 ? 7 * u : -7 * u, a = Math.atan2(ay, ax); any = true;
+        n.l(x - ax * a1, y - ay * a1, x - ax * a0, y - ay * a0).l(x + ax * a0, y + ay * a0, x + ax * a1, y + ay * a1);
+        if (p) { n.l(x - ax * a1, y - ay * a1, x - ax * a1 - ay * k, y - ay * a1 + ax * k).l(x + ax * a1, y + ay * a1, x + ax * a1 - ay * k, y + ay * a1 + ax * k); if (!neg) { n.t(Math.abs(p), x + ax * (a1 + 13 * u), y + ay * (a1 + 13 * u), 8.5 * u, 'center', a); n.t(Math.abs(p), x - ax * (a1 + 13 * u), y - ay * (a1 + 13 * u), 8.5 * u, 'center', a); } }
+      }
+      if (any) { if (neg) c.setLineDash([7 * u, 5 * u]); n.end(this.inside ? this.col : 'rgba(92,255,149,0.62)', 1.25, dk * 0.7); c.setLineDash([]); }
+    }
+  },
+  // launch zone scale for the selected missile, range and closure of the target, shoot cue
+  zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs) {
+    const n = this.pen, L = me.lock, w = me.curW(), T = L.t; if (!w || !T) return; const M = w.m, d = _b.subV(T.pos, me.pos), dist = d.len(), vc = -((T.vel.x - me.vel.x) * d.x + (T.vel.y - me.vel.y) * d.y + (T.vel.z - me.vel.z) * d.z) / (dist || 1);
+    const x = xr - 26 * u, top = ty - half, bot = ty + half, full = M.range * 1.12, Y = r => bot - (bot - top) * clamp(r / full, 0, 1), hot = L.locked && dist < M.range * 0.96;
+    n.begin().l(x, top, x, bot).l(x - 5 * u, Y(M.range), x + 5 * u, Y(M.range)).l(x - 9 * u, Y(M.range * 0.62), x, Y(M.range * 0.62)).l(x - 9 * u, Y(M.range * 0.62), x - 9 * u, Y(M.range * 0.12)).l(x - 9 * u, Y(M.range * 0.12), x, Y(M.range * 0.12));
+    const yy = Y(dist); n.p(x + 2 * u, yy, x + 10 * u, yy - 5 * u, x + 10 * u, yy + 5 * u, x + 2 * u, yy).t(Math.round(vc * 3.6), x - 14 * u, yy, 8 * u, 'right');
+    n.t('F ' + (dist / 1000).toFixed(1), xb, y0 + ls, fs).t('T ' + (dist / Math.max(M.v + Math.max(0, vc) * 0.4, 200)).toFixed(0) + 'S', xb, y0 + ls * 2, fs).end(L.locked ? '#eafff0' : this.col, lw, dk);
+    if (this.inside || !this.small) { const s = hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ'; if (!hot || Math.floor(now / 130) % 2 === 0) n.begin().t(s, this.F.x, this.F.y + (this.inside ? 62 : 104) * u, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, lw * 1.25, dk); }
+  },
+  // gun: lead pipper with range arc on the nearest foe in front, and the funnel (where rounds fired just now are)
+  gun(me, now, u, lw, dk) {
+    const c = this.c, n = this.pen, P = this.tmp, g = this.col, T = this.gunTarget(me);
+    if (now - this.hitT < 140) { const x = this.bx, y = this.by, a = 6 * u, b = 15 * u; n.begin().l(x - b, y - b, x - a, y - a).l(x + b, y - b, x + a, y - a).l(x - b, y + b, x - a, y + a).l(x + b, y + b, x + a, y + a).end('#ffffff', lw * 1.6, dk); }
+    if (!T) return; const bs = me.st.bullet || 1000, dist = me.pos.dist(T.pos);
+    if (dist < 1500 && !this.prop) { // funnel for a 11 m wing span
+      const Lp = [], Rp = []; for (let i = 0; i < 9; i++) { const t = 0.16 + i * 0.15, r = bs * t; _q.fromRotVec(-me.rate.x * t, me.rate.y * t, me.rate.z * t); _q2.copy(me.q).mul(_q); const p = _b.set(0, 0, -1).rot(_q2).scale(r).add(this.cam1 ? R.cam.pos : me.pos); p.y -= 2 * t * t; if (!R.project(p, P) || !P.on) break; const s = _c.set(1, 0, 0).rot(me.q), x = P.x, y = P.y, k = 5.5 * this.ppx / Math.max(P.w, 1); if (!R.project(p.addS(s, 5.5), P)) break; const l = Math.hypot(P.x - x, P.y - y) || 1, dx = (P.x - x) / l * k, dy = (P.y - y) / l * k; Lp.push(x - dx, y - dy); Rp.push(x + dx, y + dy); }
+      if (Lp.length > 6) n.begin().p(...Lp).p(...Rp).end('rgba(92,255,149,0.6)', 1.2, dk * 0.6);
+    }
+    const lead = _b.copy(T.pos).addS(_c.subV(T.vel, me.vel), dist / bs);
+    if (R.project(lead, P) && P.on) {
+      const d = Math.hypot(P.x - this.bx, P.y - this.by), hot = d < 14 * u && dist < 900, r = 17 * u, x = P.x, y = P.y; n.begin().arc(x, y, r); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; n.l(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + 3.5 * u), y + Math.sin(a) * (r + 3.5 * u)); } n.arc(x, y, 1.6 * u); n.end(hot ? '#ffffff' : g, hot ? lw * 1.4 : lw * 0.9, dk);
+      if (dist < 1400) n.begin().arc(x, y, r - 4 * u, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(dist / 1400, 0, 1)).end(hot ? '#ffffff' : g, lw * 1.5);
+      if (d > r + 6 * u && d < 260 * u && this.nose) n.begin().l(this.bx + (x - this.bx) / d * 15 * u, this.by + (y - this.by) / d * 15 * u, x - (x - this.bx) / d * r, y - (y - this.by) / d * r).end('rgba(92,255,149,0.4)', 1);
+    }
+  },
+  // ---------- reflector sight ----------
+  drawSight(me, now, small) {
+    const n = this.pen, u = this.F.u, g = this.col; if (this.nose) { const x = this.bx, y = this.by, r = 0.05 * this.ppx * 1.15; n.begin().arc(x, y, r).arc(x, y, 1.4 * u); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; if (i === 3) continue; n.l(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * r * 1.45, y + Math.sin(a) * r * 1.45); } n.l(x - r * 0.3, y, x - r * 0.12, y).l(x + r * 0.12, y, x + r * 0.3, y); n.end(g, 1.7 * u, 0.25); }
+    this.gun(me, now, u, 1.4 * u, 0.3);
+    if (small) { const F = this.F; n.begin().t(Math.round(me.speed * 3.6), F.x - F.w, F.y, 15 * u, 'right').t(Math.round(me.pos.y), F.x + F.w, F.y, 15 * u).end(g, 1.6 * u, 0.35); }
+  },
+  // steering cue of the mouse
+  drawAim(me) {
+    const n = this.pen, P = this.tmp; if (Input.locked) { if (R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(Input.aimDir, 1000), P) && P.on) n.begin().arc(P.x, P.y, 10).end('rgba(255,255,255,0.8)', 1.5, 0.3); }
+    else if (!Input.touch && Input.mouseIn && Input.scheme === 'mouse' && !UI.paused) n.begin().arc(Input.mx, Input.my, 9).l(Input.mx - 3, Input.my, Input.mx + 3, Input.my).l(Input.mx, Input.my - 3, Input.mx, Input.my + 3).end('rgba(255,255,255,0.8)', 1.5, 0.3);
+  },
+  warnings(me, now, small) {
+    const W = this.W, H = this.H, u = this.u, n = this.pen, warns = [], ahead = me.pos.y + me.vel.y * 3.2, blink = Math.floor(now / 230) % 2 === 0, inc = this.incoming(me), rwr = this.lockedBy(me);
+    if (inc.n) { warns.push(['飛彈接近', 'MISSILE', this.foe]); AU.warn(clamp(1 - inc.d / 6000, 0.05, 1)); }
+    else if (rwr === 2) { warns.push(['被鎖定', 'LOCKED', this.foe]); AU.rwr(2); }
+    else if (rwr === 1) { warns.push(['被雷達瞄準', 'SPIKE', this.warn]); AU.rwr(1); }
+    const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); AU.voice && AU.voice('pull', now); }
+    if (me.speed < me.perf.vs * 1.05) warns.push(['失速', 'STALL', this.warn]);
+    if (me.outT > 0) warns.push([`返回戰區 ${Math.ceil(6 - me.outT)}`, 'BOUNDARY', this.warn]);
+    if (me.abLock) warns.push([me.st.prop ? 'WEP 冷卻中' : '後燃器冷卻中', 'A/B', this.warn]);
+    if (me.st.heat && me.gunLock > 0) warns.push([`機砲過熱 ${me.gunLock.toFixed(1)}`, 'GUN HOT', this.warn]);
+    let y = H * (small ? 0.2 : 0.235); const c = this.c;
+    for (const [zh, en, col] of warns) { const fs = (small ? 14 : 17) * u, hot = col === this.foe; c.font = `700 ${fs}px ${this.cjk}`; const w1 = c.measureText(zh).width, w2 = n.width(en, fs * 0.72), w = w1 + w2 + 34 * u, x = W / 2 - w / 2; c.globalAlpha = hot && !blink ? 0.55 : 1; c.fillStyle = hot ? 'rgba(74,6,4,0.72)' : 'rgba(44,30,2,0.62)'; c.fillRect(x, y - fs * 0.85, w, fs * 1.7); c.strokeStyle = col; c.lineWidth = 1.4; c.strokeRect(x, y - fs * 0.85, w, fs * 1.7); n.begin().t(en, x + 10 * u, y, fs * 0.72).end(col, 1.5 * u); c.fillStyle = col; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(zh, x + w - 10 * u, y + 0.5); c.globalAlpha = 1; y += fs * 2.05; }
+    for (const m of inc.list) this.edgeArrow(m.pos, this.foe, 15 * u, now, true);
+  },
+  // ---------- corner displays (outside view) ----------
+  bezel(x, y, s, img) { // a display in its frame with the row of keys on each side
+    const c = this.c, b = s * 0.075, g = c.createLinearGradient(x, y, x, y + s); g.addColorStop(0, '#30353a'); g.addColorStop(0.5, '#1d2125'); g.addColorStop(1, '#121517'); c.fillStyle = g; c.beginPath(); c.roundRect ? c.roundRect(x, y, s, s, s * 0.05) : c.rect(x, y, s, s); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = 1; c.stroke();
+    c.fillStyle = '#454b51'; for (let i = 0; i < 5; i++) { const q = s * (0.21 + i * 0.145), k = s * 0.055, t = b * 0.5; c.fillRect(x + q - k / 2, y + b * 0.24, k, t); c.fillRect(x + q - k / 2, y + s - b * 0.74, k, t); c.fillRect(x + b * 0.24, y + q - k / 2, t, k); c.fillRect(x + s - b * 0.74, y + q - k / 2, t, k); }
+    c.drawImage(img, x + b, y + b, s - 2 * b, s - 2 * b); const q = c.createLinearGradient(x, y, x + s, y + s); q.addColorStop(0, 'rgba(255,255,255,0.07)'); q.addColorStop(0.45, 'rgba(255,255,255,0.012)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(x + b, y + b, s - 2 * b, s - 2 * b);
+  },
+  corners(me, now, small) {
+    const c = this.c, W = this.W, H = this.H, u = this.u, px = s => Math.min(512, Math.round(s * this.dpr / 16) * 16);
+    if (small) { // phones: a round scope top left, one status line at the bottom
+      const s = clamp(H * 0.27, 84, 132), y = 56; MFD.palette(this.prop); const p = MFD.draw('hsd', px(s * 1.3), now, 110); c.save(); c.beginPath(); c.arc(14 + s / 2, y + s / 2, s / 2, 0, TAU); c.clip(); c.globalAlpha = 0.86; c.drawImage(p.cv, 14 - s * 0.11, y - s * 0.24, s * 1.22, s * 1.22); c.restore(); this.pen.begin().arc(14 + s / 2, y + s / 2, s / 2).end(MFD.DIM, 1.5); this.status(me, small, u); return;
+    }
+    const s = 216 * u, y = H - s - 16; c.globalAlpha = 0.95; this.bezel(14, y, s, MFD.draw('hsd', px(s), now).cv);
+    if (this.prop) { const q = 118 * u; ['asi', 'alt', 'att'].forEach((d, i) => { const p = MFD.draw(d, px(q), now, 50); c.drawImage(p.cv, 26 + s + i * (q + 6), H - q - 14, q, q); }); }
+    else { const q = 116 * u; this.bezel(24 + s, H - q - 16, q, MFD.draw('rwr', px(q), now, 70).cv); const e = 150 * u; this.bezel(W - s - 14, y, s, MFD.draw('sms', px(s), now).cv); this.bezel(W - s - 24 - e, H - e - 16, e, MFD.draw('eng', px(e), now, 90).cv); }
+    c.globalAlpha = 1; this.status(me, small, u);
+  },
+  // compact line: hull, gun, missiles, flares
+  status(me, small, u) {
+    const n = this.pen, c = this.c, W = this.W, H = this.H, cx = W / 2, y = H - (small ? 20 : 26), d = me.def, g = this.col, hp = clamp(me.hp / me.st.hp, 0, 1), bw = (small ? 130 : 190) * u, hc = hp > 0.5 ? g : hp > 0.25 ? this.warn : this.foe, by = y - 19 * u;
+    c.fillStyle = 'rgba(0,10,6,0.42)'; c.fillRect(cx - bw / 2 - 2, by - 5 * u, bw + 4, 8 * u); c.fillStyle = hc; for (let i = 0; i < 20; i++) if (i / 20 < hp) c.fillRect(cx - bw / 2 + i * bw / 20 + 1, by - 3 * u, bw / 20 - 2, 4 * u);
+    const dim = this.prop ? 'rgba(255,196,107,0.55)' : 'rgba(92,255,149,0.5)', segs = [me.st.heat ? (me.gunLock > 0 ? ['GUN HOT ' + me.gunLock.toFixed(1), this.foe] : ['GUN ' + Math.round(me.heat * 100) + '%', me.heat > 0.7 ? this.warn : g]) : ['GUN ' + Math.floor(me.ammo), g]];
+    const clean = s => s.replace(/[^A-Za-z0-9.\- ]/g, ''); if (d.wR) segs.push([(me.wsel === 'rad' ? '>' : '') + clean(d.wR.m.short) + ' ' + me.mR, me.wsel === 'rad' ? '#ffffff' : dim]); if (d.wI) segs.push([(me.wsel === 'ir' ? '>' : '') + clean(d.wI.m.short) + ' ' + me.mI, me.wsel === 'ir' ? '#ffffff' : dim]);
+    if (me.perf.flareCd > 0) segs.push(me.flareCdT > 0 ? ['FLR ' + me.flareCdT.toFixed(1), this.warn] : ['FLR RDY', g]); if (small || this.prop) segs.push([(me.st.prop ? 'WEP ' : 'A/B ') + me.abFuel.toFixed(0) + 'S', me.abLock ? this.foe : me.abOn ? '#ffb347' : dim]);
+    const h = (small ? 10 : 10.5) * u, gap = 18 * u; let x = cx - (segs.reduce((s, a) => s + n.width(a[0], h), 0) + gap * (segs.length - 1)) / 2; for (const [s, col] of segs) { n.begin().t(s, x, y, h).end(col, 1.35 * u, 0.4); x += n.width(s, h) + gap; }
+    n.begin().t(Math.max(0, Math.round(me.hp)) + '/' + me.st.hp, cx, by - 14 * u, h * 0.86, 'center').end(hc, 1.2 * u, 0.4);
   },
   gunTarget(me) {
     let best = null, bs = 1e9; const f = me.fwd(_c);
@@ -206,115 +205,51 @@ const HUD = {
     }
     return out;
   },
+  // ---------- targets (helmet display: visible in every direction) ----------
   drawTargets(now, small) {
-    const c = this.c, me = Game.me, P = this.tmp;
-    const offs = [];
+    const c = this.c, me = Game.me, P = this.tmp, n = this.pen, u = this.u, offs = [];
     for (const t of Game.planes) {
       if (t === me || !t.alive || t.wreck) continue;
       const ally = me.team && t.team === me.team;
       // enemies only get a box when my radar or eyes pick them up
       if (!ally && !(me.alive ? W.detects(me, t) : R.cam.pos.dist(t.pos) < 3000)) continue;
-      const col = ally ? this.ally : this.foe;
-      const dist = R.cam.pos.dist(t.pos);
+      const col = ally ? this.ally : this.foe, dist = R.cam.pos.dist(t.pos);
       if (!R.project(t.pos, P) || !P.on) { if (!ally) offs.push([t, dist]); continue; }
-      const ppu = R.cssH / (2 * Math.tan(R.cam.fov / 2));
-      const px = Math.max(10, t.model.radius * 0.8 / Math.max(1, P.w) * ppu);
-      const s = Math.min(px, 60), x = P.x, y = P.y;
-      const lockT = me.lock.t === t;
-      c.beginPath();
-      if (ally) { c.moveTo(x, y - s); c.lineTo(x + s * 0.8, y); c.lineTo(x, y + s); c.lineTo(x - s * 0.8, y); c.closePath(); }
-      else { const k = s * 0.45; c.moveTo(x - s, y - s + k); c.lineTo(x - s, y - s); c.lineTo(x - s + k, y - s); c.moveTo(x + s - k, y - s); c.lineTo(x + s, y - s); c.lineTo(x + s, y - s + k); c.moveTo(x + s, y + s - k); c.lineTo(x + s, y + s); c.lineTo(x + s - k, y + s); c.moveTo(x - s + k, y + s); c.lineTo(x - s, y + s); c.lineTo(x - s, y + s - k); }
-      this.stroke(col, 1.4);
+      const px = Math.max(9 * u, t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx), s = Math.min(px, 64 * u), x = P.x, y = P.y, lk = me.alive && me.lock.t === t, k = s * 0.42; n.begin();
+      if (ally) n.arc(x, y, s * 0.9); else if (lk && me.lock.locked) n.box(x - s, y - s, s * 2, s * 2); else n.p(x - s, y - s + k, x - s, y - s, x - s + k, y - s).p(x + s - k, y - s, x + s, y - s, x + s, y - s + k).p(x + s, y + s - k, x + s, y + s, x + s - k, y + s).p(x - s + k, y + s, x - s, y + s, x - s, y + s - k);
+      n.end(col, 1.5, 0.35);
       if (dist < 20000) {
-        const lab = (dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km');
-        this.text(t.name, x, y - s - 12, small ? 10 : 11, col, 'center');
-        this.text(lab, x, y + s + 11, 10, col, 'center');
+        this.text(t.name, x, y - s - 11, small ? 10.5 : 12, col, 'center', 600);
+        const v = _b.subV(t.pos, me.pos), vc = -((t.vel.x - me.vel.x) * v.x + (t.vel.y - me.vel.y) * v.y + (t.vel.z - me.vel.z) * v.z) / (v.len() || 1); n.begin().t(dist < 1000 ? Math.round(dist) + 'M' : (dist / 1000).toFixed(1) + 'KM', x, y + s + 11 * u, 8.6 * u, 'center'); if (!ally && !small && dist < 12500) n.t((RWR_CODE[t.def.id] || t.def.en.split(' ')[0].slice(0, 5)) + ' ' + (vc >= 0 ? '+' : '') + Math.round(vc * 3.6), x, y + s + 23 * u, 7.4 * u, 'center'); n.end(col, 1.2, 0.4);
+        const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!ally && t.local && hp < 1 && dist < 6000) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - s, y - s - 4, s * 2, 2.5); c.fillStyle = col; c.fillRect(x - s, y - s - 4, s * 2 * hp, 2.5); }
       }
-      if (lockT && me.alive) {
-        const L = me.lock;
-        if (L.locked) {
-          c.beginPath(); c.moveTo(x, y - s - 9); c.lineTo(x + s + 9, y); c.lineTo(x, y + s + 9); c.lineTo(x - s - 9, y); c.closePath(); this.stroke(this.foe, 2.4);
-          this.text('LOCK ' + (L.w ? L.w.short : ''), x + s + 14, y - s - 4, 12, this.foe, 'left');
-          AU.setLock(2);
-        } else {
-          const r = lerp(s + 60, s + 9, L.p);
-          c.beginPath(); c.arc(x, y, r, 0, TAU); this.stroke('rgba(255,207,74,0.9)', 1.4);
-          AU.setLock(1);
-        }
+      if (lk) {
+        const L = me.lock; if (L.locked) { const r = s + 11 * u; n.begin().p(x, y - r, x + r, y, x, y + r, x - r, y, x, y - r).end(this.foe, 2.3, 0.35); n.begin().t(L.w ? L.w.short.replace(/[^A-Z0-9.\- ]/gi, '') : '', x + r + 5, y - 7 * u, 8.6 * u).t('LOCK', x + r + 5, y + 7 * u, 8.6 * u).end(this.foe, 1.4, 0.4); AU.setLock(2); }
+        else { const r = lerp(s + 62 * u, s + 11 * u, L.p), a = now * 0.0016; n.begin(); for (let i = 0; i < 4; i++) n.arc(x, y, r, a + i * Math.PI / 2, a + i * Math.PI / 2 + 1.05); n.end(this.warn, 1.8, 0.3); n.begin().arc(x, y, s + 7 * u, -Math.PI / 2, -Math.PI / 2 + TAU * L.p).end(this.warn, 2.2); AU.setLock(1); }
       }
     }
     if (!me.lock.t || !me.alive) AU.setLock(0);
     offs.sort((a, b) => a[1] - b[1]);
-    for (const [t] of offs.slice(0, 4)) this.edgeArrow(t.pos, this.foe, 9, now);
+    offs.slice(0, 4).forEach(([t, d]) => this.edgeArrow(t.pos, me.lock.t === t ? this.warn : this.foe, 10 * u, now, false, d));
   },
-  edgeArrow(p, color, size, now) {
-    const c = this.c, W = this.W, H = this.H;
-    const v = _b.subV(p, R.cam.pos).irot(R.cam.q);
-    let ax = v.x, ay = -v.y; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
-    const m = 34, cx = W / 2, cy = H / 2;
-    const k = Math.min((W / 2 - m) / Math.abs(ax || 1e-6), (H / 2 - m) / Math.abs(ay || 1e-6));
-    const x = cx + ax * k, y = cy + ay * k, a = Math.atan2(ay, ax);
-    c.beginPath(); c.moveTo(x + Math.cos(a) * size, y + Math.sin(a) * size);
-    c.lineTo(x + Math.cos(a + 2.5) * size * 0.8, y + Math.sin(a + 2.5) * size * 0.8);
-    c.lineTo(x + Math.cos(a - 2.5) * size * 0.8, y + Math.sin(a - 2.5) * size * 0.8); c.closePath();
-    c.fillStyle = color; c.fill();
-  },
-  drawRadar(now, small) {
-    const c = this.c, me = Game.me, H = this.H;
-    const Pm = me.perf, range = Math.max(4000, Math.min(12000, Math.ceil((Pm.radar || Pm.detect) / 1000) * 1000));
-    const R0 = small ? 46 : 70, x = 14 + R0, y = small ? 64 + R0 : H - 20 - R0;
-    c.fillStyle = 'rgba(10,18,14,0.45)'; c.beginPath(); c.arc(x, y, R0, 0, TAU); c.fill();
-    c.beginPath(); c.arc(x, y, R0, 0, TAU); c.moveTo(x + R0 / 2, y); c.arc(x, y, R0 / 2, 0, TAU); this.stroke('rgba(141,255,176,0.5)', 1);
-    // radar scan cone and the all-round detection ring
-    if (Pm.radar) {
-      const rr = R0 * Math.min(1, Pm.radar / range);
-      c.beginPath(); c.moveTo(x, y); c.arc(x, y, rr, -Math.PI / 2 - Pm.scan, -Math.PI / 2 + Pm.scan); c.closePath();
-      c.fillStyle = 'rgba(141,255,176,0.08)'; c.fill(); this.stroke('rgba(141,255,176,0.35)', 1);
-    }
-    c.beginPath(); c.arc(x, y, R0 * Math.min(1, Pm.detect / range), 0, TAU); c.setLineDash([2, 4]); this.stroke('rgba(141,255,176,0.35)', 1); c.setLineDash([]);
-    const f = Game.view.fwd(_a), yaw = Math.atan2(f.x, -f.z), cs = Math.cos(yaw), sn = Math.sin(yaw);
-    const to = (px, pz) => { const dx = px - Game.view.pos.x, dz = pz - Game.view.pos.z; const rx = dx * cs + dz * sn, rz = -dx * sn + dz * cs; return [x + rx / range * R0, y + rz / range * R0]; };
-    // combat-area boundary
-    c.save(); c.beginPath(); c.arc(x, y, R0, 0, TAU); c.clip();
-    c.beginPath(); const B = WORLD.B; const p0 = to(-B, -B), p1 = to(B, -B), p2 = to(B, B), p3 = to(-B, B);
-    c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.lineTo(p2[0], p2[1]); c.lineTo(p3[0], p3[1]); c.closePath(); c.setLineDash([4, 4]); this.stroke('rgba(255,207,74,0.6)', 1); c.setLineDash([]);
-    for (const t of Game.planes) {
-      if (t === Game.view || !t.alive || t.wreck) continue;
-      const ally = me.team && t.team === me.team;
-      if (!ally && me.alive && !W.detects(me, t)) continue;
-      const [px, py] = to(t.pos.x, t.pos.z);
-      c.fillStyle = ally ? this.ally : this.foe;
-      const dy = t.pos.y - Game.view.pos.y;
-      c.beginPath(); if (dy > 300) { c.moveTo(px, py - 4); c.lineTo(px + 4, py + 3); c.lineTo(px - 4, py + 3); } else if (dy < -300) { c.moveTo(px, py + 4); c.lineTo(px + 4, py - 3); c.lineTo(px - 4, py - 3); } else c.arc(px, py, 3, 0, TAU);
-      c.fill();
-    }
-    for (const m of W.missiles) { if (!m.alive) continue; const [px, py] = to(m.pos.x, m.pos.z); c.fillStyle = '#ffffff'; c.fillRect(px - 1.5, py - 1.5, 3, 3); }
-    c.restore();
-    c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 4, y + 4); c.lineTo(x - 4, y + 4); c.closePath(); c.fillStyle = this.col; c.fill();
-    this.text((range / 1000) + ' km', x, y + R0 + 10, 9, 'rgba(141,255,176,0.7)', 'center');
+  edgeArrow(p, color, size, now, urgent, dist) {
+    const c = this.c, W = this.W, H = this.H, v = _b.subV(p, R.cam.pos).irot(R.cam.q); let ax = v.x, ay = -v.y; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
+    const rx = W * 0.5 - (this.small ? 40 : 60), ry = H * 0.5 - (this.small ? 44 : 64), k = 1 / Math.sqrt((ax / rx) ** 2 + (ay / ry) ** 2), x = W / 2 + ax * k, y = H / 2 + ay * k, a = Math.atan2(ay, ax), z = urgent ? size * (1 + 0.18 * Math.sin(now * 0.02)) : size;
+    c.beginPath(); c.moveTo(x + Math.cos(a) * z, y + Math.sin(a) * z); c.lineTo(x + Math.cos(a + 2.55) * z * 0.85, y + Math.sin(a + 2.55) * z * 0.85); c.lineTo(x - Math.cos(a) * z * 0.25, y - Math.sin(a) * z * 0.25); c.lineTo(x + Math.cos(a - 2.55) * z * 0.85, y + Math.sin(a - 2.55) * z * 0.85); c.closePath(); c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 3; c.stroke(); c.fillStyle = color; c.fill();
+    if (dist && !this.small) this.pen.begin().t((dist / 1000).toFixed(1), x - Math.cos(a) * size * 1.9, y - Math.sin(a) * size * 1.9, 7.5 * this.u, 'center').end(color, 1.1, 0.35);
   },
   drawFeed(now, small) {
-    const W = this.W; let y = small ? 64 : 88;
+    const W = this.W, c = this.c, fs = small ? 11 : 12.5, h = small ? 19 : 23; let y = small ? 62 : 78;
     for (const f of Game.feed) {
-      const age = now - f.t; if (age > 7000) continue;
-      const a = age > 6000 ? 1 - (age - 6000) / 1000 : 1;
-      this.c.globalAlpha = a;
-      const x = W - 16;
-      const parts = f.k ? [[f.v, f.vc], [`  ${f.w}  `, '#d8dcd9'], [f.k, f.kc]] : [[f.v, f.vc], [`  ${f.w}`, '#d8dcd9']];
-      let xx = x; this.c.font = `${small ? 11 : 12}px ${this.font}`;
-      for (const [s, col] of parts) { this.text(s, xx, y, small ? 11 : 12, col, 'right'); xx -= this.c.measureText(s).width; }
-      this.c.globalAlpha = 1;
-      y += small ? 16 : 19;
+      const age = now - f.t; if (age > 7000) continue; c.globalAlpha = age > 6000 ? 1 - (age - 6000) / 1000 : 1; c.font = `600 ${fs}px ${this.cjk}`;
+      const parts = f.k ? [[f.k, f.kc], [f.w, '#c9d2d6'], [f.v, f.vc]] : [[f.v, f.vc], [f.w, '#c9d2d6']], ws = parts.map(p => c.measureText(p[0]).width), tot = ws.reduce((a, b) => a + b, 0) + 12 * (parts.length - 1) + 20; let x = W - 14 - tot;
+      c.fillStyle = f.me ? 'rgba(54,38,6,0.66)' : 'rgba(8,13,17,0.5)'; c.fillRect(x, y - h / 2 + 1, tot, h - 2); c.fillStyle = f.me ? this.warn : 'rgba(255,255,255,0.22)'; c.fillRect(W - 14, y - h / 2 + 1, 2, h - 2); x += 10; c.textAlign = 'left'; c.textBaseline = 'middle';
+      parts.forEach((p, i) => { c.fillStyle = p[1]; c.fillText(p[0], x, y + 0.5); x += ws[i] + 12; }); c.globalAlpha = 1; y += h + 2;
     }
   },
+  // direction of recent hits
   drawHurts(now) {
-    const c = this.c, W = this.W, H = this.H;
-    this.hurts = this.hurts.filter(h => now - h.t < 1300);
-    for (const h of this.hurts) {
-      const v = _b.subV(h.p, R.cam.pos).irot(R.cam.q);
-      const a = Math.atan2(v.x, -v.z);
-      const t = -Math.PI / 2 + a, r = Math.min(W, H) * 0.22, al = 1 - (now - h.t) / 1300;
-      c.beginPath(); c.arc(W / 2, H / 2, r, t - 0.32, t + 0.32); this.stroke(`rgba(255,80,60,${al.toFixed(2)})`, 5);
-    }
+    const c = this.c, W = this.W, H = this.H; this.hurts = this.hurts.filter(h => now - h.t < 1300);
+    for (const h of this.hurts) { const v = _b.subV(h.p, R.cam.pos).irot(R.cam.q), t = -Math.PI / 2 + Math.atan2(v.x, -v.z), r = Math.min(W, H) * 0.3, al = 1 - (now - h.t) / 1300, g = c.createRadialGradient(W / 2, H / 2, r * 0.86, W / 2, H / 2, r * 1.12); g.addColorStop(0, 'rgba(255,60,40,0)'); g.addColorStop(0.55, `rgba(255,60,40,${(0.75 * al).toFixed(2)})`); g.addColorStop(1, 'rgba(255,60,40,0)'); c.strokeStyle = g; c.lineWidth = r * 0.2; c.lineCap = 'butt'; c.beginPath(); c.arc(W / 2, H / 2, r, t - 0.34, t + 0.34); c.stroke(); }
   },
 };

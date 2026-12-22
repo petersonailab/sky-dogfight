@@ -7,7 +7,7 @@ const Main = {
     if (!R.init(cv)) {
       const m = $('menu'); const p = document.createElement('p'); p.className = 'note err'; p.style.padding = '16px';
       p.textContent = '這個瀏覽器沒有開啟 WebGL，無法顯示 3D 畫面。請換用最新版的 Chrome、Safari 或 Edge。';
-      m.prepend(p); return;
+      m.prepend(p); $('boot').classList.add('done'); return;
     }
     HUD.init($('hud'));
     HD.init();
@@ -17,11 +17,11 @@ const Main = {
     UI.updateHangarPlane(); UI.yaw = 2.4;
     Net.init();
     HD.wantAll(UI.selectedFor(UI.era).id);
-    this.last = performance.now();
+    this.last = this.t0 = performance.now();
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow };
   },
   frame() {
     requestAnimationFrame(t => this.frame(t));
@@ -30,6 +30,7 @@ const Main = {
     R.time = now / 1000;
     GFX.tick(document.hidden ? 0 : raw);
     R.resize(GFX.current()); HUD.resize();
+    if (!this.ready) { const n = Env.jobs.length, ok = Env.volReady && (R.direct || Env.detReady); UI.boot(ok ? 1 : 0.15 + 0.75 * (1 - Math.min(5, n) / 5), ok ? '準備完成' : Env.ready ? '正在產生雲層…' : '正在計算大氣…'); if (ok || now - this.t0 > 15000) { this.ready = true; UI.boot(1); } }
     try {
       if (Game.active) this.flight(dt, now);
       else { UI.renderHangar(now, dt); HUD.clear(); }
@@ -52,19 +53,23 @@ const Main = {
   },
   // one picture: shadow maps and cloud buffer first, then the scene, then the finishing passes
   renderWorld(now) {
-    const hideMe = CAM.mode === 1 && Game.me && Game.me.alive, list = Game.planes.filter(pl => !(hideMe && pl === Game.me));
+    const me = Game.me, inside = CAM.mode === 1 && me && me.alive, list = Game.planes.filter(pl => !(inside && pl === me));
     R.frame++; R.setCamera(); Env.frame(); AO.step(4);
     Shadow.begin(); for (const pl of list) pl.look.sh = pl.mslLook.sh = null;
+    if (inside) Cockpit.shadow(me);
     if (Shadow.on) for (const pl of list.filter(p => p.shown(now) && R.pxSize(p.pos, p.model.radius) > 26).sort((a, b) => a.pos.distSq(R.cam.pos) - b.pos.distSq(R.cam.pos)).slice(0, 4)) pl.castShadow();
     Shadow.end(); Env.bind(); Env.updateProbe(); FX.lights(this.abLight()); Clouds.render();
     R.begin();
+    if (inside) Cockpit.draw(me, now);
     R.drawSky();
     for (const pl of list) pl.draw(now);
+    if (inside) { const c = this.cut || (this.cut = new Float32Array(4)); c[0] = R.cam.pos.x; c[1] = R.cam.pos.y; c[2] = R.cam.pos.z; c[3] = me.st.prop ? 1.15 : 1.75; me.look.cut = me.mslLook.cut = c; me.look.sh = me.mslLook.sh = null; me.drawBody(true); me.look.cut = me.mslLook.cut = null; }
     W.drawMissiles();
     Clouds.drawPuffs();
     for (const pl of list) pl.drawFlames(now);
     FXQ.begin(); W.drawTracers(); W.drawMissileGlow(); FXQ.end();
     FX.draw(); FXQ.draw();
+    if (inside) Cockpit.drawGlass(me);
     Post.run();
   },
   // the afterburner of the aircraft in view lights its own tail

@@ -114,8 +114,7 @@ const Input = {
     const nx = (x / R.cssW) * 2 - 1, ny = 1 - (y / R.cssH) * 2;
     const m = R.cam.ivp;
     const px = m[0] * nx + m[4] * ny + m[8] + m[12], py = m[1] * nx + m[5] * ny + m[9] + m[13], pz = m[2] * nx + m[6] * ny + m[10] + m[14], pw = m[3] * nx + m[7] * ny + m[11] + m[15];
-    const c = R.cam.pos;
-    const dx = px / pw - c.x, dy = py / pw - c.y, dz = pz / pw - c.z, l = Math.hypot(dx, dy, dz) || 1;
+    const dx = px / pw, dy = py / pw, dz = pz / pw, l = Math.hypot(dx, dy, dz) || 1;   // the matrix is relative to the camera
     // dead zone near the screen centre keeps the aircraft flying straight
     const cx = R.cssW / 2, cy = R.cssH * 0.47, dist = Math.hypot(x - cx, y - cy);
     if (dist < 18) { const f = Game.me.fwd(_c); return out.copy(f); }
@@ -178,6 +177,7 @@ const Input = {
     hold('tFlare', () => { if (Game.me) Game.me.ctrl.flare = true; });
     hold('tSwap', () => { if (Game.me) Game.me.ctrl.swap = true; });
     hold('tAB', () => { this.tAB = true; }, () => { this.tAB = false; });
+    hold('tView', () => CAM.toggle());
     const thr = $('tThr');
     if (thr) thr.addEventListener('input', () => { this.thrT = clamp(Number(thr.value) / 100, 0.15, 1); });
   },
@@ -191,9 +191,15 @@ const CAM = {
   place(pl, k, dt) {
     const rad = pl.model.radius, D = rad * 1.9 + 9, H = rad * 0.42 + 2.2;
     const back = Input.keys.KeyC;
+    this.back = !!back;
     if (this.mode === 1 && pl.alive && pl === Game.me) {
-      this.q.copy(pl.q); if (back) this.q.mul(_q.axisAngle(0, 1, 0, Math.PI));
-      this.pos.set(0, pl.model.length > 12 ? 0.95 : 0.7, -pl.model.length * 0.24).rot(pl.q).add(pl.pos);
+      // the pilot's head: pushed about by the G load, turning towards where the mouse points
+      const e = EYE[pl.def.id] || EYE.f16, L = Cockpit.look, sw = Cockpit.sway, calm = UI.prefs.reduceMotion ? 0.3 : 1; let ty = 0, tp = -4 * DEG;
+      if (Input.locked) { const v = _a.copy(Input.aimDir).irot(pl.q); ty = clamp(Math.atan2(v.x, -v.z) * 0.5, -1, 1); tp += clamp(Math.asin(clamp(v.y, -1, 1)) * 0.5, -0.3, 0.7); }
+      if (back) { ty = 2.75; tp = 0.12; } const kl = 1 - Math.exp(-dt * (back || Math.abs(L.y) > 1.2 ? 11 : 6)); L.y += (ty - L.y) * kl; L.p += (tp - L.p) * kl;
+      const kg = 1 - Math.exp(-dt * 7); sw.x += (clamp(-pl.rate.z * 0.007, -0.025, 0.025) * calm + Math.sin(L.y) * 0.05 - sw.x) * kg; sw.y += (clamp(-(pl.g - 1) * 0.0065, -0.045, 0.03) * calm - sw.y) * kg; sw.z += ((pl.abOn ? 0.018 : 0) * calm - (1 - Math.cos(L.y)) * 0.03 - sw.z) * kg;
+      this.q.copy(pl.q).mul(_q.axisAngle(0, 1, 0, -L.y)).mul(_q2.axisAngle(1, 0, 0, L.p));
+      this.pos.set(e[0] + sw.x, e[1] + sw.y, e[2] + sw.z).rot(pl.q).add(pl.pos);
       return;
     }
     if (Input.locked && pl === Game.me && pl.alive && !back) {
@@ -235,8 +241,8 @@ const CAM = {
       this.shakeA *= Math.exp(-dt * 5);
     }
     const sp = pl.alive ? clamp((pl.speed - pl.perf.vc) / (pl.perf.vab - pl.perf.vc), 0, 1) : 0;
-    const wantFov = 64 + sp * 8 + (pl.alive && pl.abOn ? 3 : 0);
+    const wantFov = this.mode === 1 && pl.alive ? 58 : 64 + sp * 8 + (pl.alive && pl.abOn ? 3 : 0);
     this.fov += (wantFov - this.fov) * clamp(dt * 2, 0, 1);
-    const C = R.cam; C.pos.copy(this.pos); C.q.copy(this.q); C.fov = this.fov * DEG; C.near = this.mode === 1 ? 0.3 : 1.2; C.far = 70000; C.ox = 0; C.oy = 0;
+    const C = R.cam; C.pos.copy(this.pos); C.q.copy(this.q); C.fov = this.fov * DEG; C.near = this.mode === 1 ? 0.8 : 1.2; C.far = 70000; C.ox = 0; C.oy = 0;
   },
 };

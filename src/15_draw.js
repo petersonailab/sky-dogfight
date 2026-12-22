@@ -103,7 +103,13 @@ vec3 paintCol(vec3 p, vec3 n, out float worn) {
   }
   return marks(c, p, n);
 }
+#ifdef CUT
+uniform vec4 uCutS;
+#endif
 void main() {
+#ifdef CUT
+  if (distance(vW, uCutS.xyz) < uCutS.w) discard;
+#endif
   vec3 base; float metal = 0.0, rough = 0.5, m = vMat.x, ao = vMat.y, s = length(vW - uCam);
   vec3 N = normalize(vN), V = (uCam - vW) / s, on = normalize(vObjN), p = vObj;
   if (m < 0.5) {
@@ -160,7 +166,13 @@ varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO;
 uniform sampler2D uTex; uniform float uHasTex; uniform vec4 uColor; uniform float uMode; uniform float uCut; uniform float uFlash; uniform vec4 uMat;
 uniform float uAccY; uniform vec3 uAccent;
 float lum(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
+#ifdef CUT
+uniform vec4 uCutS;
+#endif
 void main() {
+#ifdef CUT
+  if (distance(vW, uCutS.xyz) < uCutS.w) discard;
+#endif
   vec4 base = uColor;
   if (uHasTex > 0.5) base *= texture2D(uTex, vUV);
   if (uMode > 0.5 && uMode < 1.5 && base.a < uCut) discard;
@@ -186,6 +198,7 @@ void main() {
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,
 };
+SH.planeC = Object.assign({}, SH.plane, { def: '#define SHADOWS 1\n#define CUT 1\n', lazy: true }); SH.hdC = Object.assign({}, SH.hd, { def: '#define SHADOWS 1\n#define CUT 1\n', lazy: true });
 // depth-only versions (shadow map, ambient occlusion)
 SH.planeZ = { hdr: true, vs: PLANE_VS, fs: 'varying vec2 vMat; void main() { if (vMat.x > 1.5 && vMat.x < 2.5) discard; gl_FragColor = vec4(1.0); }' };
 SH.hdZ = { hdr: true, vs: HD_VS, fs: 'varying vec2 vUV; uniform sampler2D uTex; uniform float uMode; uniform float uCut; void main() { if (uMode > 1.5 || (uMode > 0.5 && texture2D(uTex, vUV).a < uCut)) discard; gl_FragColor = vec4(1.0); }' };
@@ -305,7 +318,7 @@ Object.assign(R, {
     gl.uniform2f(u.uFired, look.firedR || 0, look.firedI || 0);
   },
   drawPlane(mesh, model, look) {
-    const gl = this.gl, p = this.use(this.P.plane), u = p.u, pt = look.paint, L = LIN3;
+    const gl = this.gl, p = this.use(look.cut ? this.get('planeC') : this.P.plane), u = p.u, pt = look.paint, L = LIN3; if (look.cut) gl.uniform4fv(u.uCutS, look.cut);
     this.blend(null); gl.enable(gl.CULL_FACE); this.planeUniforms(p, model, look);
     gl.uniform3fv(u.uTop, LIN(pt.top, L)); gl.uniform3fv(u.uBot, LIN(pt.bot, L)); gl.uniform3fv(u.uC2, LIN(pt.c2, L)); gl.uniform3fv(u.uC3, LIN(pt.c3, L));
     gl.uniform3fv(u.uRad, LIN(pt.rad, L)); gl.uniform3fv(u.uGlass, LIN(pt.glass, L)); gl.uniform3fv(u.uBandCol, LIN(pt.bandCol, L));
@@ -343,7 +356,7 @@ Object.assign(R, {
   // textured hi-detail model: opaque groups first, glass last (premultiplied blending, no depth writes).
   // g0..g1 picks a range of groups (one missile out of the missile library); tint multiplies the colour.
   drawHD(m, model, look, g0, g1, tint) {
-    const gl = this.gl, p = this.use(this.P.hd), u = p.u;
+    const gl = this.gl, p = this.use(look.cut ? this.get('hdC') : this.P.hd), u = p.u; if (look.cut) gl.uniform4fv(u.uCutS, look.cut);
     this.hdUniforms(p, m, model, look);
     gl.uniform1f(u.uFlash, look.flash || 0); if (u.uSunVis) gl.uniform1f(u.uSunVis, this.sunVis);
     gl.uniform1f(u.uAccY, m.accY); gl.uniform3fv(u.uAccent, LIN(look.accent || ONE3, LIN3));
