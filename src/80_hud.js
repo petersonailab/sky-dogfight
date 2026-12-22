@@ -186,7 +186,7 @@ const HUD = {
   // how to shake off a missile: the clock around the aircraft (up = straight ahead) with a red arrow for the nearest missile
   // and the two green arcs at 3 and 9 o'clock it has to be brought into; the arc fills up until the missile has lost us
   threeNine(me, list, now, ty, small) {
-    const c = this.c, n = this.pen, u = this.u, x = this.W / 2, y = this.H / 2 + (small ? 14 : 0), r = small ? Math.min(this.H * 0.285, this.F.w - 8) : this.H * 0.3; let m = null, d = 1e9;   // phones: between the speed and the altitude
+    const c = this.c, n = this.pen, u = this.u, x = this.W / 2, y = this.H / 2 + (small ? 14 : 0), r = small ? Math.min(this.H * 0.285, this.F.w - 8) : this.H * (this.inside ? 0.3 : 0.265); let m = null, d = 1e9;   // phones: between the speed and the altitude
      for (const q of list) { const k = q.pos.dist(me.pos); if (k < d) { d = k; m = q; } }
     const v = _b.subV(m.pos, me.pos), f = _c.copy(me.vel).norm(), th = Math.acos(clamp(v.dot(f) / (v.len() || 1), -1, 1)), side = v.z * f.x - v.x * f.z >= 0 ? 1 : -1, a = -Math.PI / 2 + side * th, ok = Math.abs(th - Math.PI / 2) <= BEAM.ang, k = m.beam || 0, w = (small ? 4 : 6) * u;
     for (const s of [1, -1]) { const q = s > 0 ? 0 : Math.PI, hot = ok && s === side; n.begin().arc(x, y, r, q - BEAM.ang, q + BEAM.ang).end(hot ? 'rgba(92,255,149,0.95)' : 'rgba(92,255,149,0.55)', hot ? w * 0.6 : w * 0.45, 0.35); if (hot && k > 0.02) n.begin().arc(x, y, r - w * 1.3, q - BEAM.ang, q - BEAM.ang + 2 * BEAM.ang * k).end('#ffffff', w); if (!small) n.begin().t(s > 0 ? '3' : '9', x + s * (r + 13 * u), y, 11 * u, 'center').end(this.col, 1.5 * u, 0.4); }
