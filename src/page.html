@@ -205,6 +205,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 /* touch controls */
 .touch { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
 #stickArea { position: absolute; left: 0; bottom: 0; width: 46%; height: 70%; pointer-events: auto; touch-action: none; }
+#pad { position: absolute; inset: 0; transform-origin: 100% 100%; }
 #lookArea { position: absolute; right: 0; top: calc(var(--t) + 58px); bottom: 0; width: 54%; pointer-events: auto; touch-action: none; }
 #stickBase { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 1.5px solid rgba(214,232,240,0.42); background: radial-gradient(circle, rgba(8,14,20,0.12) 30%, rgba(8,14,20,0.42)); pointer-events: none; }
 #stickBase::before, #stickBase::after { content: ""; position: absolute; background: rgba(214,232,240,0.28); } #stickBase::before { left: 50%; top: 8px; bottom: 8px; width: 1px; } #stickBase::after { top: 50%; left: 8px; right: 8px; height: 1px; }
@@ -218,7 +219,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 #tSwap { right: calc(var(--r) + 40px); bottom: calc(var(--b) + 200px); width: 48px; height: 48px; font-size: 11.5px; }
 #tView { right: calc(var(--r) + 106px); bottom: calc(var(--b) + 241px); width: 44px; height: 44px; font-size: 11.5px; }
 #tHms { right: calc(var(--r) + 101px); bottom: calc(var(--b) + 177px); width: 54px; height: 54px; border-color: rgba(92,255,149,0.75); }
-.thr { position: absolute; right: calc(var(--r) + 198px); bottom: calc(var(--b) + 30px); pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--dim); }
+.thr { position: absolute; right: calc(var(--r) + 198px); bottom: calc(var(--b) + 30px); pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--paper); text-shadow: 0 1px 4px #000, 0 0 2px #000; }
 .thr input { writing-mode: vertical-lr; direction: rtl; width: 30px; height: 104px; accent-color: var(--amber); }
 .rotate-hint { position: fixed; z-index: 9; left: 16px; right: 16px; bottom: calc(var(--b) + 16px); text-align: center; font-size: 12px; color: var(--paper); text-shadow: 0 1px 5px #000; pointer-events: none; margin: 0; }
 
@@ -355,6 +356,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
     <div id="stickArea"></div>
     <div id="lookArea"></div>
     <div id="stickBase" hidden><div id="stickKnob"></div></div>
+    <div id="pad">
     <button type="button" class="tbtn" id="tGun">機砲</button>
     <button type="button" class="tbtn" id="tMsl">飛彈</button>
     <button type="button" class="tbtn" id="tFlare">熱焰</button>
@@ -363,6 +365,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
     <button type="button" class="tbtn" id="tHms" aria-pressed="false" aria-label="頭瞄：看向最近的敵機">頭瞄</button>
     <button type="button" class="tbtn" id="tAB">後燃</button>
     <label class="thr"><input type="range" id="tThr" min="15" max="100" value="85" aria-label="油門">油門</label>
+    </div>
   </div>
   <p class="rotate-hint" id="rotateHint" hidden>橫放手機會比較好飛</p>
 </div>

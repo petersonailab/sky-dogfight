@@ -7,17 +7,23 @@ from playwright.async_api import async_playwright
 ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--use-gl=angle"]
 URL = 'http://127.0.0.1:8765/test/game.html'
 STATE = '''() => { const d = window.__df, S = d.Input.stick, me = d.Game.me;
-  return { id: S.id, sx: Math.round(S.x), sy: Math.round(S.y), roll: +me.ctrl.roll.toFixed(2), pitch: +me.ctrl.pitch.toFixed(2),
+  return { on: S.on, sx: Math.round(S.x), sy: Math.round(S.y), roll: +me.ctrl.roll.toFixed(2), pitch: +me.ctrl.pitch.toFixed(2),
     base: !document.getElementById('stickBase').hidden, gun: d.Input.tGun, ab: d.Input.tAB }; }'''
+# iPhones count the touch identifier up without end, so it can be huge or negative: the stick must not care
+ANY_ID = r'''async (id) => { const d = window.__df, S = d.Input.stick, D = d.Input.drag, A = document.getElementById('stickArea'), L = document.getElementById('lookArea'), B = document.getElementById('stickBase'), K = document.getElementById('stickKnob');
+  const wait = ms => new Promise(r => setTimeout(r, ms)), T = (i, el, x, y) => new Touch({ identifier: i, target: el, clientX: x, clientY: y }), fire = (el, type, ch, all) => el.dispatchEvent(new TouchEvent(type, { changedTouches: ch, touches: all, targetTouches: all.filter(t => t.target === el), bubbles: true, cancelable: true }));
+  let s = T(id, A, 200, 260), l = T(id + 1, L, 640, 120); fire(A, 'touchstart', [s], [s]); for (let i = 1; i <= 6; i++) { s = T(id, A, 200 + 8 * i, 260); fire(A, 'touchmove', [s], [s]); await wait(16); } await wait(120); const moved = !B.hidden && S.x === 48 && K.style.transform.includes('48px') && d.Game.me.ctrl.roll > 0.5;
+  fire(L, 'touchstart', [l], [s, l]); for (let i = 1; i <= 6; i++) { l = T(id + 1, L, 640 - 12 * i, 120); fire(L, 'touchmove', [l], [s, l]); await wait(16); } await wait(80); const looks = d.Input.look.on && S.x === 48; fire(L, 'touchend', [l], [s]); await wait(60); const keeps = S.on && !D.on;
+  fire(A, 'touchend', [s], []); await wait(120); return [moved, looks, keeps && !S.on && B.hidden]; }'''
 TWO_FINGERS = r'''async () => { const d = window.__df, S = d.Input.stick, area = document.getElementById('stickArea'), gunEl = document.getElementById('tGun');
   const wait = ms => new Promise(r => setTimeout(r, ms)), T = (id, el, x, y) => new Touch({ identifier: id, target: el, clientX: x, clientY: y });
   const fire = (el, type, changed, touches) => el.dispatchEvent(new TouchEvent(type, { changedTouches: changed, touches, targetTouches: touches.filter(t => t.target === el), bubbles: true, cancelable: true }));
   const r = gunEl.getBoundingClientRect(), gun = T(7, gunEl, r.x + r.width / 2, r.y + r.height / 2), out = [];
   fire(gunEl, 'touchstart', [gun], [gun]);
   let s = T(3, area, 200, 260); fire(area, 'touchstart', [s], [gun, s]); s = T(3, area, 200, 212); fire(area, 'touchmove', [s], [gun, s]);
-  await wait(200); out.push([S.id === 3 && S.y === -48 && d.Game.me.ctrl.pitch !== 0 && d.Input.tGun, 'gun held + stick pushed up: firing and pitching']);
+  await wait(200); out.push([S.on && S.id === 3 && S.y === -48 && d.Game.me.ctrl.pitch !== 0 && d.Input.tGun, 'gun held + stick pushed up: firing and pitching']);
   fire(area, 'touchend', [s], [gun]);
-  await wait(200); out.push([S.id === -1 && d.Input.tGun, 'stick finger lifted: stick released, gun still firing']);
+  await wait(200); out.push([!S.on && d.Input.tGun, 'stick finger lifted: stick released, gun still firing']);
   fire(gunEl, 'touchend', [gun], []);
   await wait(200); out.push([!d.Input.tGun && !gunEl.classList.contains('on'), 'gun finger lifted: gun off']);
   return out; }'''
@@ -44,25 +50,27 @@ async def touch_tests(b):
     await touch('touchStart', {1: (160, 300)}); await pg.wait_for_timeout(100)
     for i in range(1, 11): await touch('touchMove', {1: (160 + 6 * i, 300)}); await pg.wait_for_timeout(30)
     await pg.wait_for_timeout(200); s = await st(); check('stick dragged right: full right roll', s['sx'] == 60 and s['roll'] == 1 and s['base'], s)
-    await touch('touchEnd', {}); await pg.wait_for_timeout(200); s = await st(); check('stick released: centred and hidden', s['id'] == -1 and not s['base'], s)
+    await touch('touchEnd', {}); await pg.wait_for_timeout(200); s = await st(); check('stick released: centred and hidden', not s['on'] and not s['base'], s)
     # the finger slides far off the stick area and is lifted there
     await touch('touchStart', {1: (300, 330)}); await pg.wait_for_timeout(100)
     for i in range(1, 16): await touch('touchMove', {1: (300 + 30 * i, 330 - 10 * i)}); await pg.wait_for_timeout(20)
     s = await st(); check('dragged past the stick area: still steering', s['sx'] == 60 and s['sy'] == -60, s)
-    await touch('touchEnd', {}); await pg.wait_for_timeout(200); s = await st(); check('lifted outside the area: stick released', s['id'] == -1 and not s['base'], s)
+    await touch('touchEnd', {}); await pg.wait_for_timeout(200); s = await st(); check('lifted outside the area: stick released', not s['on'] and not s['base'], s)
     # a stick left held by a release that never arrived: the next touch takes it over
-    await pg.evaluate("() => { const S = window.__df.Input.stick; S.id = 987654; S.x = -60; document.getElementById('stickBase').hidden = false; }")
+    await pg.evaluate("() => { const S = window.__df.Input.stick; S.on = true; S.id = 987654; S.x = -60; document.getElementById('stickBase').hidden = false; }")
     await touch('touchStart', {1: (180, 300)}); await pg.wait_for_timeout(100)
     for i in range(1, 6): await touch('touchMove', {1: (180 + 6 * i, 300)}); await pg.wait_for_timeout(30)
-    await pg.wait_for_timeout(150); s = await st(); check('stuck stick taken over by the next touch', s['id'] != 987654 and s['sx'] == 30, s)
+    await pg.wait_for_timeout(150); s = await st(); check('stuck stick taken over by the next touch', s['on'] and s['sx'] == 30, s)
     await touch('touchEnd', {}); await pg.wait_for_timeout(200)
     # stick + afterburner, cancelled by the system
     ab = await pg.evaluate("() => { const r = document.getElementById('tAB').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
     await touch('touchStart', {1: (180, 300)}); await touch('touchStart', {1: (180, 300), 2: tuple(ab)}); await pg.wait_for_timeout(150)
-    s = await st(); check('stick + afterburner held together', s['id'] >= 0 and s['ab'], s)
-    await touch('touchCancel', {}); await pg.wait_for_timeout(200); s = await st(); check('touchcancel releases everything', s['id'] == -1 and not s['ab'], s)
+    s = await st(); check('stick + afterburner held together', s['on'] and s['ab'], s)
+    await touch('touchCancel', {}); await pg.wait_for_timeout(200); s = await st(); check('touchcancel releases everything', not s['on'] and not s['ab'], s)
     # two fingers: gun held, stick moved, fingers lifted one at a time
     for ok, name in await pg.evaluate(TWO_FINGERS): check(name, ok)
+    for i in (0, 1397104125, -1587217409, -2):
+        for ok, name in zip(await pg.evaluate(ANY_ID, i), ('stick follows', 'second finger looks around, stick stays', 'each released on its own')): check(f'touch identifier {i}: {name}', ok)
     for e in errs[:5]: check('page error: ' + e, False)
     await ctx.close()
 

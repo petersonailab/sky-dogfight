@@ -94,9 +94,21 @@ const UI = {
     $('rBotPlus').addEventListener('click', () => hostSet('bots', Math.min(8, Game.rules.bots + 1)));
     window.addEventListener('keydown', e => { if (e.code === 'Tab' && Game.active) { e.preventDefault(); if (!this.boardHeld) { this.boardHeld = true; this.showBoard(true); } } });
     window.addEventListener('keyup', e => { if (e.code === 'Tab' && this.boardHeld) { this.boardHeld = false; if (!(Game.rstate === 'over')) this.showBoard(false); } });
-    Input.scheme = Input.touch ? 'touch' : P.scheme;
+    Input.scheme = Input.touch ? 'touch' : P.scheme; window.addEventListener('resize', () => this.fit()); setTimeout(() => this.fit(), 0);
     FX.budget = P.quality === 1 ? 0.5 : 1;
     this.qualNote(); this.renderRooms(); this.netStatus();
+  },
+  // phones: keeps the buttons on the right clear of the bar at the top. pad: width they take up (the HUD stays out of it);
+  // notch: what the camera cut-out takes on the left and on the right
+  pad: 232, notch: [0, 0],
+  fit() {
+    // some browsers (Chrome on an iPhone held sideways) keep the page clear of the notch and report its width all the same
+    const st = document.documentElement.style, clear = Input.touch && innerWidth > innerHeight && Math.max(screen.width, screen.height) - innerWidth > 30;
+    for (const k of ['--l', '--r']) if (clear) st.setProperty(k, '0px'); else st.removeProperty(k);
+    const bar = getComputedStyle(document.querySelector('.topbar')); this.notch = [bar.paddingLeft, bar.paddingRight].map(v => Input.touch ? Math.max(0, (parseFloat(v) || 14) - 14) : 0);
+    const p = $('pad'); if (!Input.touch || !Game.active) return; p.style.transform = '';
+    const top = $('pauseBtn').getBoundingClientRect().bottom + 8, k = clamp((innerHeight - top) / (innerHeight - $('tView').getBoundingClientRect().top), 0.6, 1);
+    if (k < 1) p.style.transform = `scale(${k.toFixed(3)})`; this.pad = innerWidth - p.querySelector('.thr').getBoundingClientRect().left + 4;
   },
   qualNote() { document.body.classList.toggle('lite', this.prefs.quality === 1); const el = $('qualNote'); if (el) el.textContent = ['', '手機和較舊的電腦適用：精細模型只用在近距離的飛機，雲和特效比較省。', '一般電腦適用。畫面不順時會自動微調解析度。', '有獨立顯示卡的電腦適用：最高解析度、最細的雲和陰影。'][this.prefs.quality] || ''; },
   // called when even the lowest resolution of this level is too slow
@@ -241,7 +253,7 @@ const UI = {
   enterFlight() {
     $('menu').hidden = true; $('ingame').hidden = false; document.body.classList.add('flying');
     this.paused = false; this.overShown = false; this.autoGo = true; CAM.mode = this.prefs.view;
-    $('touch').hidden = !Input.touch;
+    $('touch').hidden = !Input.touch; this.fit();
     this.netStatus(); this.refreshInfo(true);
     if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '點一下畫面鎖定滑鼠，飛機會跟著準星轉向。空白鍵發射飛彈，按住右鍵用頭瞄轉頭看。' : '方向鍵操縱，F 機砲，空白鍵發射飛彈，按住 R 用頭瞄看最近的敵機。');
     if (Input.touch && innerHeight > innerWidth) $('rotateHint').hidden = false;
