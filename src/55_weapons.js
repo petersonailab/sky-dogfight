@@ -201,7 +201,7 @@ const W = {
       // smoke while the motor burns: a ribbon that widens with age, plus a few puffs that give it body
       if (m.t > MSL_DROP && m.t < MSL_DROP + m.def.accT + 2.2) {
         if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: m.def.thin ? 0.38 : 0.85, gap: 24 });   // thin: motor with little smoke
-        const e = MSL_DROP + m.def.accT, th = m.t < e ? 1 : 0.55 * (1 - (m.t - e) / 2.2); Trails.add(m.trail, m.pos.x, m.pos.y, m.pos.z, th);
+        const e = MSL_DROP + m.def.accT, th = m.t < e ? 1 : 0.55 * (1 - (m.t - e) / 2.2), v = _a.copy(m.vel).norm().scale(m.def.shape === 'big' ? -2 : -1.6); Trails.add(m.trail, m.pos.x + v.x, m.pos.y + v.y, m.pos.z + v.z, th);   // from the nozzle
         const seg = m.prev.dist(m.pos), n = Math.min(4, Math.max(1, Math.round(seg / 16 * FX.budget)));
         for (let k = 0; k < n; k++) {
           const t = (k + Math.random()) / n;

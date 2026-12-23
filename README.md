@@ -123,14 +123,14 @@
 
 ## 3D 模型來源
 
-十三架戰機和飛彈使用 Sketchfab 上的精細模型（轉成遊戲格式放在 `models/`）。經國號是為這個遊戲用 Blender 從頭做的精細模型，形狀依三視圖和照片量測，塗裝、面板線、機徽和標示也都是自己畫的。零戰是依三視圖重做的程式模型。
+十二架戰機和飛彈使用 Sketchfab 上的精細模型（轉成遊戲格式放在 `models/`）。經國號和 F-14 是為這個遊戲用 Blender 從頭做的精細模型，形狀依三視圖和照片量測，塗裝、面板線、機徽和標示也都是自己畫的（F-14 座艙旁的飛行員名字是虛構的）。零戰是依三視圖重做的程式模型。
 
 | 戰機 | 模型 | 作者 | 授權 |
 |---|---|---|---|
 | F-16 | [F16-C Falcon](https://sketchfab.com/3d-models/f16-c-falcon-4bc2ff75dc584af2afd0aa6bd8b79015) | Carlos.Maciel | CC BY 4.0 |
 | F-22 | [Lockheed Martin F-22 "Raptor"](https://sketchfab.com/3d-models/lockheed-martin-f-22-raptor-7e7b3c372e374dda98e70208d09cfdcf) | andertan | CC BY 4.0 |
 | F-15E | [McDonnell Douglas F-15 Strike Eagle](https://sketchfab.com/3d-models/mcdonnell-douglas-f-15-strike-eagle-b7bf2e523aee40f9b048c9f7863fedc8) | andertan | CC BY-ND 4.0 |
-| F-14 | [F14](https://sketchfab.com/3d-models/f14-af915a32b088402f8b22e31f93af09af) | manilov.ap | CC BY 4.0 |
+| F-14 | F-14A Tomcat（建模程式在 [`tools/hd/f14/`](tools/hd/f14/)） | 為這個遊戲自製 | — |
 | Su-27 | [Sukhoi Su-27M (USSR)](https://sketchfab.com/3d-models/sukhoi-su-27m-ussr-af788ebfb576454ca5eaac2313a30e5b) | 42manako | CC BY-NC 4.0 |
 | Su-30 | [Sukhoi Su-30 flanker c](https://sketchfab.com/3d-models/sukhoi-su-30-flanker-c-92ca062c90fd45ffb6ce8144dc46004a) | andertan | CC BY 4.0 |
 | 颱風 | [Eurofighter Typhoon - Fighter Jet - Free](https://sketchfab.com/3d-models/eurofighter-typhoon-fighter-jet-free-992bcc8987964ca09d55410330aa8579) | bohmerang | CC BY-NC-SA 4.0 |
@@ -158,6 +158,6 @@
 
 ## 技術說明
 
-- 遊戲本體是單一 `index.html`：自製 WebGL2 繪圖引擎、合成音效，不需要安裝任何東西；天空、雲、海浪、座艙、塗裝全部由程式即時產生。精細模型放在 `models/`，下載一次後存在瀏覽器裡，更新遊戲不用重新下載；載入前先用程式產生的模型，載不到時會自動重試。不支援 WebGL2 或浮點貼圖的舊裝置會自動改用簡化的畫法（也可以在網址加 `?gl1` 強制使用）。原始碼在 `src/`，執行 `python3 build.py` 會重新產生 `index.html`；`tools/hd/` 是把 GLB 轉成 `models/*.bin` 的轉檔程式，其中 `tools/hd/idf/` 是產生經國號模型和塗裝的 Blender 程式。
+- 遊戲本體是單一 `index.html`：自製 WebGL2 繪圖引擎、合成音效，不需要安裝任何東西；天空、雲、海浪、座艙、塗裝全部由程式即時產生。精細模型放在 `models/`，下載一次後存在瀏覽器裡，更新遊戲不用重新下載；載入前先用程式產生的模型，載不到時會自動重試。不支援 WebGL2 或浮點貼圖的舊裝置會自動改用簡化的畫法（也可以在網址加 `?gl1` 強制使用）。原始碼在 `src/`，執行 `python3 build.py` 會重新產生 `index.html`；`tools/hd/` 是把 GLB 轉成 `models/*.bin` 的轉檔程式，其中 `tools/hd/idf/` 和 `tools/hd/f14/` 是產生經國號、F-14 模型和塗裝的 Blender 程式（共用的工具在 `tools/hd/kit/`）。
 - 連線：公開的 MQTT over WSS 伺服器（[EMQX](https://www.emqx.com/mqtt/public-mqtt5-broker)、[HiveMQ](https://www.mqtt-dashboard.com/)）負責配對和轉送，WebRTC DataChannel 負責直連。公開伺服器上的訊息別人也看得到，呼號不要放個人資料。
 - 進階：網址加 `?nop2p` 只用伺服器轉送；加 `?mqtt=wss://你的伺服器/mqtt` 改用自己的 MQTT 伺服器（可用逗號放多個）。

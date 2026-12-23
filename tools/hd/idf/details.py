@@ -2,46 +2,13 @@
 import numpy as np
 import shape as S
 import airframe as A
-from airframe import Patch, add, both, box, lerp, outward
+from airframe import Patch, add, both, lerp
 from shape import K, smooth, _t
+from kit import bits, crew
+from kit.geom import outward
+from kit.bits import sw, one, tube, ball, slab, blade
 
-# plain colours: small cells of the chart 'sw' (see paint.py)
-SW = ['black', 'cockpit', 'console', 'seat', 'cushion', 'suit', 'glove', 'helmet', 'visor', 'mask', 'metal', 'light_l', 'light_r', 'light_w', 'dark', 'rail', 'white', 'pitot', 'yellow', 'harness', 'boot', 'hud', 'skin']
-CELL = .05
-
-
-def sw(name, P):
-    """chart coordinates inside the colour cell `name`"""
-    i = SW.index(name); q = P.reshape(-1, 3); lo, hi = q.min(0), q.max(0); u = (q - lo) / np.maximum(hi - lo, 1e-6); r = np.stack([u[:, 2], (u[:, 0] + u[:, 1]) / 2], 1).reshape(*P.shape[:-1], 2)
-    return np.array([(i % 8 + .25) * CELL, (i // 8 + .25) * CELL]) + r * CELL * .5
-
-
-def one(name, P, col, flip=False, obj='Body', mat='paint', UV=None, chart=None): P = np.asarray(P, float); return add(Patch(name, P, sw(col, P) if UV is None else UV, chart or 'sw', obj, mat, flip))
-
-
-def tube(name, pts, rad, col, n=8, mirror=False, cap=True, flat=1.0, up=(0, 1, 0), obj='Body'):
-    """a round (or flattened) rod through the points"""
-    p = np.asarray(pts, float); r = np.broadcast_to(np.asarray(rad, float), (len(p),)); t = np.gradient(p, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; a = np.linspace(0, 2 * np.pi, n + 1); u = np.asarray(up, float); R = []
-    for q, d, k in zip(p, t, r):
-        s = np.cross(d, u); s = s / np.linalg.norm(s) if np.linalg.norm(s) > 1e-4 else np.array([1., 0, 0]); w = np.cross(s, d); R.append(q + k * (np.cos(a)[:, None] * s * flat + np.sin(a)[:, None] * w))
-    if cap: R = [np.repeat(p[:1], n + 1, 0)] + R + [np.repeat(p[-1:], n + 1, 0)]
-    P = np.array(R); outward(one(name, P, col, True, obj))
-    if mirror: Q = P * [-1, 1, 1]; outward(one(name + '_L', Q, {'light_r': 'light_l'}.get(col, col), False, obj))
-    return P
-
-
-def ball(name, c, r, col, n=10, m=7, lat=(-90, 90), lon=(0, 360), rot=0, mirror=False):
-    """an ellipsoid or part of one; latitude about the y axis, longitude 0 = forward"""
-    la = np.radians(np.linspace(*lat, m)); lo = np.radians(np.linspace(*lon, n + 1)); r = np.broadcast_to(np.asarray(r, float), (3,)); P = np.stack([np.cos(la)[:, None] * np.sin(lo), np.repeat(np.sin(la)[:, None], n + 1, 1), -np.cos(la)[:, None] * np.cos(lo)], -1) * r
-    q = np.radians(rot); R = np.array([[1, 0, 0], [0, np.cos(q), -np.sin(q)], [0, np.sin(q), np.cos(q)]]); P = P @ R.T + np.asarray(c); f = one(name, P, col, False)
-    if mirror: one(name + '_L', P * [-1, 1, 1], {'light_r': 'light_l'}.get(col, col), True)
-
-
-def slab(name, c, d, col, rot=0, bevel=.01, taper=None, mirror=False):
-    q = np.radians(rot); R = np.array([[1, 0, 0], [0, np.cos(q), -np.sin(q)], [0, np.sin(q), np.cos(q)]]); L = box(name, c, d, 'sw', mirror=mirror, taper=taper, rot=R, bevel=bevel)
-    for p in L: p.UV = sw(col, p.P)
-    if mirror:
-        for p in A.PATCHES[-6:]: p.UV = sw(col, p.P)
+bits.SW[:] = ['black', 'cockpit', 'console', 'seat', 'cushion', 'suit', 'glove', 'helmet', 'visor', 'mask', 'metal', 'light_l', 'light_r', 'light_w', 'dark', 'rail', 'white', 'pitot', 'yellow', 'harness', 'boot', 'hud', 'skin']
 
 
 # ---------------------------------------------------------------- canopy
@@ -95,44 +62,16 @@ def cockpit():
     P = np.array([[(-.076, .635, 3.50), (.076, .635, 3.50)], [(-.076, .785, 3.59), (.076, .785, 3.59)]]); add(Patch('hudglass', P, P[..., [0, 1]], 'glass', 'Canopy', 'glass', flip=False))
     # stick, throttle
     tube('stick', [(.27, .17, 3.86), (.268, .23, 3.855), (.262, .29, 3.865)], [.014, .016, .012], 'black', 6); tube('throttle', [(-.27, .17, 3.88), (-.27, .23, 3.87), (-.262, .235, 3.915)], [.012, .02, .018], 'black', 6)
-    # ejection seat (reclined): back, pan, head box with the parachute, rails
-    slab('pan', (0, .05, 4.06), (.36, .16, .46), 'seat', rot=8, bevel=.02); slab('pancush', (0, .135, 4.04), (.33, .05, .42), 'cushion', rot=8, bevel=.02)
-    slab('back', (0, .33, 4.345), (.33, .11, .62), 'seat', rot=108, bevel=.02); slab('headbox', (0, .675, 4.47), (.27, .24, .32), 'seat', rot=14, bevel=.035); slab('headpad', (0, .665, 4.305), (.19, .15, .05), 'cushion', rot=14, bevel=.02)
-    for s in (1, -1): slab('seatrail', (s * .172, .33, 4.42), (.03, .06, .72), 'metal', rot=108, bevel=.008); slab('horn', (s * .150, .70, 4.42), (.04, .15, .16), 'black', rot=14, bevel=.015)
-    tube('handle', [(-.05, .15, 3.82), (-.045, .20, 3.80), (.045, .20, 3.80), (.05, .15, 3.82)], .011, 'yellow', 6, up=(0, 0, 1))
+    crew.seat()
     # equipment behind the seat
     slab('deckbox', (0, .56, 5.10), (.26, .07, .40), 'black', bevel=.02); slab('unit', (.03, .635, 5.05), (.12, .08, .14), 'dark', bevel=.015); slab('unit2', (-.02, .665, 5.21), (.09, .10, .09), 'dark', bevel=.012); tube('strut', [(-.13, .54, 5.00), (-.12, .69, 4.94), (.12, .69, 4.94), (.13, .54, 5.00)], .010, 'dark', 6, up=(0, 0, 1))
 
 
-ZP = -.27           # the pilot was laid out around a seat 0.27 m further aft
-
-
 def pilot():
-    n0 = len(A.PATCHES)
-    # torso: stacked ellipses from the hips to the neck, leaning back with the seat
-    T = [(.14, 4.42, .165, .115), (.22, 4.435, .172, .118), (.32, 4.46, .185, .122), (.42, 4.49, .205, .125), (.50, 4.51, .205, .115), (.545, 4.52, .150, .095), (.575, 4.525, .075, .070), (.61, 4.525, .062, .065)]
-    a = np.radians(np.linspace(0, 360, 15)); P = np.array([np.stack([w * np.sin(a), np.full(15, y), z - d * np.cos(a)], 1) for y, z, w, d in T]); outward(one('torso', P, 'suit'))
-    slab('vest', (0, .40, 4.375), (.27, .26, .06), 'harness', rot=-14, bevel=.02); slab('oxy', (.06, .36, 4.35), (.07, .09, .05), 'black', bevel=.01)
-    for s in (1, -1): tube('strap', [(s * .07, .53, 4.42), (s * .085, .44, 4.355), (s * .07, .30, 4.335)], .016, 'harness', 5, flat=1.6)
-    # legs to the pedals
-    for s in (1, -1): tube('leg', [(s * .095, .17, 4.36), (s * .125, .215, 4.13), (s * .13, .225, 3.95), (s * .115, .10, 3.80), (s * .10, -.06, 3.68)], [.088, .080, .066, .052, .045], 'suit', 8); slab('boot', (s * .10, -.10, 3.62), (.085, .08, .24), 'boot', bevel=.02)
-    # head: helmet, visor, oxygen mask with hose
-    c = np.array([0, .700, 4.475]); ball('helmet', c, (.125, .137, .150), 'helmet', 16, 10, rot=0); ball('visor', c + [0, .006, -.006], (.129, .128, .155), 'visor', 12, 6, lat=(-14, 44), lon=(-72, 72)); ball('visorcover', c + [0, .012, -.002], (.131, .134, .157), 'helmet', 12, 5, lat=(40, 74), lon=(-62, 62)); ball('mask', c + [0, -.068, -.118], (.052, .058, .062), 'mask', 10, 7)
-    tube('hose', [(0, .60, 4.33), (.03, .52, 4.31), (.07, .43, 4.32), (.10, .33, 4.35)], .017, 'mask', 6); ball('ear', c + [.118, -.02, .005], (.022, .045, .045), 'dark', 8, 5, mirror=True)
-    for p in A.PATCHES[n0:]: p.P[..., 2] += ZP
-    # arms to stick and throttle
-    for s, hz in ((1, 3.88), (-1, 3.90)): tube('arm', [(s * .185, .49, 4.24), (s * .245, .40, 4.22), (s * .272, .285, 4.17), (s * .270, .25, 4.06), (s * .266, .255, hz + .06)], [.062, .058, .050, .042, .034], 'suit', 8); ball('hand', (s * .264, .262, hz + .015), (.036, .036, .05), 'glove', 8, 5)
+    H = ((1, 3.88), (-1, 3.90)); crew.pilot((0, 0, -.27), [[(s * .185, .49, 4.24), (s * .245, .40, 4.22), (s * .272, .285, 4.17), (s * .270, .25, 4.06), (s * .266, .255, hz + .06)] for s, hz in H], [(s * .264, .262, hz + .015) for s, hz in H])
 
 
 # ---------------------------------------------------------------- outside
-def blade(name, base, h, c0, c1, sweep, t, col, mirror=False, d=(0, 1, 0)):
-    """blade antenna: foot, height, root and tip chord, sweep back of the tip, thickness"""
-    g = np.array([0, .08, .25, .5, .75, 1.]); th = np.array([0, .55, .95, 1, .6, .05]) * t / 2; d = np.asarray(d, float); d /= np.linalg.norm(d); s = np.cross(d, [0, 0, 1.]); s /= np.linalg.norm(s); b = np.asarray(base, float); R = []
-    for k in (0, .5, 1): c = lerp(c0, c1, k); o = b + d * h * k + np.array([0, 0, sweep * k]); R.append(np.concatenate([[o + s * w * (1 - .4 * k) + np.array([0, 0, q * c]) for q, w in zip(g, th)], [o - s * w * (1 - .4 * k) + np.array([0, 0, q * c]) for q, w in zip(g[::-1], th[::-1])]]))
-    R.append(np.repeat(R[-1].mean(0)[None], len(R[-1]), 0)); P = np.array(R); outward(one(name, P, col))
-    if mirror: outward(one(name + '_L', P * [-1, 1, 1], col))
-
-
 def surf(z, y, side=1, lower=False):
     """point of the body surface at height y on the side of the fuselage and the outward direction in the section"""
     P, s, f = S.outline(z); lo, hi = (f['C'], f['G']) if lower else (f['S'], f.get('E', f['V'])); i = np.flatnonzero((s >= lo) & (s <= hi)); j = i[np.argmin(np.abs(P[i, 1] - y))]; a = float(s[j]); p = S.at(P, s, a); d = S.at(P, s, a + .01) - S.at(P, s, a - .01); n = np.array([-d[1], d[0]]); n /= np.linalg.norm(n) + 1e-12

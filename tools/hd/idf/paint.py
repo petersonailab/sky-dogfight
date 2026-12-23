@@ -1,120 +1,20 @@
-"""F-CK-1: the paint work. Every chart (a flat piece of the skin, see airframe.py) is painted on a canvas of its own, in metres,
-at twice the final resolution; then all charts are packed into two textures.
-
-Colours, camouflage and markings follow photographs of aircraft 1488 (light nose and underside, blue-grey upper surfaces)."""
-import os, pickle, hashlib
-from multiprocessing import get_context
+"""F-CK-1: the paint work (tools: kit/coat.py). Colours, camouflage and markings follow photographs of aircraft 1488 (light nose and
+underside, blue-grey upper surfaces)."""
+import os, hashlib
 import numpy as np, cv2
-from PIL import Image, ImageDraw, ImageFont
 import shape as S
 import airframe as A
-import details as D
 from shape import smooth
+from kit import geom, coat
+from kit.coat import (BLACK, WHITE, T8, View, blend, bmap, cross, decal, detail, grille, number, path, picture, rect, rgb, ring, rivet_rows, simple, spline,
+                      streaks, swatches, text, weather)
 
-SS = 2
-ATLAS = {'body': ('front', 'rear', 'duct_', 'spine'), 'wing': None}
-DENS = {'ductin': .40, 'fan': .8, 'noz': 1.15, 'nozin': .55, 'holder': .45, 'panel': 2.2, 'sw': 1.6, 'metal': .5, 'pivot': 1.0, 'shelf': 1.0, 'pylon2': .8, 'rail': 1.0}
-rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255
 LIGHT, LIGHT2, MID, DARK, RADOME = rgb('c6c5bd'), rgb('abafae'), rgb('78858f'), rgb('5f6c78'), rgb('484d54')
-BLACK, WHITE, RED, YELLOW, NAVY, STRIPC = rgb('17181a'), rgb('dedfdb'), rgb('8e2530'), rgb('c89a2c'), rgb('27375f'), rgb('b9b89a')
-RNG = np.random.default_rng(1488)
+RED, YELLOW, NAVY, STRIPC = rgb('8e2530'), rgb('c89a2c'), rgb('27375f'), rgb('b9b89a')
 
 
-# ---------------------------------------------------------------- canvases
-class Chart:
-    def __init__(self, name, patches):
-        self.name, self.patches = name, patches; self.k = DENS.get(name.split('_')[0], 1.0)
-        q = np.concatenate([p.UV.reshape(-1, 2) for p in patches]); self.lo, self.hi = q.min(0), q.max(0)
-
-    def size(self, D):
-        """final size in pixels for D pixels per metre, with a border of 3 pixels"""
-        return [int(np.ceil(w * D * self.k)) + 7 for w in (self.hi - self.lo)]
-
-    def open(self, D):
-        self.w, self.h = self.size(D); self.s = D * self.k * SS; W, H = self.w * SS, self.h * SS
-        self.col = np.zeros((H, W, 3), np.float32); self.cov = np.zeros((H, W), np.uint8); self.pos = np.zeros((H, W, 3), np.float32); self.nor = np.zeros((H, W, 3), np.float32)
-        for p in self.patches:
-            m, n = p.P.shape[:2]; X = self.px(p.UV); N = normals(p)
-            for i in range(m - 1):
-                for j in range(n - 1):
-                    if p.skip is not None and p.skip[i, j]: continue
-                    q = (i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1); a, b, c, d = [X[k] for k in q]; vp = [np.r_[p.P[k], N[k]] for k in q]
-                    self.tri(a, b, c, vp[0], vp[1], vp[2]); self.tri(a, c, d, vp[0], vp[2], vp[3])
-        return self
-
-    def tri(self, a, b, c, pa, pb, pc):
-        x0, y0 = np.floor(np.minimum(np.minimum(a, b), c)).astype(int); x1, y1 = np.ceil(np.maximum(np.maximum(a, b), c)).astype(int) + 1
-        x0, y0 = max(x0, 0), max(y0, 0); x1, y1 = min(x1, self.col.shape[1]), min(y1, self.col.shape[0])
-        d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-        if abs(d) < 1e-6 or x1 <= x0 or y1 <= y0: return
-        x = np.arange(x0, x1) + .5; y = (np.arange(y0, y1) + .5)[:, None]
-        u = ((x - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / d; v = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / d; m = (u > -.02) & (v > -.02) & (u + v < 1.02)
-        if not m.any(): return
-        iy, ix = np.nonzero(m); u, v = u[m][:, None], v[m][:, None]; q = pa * (1 - u - v) + pb * u + pc * v; self.pos[iy + y0, ix + x0] = q[:, :3]; self.nor[iy + y0, ix + x0] = q[:, 3:]; self.cov[iy + y0, ix + x0] = 1
-
-    def px(self, uv): return (np.asarray(uv, float) - self.lo) * self.s + 3.5 * SS
-
-    # -- masks
-    def zero(self): return np.zeros(self.cov.shape, np.uint8)
-    def lines(self, L, w, m=None):
-        """polylines (chart coordinates) of width w metres as an antialiased mask"""
-        m = self.zero() if m is None else m; t = max(1, int(round(w * self.s)))
-        for q in L:
-            if len(q) > 1: cv2.polylines(m, [np.round(self.px(q) * 16).astype(np.int32)], False, 255, t, cv2.LINE_AA, 4)
-        return m
-    def dots(self, L, r, m=None):
-        m = self.zero() if m is None else m
-        for q in L: x, y = self.px(q); cv2.circle(m, (int(round(x * 16)), int(round(y * 16))), max(8, int(round(r * self.s * 16))), 255, -1, cv2.LINE_AA, 4)
-        return m
-    def poly(self, L, blur=0, m=None):
-        m = self.zero() if m is None else m
-        for q in L: cv2.fillPoly(m, [np.round(self.px(q) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
-        return cv2.GaussianBlur(m, (0, 0), blur * self.s) if blur else m
-    # -- colour
-    def mix(self, m, c, a=1.0):
-        m = np.asarray(m, np.float32) * (a / 255 if np.asarray(m).dtype == np.uint8 else a); self.col += (np.asarray(c, np.float32) - self.col) * m[..., None]
-    def mul(self, f): self.col *= (f if np.ndim(f) == 3 else np.asarray(f, np.float32)[..., None])
-    def noise(self, scale, aspect=1.0, seed=0):
-        """smooth random field, about -1..1; features of `scale` metres, stretched along the airflow by `aspect`"""
-        H, W = self.cov.shape; g = np.random.default_rng(abs(hash_(self.name)) + seed); w, h = max(4, int(W / (scale * aspect * self.s)) + 3), max(4, int(H / (scale * self.s)) + 3); f = cv2.resize(g.standard_normal((h, w)).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC); return np.clip(f * .8, -2, 2)
-
-
-def hash_(s):
-    h = 7
-    for c in s: h = (h * 31 + ord(c)) % 1000003
-    return h
-
-
-def normals(p):
-    P = p.P; a = np.gradient(P, axis=0); b = np.gradient(P, axis=1); n = np.cross(a, b); n /= np.maximum(np.linalg.norm(n, axis=-1), 1e-12)[..., None]; return -n if p.flip else n
-
-
-# ---------------------------------------------------------------- camouflage and markings drawn in the plan and side view, then projected
-PM = 100                      # pixels per metre of these drawings
-
-
-def spline(P, n=14):
-    """closed smooth curve through the points"""
-    P = np.asarray(P, float); out = []
-    for i in range(len(P)):
-        a, b, c, d = P[i - 1], P[i], P[(i + 1) % len(P)], P[(i + 2) % len(P)]
-        for t in np.linspace(0, 1, n, endpoint=False): out.append(.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t ** 3))
-    return np.array(out)
-
-
-class View:
-    """a drawing in one of the main planes: (z, x) for top and bottom, (z, y) for the side"""
-    def __init__(self, axis): self.ax = axis; self.o = np.array([-1., -5. if axis == 0 else -1.2]); self.sz = (int(15.2 * PM), int((10 if axis == 0 else 5) * PM))
-    def mask(self, L, blur=.018, smoothed=True):
-        m = np.zeros(self.sz[::-1], np.uint8)
-        for q in L: q = spline(q) if smoothed else np.asarray(q, float); cv2.fillPoly(m, [np.round((q - self.o) * PM * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
-        return cv2.GaussianBlur(m, (0, 0), blur * PM)
-    def put(self, ch, m):
-        """the drawing seen on the chart"""
-        return cv2.remap(m, ((ch.pos[..., 2] - self.o[0]) * PM - .5).astype(np.float32), ((ch.pos[..., self.ax] - self.o[1]) * PM - .5).astype(np.float32), cv2.INTER_LINEAR).astype(np.float32) / 255
-
-
-TOP, SIDE = View(0), View(1)
+# ---------------------------------------------------------------- camouflage, drawn in the plan and side view
+TOP, SIDE = View(0, (-1., -5.), (15.2, 10)), View(1, (-1., -1.2), (15.2, 5))
 # upper surfaces: darker and lighter areas on the blue-grey
 TOP_DARK = [[(6.2, .1), (6.9, .9), (7.9, 1.15), (8.6, 2.0), (9.4, 2.3), (9.8, 1.5), (9.2, .7), (8.2, .25), (7.2, -.35), (6.5, -.4)],
             [(7.95, -2.5), (8.3, -3.4), (8.9, -3.9), (9.7, -3.7), (9.75, -2.9), (9.1, -2.3), (8.6, -1.7), (8.0, -1.8)],
@@ -151,43 +51,10 @@ def camo(ch, kind):
         c = blend(side, lo(), np.maximum(wl, smooth(5.6, 6.6, z) * (1 - wu)).astype(np.float32)); ch.col[:] = blend(c, blend(side, up(), smooth(5.2, 6.4, z).astype(np.float32)), wu.astype(np.float32))
 
 
-def blend(a, b, w): return a + (np.asarray(b, np.float32) - a) * np.asarray(w, np.float32)[..., None]
-
-
 # ---------------------------------------------------------------- places on the body's charts
-_body = {}
-_store = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'idf_sections.pkl')          # sections worked out before (not in the repository)
-_mark = hashlib.md5(open(S.__file__, 'rb').read()).hexdigest()
-
-
-def bmap(z):
-    k = round(float(z), 3)
-    if k not in _body: _body[k] = S.outline(k)
-    return _body[k]
-
-
-def recall():
-    try:
-        with open(_store, 'rb') as f: m, d = pickle.load(f)
-        if m == _mark: _body.update(d)
-    except (OSError, ValueError, EOFError): pass
-
-
-def keep():
-    os.makedirs(os.path.dirname(_store), exist_ok=True)
-    with open(_store, 'wb') as f: pickle.dump((_mark, _body), f)
-
-
 def v_up(z, x):
     """chart coordinate across the body of the point at distance x from the centre line on the upper side"""
     P, s, f = bmap(z); e = f.get('E', f['V']); return float(S.chart_v(z, f, S.cross_x(P, s, x, 0, e), True))
-
-
-def cross(q, s, i):
-    """arc length at which q (one value per point i of the outline) changes its sign first; otherwise where it is smallest"""
-    k = np.flatnonzero(q[:-1] * q[1:] <= 0)
-    if not len(k): return s[i[np.argmin(np.abs(q))]]
-    k = k[0]; d = q[k] - q[k + 1]; return s[i[k]] + (s[i[k + 1]] - s[i[k]]) * (q[k] / d if abs(d) > 1e-12 else 0)
 
 
 def v_low(z, x):
@@ -204,73 +71,7 @@ def v_shoulder(z, y):
     P, s, f = bmap(z); i = np.flatnonzero((s >= f['S']) & (s <= f.get('E', f['V']))); return float(S.chart_v(z, f, cross(P[i, 1] - y, s, i), True))
 
 
-def path(fn, pts, step=.03):
-    """polyline through (z, value) points, mapped to the chart point by point"""
-    out = []
-    for (z0, a), (z1, b) in zip(pts[:-1], pts[1:]):
-        if abs(z1 - z0) >= step: g = np.arange(np.ceil(min(z0, z1) / step + .2), np.floor(max(z0, z1) / step - .2) + 1) * step; t = np.sort(np.concatenate([[0, 1], (g - z0) / (z1 - z0)]))      # sections at round numbers, used again and again
-        else: t = np.linspace(0, 1, max(1, int(abs(b - a) / step)) + 1)
-        for q in t[(0 if not out else 1):]: z = z0 + (z1 - z0) * q; out.append((z, fn(z, a + (b - a) * q)))
-    return np.array(out)
-
-
-def ring(z, a, b): return np.array([(z, a), (z, b)])
-def rect(z0, z1, a, b): return [(z0, a), (z1, a), (z1, b), (z0, b), (z0, a)]
-
-
-def rivet_rows(L, step=.042, off=.016):
-    out = []
-    for q in L:
-        q = np.asarray(q, float); d = np.diff(q, axis=0); l = np.hypot(d[:, 0], d[:, 1]); s = np.concatenate([[0], np.cumsum(l)])
-        if s[-1] < .08: continue
-        t = np.arange(step * .5, s[-1], step); x = np.interp(t, s, q[:, 0]); y = np.interp(t, s, q[:, 1]); k = np.clip(np.searchsorted(s, t) - 1, 0, len(d) - 1); n = np.stack([-d[k, 1], d[k, 0]], 1) / np.maximum(l[k], 1e-9)[:, None]
-        for sg in (1, -1): out.append(np.stack([x, y], 1) + n * off * sg)
-    return np.concatenate(out) if out else np.zeros((0, 2))
-
-
-# ---------------------------------------------------------------- finishing: lines, rivets, wear
-def detail(ch, major=(), minor=(), riv=(), slots=(), holes=(), panels=(), w=.0042):
-    """panel lines (dark, with a faint light edge), fine lines, rivets, slots (dark areas), round holes, slightly different panels"""
-    if len(panels):
-        g = np.random.default_rng(hash_(ch.name)); f = np.ones(ch.cov.shape, np.float32)
-        for q in panels: f += (ch.poly([q], .002).astype(np.float32) / 255) * float(g.uniform(-.045, .035))
-        ch.mul(f)
-    r = rivet_rows(list(riv) if len(riv) else list(major)); m = ch.dots(r, .0027) if len(r) else ch.zero(); ch.mix(m, BLACK, .30)
-    if len(minor): ch.mix(ch.lines(minor, w * .72), BLACK, .36)
-    if len(major):
-        m = ch.lines(major, w); hl = cv2.warpAffine(m, np.float32([[1, 0, SS * .9], [0, 1, SS * .9]]), m.shape[::-1]); ch.mix(np.clip(hl.astype(np.int16) - m, 0, 255).astype(np.uint8), WHITE, .13); lum = np.clip((ch.col.mean(2) - .5) / .25, 0, 1); ch.mix(m.astype(np.float32) / 255 * (.60 - .16 * lum), BLACK)
-        ch.mix(cv2.GaussianBlur(m, (0, 0), .010 * ch.s), BLACK, .22)       # dirt that gathers along the joints
-    if len(slots): ch.mix(ch.poly(slots), BLACK, .93)
-    if len(holes): ch.mix(ch.dots(holes, .010), BLACK, .85)
-
-
-def grille(ch, Q, n=5):
-    """opening behind bars; Q: four corners, the bars run from the side 0-1 to the side 3-2"""
-    Q = np.asarray(Q, float)[:4]; ch.mix(ch.poly([Q]), rgb('22262a'), .95); t = (np.arange(n) + .5) / n; ch.mix(ch.lines([np.array([Q[0] + (Q[1] - Q[0]) * k, Q[3] + (Q[2] - Q[3]) * k]) for k in t], .0065), rgb('7f8890'), .85); ch.mix(ch.lines([np.concatenate([Q, Q[:1]])], .005), BLACK, .6)
-
-
-def weather(ch, amount=1.0, streak=1.0):
-    """fading, stains and streaks along the airflow"""
-    f = 1 + amount * (.020 * ch.noise(.55, 1.6, 1) + .013 * ch.noise(.13, 2.2, 2) + .008 * ch.noise(.03, 1.5, 3)); f -= streak * .030 * np.clip(ch.noise(.045, 14, 4) - .35, 0, 1.6) * np.clip(.6 + ch.noise(.7, 1.5, 5), 0, 1.3); ch.mul(f.astype(np.float32))
-    t = np.clip(ch.noise(.35, 2.5, 6) - .5, 0, 1.4) * .035 * amount; ch.col *= 1 - t[..., None] * np.array([.55, .8, 1.15], np.float32)      # yellowish grime
-
-
 # ---------------------------------------------------------------- markings
-def decal(ch, im, z, y, w, h, side=1, axis=1, rot=0, a=1.0, facing=.3):
-    """an RGBA picture (float) put on the surface around (z, y); side: 1 = seen from the left (nose to the left), -1 = from the right; axis 0: on the wing, y stands for x"""
-    p = ch.pos; dz, dy = (p[..., 2] - z) * side, p[..., axis] - y; c, s = np.cos(np.radians(rot)), np.sin(np.radians(rot)); u = dz * c + dy * s; v = -dz * s + dy * c
-    H, W = im.shape[:2]; m = cv2.remap(im.astype(np.float32), ((u / w + .5) * W - .5).astype(np.float32), ((.5 - v / h) * H - .5).astype(np.float32), cv2.INTER_AREA if False else cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
-    k = m[..., 3] * a * (ch.cov > 0) * (np.abs(ch.nor[..., 0 if axis == 1 else 1]) > facing); ch.col += (m[..., :3] / np.maximum(m[..., 3:], 1e-4) - ch.col) * k[..., None]
-
-
-def picture(w, h, draw, scale=4):
-    """draw with PIL at a higher resolution, premultiplied result"""
-    im = Image.new('RGBA', (w * scale, h * scale), (0, 0, 0, 0)); draw(ImageDraw.Draw(im), scale); a = np.asarray(im, np.float32) / 255; a[..., :3] *= a[..., 3:]; return cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA)
-
-
-T8 = lambda c, a=1.0: tuple(int(round(float(v) * 255)) for v in c) + (int(a * 255),)
-
-
 def roundel(disc, sun, n=256):
     def dr(d, k):
         R = n * k / 2; c = R; d.ellipse([0, 0, 2 * R, 2 * R], fill=T8(disc))
@@ -279,44 +80,7 @@ def roundel(disc, sun, n=256):
     return picture(n, n, dr)
 
 
-GLYPH = {'1': [[(.5, 0), (.5, 1)]], '4': [[(.70, 0), (.70, 1), (.02, .30), (.98, .30)]], '8': [[(.22, .53), (.08, .64), (.08, .88), (.24, 1), (.76, 1), (.92, .88), (.92, .64), (.78, .53), (.22, .53), (.04, .40), (.04, .13), (.22, 0), (.78, 0), (.96, .13), (.96, .40), (.78, .53)]], '9': [[(.92, .50), (.24, .46), (.06, .58), (.06, .88), (.24, 1), (.76, 1), (.94, .88), (.94, .14), (.76, 0), (.24, 0), (.08, .12)]], '-': [[(.38, .5), (.62, .5)]],
-         '0': [[(.24, 0), (.06, .12), (.06, .88), (.24, 1), (.76, 1), (.94, .88), (.94, .12), (.76, 0), (.24, 0)]], '6': [[(.92, .88), (.76, 1), (.24, 1), (.06, .86), (.06, .12), (.24, 0), (.76, 0), (.94, .12), (.94, .42), (.76, .54), (.06, .50)]]}
-
-
-def number(txt, col, thick=.17, gap=.34, aspect=.62, h=160):
-    """stencil-like serial number"""
-    w = [(.30 if c == '1' else .42 if c == '-' else aspect) for c in txt]; g = gap * aspect; W = int((sum(w) + g * (len(txt) - 1) + thick * 1.1) * h); H = int(h * (1 + thick * 1.1))
-    def dr(d, k):
-        x = thick * .55 * h
-        for c, q in zip(txt, w):
-            for line in GLYPH[c]:
-                P = [((x + a * q * h) * k, (thick * .55 + (1 - b)) * h * k) for a, b in line]; d.line(P, fill=T8(col), width=int(thick * h * k), joint='curve')
-                if c not in '1-': r = thick * h * k / 2; [d.ellipse([a - r, b - r, a + r, b + r], fill=T8(col)) for a, b in (P[0], P[-1])]
-                if c == '-': r = thick * h * k * .5; a, b = P[0]; d.ellipse([a - r, b - r, a + r, b + r], fill=T8(col))
-            x += (q + g) * h
-    return picture(W, H, dr, 3), W / H
-
-
-def font(name, size):
-    for p in {'kai': ['/usr/share/fonts/truetype/arphic/ukai.ttc', '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'], 'sans': ['/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf']}[name]:
-        try: return ImageFont.truetype(p, size)
-        except OSError: pass
-    return ImageFont.load_default(size)
-
-
-def text(t, col, f='sans', h=64, outline=0):
-    F = font(f, h * 3); b = F.getbbox(t, stroke_width=outline * 3); W, H = (b[2] - b[0]) // 3 + 4, (b[3] - b[1]) // 3 + 4
-    def dr(d, k): d.text((6 - b[0], 6 - b[1]), t, font=F, fill=(0, 0, 0, 0) if outline else T8(col), stroke_width=outline * 3 if outline else 0, stroke_fill=T8(col) if outline else None)
-    im = picture(W, H, dr, 3); return im, W / H
-
-
 # ---------------------------------------------------------------- the single charts
-Zt = lambda p: (p - 36) / 27.17                       # the user's drawing: pixels to metres (plan and side view)
-Xt = lambda p: (270 - p) / 27.17
-Zb = lambda p: (386.5 - p) / 27.17                    # view from below
-Xb = lambda p: abs(460 - p) / 27.17
-
-
 def body(ch, side):
     s = 1 if side == 'L' else -1; front = ch.name.startswith('front'); camo(ch, 'body'); z0, z1 = (0, S.ZCR) if front else (S.ZCR, S.ZEND); x = ch.pos[..., 0]; y = ch.pos[..., 1]; z = ch.pos[..., 2]
     maj, mnr, slot, hole, pan = [], [], [], [], []
@@ -443,11 +207,6 @@ def wing(ch, up, side):
 XF0_ = 1.452
 
 
-def streaks(ch, z0, L):
-    """dark streaks behind a hinge line"""
-    z = ch.pos[..., 2]; m = (z > z0) * (ch.cov > 0) * np.exp(-np.maximum(z - z0, 0) / L) * np.clip(ch.noise(.028, 30, 21) - .1, 0, 1.5); ch.mix(np.clip(m, 0, 1) * .16, BLACK)
-
-
 def stab(ch, up, side):
     camo(ch, 'up' if up else 'low'); F = lambda *q: np.array([(z, x) for x, z in q]); maj = [F((1.13, 11.47), (3.0, 12.78)), F((1.13, 13.18), (2.86, 13.10)), F((1.17, 11.4), (1.17, 13.3))]
     mnr = [F((1.17, 12.1), (2.9, 12.96)), F((1.17, 12.66), (2.8, 13.05)), F((1.6, 11.85), (1.6, 13.16)), F((2.1, 12.18), (2.1, 13.14)), F((2.6, 12.52), (2.6, 13.12))]; pan = [np.array([(z, x) for x, z in q]) for q in ([(1.17, 12.1), (1.6, 12.3), (1.6, 12.74), (1.17, 12.66)], [(2.1, 12.55), (2.6, 12.8), (2.6, 13.0), (2.1, 12.88)])]
@@ -518,19 +277,7 @@ def panel(ch):
     g = np.random.default_rng(5); ch.mix(ch.dots(np.stack([g.uniform(-.31, .31, 60), g.uniform(.03, .13, 60)], 1), .005), rgb('9a9c9e'), .7); ch.mix(ch.dots([(-.22, .44), (-.20, .44)], .007), RED); ch.mix(ch.dots([(.22, .44), (.20, .44)], .007), YELLOW)
 
 
-SWC = dict(black='141517', cockpit='4a4f54', console='26282b', seat='2b2c2d', cushion='4b4d38', suit='5a5f42', glove='4d5040', helmet='c3c6c6', visor='15130f', mask='34373a', metal='8b8d8e', light_l='b01818', light_r='14a048', light_w='e6e4d4', dark='34383d', rail='4b5056', white='cfcfc9', pitot='b9bab4', yellow='c29a22', harness='6a6b52', boot='1b1a19', hud='303a34', skin='a9aeae')
-
-
-def swatches(ch):
-    H, W = ch.cov.shape
-    for i, n in enumerate(D.SW): a = ch.px(np.array([(i % 8) * D.CELL, (i // 8) * D.CELL])); b = ch.px(np.array([(i % 8 + 1) * D.CELL, (i // 8 + 1) * D.CELL])); x0, y0 = np.maximum(np.floor(a).astype(int), 0); x1, y1 = np.ceil(b).astype(int); ch.col[y0:y1, x0:x1] = rgb(SWC[n])
-    ch.cov[:] = 1
-
-
-def simple(ch, c, amount=1.0, ring_=(), lines=()):
-    ch.col[:] = c
-    if len(ring_) or len(lines): detail(ch, [ring(q, ch.lo[1], ch.hi[1]) for q in ring_], lines)
-    weather(ch, amount)
+COLOURS = dict(black='141517', cockpit='4a4f54', console='26282b', seat='2b2c2d', cushion='4b4d38', suit='5a5f42', glove='4d5040', helmet='c3c6c6', visor='15130f', mask='34373a', metal='8b8d8e', light_l='b01818', light_r='14a048', light_w='e6e4d4', dark='34383d', rail='4b5056', white='cfcfc9', pitot='b9bab4', yellow='c29a22', harness='6a6b52', boot='1b1a19', hud='303a34', skin='a9aeae')
 
 
 def paint(ch):
@@ -559,74 +306,6 @@ def paint(ch):
     else: ch.col[:] = LIGHT2
 
 
-# ---------------------------------------------------------------- packing
-def pack(sizes, W, H):
-    """places for rectangles (w, h) in W x H: free rectangles, best short side; None if they do not fit"""
-    free = [(0, 0, W, H)]; out = [None] * len(sizes)
-    for i in sorted(range(len(sizes)), key=lambda i: (-max(sizes[i]), -min(sizes[i]))):
-        w, h = sizes[i]; best = None
-        for f in free:
-            for r, (a, b) in enumerate(((w, h), (h, w))):
-                if a <= f[2] and b <= f[3]:
-                    q = (min(f[2] - a, f[3] - b), max(f[2] - a, f[3] - b), f[1], f[0], r)
-                    if best is None or q < best[0]: best = (q, f[0], f[1], a, b, r)
-        if best is None: return None
-        _, x, y, a, b, r = best; out[i] = (x, y, r); nf = []
-        for f in free:
-            if x >= f[0] + f[2] or x + a <= f[0] or y >= f[1] + f[3] or y + b <= f[1]: nf.append(f); continue
-            if x > f[0]: nf.append((f[0], f[1], x - f[0], f[3]))
-            if x + a < f[0] + f[2]: nf.append((x + a, f[1], f[0] + f[2] - x - a, f[3]))
-            if y > f[1]: nf.append((f[0], f[1], f[2], y - f[1]))
-            if y + b < f[1] + f[3]: nf.append((f[0], y + b, f[2], f[1] + f[3] - y - b))
-        free = [f for k, f in enumerate(nf) if not any(j != k and g[0] <= f[0] and g[1] <= f[1] and g[0] + g[2] >= f[0] + f[2] and g[1] + g[3] >= f[1] + f[3] and (g != f or j < k) for j, g in enumerate(nf))]
-    return out
-
-
-def layout(patches, size=2048, dmax=260):
-    """charts of both textures with their places; the resolution is as high as fits"""
-    by = {}
-    for p in patches:
-        if p.mat == 'glass': continue
-        if p.chart in ('dark', 'skin'): q = p.UV; p.UV = .02 + .06 * (q - q.reshape(-1, 2).min(0)) / np.maximum(np.ptp(q.reshape(-1, 2), axis=0), 1e-6)
-        by.setdefault(p.chart, []).append(p)
-    ch = {n: Chart(n, L) for n, L in by.items()}
-    if 'sw' in ch: ch['sw'].lo = np.array([0., 0.]); ch['sw'].hi = np.array([8, (len(D.SW) + 7) // 8]) * D.CELL
-    for n in ('dark', 'skin'):
-        if n in ch: ch[n].lo = np.array([0., 0.]); ch[n].hi = np.array([.1, .1])
-    out = {}
-    for a, pre in ATLAS.items():
-        L = [c for n, c in ch.items() if (pre and n.startswith(pre)) or (not pre and not any(q and n.startswith(q) for q in ATLAS.values()))]; lo, hi = 60., float(dmax)
-        for _ in range(12):
-            m = (lo + hi) / 2; r = pack([c.size(m) for c in L], size, size); lo, hi = (m, hi) if r else (lo, m)
-        r = pack([c.size(lo) for c in L], size, size)
-        for c, (x, y, t) in zip(L, r): c.at = (x, y, t); c.atlas = a
-        out[a] = (lo, L); print(f'  texture {a}: {lo:.0f} pixels per metre, {len(L)} charts')
-    return out
-
-
-def uv(ch, q, D, size=2048):
-    """chart coordinates -> texture coordinates (0..1, v downwards)"""
-    p = (np.asarray(q, float) - ch.lo) * D * ch.k + 3.5; x, y, t = ch.at; p = p[..., ::-1] if t else p; return (p + [x, y]) / size
-
-
-def one_chart(job):
-    c, D = job; n = set(_body); c.open(D); paint(c); k = c.cov[..., None].astype(np.float32); a = cv2.resize(c.col * k, (c.w, c.h), interpolation=cv2.INTER_AREA); m = cv2.resize(c.cov.astype(np.float32), (c.w, c.h), interpolation=cv2.INTER_AREA)
-    return a / np.maximum(m, 1e-3)[..., None], (m > .2).astype(np.uint8), {q: v for q, v in _body.items() if q not in n}
-
-
-def textures(L, size=2048):
-    """all textures; the charts are painted side by side by several processes"""
-    recall(); jobs = sorted(((c, D) for D, ch in L.values() for c in ch), key=lambda j: -float(np.prod(j[0].hi - j[0].lo)))
-    with get_context('fork').Pool(min(4, os.cpu_count() or 1)) as p: R = p.map(one_chart, jobs, chunksize=1)
-    for _, _, d in R: _body.update(d)
-    keep(); done = {c.name: r for (c, _), r in zip(jobs, R)}; return {n: texture([(c, *done[c.name][:2]) for c in ch], size) for n, (D, ch) in L.items()}
-
-
-def texture(charts, size=2048):
-    im = np.zeros((size, size, 3), np.float32); cov = np.zeros((size, size), np.uint8)
-    for c, a, m in charts:
-        if c.at[2]: a, m = a.transpose(1, 0, 2), m.T
-        x, y, _ = c.at; im[y:y + m.shape[0], x:x + m.shape[1]] = a * m[..., None]; cov[y:y + m.shape[0], x:x + m.shape[1]] = m
-    # colour runs on beyond the edges of the charts, so that no seams show at a distance
-    _, lab = cv2.distanceTransformWithLabels(1 - cov, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); src = np.zeros(lab.max() + 1, np.int64); yy, xx = np.nonzero(cov); src[lab[yy, xx]] = yy * size + xx; im = im.reshape(-1, 3)[src[lab]].reshape(size, size, 3)
-    return (np.clip(im, 0, 1) * 255 + .5).astype(np.uint8)
+coat.setup(atlas={'body': ('front', 'rear', 'duct_', 'spine'), 'wing': None}, dens={'ductin': .40, 'fan': .8, 'noz': 1.15, 'nozin': .55, 'holder': .45, 'panel': 2.2, 'sw': 1.6, 'metal': .5, 'pivot': 1.0, 'shelf': 1.0, 'pylon2': .8, 'rail': 1.0},
+           paint=paint, outline=S.outline, chart_v=S.chart_v, colours=COLOURS, store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'idf_sections.pkl'),
+           mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())

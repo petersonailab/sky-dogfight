@@ -74,7 +74,15 @@ const Skins = {
       sheet(0); c.fillStyle = 'rgba(196,214,150,0.7)'; c.fillRect(8.35, 3.86, 0.5, 0.07);
     } else if (def.id === 'zero') {
       both('AI-155', 8.42, 0.86, 0.24, 'rgba(160,36,28,0.95)', { w: 700 }); for (const i of [2, 3]) { sheet(i); c.fillStyle = 'rgba(30,28,22,0.75)'; c.fillRect(7.55, 0.02, 0.5, 0.012); c.fillRect(7.55, -0.05, 0.5, 0.012); c.fillRect(7.55, -0.12, 0.34, 0.012); }
-    } else if (def.era === 'jet') { const n = { f16: '87-0310', f22: '09-4172', f15: '88-1701', f14: '100', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
+    } else if (def.id === 'f14') { // the look of the detailed model: black fins with red stripes, skull and crossbones, black panel in front of the windscreen
+      const B = bodyAt(3.05), D = 'rgba(24,25,28,0.95)', R1 = 'rgba(168,30,30,0.95)', W = 'rgba(236,236,230,0.95)', poly = (col, ...p) => { c.fillStyle = col; c.beginPath(); p.forEach(q => c.lineTo(q[0], q[1])); c.fill(); }; both('101', 3.05, lerp(B.b, B.t, 0.5), 0.4, INK + '0.9)'); both('NAVY', 13.6, -0.3, 0.42, INK + '0.85)');
+      for (const i of [2, 3]) {
+        sheet(i); poly(D, [1.85, bodyAt(1.85).t * 0.86], [4.9, bodyAt(4.9).t * 0.8], [7.6, bodyAt(7.6).t * 0.8], [7.6, 1.2], [1.85, 1.2]); c.save(); c.beginPath(); for (const p of [[13.6, 0.33], [16.25, 3.4], [17.78, 3.4], [17.63, 0.33]]) c.lineTo(p[0], p[1]); c.clip(); c.fillStyle = D; c.fillRect(13, 0.3, 5, 3.2);
+        for (let k = 0; k < 3; k++) { const y = 0.42 + k * 0.42; poly(R1, [13.4, y + 0.3], [18, y - 0.75 + 0.75 * k * 0.1], [18, y - 0.52 + 0.75 * k * 0.1], [13.4, y + 0.52]); } c.restore();
+        c.save(); c.translate(16.5, 2.05); c.strokeStyle = W; c.lineWidth = 0.075; c.lineCap = 'round'; for (const k of [1, -1]) { c.beginPath(); c.moveTo(-0.34 * k, -0.52); c.lineTo(0.34 * k, -0.2); c.stroke(); } c.fillStyle = W; c.beginPath(); c.ellipse(0, 0.12, 0.25, 0.27, 0, 0, TAU); c.fill(); c.fillRect(-0.14, -0.26, 0.28, 0.22); c.fillStyle = D; for (const k of [1, -1]) { c.beginPath(); c.arc(0.1 * k, 0.06, 0.068, 0, TAU); c.fill(); } c.restore();
+      }
+      sheet(0); poly(D, [1.85, 0], [1.85, 0.3], [4.9, 0.44], [7.6, 0.5], [7.6, 0]);
+    } else if (def.era === 'jet') { const n = { f16: '87-0310', f22: '09-4172', f15: '88-1701', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
   },
   emblem(c, k, r, P) {
     const star = (R2, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R2 * 0.382 : R2; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }, disc = (R2, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.fill(); };

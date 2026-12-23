@@ -74,7 +74,7 @@ const Main = {
     this.done = pl.def.id; const gl = R.gl; gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 0, 0);
     try {
       Shadow.begin(); Cockpit.shadow(pl); pl.look.sh = pl.mslLook.sh = null; if (Shadow.on) pl.castShadow(); Shadow.end(); R.bindScene(); Cockpit.draw(pl, now);
-      const c = this.cut || (this.cut = new Float32Array(4)); c[0] = R.cam.pos.x; c[1] = R.cam.pos.y; c[2] = R.cam.pos.z; c[3] = 1.75; pl.look.cut = pl.mslLook.cut = c; pl.drawBody(true); pl.look.cut = pl.mslLook.cut = null;
+      pl.look.cut = pl.mslLook.cut = Cockpit.cut(pl); pl.drawBody(true); pl.look.cut = pl.mslLook.cut = null;
       if (menu) { const p = pl.pos, t = Trails.start({ life: 1, w0: 1, w1: 1, r: 1, g: 1, b: 1, a: 1, gap: 1 }); for (let i = 0; i < 3; i++) Trails.add(t, p.x, p.y, p.z + i * 5); for (let k = 0; k < 4; k++) FX.emit(p.x, p.y, p.z, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, k);
       FXQ.begin(); FXQ.quad(p.x, p.y, p.z, p.x, p.y, p.z + 1, 1, 1, 1, 1, 1); FXQ.end(); FX.draw(); FXQ.draw(); FX.clear(); }
       Cockpit.drawGlass(pl);
@@ -103,7 +103,7 @@ const Main = {
     if (inside) Cockpit.draw(me, now);
     R.drawSky();
     for (const pl of list) pl.draw(now);
-    if (inside) { const c = this.cut || (this.cut = new Float32Array(4)); c[0] = R.cam.pos.x; c[1] = R.cam.pos.y; c[2] = R.cam.pos.z; c[3] = me.st.prop ? 1.15 : 1.75; me.look.cut = me.mslLook.cut = c; me.look.sh = me.mslLook.sh = null; me.drawBody(true); me.look.cut = me.mslLook.cut = null; }
+    if (inside) { me.look.cut = me.mslLook.cut = Cockpit.cut(me); me.look.sh = me.mslLook.sh = null; me.drawBody(true); me.look.cut = me.mslLook.cut = null; }
     W.drawMissiles();
     Clouds.drawPuffs();
     for (const pl of list) pl.drawFlames(now);

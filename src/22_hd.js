@@ -7,7 +7,7 @@ const HD_CREDIT = {
   f16: ['F16-C Falcon', 'Carlos.Maciel', 'CC BY 4.0'],
   f22: ['Lockheed Martin F-22 "Raptor"', 'andertan', 'CC BY 4.0'],
   f15: ['McDonnell Douglas F-15 Strike Eagle', 'andertan', 'CC BY-ND 4.0'],
-  f14: ['F14', 'manilov.ap', 'CC BY 4.0'],
+  f14: ['F-14A 雄貓'],            // made for this game (tools/hd/f14)
   su27: ['Sukhoi Su-27M (USSR)', '42manako', 'CC BY-NC 4.0'],
   su30: ['Sukhoi Su-30 flanker c', 'andertan', 'CC BY 4.0'],
   typhoon: ['Eurofighter Typhoon - Fighter Jet - Free', 'bohmerang', 'CC BY-NC-SA 4.0'],

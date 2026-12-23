@@ -116,12 +116,13 @@ void main() {
   if (m < 0.5) {
     float worn; base = paintCol(p, on, worn); metal = uMetal.x; rough = 1.0 - uMetal.y;
     if (uDecM.w > 0.5) { // detailed skin drawn for this type: top | side | bottom sheets, see Skins
-      // sheets: upper side and lower side (one half each, mirrored), right side, left side
-      bool side = abs(on.x) > 0.24 && abs(on.y) < (abs(p.x) < 0.78 ? 0.87 : 0.62); float u = (p.z - uDecM.x) * uDecM.y;
-      vec2 t = side ? vec2(u, 2.0 * uDecS.z + (on.x > 0.0 ? 0.0 : uDecS.w) + clamp((p.y - uDecS.x) * uDecS.y, 0.004, 0.996) * uDecS.w) : vec2(u, (on.y > 0.0 ? 0.0 : uDecS.z) + clamp(abs(p.x) * uDecM.z, 0.002, 0.998) * uDecS.z);
-      vec4 k = texture2D(uDecal, t); base = base * (1.0 - k.a) + k.rgb * k.rgb / max(k.a, 0.02); rough += (k.a - 0.1) * 0.08;
+      // sheets: upper side and lower side (one half each, mirrored), right side, left side. Both candidates are read, then one is
+      // chosen: reading at a place that jumps from one sheet to the other would leave a line of blurred dots where they meet
+      bool side = abs(on.x) > 0.24 && abs(on.y) < (abs(p.x) < 0.78 ? 0.87 : 0.62); float u = (p.z - uDecM.x) * uDecM.y, sd = side ? 1.0 : 0.0;
+      vec2 ts = vec2(u, 2.0 * uDecS.z + (on.x > 0.0 ? 0.0 : uDecS.w) + clamp((p.y - uDecS.x) * uDecS.y, 0.004, 0.996) * uDecS.w), tt = vec2(u, (on.y > 0.0 ? 0.0 : uDecS.z) + clamp(abs(p.x) * uDecM.z, 0.002, 0.998) * uDecS.z);
+      vec4 k = mix(texture2D(uDecal, tt), texture2D(uDecal, ts), sd); base = base * (1.0 - k.a) + k.rgb * k.rgb / max(k.a, 0.02); rough += (k.a - 0.1) * 0.08;
 #ifdef DERIV
-      float h0 = k.a, hx = texture2D(uDecal, t + dFdx(t)).a, hy = texture2D(uDecal, t + dFdy(t)).a; if (s < 90.0) N = bump(vW, N, -h0 * 0.0022, -hx * 0.0022, -hy * 0.0022);
+      float hx = mix(texture2D(uDecal, tt + dFdx(tt)).a, texture2D(uDecal, ts + dFdx(ts)).a, sd), hy = mix(texture2D(uDecal, tt + dFdy(tt)).a, texture2D(uDecal, ts + dFdy(ts)).a, sd); if (s < 90.0) N = bump(vW, N, -k.a * 0.0022, -hx * 0.0022, -hy * 0.0022);
 #endif
     } else {
       float near = smoothstep(150.0, 45.0, s); vec2 q = abs(on.y) > 0.55 ? vec2(p.z, abs(p.x)) : vec2(p.z, p.y);

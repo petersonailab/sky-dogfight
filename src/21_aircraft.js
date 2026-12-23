@@ -178,7 +178,7 @@ const AC_DEFS = [
   {
     id: 'f14', era: 'jet', name: 'F-14A 雄貓', en: 'F-14A TOMCAT', country: '美國', first: 1970, len: 19.1, span: 19.55,
     gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大。',
-    paint: { pattern: 0, top: '#b3b2a9', bot: '#e3e3dc', c2: '#b3b2a9', c3: '#b3b2a9', scale: 0.3, rad: '#c9c8bf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
+    paint: { pattern: 0, top: '#a3a7a9', bot: '#b2b6b8', c2: '#a3a7a9', c3: '#a3a7a9', scale: 0.3, rad: '#a9adaf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
     st: { hp: 251, vab: 1240, vmax: 739, vtab: 580, vt: 431, vc: 666, vr: 180, vs: 288, vcl: 496, aab: 41, acc: 25, wb: 36, wh: 14, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
     loadout: [['aim54', 4], ['aim9m', 4]],
@@ -199,7 +199,7 @@ const AC_DEFS = [
       a.wing([[2.65, 9.55, 12.65, 0.28], [9.7, 11.45, 12.95, 0.08]], { y: 0.12, dih: 1, bones: [wR, wL] });
       const sR = a.bone('stab', [3.1, -0.05, 17.4], [1, 0, 0], 1), sL = a.bone('stab', [-3.1, -0.05, 17.4], [1, 0, 0], -1);
       a.wing([[1.9, 15.6, 18.7, 0.16], [5.1, 17.7, 18.95, 0.06]], { y: -0.05, dih: -3, bones: [sR, sL] });
-      a.fin([[0, 13.6, 17.6, 0.2], [3.05, 16.25, 17.75, 0.07]], { x: 1.62, y: 0.32, cant: 5, twin: true, accentFrom: 1.95 });
+      a.fin([[0, 13.6, 17.6, 0.2], [3.05, 16.25, 17.75, 0.07]], { x: 1.62, y: 0.32, cant: 5, twin: true, accentFrom: 2.7 });
       a.fin([[0, 14.4, 16.4, 0.07], [-0.62, 15.3, 16.4, 0.05]], { x: 1.75, y: -0.84, cant: -10, twin: true });
       a.canopy(5.5, 0.62, 0.5, 0.58, 2.4);
       a.gun(-0.6, -0.15, 4.2);
