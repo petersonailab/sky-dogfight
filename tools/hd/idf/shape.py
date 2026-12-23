@@ -5,26 +5,8 @@ The fuselage is a loft of cross-sections. Every section is the outline of a few 
 wing root, air duct, engine housing, keel ...), cut at the same feature lines all along the aircraft, so the mesh lines follow the shape.
 """
 import numpy as np
-from scipy.interpolate import PchipInterpolator
-import contourpy
-
-
-def K(tab):
-    """smooth function of z through the points of a table {z: value}"""
-    z = np.array(sorted(tab), float); v = np.array([tab[k] for k in sorted(tab)], float)
-    if len(z) == 1: return lambda t: np.full(np.shape(t), v[0]) if np.ndim(t) else v[0]
-    f = PchipInterpolator(z, v, extrapolate=False)
-    lo, hi, a, b = z[0], z[-1], v[0], v[-1]
-
-    def g(t):
-        t = np.clip(t, lo, hi); r = f(t)
-        return float(r) if np.ndim(r) == 0 else r
-    return g
-
-
-def smooth(a, b, x):
-    t = np.clip((x - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
+from kit import geom as G
+from kit.geom import K, smooth, d_super, d_ellipse, d_box, d_poly, smin, foil, tail_edge, put, arc, at, near, cross_x
 
 
 # ---------------------------------------------------------------- tables (z: value)
@@ -81,55 +63,7 @@ _t = {k: K(v) for k, v in dict(top=NOSE_TOP, bot=BELLY, a=HALF_W, yc=WIDE_Y, nu=
 _d = {k: K(v) for k, v in DUCT.items()}
 
 
-# ---------------------------------------------------------------- distance functions in the plane of a section
-def d_super(X, Y, xc, yc, a, bu, bd, nu, nd):
-    x = np.abs(X - xc) / a; up = Y >= yc
-    y = np.where(up, (Y - yc) / bu, (yc - Y) / bd); n = np.where(up, nu, nd); b = np.where(up, bu, bd)
-    x = np.maximum(x, 1e-9); y = np.maximum(y, 1e-9)
-    s = x ** n + y ** n; f = s ** (1 / n)
-    gx = s ** (1 / n - 1) * x ** (n - 1) / a; gy = s ** (1 / n - 1) * y ** (n - 1) / b
-    return (f - 1) / np.maximum(np.hypot(gx, gy), 1e-6)
-
-
-def d_ellipse(X, Y, xc, yc, a, b, tilt, n):
-    c, s = np.cos(np.radians(tilt)), np.sin(np.radians(tilt)); u = (X - xc) * c + (Y - yc) * s; v = -(X - xc) * s + (Y - yc) * c
-    return d_super(u, v, 0, 0, a, b, b, n, n)
-
-
-def d_box(X, Y, x0, x1, y0, y1, r=0.0):
-    qx = np.abs(X - (x0 + x1) / 2) - (x1 - x0) / 2 + r; qy = np.abs(Y - (y0 + y1) / 2) - (y1 - y0) / 2 + r
-    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
-
-
-def d_poly(X, Y, P):
-    P = np.asarray(P, float); d = np.full(X.shape, 1e9); ins = np.zeros(X.shape, bool)
-    for i in range(len(P)):
-        a, b = P[i], P[(i + 1) % len(P)]; ex, ey = b - a; wx, wy = X - a[0], Y - a[1]
-        h = np.clip((wx * ex + wy * ey) / max(ex * ex + ey * ey, 1e-12), 0, 1); d = np.minimum(d, np.hypot(wx - ex * h, wy - ey * h))
-        c = (a[1] > Y) != (b[1] > Y)
-        with np.errstate(divide='ignore', invalid='ignore'): ins ^= c & (X < (b[0] - a[0]) * (Y - a[1]) / (b[1] - a[1] + (b[1] == a[1])) + a[0])
-    return np.where(ins, -d, d)
-
-
-def smin(a, b, k):
-    h = np.maximum(k - np.abs(a - b), 0) / np.maximum(k, 1e-6)
-    return np.minimum(a, b) - h * h * k * .25
-
-
-# ---------------------------------------------------------------- wing section: half thickness and camber line height over the chord
-def foil(f):
-    """half thickness over the chord as a fraction of the greatest one: a thin supersonic section, thickest at 40 % chord, sharp trailing edge"""
-    f = np.clip(f, 0, 1)
-    a = 2.969 * np.sqrt(f) - 1.260 * f - 3.516 * f ** 2 + 2.843 * f ** 3 - 1.036 * f ** 4
-    g = np.where(f < .4, 1 - np.maximum(.4 - f, 0) ** 2.4 / .4 ** 2.4, 1 - np.maximum(f - .4, 0) ** 1.75 / .6 ** 1.75)
-    return .4 * a + .6 * g
-
-
-def tail_edge(f):
-    """a little extra thickness towards the trailing edge, which itself is sharp"""
-    return smooth(.6, .93, f) * (1 - smooth(.955, 1, f))
-
-
+# ---------------------------------------------------------------- wing
 WING_T = {1.41: .158, 2.4: .118, 3.35: .082, 4.31: .048}        # greatest thickness (m) along the span
 WING_Y = {1.41: .140, 4.31: .098}                               # height of the chord plane
 _wt, _wy = K(WING_T), K(WING_Y)
@@ -182,22 +116,7 @@ def section(z, duct=True, h=.006):
     xmax = 1.5 if z > 3.6 else .62; ytop, ybot = max(_t['top'](z), .6 if z > 8 else -9) + .12, min(_t['bot'](z), -.62) - .08
     if z < .3: h = min(h, max(.0006, .03 * _t['a'](z)))
     if z < .3: xmax = _t['a'](z) * 1.3 + .004; ytop = _t['top'](z) + .02; ybot = _t['bot'](z) - .02
-    x = np.arange(-6, int(xmax / h) + 1) * h; y = np.arange(ybot, ytop, h); X, Y = np.meshgrid(x, y)
-    D = section_field(z, X, Y, duct)
-    best = None
-    for L in contourpy.contour_generator(x, y, D).lines(0.0):
-        if len(L) > 8 and (best is None or np.ptp(L[:, 0]) + np.ptp(L[:, 1]) > np.ptp(best[:, 0]) + np.ptp(best[:, 1])): best = L
-    P = best
-    for _ in range(2):          # on to the exact outline
-        e = 1e-4; f = section_field(z, P[:, 0], P[:, 1], duct); gx = (section_field(z, P[:, 0] + e, P[:, 1], duct) - f) / e; gy = (section_field(z, P[:, 0], P[:, 1] + e, duct) - f) / e
-        g = np.maximum(gx * gx + gy * gy, .25); s = np.clip(f / g, -.01, .01); P = P - np.stack([s * gx, s * gy], 1)
-    if P[0, 1] < P[-1, 1]: P = P[::-1]
-    # cut at x = 0
-    i = np.flatnonzero(P[:, 0] >= 0); P = P[i[0] - 1:i[-1] + 2] if i[0] > 0 else P[i[0]:i[-1] + 2]
-    def cut(a, b): t = a[0] / (a[0] - b[0]) if a[0] != b[0] else 0; return np.array([0., a[1] + (b[1] - a[1]) * t])
-    if P[0, 0] < 0: P[0] = cut(P[0], P[1])
-    if P[-1, 0] < 0: P[-1] = cut(P[-1], P[-2])
-    P[0, 0] = P[-1, 0] = 0
+    P = G.trace(lambda X, Y: section_field(z, X, Y, duct), xmax, ybot, ytop, h)
     # the grid cuts off sharp edges: put the exact corners back
     if 3.87 < z <= WLE0:
         w = _t['ex'](z) - .45; P = put(P, [(_t['ex'](z), _t['ey'](z))], float(np.clip(3.2 * h * w / (_t['su'](z) + _t['sd'](z) + 1e-6), .012, max(.012, w * .5))))
@@ -205,40 +124,10 @@ def section(z, duct=True, h=.006):
     return P
 
 
-def put(P, pts, r):
-    """replace the stretch of the outline around sharp corners by the corners themselves"""
-    pts = np.asarray(pts, float); d = np.min(np.hypot(P[:, None, 0] - pts[None, :, 0], P[:, None, 1] - pts[None, :, 1]), 1)
-    i = np.flatnonzero(d < r)
-    if len(i) == 0: i = np.array([np.argmin(d)])
-    return np.concatenate([P[:i[0]], pts, P[i[-1] + 1:]])
-
-
 # ---------------------------------------------------------------- feature lines and the body mesh
 KLO = {7.0: (.915, .08), 7.7: (.955, .06), 8.0: (1.0, .05), 8.4: (1.045, .045), 8.8: (1.075, .02), 9.1: (1.10, -.045), 9.31: (1.10, -.062), 10.08: (1.103, -.096), 10.84: (1.103, -.126), 11.6: (1.103, -.107), 12.3: (1.103, -.061), 12.98: (1.103, .001)}
 NLO = {7.0: (.475, -.40), 7.4: (.455, -.375), 7.7: (.44, -.42), 8.0: (.43, -.45), 8.4: (.42, -.485), 8.8: (.41, -.505), 9.6: (.38, -.51), 10.4: (.30, -.47), 11.0: (.26, -.41), 12.0: (.20, -.30), 12.98: (.16, -.215)}
 _g = {n: (K({z: p[0] for z, p in t.items()}), K({z: p[1] for z, p in t.items()})) for n, t in dict(klo=KLO, nlo=NLO).items()}
-
-
-def arc(P): return np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
-
-
-def at(P, s, t):
-    """points of the outline at arc lengths t"""
-    return np.stack([np.interp(t, s, P[:, 0]), np.interp(t, s, P[:, 1])], -1)
-
-
-def near(P, s, p, lo=0, hi=None):
-    """arc length of the point of the outline nearest to p, between the arc lengths lo and hi"""
-    m = (s >= lo) & (s <= (s[-1] if hi is None else hi)); i = np.flatnonzero(m); j = i[np.argmin(np.hypot(P[i, 0] - p[0], P[i, 1] - p[1]))]
-    return float(s[j])
-
-
-def cross_x(P, s, x, lo, hi):
-    """first place between two arc lengths where the outline passes x"""
-    i = np.flatnonzero((s >= lo) & (s <= hi)); q = P[i, 0] - x
-    k = np.flatnonzero(q[:-1] * q[1:] <= 0)
-    if len(k) == 0: return float(s[i[np.argmin(np.abs(q))]])
-    k = i[k[0]]; t = (x - P[k, 0]) / (P[k + 1, 0] - P[k, 0] + 1e-12); return float(s[k] + t * (s[k + 1] - s[k]))
 
 
 _cache = {}
@@ -269,13 +158,6 @@ def outline(z, duct=None):
     _cache[key] = (P, s, f); return _cache[key]
 
 
-def spread(P, s, a, b, n, c=.10):
-    """n + 1 arc lengths from a to b, closer together where the outline bends (c: weight of the bend, metres per radian)"""
-    m = 160; t = np.linspace(a, b, m + 1); Q = at(P, s, t); d = np.diff(Q, axis=0); th = np.unwrap(np.arctan2(d[:, 1], d[:, 0])); k = np.abs(np.diff(th)); k = np.concatenate([[0], k, [0]])
-    k = np.minimum(k, .6); w = np.exp(-.5 * (np.arange(-14, 15) / 5.) ** 2); w /= w.sum(); k = np.convolve(np.pad(k, 14, mode='reflect'), w, 'valid')
-    h = (b - a) / m + c * k; g = np.concatenate([[0], np.cumsum(.5 * (h[1:] + h[:-1]))]); return np.interp(np.linspace(0, g[-1], n + 1), g, t)
-
-
 # columns between the feature lines
 UP = [('T', 'S', 6), ('S', 'KU', 13), ('KU', 'V', 3), ('V', 'E', 3)]
 LO_A = [('E2', 'V2', 3), ('V2', 'C', 5), ('C', 'G', 16), ('G', 'F', 1), ('F', 'B', 2)]
@@ -292,22 +174,7 @@ def chart_v(z, f, t, upper):
 STRIP = WX0 - SHELF_X
 
 
-def loft(zs, groups, upper, duct=None, c=.10, blend=1):
-    """grid of points (rows zs, all columns of the groups) with chart coordinates; the spacing of the columns is evened out from row to row"""
-    R = []
-    for z in zs:
-        P, s, f = outline(z, duct); q = [np.array([f[groups[0][0]]])]; 
-        for a, b, n in groups:
-            L = f[b] - f[a]; q.append((spread(P, s, f[a], f[b], n, c)[1:] - f[a]) / L if L > 1e-5 else np.linspace(0, 1, n + 1)[1:])
-        R.append(q[1:])
-    out, uv = [], []
-    for i, z in enumerate(zs):
-        P, s, f = outline(z, duct); t = [np.array([f[groups[0][0]]])]
-        for g, (a, b, n) in enumerate(groups):
-            j = [k for k in range(max(0, i - blend), min(len(zs), i + blend + 1)) if abs(zs[k] - z) < .5]; w = np.array([1. if k != i else 2. for k in j]); r = sum(R[k][g] * x for k, x in zip(j, w)) / w.sum()
-            t.append(f[a] + r * (f[b] - f[a]))
-        t = np.concatenate(t); Q = at(P, s, t); out.append(np.stack([Q[:, 0], Q[:, 1], np.full(len(t), z)], 1)); uv.append(np.stack([np.full(len(t), z), chart_v(z, f, t, upper)], 1))
-    return np.array(out), np.array(uv)
+def loft(zs, groups, upper, duct=None): return G.loft(zs, groups, lambda z: outline(z, duct), lambda z, f, t: chart_v(z, f, t, upper))
 
 
 if __name__ == '__main__':

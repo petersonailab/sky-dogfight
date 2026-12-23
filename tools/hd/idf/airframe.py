@@ -1,40 +1,8 @@
-"""F-CK-1: all parts of the airframe as grids of points ("patches") with chart coordinates in metres for the paint.
-
-A patch belongs to an object (moving parts are objects of their own) and to a chart, a flat piece of the paint work; the chart
-coordinates are true lengths on the surface, so everything drawn on a chart has its real size on the aircraft."""
+"""F-CK-1: all parts of the airframe as patches (kit/geom.py)."""
 import numpy as np
 import shape as S
 from shape import K, smooth, _t, _d
-
-PATCHES = []
-
-
-class Patch:
-    def __init__(self, name, P, UV, chart, obj='Body', mat='paint', flip=False, soft=(), skip=None):
-        self.name, self.P, self.UV, self.chart, self.obj, self.mat, self.flip, self.soft, self.skip = name, np.asarray(P, float), np.asarray(UV, float), chart, obj, mat, flip, soft, skip
-
-    def mirror(self, chart=None, obj=None, name=None):
-        P = self.P.copy(); P[..., 0] *= -1
-        return Patch(name or self.name + '_L', P, self.UV.copy(), chart or self.chart, obj or self.obj, self.mat, not self.flip, self.soft, self.skip)
-
-
-def add(*p):
-    PATCHES.extend(p); return p[0]
-
-
-def outward(p):
-    """make a closed patch face outwards (sign of its volume)"""
-    P = p.P - p.P.reshape(-1, 3).mean(0); a, b, c, d = P[:-1, :-1], P[1:, :-1], P[1:, 1:], P[:-1, 1:]
-    v = np.sum(a * np.cross(b, c)) + np.sum(a * np.cross(c, d)); p.flip = bool(v < 0); return p
-
-
-def both(name, P, UV, chart, obj='Body', mat='paint', flip=False, soft=(), split=True, skip=None):
-    """a patch on the right side and its mirror image on the left; charts and moving objects get the ending R / L"""
-    a = Patch(name + '_R', P, UV, chart + ('_R' if split else ''), obj + ('' if obj == 'Body' else 'R'), mat, flip, soft, skip)
-    add(a, a.mirror(chart + ('_L' if split else ''), obj + ('' if obj == 'Body' else 'L'), name + '_L')); return a
-
-
-def lerp(a, b, t): return a + (b - a) * t
+from kit.geom import PATCHES, Patch, add, both, box, fan, lerp
 
 
 # ---------------------------------------------------------------- rows (z)
@@ -73,9 +41,6 @@ def body():
     top = np.array([[0, cy + r * .0, S.ZEND]]); E = np.concatenate([top, e, top]); an = np.concatenate([[np.pi], an, [-np.pi]]); I = np.stack([cx + r * np.cos(an), cy + r * np.sin(an), np.full(len(an), S.ZEND)], 1)
     W = np.stack([E, I]); both('end', W, W[..., :2] * .3, 'dark', split=False)
 
-
-def fan(name, c, path, chart, flip=False, obj='Body', mat='paint', scale=.3):
-    W = np.stack([np.repeat(np.asarray(c)[None], len(path), 0), path]); both(name, W, W[..., :2] * scale, chart, obj, mat, flip, split=False)
 
 
 def ellipse(z, deg, k=1.0, dr=0.0):
@@ -145,19 +110,6 @@ def rail():
     # guide on the outer side that carries the missile
     box('railshoe', (4.424, .100, 8.35), (.012, .036, 1.9), 'metal')
 
-
-def box(name, c, d, chart, obj='Body', mat='paint', mirror=True, taper=None, rot=None, uv=.3, bevel=0.0):
-    """a box: centre, full size; `taper` scales the four corners at the front and at the back"""
-    c, h = np.array(c, float), np.array(d, float) / 2; X = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]], float)
-    if bevel: b = min(bevel, h[0] * .98, h[1] * .98); X = np.array([[-1 + b / h[0], -1], [1 - b / h[0], -1], [1, -1 + b / h[1]], [1, 1 - b / h[1]], [1 - b / h[0], 1], [-1 + b / h[0], 1], [-1, 1 - b / h[1]], [-1, -1 + b / h[1]], [-1 + b / h[0], -1]])
-    f, r = taper or (1, 1); f, r = (np.array([q, q]) if np.ndim(q) == 0 else np.array(q) for q in (f, r))
-    A = np.array([np.c_[X * h[:2] * f, np.full(len(X), -h[2])], np.c_[X * h[:2] * r, np.full(len(X), h[2])]])
-    caps = [np.stack([np.repeat(A[k].mean(0)[None] * [0, 0, 1], len(X), 0), A[k]]) for k in (0, 1)]
-    out = []
-    for nm, W, fl in (('', A, True), ('f', caps[0], True), ('b', caps[1], False)):
-        W = W if rot is None else W @ np.asarray(rot).T; W = W + c; per = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(A[1], axis=0), axis=1))]); U = np.stack([W[..., 2], np.repeat(per[None], 2, 0)], -1) if nm == '' else W[..., :2]
-        out.append(both(name + nm, W, U * uv, chart, obj, mat, split=False, flip=fl) if mirror else add(Patch(name + nm, W, U * uv, chart, obj, mat, fl)))
-    return out
 
 
 # ---------------------------------------------------------------- tailplanes

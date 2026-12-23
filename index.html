@@ -373,7 +373,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 cd553</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 4e3d6</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -410,7 +410,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 cd553</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 4e3d6</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -3445,7 +3445,7 @@ const HD_CREDIT = {
   f16: ['F16-C Falcon', 'Carlos.Maciel', 'CC BY 4.0'],
   f22: ['Lockheed Martin F-22 "Raptor"', 'andertan', 'CC BY 4.0'],
   f15: ['McDonnell Douglas F-15 Strike Eagle', 'andertan', 'CC BY-ND 4.0'],
-  f14: ['F14', 'manilov.ap', 'CC BY 4.0'],
+  f14: ['F-14A 雄貓'],            // made for this game (tools/hd/f14)
   su27: ['Sukhoi Su-27M (USSR)', '42manako', 'CC BY-NC 4.0'],
   su30: ['Sukhoi Su-30 flanker c', 'andertan', 'CC BY 4.0'],
   typhoon: ['Eurofighter Typhoon - Fighter Jet - Free', 'bohmerang', 'CC BY-NC-SA 4.0'],
@@ -3461,7 +3461,7 @@ const HD_MAT = { def: [0.05, 0.42, 0.006, 1], f22: [0.35, 0.5, 0.004, 1], missil
 // corrections to the nozzle data stored in the files: centre and radius (Su-27), flat two-dimensional nozzles (F-22)
 const HD_FLAME = { su27: f => ({ p: [f.p[0], 0.06, f.p[2]], r: 0.38 }), f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 // fingerprint and size of each file in models/, filled in by build.py
-const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["0f00c266",646020],"f15":["69686dee",1425512],"f16":["3eaac006",313496],"f22":["c2bb4c95",474948],"idf":["2b393907",1158776],"m2000":["574904e9",2019536],"mig21":["3a5b25aa",1870476],"missiles":["ac758aaa",644044],"p51":["1c8b2f5c",346288],"rafale":["682fb936",1049512],"spit":["c6c0684e",1299060],"su27":["e24e19f6",256460],"su30":["f1f62102",705080],"typhoon":["77c2df59",582068]};
+const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["1844c2ba",1745516],"f15":["69686dee",1425512],"f16":["3eaac006",313496],"f22":["c2bb4c95",474948],"idf":["2b393907",1158776],"m2000":["574904e9",2019536],"mig21":["3a5b25aa",1870476],"missiles":["ac758aaa",644044],"p51":["1c8b2f5c",346288],"rafale":["682fb936",1049512],"spit":["c6c0684e",1299060],"su27":["e24e19f6",256460],"su30":["f1f62102",705080],"typhoon":["77c2df59",582068]};
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -6112,7 +6112,7 @@ MFD.dials.spot = (c, S, me) => {
 // Seen from the pilot's eye (origin; metres; -z forward). Built in code per type: coaming, instrument panel, displays that
 // really work (the same pages as in 78_mfd.js), HUD glass, canopy frames, side consoles. Lit like the aircraft itself, with
 // the canopy frames throwing moving shadows across the panel.
-const EYE = { f14: [0, 1.08, -5.95], f15: [0, 1.22, -5.3], f16: [0, 0.96, -3.85], f22: [0, 1.14, -5.75], m2000: [0, 0.5, -3.3], mig21: [0, 0.82, -2.9], p51: [0, 0.76, -0.75], rafale: [0, 0.7, -4.0], spit: [0, 0.36, -0.55], su27: [0, 1.6, -5.9], su30: [0, 1.22, -5.75], typhoon: [0, 1.17, -4.25], bf109: [0, 0.2, -0.75], idf: [0, 0.62, -2.69], zero: [0, 0.68, -0.45] };
+const EYE = { f14: [0, 1.1, -5.34], f15: [0, 1.22, -5.3], f16: [0, 0.96, -3.85], f22: [0, 1.14, -5.75], m2000: [0, 0.5, -3.3], mig21: [0, 0.82, -2.9], p51: [0, 0.76, -0.75], rafale: [0, 0.7, -4.0], spit: [0, 0.36, -0.55], su27: [0, 1.6, -5.9], su30: [0, 1.22, -5.75], typhoon: [0, 1.17, -4.25], bf109: [0, 0.2, -0.75], idf: [0, 0.62, -2.69], zero: [0, 0.68, -0.45] };
 // bow: front canopy frame; panel paint; displays; hud: 'jet' glass | 'sight' reflector sight
 const COCK = {
   f16: { bow: 0, col: [0.075, 0.08, 0.085], mfd: 2, ped: 1 }, f22: { bow: 0, col: [0.06, 0.063, 0.067], mfd: 3 }, f15: { bow: 1, col: [0.08, 0.083, 0.088], mfd: 3 }, f14: { bow: 1, col: [0.085, 0.088, 0.09], mfd: 1, dials: 1 },

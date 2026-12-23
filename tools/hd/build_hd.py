@@ -48,13 +48,14 @@ CFG = {
                 bones=[dict(kind='stab', side=s, xsign=s, tbox=[dict(x=(1.99, 4.65), y=(-0.5, 0.38), poly=[(1.99, 5.23), (4.65, 7.53), (4.65, 9.3), (1.99, 9.3)]),
                                                                  dict(x=(1.99, 4.65), y=(-0.5, 0.3), poly=[(1.99, 5.12), (4.65, 7.42), (4.65, 7.53), (1.99, 5.23)])]) for s in (-1, 1)]
                      + [dict(kind='rud', side=s, xsign=s, mid=True, tbox=dict(y=(0.6, 3.3), poly=[(1.2, 6.513), (3.1, 5.303), (3.1, 7.6), (1.2, 7.6)])) for s in (-1, 1)]),
-    'f14': dict(yaw=244, tex=1024, credit=dict(title='F14', author='manilov.ap', license='CC BY 4.0',
-                                               url='https://sketchfab.com/3d-models/f14-af915a32b088402f8b22e31f93af09af'),
-                rm_node=r'^(Torus\d+|Cylinder(48|50|51|54|55|56|58|60|61|63|64|65|66|67)|Box(09|10|60|61|64|65|66|67|68)|Line03|Object09)-FACES',
-                stores=[S('big', -0.48, -1.0), S('big', 0.48, -1.0), S('big', -0.48, 3.0), S('big', 0.48, 3.0),
-                        S('ir', -2.9, 0.43), S('ir', 2.9, 0.43), S('ir', -2.43, 1.83), S('ir', 2.43, 1.83)],
-                bones=[dict(kind='swing', side=-1, node=r'^kr_l-FACES', pivot=(-2.4, 0.12, 0.8), rest=68.0), dict(kind='swing', side=1, node=r'^kr_r-FACES', pivot=(2.4, 0.12, 0.8), rest=68.0),
-                       dict(kind='stab', side=-1, node=r'^Cylinder03-FACES'), dict(kind='stab', side=1, node=r'^Cylinder69-FACES')]),
+    # built for the game with Blender (tools/hd/f14/make.py writes src/f14.glb), wings spread at 20 degrees of sweep; game = drawing - (0, 0.21, 9.76)
+    'f14': dict(yaw=0, tex=2048, q=92, band=0.345, credit=dict(title='F-14A Tomcat', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+                # four Phoenix on the pallets in the tunnel between the engines, two Sidewinders on the rails of each glove pylon
+                stores=[S('big', -0.345, -1.306, y=-1.10), S('big', 0.345, -1.306, y=-1.10), S('big', -0.345, 3.144, y=-1.054), S('big', 0.345, 3.144, y=-1.054),
+                        S('ir', -2.52, -0.356, y=-0.548), S('ir', 2.52, -0.356, y=-0.548), S('ir', -2.88, -0.356, y=-0.242), S('ir', 2.88, -0.356, y=-0.242)],
+                flames=[dict(p=[s * 1.49, -0.567, 8.63], r=0.45) for s in (-1, 1)],
+                bones=[dict(kind='swing', side=s, node='^Wing' + 'L R'[s + 1], pivot=(s * 2.718, 0.09, 1.384), rest=20.0) for s in (-1, 1)]
+                     + [dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=s, node='^Rudder' + 'L R'[s + 1], mid=True) for s in (-1, 1)]),
     'su27': dict(yaw=90, tex=1024, credit=dict(title='Sukhoi Su-27M (USSR)', author='42manako', license='CC BY-NC 4.0',
                                                url='https://sketchfab.com/3d-models/sukhoi-su-27m-ussr-af788ebfb576454ca5eaac2313a30e5b'),
                  rm_comp=[dict(x=(0, 0.4), z=(-5.4, -2.0), y=(-9, 0.1), smax=3.0),
