@@ -208,7 +208,7 @@ class Plane {
     }
     // contrails in the cold air high up (jets), from the engines
     const con = this.alive && !st.prop && this.pos.y > 5600, fl = this.vm.flames;
-    for (let i = 0; i < fl.length && i < 2; i++) { let t = T[2 + i]; if (con) { if (!t || !t.live) t = T[2 + i] = Trails.start({ life: 11, w0: 0.5, w1: 5, r: 0.98, g: 0.99, b: 1, a: 0.62, gap: 26 }); const f = fl[i].p, p = _c.set(f[0], f[1], f[2] + 16).rot(this.q).add(this.pos); Trails.add(t, p.x, p.y, p.z, smooth(5600, 6400, this.pos.y)); } else if (t && t.live) t.live = false; }
+    for (let i = 0; i < fl.length && i < 2; i++) { let t = T[2 + i]; if (con) { if (!t || !t.live) t = T[2 + i] = Trails.start({ life: 11, w0: 0.5, w1: 5, r: 0.98, g: 0.99, b: 1, a: 0.62, gap: 26, soft: 26, tip: 15 }); const f = fl[i].p, p = _c.set(f[0], f[1], f[2] + 16).rot(this.q).add(this.pos); Trails.add(t, p.x, p.y, p.z, smooth(5600, 6400, this.pos.y)); } else if (t && t.live) t.live = false; }
     if (!this.alive) { if (this.smoke) { this.smoke.live = false; this.smoke = null; } return; }
     // vapour over the wings in a hard turn (moist air below 4 km), and the cone near the speed of sound
     const M = this.speed / 330, moist = smooth(5200, 1800, this.pos.y), va = Math.max(smooth(5.2, 8, g) * moist, smooth(0.955, 0.985, M) * smooth(1.05, 1.0, M) * moist * 0.8);

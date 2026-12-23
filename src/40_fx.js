@@ -55,7 +55,7 @@ SH.fx = {
   vs: `attribute vec3 aPos; attribute vec4 aCol; attribute vec2 aUV; uniform mat4 uVP; uniform vec3 uCamV;
 varying vec4 vC; varying vec2 vUV; varying float vS; void main() { vC = aCol; vUV = aUV; vS = length(aPos - uCamV); gl_Position = uVP * vec4(aPos, 1.0); }`,
   fs: GLSL_OUT + GLSL_VEIL + `varying vec4 vC; varying vec2 vUV; varying float vS;
-void main() { float cap = max(vUV.x - 0.9, 0.0) * 10.0, e = max(1.0 - sqrt(vUV.y * vUV.y + cap * cap), 0.0), a = vC.a * (e * e * 0.6 + pow(e, 7.0) * 2.4) * mix(0.12, 1.0, vUV.x * vUV.x); vec3 c = mix(vC.rgb, vec3(1.0, 0.93, 0.8), pow(e, 5.0) * 0.6);
+void main() { float cap = max(vUV.x - 0.9, 0.0) * 10.0, e = max(1.0 - sqrt(vUV.y * vUV.y + cap * cap), 0.0), a = vC.a * (e * e * 0.6 + pow(e, 7.0) * 2.4) * mix(0.12, 1.0, vUV.x * vUV.x) * smoothstep(0.0, 0.35, vUV.x); vec3 c = mix(vC.rgb, vec3(1.0, 0.93, 0.8), pow(e, 5.0) * 0.6);
 #ifdef HDR
   gl_FragColor = outAdd(c * a * veil(vS));
 #else
@@ -167,7 +167,7 @@ function rv() { // random unit-ish vector
 
 // ---------- ribbons ----------
 // A trail is a list of points left behind by something that moves; each point ages on its own (widens, thins out).
-// o: { life (s), w0, w1 (half width m), r, g, b, a, gap (m between points) }
+// o: { life (s), w0, w1 (half width m), r, g, b, a, gap (m between points), soft, tip (the oldest and the newest end thin out over that many m) }
 const Trails = {
   list: [], free: [], bits: [], MAXV: 40000, d: null, mesh: null,
   init() { this.d = new Float32Array(this.MAXV * 14); this.mesh = R.mesh(this.d, 'trail', true); this.mesh.n = 0; },
@@ -175,8 +175,8 @@ const Trails = {
   start(o) { const t = Object.assign({ pts: [], live: true, len: 0, lx: 0, ly: 0, lz: 0 }, o); this.list.push(t); if (this.list.length > 520) this.list.shift(); return t; },
   // add the current position; amt scales the density of the smoke at this point (0 leaves a gap)
   add(t, x, y, z, amt = 1) {
-    const P = t.pts, n = P.length; if (n) { const dx = x - t.lx, dy = y - t.ly, dz = z - t.lz, d = Math.hypot(dx, dy, dz); if (d < (t.gap || 14)) { t.hx = x; t.hy = y; t.hz = z; t.ha = amt; t.head = true; return; } if (d > 600) P.length = 0; t.len += d; }   // a jump (respawn, correction) starts afresh
-    t.lx = x; t.ly = y; t.lz = z; t.head = false; P.push({ x, y, z, t: 0, u: t.len, a: amt, s: 0.85 + Math.random() * 0.3 }); if (P.length > 260) P.shift();
+    const P = t.pts, n = P.length; if (n) { const dx = x - t.lx, dy = y - t.ly, dz = z - t.lz, d = Math.hypot(dx, dy, dz); if (d < (n < 2 && t.soft || t.gap || 14)) { t.hx = x; t.hy = y; t.hz = z; t.ha = amt; t.head = true; return; } if (d > 600) P.length = 0; t.len += d; }   // a jump (respawn, correction) starts afresh
+    t.lx = x; t.ly = y; t.lz = z; t.head = false; P.push({ x, y, z, t: 0, u: t.len, a: t.soft && !P.length ? 0 : amt, s: 0.85 + Math.random() * 0.3 }); if (P.length > 260) P.shift();
   },
   // glowing piece of wreckage that falls and smokes
   debris(p, vx, vy, vz, life, scale) { if (this.bits.length > 60) return; this.bits.push({ x: p.x, y: p.y, z: p.z, vx, vy, vz, t: 0, life, tr: this.start({ life: 2.2, w0: 0.5 * scale, w1: 3.2 * scale, r: 0.3, g: 0.29, b: 0.28, a: 0.6, gap: 7 }) }); },
@@ -196,12 +196,13 @@ const Trails = {
     const far = t => { const p = t.pts[t.pts.length >> 1]; return p ? (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2 : 0; }; const S = L.filter(t => t.pts.length > 1 || (t.head && t.pts.length)).map(t => [far(t), t]).sort((a, b) => b[0] - a[0]);
     // one long triangle strip, two vertices per point; the last and first vertex of neighbouring ribbons are repeated in between
     for (const [, t] of S) {
-      const P = t.pts, m = P.length, n = m + (t.head && t.live ? 1 : 0), hd = this.hd || (this.hd = {}); if (n < 2) continue;
+      const P = t.pts, m = P.length, n = m + (t.head && t.live ? 1 : 0), hd = this.hd || (this.hd = {}), mid = this.mid || (this.mid = {}); if (n < 2) continue;
       if (n > m) { hd.x = t.hx; hd.y = t.hy; hd.z = t.hz; hd.t = 0; hd.a = t.ha; hd.s = 1; hd.u = t.len + Math.hypot(t.hx - t.lx, t.hy - t.ly, t.hz - t.lz); }
-      const r = t.r, g = t.g, bl = t.b, dw = t.w1 - t.w0, il = 256 / t.life; let a = P[0], q = a;
-      for (let i = 0; i < n && o < cap; i++) {
-        const b = i + 1 < m ? P[i + 1] : i + 1 < n ? hd : q; let dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; const l = 1 / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1); dx *= l; dy *= l; dz *= l;
-        const ki = Math.min(256, q.t * il) | 0, w = (t.w0 + dw * KW[ki]) * q.s, al = t.a * q.a * KA[ki], k = ki / 256; if (!i && o) { d.copyWithin(o, o - 14, o); o += 14; }
+      const r = t.r, g = t.g, bl = t.b, dw = t.w1 - t.w0, il = 256 / t.life, tip = t.tip || 0, ue = n > m ? hd.u : P[m - 1].u, ut = tip ? ue - tip : 1e9; let a = P[0], q = a;
+      for (let i = 0, j = 0; j < n && o < cap; i++) {
+        let b = j + 1 < m ? P[j + 1] : j + 1 < n ? hd : q; if (q.u < ut && b.u > ut) { const f = (ut - q.u) / (b.u - q.u); for (const c of 'xyzutas') mid[c] = q[c] + (b[c] - q[c]) * f; mid.u = ut; b = mid; } else j++;   // one more point where the tip begins
+        let dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; const l = 1 / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1); dx *= l; dy *= l; dz *= l;
+        const ki = Math.min(256, q.t * il) | 0, w = (t.w0 + dw * KW[ki]) * q.s, al = t.a * q.a * KA[ki] * (q.u > ut ? (ue - q.u) / tip : 1), k = ki / 256; if (!i && o) { d.copyWithin(o, o - 14, o); o += 14; }
         for (let e = !i && o ? -1 : 0; e < 2; e++) { d[o] = q.x; d[o + 1] = q.y; d[o + 2] = q.z; d[o + 3] = dx; d[o + 4] = dy; d[o + 5] = dz; d[o + 6] = e > 0 ? 1 : -1; d[o + 7] = w; d[o + 8] = k; d[o + 9] = q.u; d[o + 10] = r; d[o + 11] = g; d[o + 12] = bl; d[o + 13] = al; o += 14; }
         a = q; q = b;
       }

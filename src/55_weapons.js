@@ -214,7 +214,7 @@ const W = {
       if (m.vel.lenSq() > 1) { _q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0)); if (m.t < 0.8) m.q.slerp(_q, 1 - Math.exp(-dt * 9)); else m.q.copy(_q); }   // leaves in the attitude of the aircraft and turns into the wind
       // smoke while the motor burns: a ribbon that widens with age, plus a few puffs that give it body
       if (m.t > MSL_DROP && m.t < MSL_DROP + m.def.accT + 2.2) {
-        if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: m.def.thin ? 0.38 : 0.85, gap: 24 });   // thin: motor with little smoke
+        if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: m.def.thin ? 0.38 : 0.85, gap: 24, soft: 5 });   // thin: motor with little smoke
         const e = MSL_DROP + m.def.accT, th = m.t < e ? 1 : 0.55 * (1 - (m.t - e) / 2.2), v = _a.copy(m.vel).norm().scale(m.def.shape === 'big' ? -2 : -1.6); Trails.add(m.trail, m.pos.x + v.x, m.pos.y + v.y, m.pos.z + v.z, th);   // from the nozzle
         const seg = m.prev.dist(m.pos), n = Math.min(4, Math.max(1, Math.round(seg / 16 * FX.budget)));
         for (let k = 0; k < n; k++) {
