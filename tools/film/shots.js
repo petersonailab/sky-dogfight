@@ -3,6 +3,8 @@
 (() => {
   const F = Film, { v, D, lerp, smooth, ease, clamp, Q } = F, { FX, Env, CAM, Trails } = F.df, wave = (t, f, p = 0) => Math.sin(t * f + p);
   const GREY = '#b9c0c6', RED = '#c8473c', S = Film.shots = {};
+  // n times per second, whatever the length of the steps (a frame has 8 to 36 of them)
+  const rain = (F, k, n, d, f) => { let q = (F.mem[k] || 0) + n * d; for (; q >= 1; q--) f(); F.mem[k] = q; };
   // the upward direction of an aircraft on path p, banked by so many degrees (+ right): for an actor's `up`
   const tilt = (p, t, deg) => { const h = p.hd ? p.hd(t) : p.az * D, b = deg * D; return v(Math.cos(h) * Math.sin(b), Math.cos(b), Math.sin(h) * Math.sin(b)); };
 
@@ -22,7 +24,7 @@
   // out of the cloud and over the camera
   S.burst = { dur: 96, sky: 'gold', at: [6.58, 1.434, 12.53, 164], speed: t => lerp(1, 0.32, smooth(1.0, 1.7, t)) + 0.9 * smooth(2.6, 3.2, t),
     make(F) { const p = F.rail = F.path(...this.at, 235); F.actor('a', { ac: 'idf', name: '經國號', me: true, rail: t => p(t - 0.55), roll: t => 0.35 * smooth(1.5, 2.6, t), ctl: (t, pl) => { pl.ctrl.ab = t > 1.2; } }); },
-    tick(F, s, d) { const a = F.cast.a, c = F.cloud(a.pos); if (c > -60 && c < 130) for (let i = 0; i < 60 * d; i++) FX.emit(a.pos.x + (Math.random() - 0.5) * 9, a.pos.y + (Math.random() - 0.5) * 4, a.pos.z + (Math.random() - 0.5) * 9, a.vel.x * 0.35 * Math.random(), 2, a.vel.z * 0.35 * Math.random(), 1.5 + Math.random() * 1.6, 5, 20, 0.97, 0.97, 0.98, 0.34, 1.1, 0, 0, 1); },
+    tick(F, s, d) { const a = F.cast.a, c = F.cloud(a.pos); if (c > -60 && c < 45) rain(F, 'mist', 110, d, () => FX.emit(a.pos.x + (Math.random() - 0.5) * 9, a.pos.y + (Math.random() - 0.5) * 4, a.pos.z + (Math.random() - 0.5) * 9, a.vel.x * 0.35 * Math.random(), 2, a.vel.z * 0.35 * Math.random(), 0.7 + Math.random() * 0.8, 5, 20, 0.97, 0.97, 0.98, 0.34, 1.1, 0, 0, 1)); },
     cam(F, t) { const c = F.by(F.rail, 0, 8, -4, 235), a = F.cast.a.pos; const dir = a.clone().sub(c).norm(), b = F.by(F.rail, 0, 0, 0, 0).sub(c).norm(); return { pos: c, at: c.clone().add(b.lerp(dir, smooth(0.3, 1.0, F.s))), mm: lerp(92, 26, smooth(0.95, 1.5, F.s)), shake: 0.25 + 2.2 * Math.exp(-Math.pow((F.s - 1.55) * 7, 2)), near: 0.3 }; } };
 
   // ================= II: the heroes =================
@@ -44,7 +46,7 @@
   // F-22: the belly turns to the light, the doors open, the missile falls out and lights up
   S.bays = { dur: 132, sky: 'gold', speed: t => lerp(1, 0.22, smooth(0.9, 1.3, t)) + 0.5 * smooth(4.2, 4.8, t),
     make(F) { const p = F.rail = F.path(-6, 2.7, 2, 62, 225, null, t => 0); F.actor('a', { ac: 'f22', me: true, rail: p, up: () => v(0, 1, 0), roll: t => -1.15 }); F.fired = 0; },
-    tick(F, s) { if (!F.fired && s > 1.0) { F.fired = 1; F.fire(F.cast.a, 'rad', null); } const q = F.df.W.missiles[0]; if (q && q.trail) q.trail.a = 0.12; },
+    tick(F, s) { if (!F.fired && s > 1.0) { F.fired = 1; F.fire(F.cast.a, 'rad', null); } const q = F.df.W.missiles[0], g = 0.12 * (1 - smooth(3.2, 3.55, F.t)), P = FX.P; if (q && q.trail) q.trail.a = g; for (let i = 13; i < FX.n * FX.ST; i += FX.ST) P[i] = Math.min(P[i], g); },   // the smoke is gone before it blows past the camera
     cam(F, t) { const k = ease(t / 5.5), a = F.cast.a; return { pos: F.by(F.rail, F.s, lerp(11, 8, k), lerp(-5.5, -4.2, k), lerp(9, 3.5, k)), at: F.by(F.rail, F.s, 0.6, -0.5, lerp(0.5, 0.9, k)), mm: lerp(30, 34, k), shake: 0.12, fillFrom: 120 }; } };
   // F-22: straight up along a tower of cloud, burners on
   S.climb = { dur: 96, sky: 'day', at: [13.89, 1.229, -4.18, 147], pre: 0.25,
@@ -100,7 +102,7 @@
   // through the fire
   S.fire = { dur: 72, sky: 'noon', at: [-15.87, 1.973, -4.75, 100], speed: t => lerp(1, 0.37, smooth(0.75, 1.05, t)) + 0.45 * smooth(2.15, 2.45, t),
     make(F) { const p = F.rail = F.path(...this.at, 245); this.x = F.by(p, 1.55, 0, 0, 0); F.actor('v', { ac: 'su30', col: RED, rail: t => p(t + 1.2) }); F.actor('a', { ac: 'idf', name: '經國號', me: true, rail: t => F.by(p, t + 0.62, 0, -1.5, 0), roll: t => 0.9 * smooth(1.0, 1.65, t), ctl: (t, pl) => { pl.ctrl.ab = true; } }); },
-    tick(F, s, d) { once(F, 'k', s > 0.48, () => { const q = F.cast.v; F.kill(q); q.alive = false; q.gone = true; q.wreck = null; FX.explosion(this.x, 1.9, v(0, 0, 0)); }); if (s > 0.48 && s < 1.2) for (let i = 0; i < 90 * d; i++) FX.emit(this.x.x + (Math.random() - 0.5) * 26, this.x.y + (Math.random() - 0.5) * 20, this.x.z + (Math.random() - 0.5) * 26, 0, 4, 0, 0.8 + Math.random() * 0.6, 14, 30, 0.24, 0.22, 0.2, 0.8, 1.5, -5, 2, 1); },
+    tick(F, s, d) { once(F, 'k', s > 0.48, () => { const q = F.cast.v; F.kill(q); q.alive = false; q.gone = true; q.wreck = null; FX.explosion(this.x, 1.9, v(0, 0, 0)); }); if (s > 0.48 && s < 1.2) rain(F, 'smoke', 290, d, () => FX.emit(this.x.x + (Math.random() - 0.5) * 26, this.x.y + (Math.random() - 0.5) * 20, this.x.z + (Math.random() - 0.5) * 26, 0, 4, 0, 0.8 + Math.random() * 0.6, 14, 30, 0.24, 0.22, 0.2, 0.8, 1.5, -5, 2, 1)); },
     cam(F, t) { const p = F.rail, c = F.by(p, 1.55, 9, -3.5, 150), a = F.cast.a.pos, k = smooth(0.9, 1.2, F.s); return { pos: c, at: this.x.clone().lerp(a, Math.max(k, 0.12)), mm: lerp(46, 26, smooth(0.85, 1.4, F.s)), near: 0.3, shake: 0.3 + 2.4 * Math.exp(-Math.max(0, F.s - 0.5) * 5) * (F.s > 0.5 ? 1 : 0) + 2.4 * Math.exp(-Math.pow((F.s - 1.54) * 6, 2)), streak: 1.3, fillFrom: 220 }; } };
   // the long arrow falls from between the engines
   S.phoenix = { dur: 48, sky: 'day', at: [9.87, 2.32, -7.14, 135], speed: t => lerp(0.75, 0.42, smooth(0.2, 0.6, t)),
