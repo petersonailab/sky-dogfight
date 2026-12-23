@@ -2,7 +2,7 @@
 // Textured models converted from third-party GLB files (credits in each file's header and the README).
 // They are optional: they stream in after the game starts, and until one has arrived (or if the files are
 // missing, e.g. inside the Claude artifact) the procedural model is drawn instead.
-const HD_IDS = ['f16', 'f22', 'f15', 'f14', 'su27', 'su30', 'typhoon', 'rafale', 'm2000', 'mig21', 'p51', 'spit', 'bf109', 'missiles'];
+const HD_IDS = ['f16', 'f22', 'f15', 'f14', 'su27', 'su30', 'typhoon', 'rafale', 'm2000', 'idf', 'mig21', 'p51', 'spit', 'bf109', 'missiles'];
 const HD_CREDIT = {
   f16: ['F16-C Falcon', 'Carlos.Maciel', 'CC BY 4.0'],
   f22: ['Lockheed Martin F-22 "Raptor"', 'andertan', 'CC BY 4.0'],
@@ -13,6 +13,7 @@ const HD_CREDIT = {
   typhoon: ['Eurofighter Typhoon - Fighter Jet - Free', 'bohmerang', 'CC BY-NC-SA 4.0'],
   rafale: ['Dassault Rafale', 'andertan', 'CC BY 4.0'],
   m2000: ['Mirage 2000-5F', 'Jeyhun1985', 'CC BY 4.0'],
+  idf: ['F-CK-1 經國號'],      // made for this game (tools/hd/idf)
   mig21: ['1972 MiG-21bis', 'OUTPISTON', 'CC BY-NC-SA 4.0'],
   p51: ['P-51 Mustang', 'ACshibu', 'CC BY-NC 4.0'],
   spit: ["Isn'treal Spitfire Mk.IX (CW) (War Thunder)", 'KojfDiscord', 'CC BY 4.0'],

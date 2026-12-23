@@ -2,7 +2,7 @@
 // Seen from the pilot's eye (origin; metres; -z forward). Built in code per type: coaming, instrument panel, displays that
 // really work (the same pages as in 78_mfd.js), HUD glass, canopy frames, side consoles. Lit like the aircraft itself, with
 // the canopy frames throwing moving shadows across the panel.
-const EYE = { f14: [0, 1.08, -5.95], f15: [0, 1.22, -5.3], f16: [0, 0.96, -3.85], f22: [0, 1.14, -5.75], m2000: [0, 0.5, -3.3], mig21: [0, 0.82, -2.9], p51: [0, 0.76, -0.75], rafale: [0, 0.7, -4.0], spit: [0, 0.36, -0.55], su27: [0, 1.6, -5.9], su30: [0, 1.22, -5.75], typhoon: [0, 1.17, -4.25], bf109: [0, 0.2, -0.75], idf: [0, 0.52, -2.6], zero: [0, 0.68, -0.45] };
+const EYE = { f14: [0, 1.08, -5.95], f15: [0, 1.22, -5.3], f16: [0, 0.96, -3.85], f22: [0, 1.14, -5.75], m2000: [0, 0.5, -3.3], mig21: [0, 0.82, -2.9], p51: [0, 0.76, -0.75], rafale: [0, 0.7, -4.0], spit: [0, 0.36, -0.55], su27: [0, 1.6, -5.9], su30: [0, 1.22, -5.75], typhoon: [0, 1.17, -4.25], bf109: [0, 0.2, -0.75], idf: [0, 0.62, -2.69], zero: [0, 0.68, -0.45] };
 // bow: front canopy frame; panel paint; displays; hud: 'jet' glass | 'sight' reflector sight
 const COCK = {
   f16: { bow: 0, col: [0.075, 0.08, 0.085], mfd: 2, ped: 1 }, f22: { bow: 0, col: [0.06, 0.063, 0.067], mfd: 3 }, f15: { bow: 1, col: [0.08, 0.083, 0.088], mfd: 3 }, f14: { bow: 1, col: [0.085, 0.088, 0.09], mfd: 1, dials: 1 },

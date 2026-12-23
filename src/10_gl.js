@@ -72,8 +72,15 @@ const GLSL_LIGHT = `
 #ifdef HDR
 uniform sampler2D uProbe;
 vec2 probeUV(vec3 d) { return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5); }
-vec3 envLight(vec3 n) { return textureLod(uProbe, probeUV(n), 5.0).rgb; }
-vec3 envRefl(vec3 r, float rough) { return textureLod(uProbe, probeUV(r), min(rough * 6.5, 5.0)).rgb; }
+// The last row of a blurred level is a ring of a few wide fields around the pole. Straight up and straight down (the skin of a
+// wing!) a tiny change of direction would jump to the field on the other side: towards the pole, fade to the mean of the ring.
+vec3 probeTap(vec3 d, float l) {
+  vec2 q = probeUV(d); vec3 c = textureLod(uProbe, q, l).rgb; float k = length(d.xz) / (0.01227 * exp2(l));
+  if (k < 1.0) { float v = step(0.0, d.y); c = mix((textureLod(uProbe, vec2(0.125, v), l).rgb + textureLod(uProbe, vec2(0.375, v), l).rgb + textureLod(uProbe, vec2(0.625, v), l).rgb + textureLod(uProbe, vec2(0.875, v), l).rgb) * 0.25, c, k); }
+  return c;
+}
+vec3 envLight(vec3 n) { return probeTap(n, 5.0); }
+vec3 envRefl(vec3 r, float rough) { return probeTap(r, min(rough * 6.5, 5.0)); }
 #else
 vec3 envLight(vec3 n) { return n.y > 0.0 ? mix(uAmbS, uAmbU, n.y) : mix(uAmbS, uAmbD + uSeaRef, -n.y); }
 vec3 envRefl(vec3 r, float rough) { vec3 s = skyRad(vec3(r.x, max(r.y, 0.02), r.z), 1.0 - rough); return mix(uSeaRef + uAmbS * 0.35, s, smoothstep(-0.12 - rough * 0.4, 0.06 + rough * 0.4, r.y)); }

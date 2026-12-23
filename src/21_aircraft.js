@@ -443,10 +443,10 @@ const AC_DEFS = [
       a.canopy(4.05, 0.32, 0.47, 0.44, 1.7);
       { const t = (3.15 - 4.05) / 1.7, k = Math.sqrt(1 - t * t);   // windscreen frame
         a.mat(MAT.DARK); a.b.loft([{ z: 3.15, w: 0.47 * k + 0.012, h: 0.44 * k + 0.012, hb: 0.05, y: 0.32 }, { z: 3.2, w: 0.47 * k + 0.012, h: 0.44 * k + 0.012, hb: 0.05, y: 0.32 }], { cap0: false, cap1: false, seg: 16 }); a.mat(MAT.PAINT); }
-      a.gun(-0.75, 0.12, 5.0);
+      a.gun(-0.62, 0.18, 4.3);
       a.rail(4.1, -0.11, 8.0, 9.55); a.rail(-4.1, -0.11, 8.0, 9.55);
-      a.missile(-0.56, -0.96, 7.0, 'rad'); a.missile(0.56, -0.96, 7.0, 'rad');
-      a.missile(-2.45, -0.5, 7.2, 'rad', true); a.missile(2.45, -0.5, 7.2, 'rad', true);
+      a.missile(-2.1, -0.5, 6.6, 'rad', true); a.missile(2.1, -0.5, 6.6, 'rad', true);
+      a.missile(0, -0.86, 4.25, 'rad'); a.missile(0, -0.88, 7.95, 'rad');      // two in line under the belly, the front one goes first
       a.missile(-4.18, -0.12, 7.9, 'ir'); a.missile(4.18, -0.12, 7.9, 'ir');
       a.tip(4.1, -0.11, 9.3); a.tip(-4.1, -0.11, 9.3);
     },
