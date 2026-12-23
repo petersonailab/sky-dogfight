@@ -199,7 +199,7 @@ const UI = {
     if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '離機頭 ' + [d.wI, d.wR].filter(Boolean).map(w => `${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}°（${w.m.type === 'ir' ? '紅外線' : '雷達'}彈）`).join('、') + '內可鎖定'], ['熱焰彈', `一次灑一整排，持續 ${st.flareDur} 秒，冷卻 ${st.flareCd} 秒`]);
     for (const [k, v] of facts) dl.append(E('dt', '', k), E('dd', '', v));
     el.append(dl, E('p', '', d.note + (d.est && !d.note.includes('估計') ? '（數值為估計值）' : '')));
-    const cr = HD_CREDIT[d.id]; if (cr) el.append(E('p', 'credit', `3D 模型：${cr[0]}，作者 ${cr[1]}（${cr[2]}，Sketchfab）`));
+    const cr = HD_CREDIT[d.id]; if (cr) el.append(E('p', 'credit', cr[1] ? `3D 模型：${cr[0]}，作者 ${cr[1]}（${cr[2]}，Sketchfab）` : `3D 模型：${cr[0]}，為這個遊戲用 Blender 自製`));
     const mc = [d.wR, d.wI].map(w => { const m = w && MSL_HD[w.m.id] && MSL_CREDIT[MSL_HD[w.m.id][0]]; return m ? `${m[0]}，作者 ${m[1]}（${m[2] || 'CC BY 4.0'}）` : ''; }).filter((v, i, a) => v && a.indexOf(v) === i);
     if (mc.length) el.append(E('p', 'credit', '飛彈模型：' + mc.join('；') + '，Sketchfab'));
   },

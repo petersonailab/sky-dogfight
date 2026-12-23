@@ -59,11 +59,11 @@ def body():
     z2 = R_BACK + [z for z in R_WING if z <= S.ZD + 1e-6]; A, UA = S.loft(z2, S.LO_A, False, False); both('back_lo', A, UA, 'rear')
     z3 = [z for z in R_WING if z >= S.ZD - 1e-6]; B, UB = S.loft(z3, S.LO_B, False, True); both('mid_lo', B, UB, 'rear')
     # behind the wing
-    C, UC = S.loft(R_TAIL, S.UP[:3], True); C[0, :, 2] = S.WTE0; both('tail_up', C, UC, 'rear')
+    C, UC = S.loft(R_TAIL, S.UP[:3], True); C[0, :, 2] = S.WTE0; k = sum(g[2] for g in S.UP[:2]) + 1; C[0, :k] = P[-1, :k]; both('tail_up', C, UC, 'rear')
     D, UD = S.loft(R_TAIL, S.LO_B[1:], False); D[0, :, 2] = S.WTE0; both('tail_lo', D, UD, 'rear')
     # flat faces: behind the trailing edge of the wing root strip, in the boundary layer gap, at the end of the body
     k = sum(g[2] for g in S.UP[:2]); path = np.concatenate([P[-1, k:], B[-1, 1:7]]); c = D[0, 0]
-    fan('strip_end', c, path, 'dark', flip=True)
+    fan('strip_end', c, path, 'skin', flip=True)
     xd, yd, a, b, t = [float(_d[q](S.ZD)) for q in 'xyabt']; zd = S.ZD
     O, so, fo = S.outline(zd, False); s0 = S.cross_x(O, so, xd + .10, fo['V2'], fo['C']); s1 = S.near(O, so, (.47, -.40), fo['C']); m = 15; outer = S.at(O, so, np.linspace(s0, s1, m))
     ea = ellipse(zd, np.linspace(0, 360, 721)[:-1]); i0 = np.argmin(np.hypot(ea[:, 0] - (xd + .10), ea[:, 1] - .3)); i1 = np.argmin(np.hypot(ea[:, 0] - .47, ea[:, 1] + .40)); idx = np.linspace(i0, i1, m).astype(int); inner = ea[idx]
@@ -124,14 +124,14 @@ def wing():
     for nm, x in (('in', xs[:2]), ('tip', xs[8:])):
         for up in (True, False): P = skin(x, zr(x), up); both('wing_' + nm + 'lu'[up], P, P[..., [2, 0]], 'wing' + 'LU'[up], flip=not up)
     # walls of the cut-out
-    x = xs[1:9]; u, l = S.wing_y(x, np.full(len(x), ZH)); W = np.stack([np.stack([x, u, np.full(len(x), ZH)], 1), np.stack([x, l, np.full(len(x), ZH)], 1)]); both('spar', W, W[..., :2] * .3, 'dark', split=False, flip=True)
+    x = xs[1:9]; u, l = S.wing_y(x, np.full(len(x), ZH)); W = np.stack([np.stack([x, u, np.full(len(x), ZH)], 1), np.stack([x, l, np.full(len(x), ZH)], 1)]); both('spar', W, W[..., :2] * .3, 'dark', split=False)
     for x, fl in ((XF0, True), (XF1, False)):
-        z = zr(np.array([x]))[:, 0]; u, l = S.wing_y(x, z); W = np.stack([np.stack([np.full(len(z), x), u, z], 1), np.stack([np.full(len(z), x), l, z], 1)]); both('rib', W, W[..., [2, 1]] * .3, 'dark', split=False, flip=not fl)
+        z = zr(np.array([x]))[:, 0]; u, l = S.wing_y(x, z); W = np.stack([np.stack([np.full(len(z), x), u, z], 1), np.stack([np.full(len(z), x), l, z], 1)]); both('rib', W, W[..., [2, 1]] * .3, 'dark', split=False, flip=fl)
     # flaperon: rounded nose, skins, end ribs
     g = .007; x = np.array([XF0 + g, 1.72, 2.05, 2.4, 2.75, 3.1, 3.42, XF1 - g]); z = ZH + g + np.array([h * (S.wing_te(x) - ZH - g) for h in H])
     U, Lw = skin(x, z, True), skin(x, z, False); both('flap_u', U, U[..., [2, 0]], 'wingU', 'Flaperon'); both('flap_l', Lw, Lw[..., [2, 0]], 'wingL', 'Flaperon', flip=True)
     th = np.radians([90, 60, 30, 0, -30, -60, -90]); r = (U[0, :, 1] - Lw[0, :, 1]) / 2; yc = (U[0, :, 1] + Lw[0, :, 1]) / 2
-    N = np.array([np.stack([x, yc + r * np.sin(t), z[0] - .9 * r * np.cos(t)], 1) for t in th]); both('flap_n', N, N[..., [2, 0]] * [0, 1] + np.array([ZH - .02, 0]) , 'wingU', 'Flaperon')
+    N = np.array([np.stack([x, yc + r * np.sin(t), z[0] - .9 * r * np.cos(t)], 1) for t in th]); both('flap_n', N, N[..., [2, 0]] * [0, 1] + np.array([ZH - .02, 0]), 'wingU', 'Flaperon', flip=True)
     for k, fl in ((0, False), (-1, True)): W = np.stack([U[:, k], Lw[:, k]]); both('flap_e', W, W[..., [2, 1]] * .3, 'dark', 'Flaperon', split=False, flip=fl)
     rail()
 
@@ -174,7 +174,7 @@ def tail():
     # pivot fairings above and below the shelf
     for s in (1, -1):
         zs = np.linspace(11.72, 12.62, 9); q = np.linspace(-1, 1, 7); b = np.sqrt(np.clip(1 - ((zs - 12.1) / np.where(zs < 12.1, .385, .525)) ** 2, 0, 1)); base = np.where(s > 0, _t['st'](zs), _t['sb'](zs))
-        P = np.array([[(1.0 + .075 * k * u, bs + s * (.045 * k * np.sqrt(max(0, 1 - u * u)) - .004), z) for u in q] for z, k, bs in zip(zs, b, base)]); both('pivot', P, np.stack([P[..., 2], P[..., 0]], -1), 'pivot', split=False, flip=s < 0)
+        P = np.array([[(1.0 + .075 * k * u, bs + s * (.045 * k * np.sqrt(max(0, 1 - u * u)) - .004), z) for u in q] for z, k, bs in zip(zs, b, base)]); both('pivot', P, np.stack([P[..., 2], P[..., 0]], -1), 'pivot_' + 'LU'[s > 0], split=False, flip=s < 0)
 
 
 # ---------------------------------------------------------------- fin, rudder, tip fairing, spine fairing
@@ -184,7 +184,7 @@ def fin_hinge(y): return 12.04 + .577 * (y - .742)
 
 
 FIN_T = K({.7: .118, 1.7: .092, 2.8: .066})
-YR0, YR1, YF = .755, 2.578, 2.80
+YR0, YR1, YF = .735, 2.578, 2.80
 
 
 def fin():
@@ -198,20 +198,20 @@ def fin():
     q = .008; yy = np.array([YR0, 1.0, 1.3, 1.6, 1.9, 2.2, 2.42, YR1]); hz = lambda y: fin_hinge(y) + q; z = np.array([hz(yy) + k * (fin_te(yy) - hz(yy)) for k in h]); P = skin(yy, z)
     a = Patch('rud_R', P, P[..., [2, 1]], 'fin_R', 'Rudder', flip=True); add(a, a.mirror('fin_L', 'Rudder', 'rud_L'))
     r = P[0, :, 0]; N = np.array([np.stack([r * np.sin(t), yy, z[0] - .9 * r * np.cos(t)], 1) for t in np.radians([90, 60, 30, 0, -30, -60, -90])]); add(Patch('rud_n', N, np.stack([N[..., 2] * 0 + ZH, N[..., 1]], -1) * .3, 'dark', 'Rudder', flip=False))
-    for k, fl in ((0, True), (-1, False)): W = np.stack([P[:, k] * [-1, 1, 1], P[:, k]]); add(Patch('rud_e', W, W[..., [2, 0]] * .3, 'dark', 'Rudder', flip=fl))
+    for k, fl in ((0, False), (-1, True)): W = np.stack([P[:, k] * [-1, 1, 1], P[:, k]]); add(Patch('rud_e', W, W[..., [2, 0]] * .3, 'dark', 'Rudder', flip=fl))
     # tip fairing: thicker, blunt at the back
     yy = np.array([YF - .004, YF + .012, 2.88, 2.97, 3.05, 3.092, 3.10]); le = np.interp(yy, [YF - .004, 3.10], [12.405, 12.665]); te = np.interp(yy, [YF - .004, 2.905, 3.10], [13.605, 13.62, 12.95]); g = np.array([0, .01, .04, .1, .2, .35, .52, .7, .86, 1.])
     prof = np.interp(g, [0, .01, .04, .1, .2, .35, .52, .7, .86, 1.], [0, .16, .34, .56, .78, .95, 1., 1., .96, .88]); w = np.array([.030, .040, .044, .040, .031, .018, .004])
     z = le + g[:, None] * (te - le); P = np.stack([prof[:, None] * w, np.repeat(yy[None], len(g), 0), z], -1); both('cap', P, P[..., [2, 1]], 'fin', flip=True)
-    W = np.stack([P[-1] * [0, 1, 1], P[-1]]); both('cap_end', W, W[..., :2] * .3, 'dark', split=False, flip=True)
+    W = np.stack([P[-1] * [0, 1, 1], P[-1]]); both('cap_end', W, W[..., :2] * .3, 'dark', split=False)
     W = np.stack([P[:, 0] * [0, 1, 1], P[:, 0]]); both('cap_base', W, W[..., [2, 0]] * .3, 'dark', split=False)
     # round antenna on top
-    a = np.radians(np.linspace(0, 360, 25)); R = [(.0, .012), (.10, .012), (.135, .006), (.14, 0), (.13, -.006), (0, -.012)]; P = np.array([np.stack([r * .72 * np.cos(a), 3.108 + h_ + 0 * a, 12.74 + r * 1.15 * np.sin(a)], 1) for r, h_ in R]); add(Patch('disc', P, P[..., [2, 0]] * .5, 'metal', flip=False))
+    a = np.radians(np.linspace(0, 360, 25)); R = [(.0, .012), (.10, .012), (.135, .006), (.14, 0), (.13, -.006), (0, -.012)]; P = np.array([np.stack([r * .72 * np.cos(a), 3.108 + h_ + 0 * a, 12.74 + r * 1.15 * np.sin(a)], 1) for r, h_ in R]); add(Patch('disc', P, P[..., [2, 0]] * .5, 'metal', flip=True))
     # long fairing at the foot of the fin
-    zs = np.array([8.45, 8.6, 8.8, 9.05, 9.36, 9.73, 10.1, 10.5, 11.0, 11.6, 12.2, 12.7, 12.92, 13.05, 13.15, 13.22, 13.26, 13.272]); top = K({8.45: .515, 8.65: .56, 9.0: .615, 9.36: .68, 9.73: .737, 10.1: .764, 11.36: .761, 12: .749, 12.89: .723, 13.08: .694, 13.2: .665, 13.272: .60})(zs)
+    zs = np.array([8.45, 8.55, 8.65, 8.75, 8.85, 8.95, 9.05, 9.2, 9.36, 9.73, 10.1, 10.5, 11.0, 11.6, 12.2, 12.7, 12.92, 13.05, 13.15, 13.22, 13.26, 13.272]); top = K({8.45: .515, 8.65: .56, 9.0: .615, 9.36: .68, 9.73: .737, 10.1: .764, 11.36: .761, 12: .749, 12.89: .723, 13.08: .694, 13.2: .665, 13.272: .60})(zs)
     w = K({8.45: .02, 8.8: .062, 9.36: .090, 10.1: .106, 11: .118, 12: .122, 12.7: .115, 13.05: .095, 13.2: .072, 13.26: .045, 13.272: .008})(zs); bot = np.minimum(top - .02, np.where(zs < 10.2, .30, np.where(zs < 12.9, .22, .40))); a = np.radians(np.array([90, 75, 60, 45, 30, 14, 0]))
-    drop = np.minimum(.20, (top - bot) * .6); P = np.array([[*[(ww * np.cos(t) ** .85, tt - d + d * np.sin(t) ** .85, z) for t in a], (ww * 1.06, lerp(tt - d, bb, .45), z), (ww * 1.10, bb, z)] for z, tt, ww, bb, d in zip(zs, top, w, bot, drop)])
-    s = np.concatenate([np.zeros((len(zs), 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1); both('spine', P, np.stack([P[..., 2], -s], -1), 'spine')
+    drop = np.minimum(.20, (top - bot) * .6); P = np.array([[*[(ww * np.cos(t) ** .85, tt - d + d * np.sin(t) ** .85, z) for t in a], (ww * 1.06, lerp(tt - d, bb, .45), z), (ww * 1.10, bb, z)] for z, tt, ww, bb, d in zip(zs, top, w, bot, drop)]); P = np.concatenate([P, P[-1:] * [0, 1, 1]])
+    s = np.concatenate([np.zeros((len(P), 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1); s[-1] = s[-2]; both('spine', P, np.stack([P[..., 2], -s], -1), 'spine')
 
 
 # ---------------------------------------------------------------- nozzles

@@ -151,6 +151,15 @@ CFG = {
                                    dict(x=(2.7, 2.9), y=(-0.7, -0.6), z=(1.5, 2.0)), dict(x=(2.9, 3.1), y=(-0.75, -0.25), z=(3.1, 3.4))],
                              tbox=dict(x=(2.45, 3.1), y=(-0.82, -0.17), z=(-0.7, 3.5), mat=r'^(F15_R|Not_so_dark|darkenss)'))]),
 
+    # built for the game with Blender (tools/hd/idf/make.py writes src/idf.glb): x and z as measured on the drawings
+    'idf': dict(yaw=0, tex=2048, q=93, credit=dict(title='F-CK-1 Ching-Kuo', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+                # two in line in the trough under the belly, two under the wings, two on the wingtip rails
+                stores=[S('rad', 0, -0.74, y=-0.60), S('rad', 0, 2.96, y=-0.60), S('rad', -2.1, 1.63, rail=True), S('rad', 2.1, 1.63, rail=True),
+                        S('ir', -4.49, 1.64, y=0.05), S('ir', 4.49, 1.64, y=0.05)],
+                flames=[dict(p=[-0.402, -0.02, 6.78], r=0.33), dict(p=[0.402, -0.02, 6.78], r=0.33)],
+                bones=[dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]) for s in (-1, 1)]
+                     + [dict(kind='ail', side=s, node='^Flaperon' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=0, node='^Rudder')]),
+
     # ---- WWII ----
     'p51': dict(yaw=180, pitch=-12.5, tex=1024, credit=dict(title='P-51 Mustang', author='ACshibu', license='CC BY-NC 4.0',
                                                url='https://sketchfab.com/3d-models/p-51-mustang-4250635c2df54edc8c29f532bc5bac3b'),
@@ -516,7 +525,7 @@ def encode_textures(js, binc, img_ids, cfg, alpha_imgs):
         if has_a and np.asarray(im)[:, :, 3].min() > 250:
             im = im.convert('RGB'); has_a = False
         b = io.BytesIO()
-        im.save(b, 'WEBP', quality=86 if not has_a else 90, method=6)
+        im.save(b, 'WEBP', quality=cfg.get('q', 86) if not has_a else 90, method=6)
         out[img] = dict(data=b.getvalue(), w=tw, h=th, alpha=has_a)
     return out
 

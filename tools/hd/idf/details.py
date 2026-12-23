@@ -6,7 +6,7 @@ from airframe import Patch, add, both, box, lerp, outward
 from shape import K, smooth, _t
 
 # plain colours: small cells of the chart 'sw' (see paint.py)
-SW = ['black', 'cockpit', 'console', 'seat', 'cushion', 'suit', 'glove', 'helmet', 'visor', 'mask', 'metal', 'light_l', 'light_r', 'light_w', 'dark', 'rail', 'white', 'pitot', 'yellow', 'harness', 'boot', 'hud']
+SW = ['black', 'cockpit', 'console', 'seat', 'cushion', 'suit', 'glove', 'helmet', 'visor', 'mask', 'metal', 'light_l', 'light_r', 'light_w', 'dark', 'rail', 'white', 'pitot', 'yellow', 'harness', 'boot', 'hud', 'skin']
 CELL = .05
 
 
@@ -80,14 +80,14 @@ def cockpit():
         P, s, f = S.outline(z); xs, ys = S.at(P, s, f['S']); w = smooth(2.75, 3.5, z); xc = max(xs - .035, .02); yc = min(ys - .06, lerp(ys - .06, .17, w)); xi = min(.20, xc * .6); yf = lerp(yc - .02, -.20, smooth(3.3, 3.62, z)); yf = lerp(yf, .10, smooth(4.75, 5.0, z)); yc = lerp(yc, .50, smooth(4.75, 5.05, z)); yf = min(yf, yc - .01)
         R.append([(xs, ys, z), (xs - .012, ys + .008, z), (xs - .030, ys - .012, z), (xc, yc + .06, z), (xc, yc, z), (xi, yc, z), (xi, yf, z), (0, yf, z)])
     R = np.array(R); P = R[:, :5]; one('tub', P, 'cockpit', True); one('tub_L', P * [-1, 1, 1], 'cockpit'); P = R[:, 4:6]; one('cons', P, 'console', True); one('cons_L', P * [-1, 1, 1], 'console'); P = R[:, 5:]; one('floor', P, 'black', True); one('floor_L', P * [-1, 1, 1], 'black')
-    P = R[-1][:, None].repeat(2, 1).transpose(1, 0, 2).copy(); P[1, :, 1] = .52; P[1, :, 0] = np.minimum(P[1, :, 0], .28); one('bulk', P, 'cockpit', False); one('bulk_L', P * [-1, 1, 1], 'cockpit', True)
+    P = R[-1][:, None].repeat(2, 1).transpose(1, 0, 2).copy(); P[1, :, 1] = .52; P[1, :, 0] = np.minimum(P[1, :, 0], .28); one('bulk', P, 'cockpit', True); one('bulk_L', P * [-1, 1, 1], 'cockpit')
     # glare shield: from the foot of the windscreen up to the head-up display
     Z = np.array([2.70, 2.8, 2.95, 3.12, 3.3, 3.46, 3.52]); V = np.linspace(-1, 1, 11); R = []
     for z in Z:
         P, s, f = S.outline(z); xs, ys = S.at(P, s, f['S']); top = K({2.70: ys - .004, 2.95: .395, 3.2: .475, 3.42: .56, 3.52: .572})(z); R.append(np.stack([(xs - .022) * V, ys - .012 + (top - ys + .012) * (1 - np.abs(V) ** 2.6), np.full(len(V), z)], 1))
     R.append(R[-1] * [1, 1, 1] + [0, -.03, .03]); one('shield', np.array(R), 'black')
     # instrument panel, screens towards the pilot
-    x = np.linspace(-1, 1, 9); y = np.linspace(0, 1, 5); P = np.array([[(.335 * u * (1 - .22 * (1 - v) ** 2), lerp(.02, .545 - .05 * abs(u) ** 2.5, v), lerp(3.70, 3.56, v)) for u in x] for v in y]); add(Patch('panel', P, np.stack([np.repeat(x[None] * .335, 5, 0), np.repeat(y[:, None] * .52, 9, 1)], -1), 'panel', flip=False))
+    x = np.linspace(-1, 1, 9); y = np.linspace(0, 1, 5); P = np.array([[(.335 * u * (1 - .22 * (1 - v) ** 2), lerp(.02, .545 - .05 * abs(u) ** 2.5, v), lerp(3.70, 3.56, v)) for u in x] for v in y]); add(Patch('panel', P, np.stack([np.repeat(x[None] * .335, 5, 0), np.repeat(y[:, None] * .52, 9, 1)], -1), 'panel', flip=True))
     slab('pedestal', (0, .02, 3.80), (.15, .26, .20), 'console', rot=-18)
     # head-up display: housing and two glass plates
     slab('hudbase', (0, .555, 3.44), (.17, .075, .26), 'black', rot=6, taper=((.7, .55), 1), bevel=.02); slab('hudbox', (0, .605, 3.53), (.13, .06, .13), 'black', bevel=.012)
@@ -156,6 +156,11 @@ def outside():
     e = A.ellipse(6.62, np.array([12.]))[0]; ball('light', e + [-.004, 0, 0], (.018, .022, .055), 'light_r', 8, 5, mirror=True); ball('taillight', (0, .60, 13.262), (.026, .026, .022), 'light_w', 8, 5)
     # arrester hook between the engines
     tube('hook', [(0, -.44, 11.52), (0, -.40, 11.9), (0, -.335, 12.6), (0, -.265, 13.2)], [.012, .020, .020, .018], 'white', 8); slab('shoe', (0, -.235, 13.24), (.12, .13, .06), 'white', rot=12, bevel=.02)
+    # small air scoops under the belly
+    for x, z in ((.32, 8.82), (.86, 9.10)):
+        P, s, f = S.outline(z); i = np.flatnonzero(s >= f['C'])[::-1]; j = i[np.argmin(np.abs(P[i, 0] - x) + 9 * (P[i, 1] > 0))]; y = P[j, 1]; n = len(A.PATCHES); slab('scoop', (x, y - .012, z), (.075, .055, .17), 'skin', bevel=.006, taper=(1, (.8, .3)), mirror=True)
+        for p in A.PATCHES[n:]:
+            if p.name.startswith('scoopf'): p.UV = sw('black', p.P)
     # static dischargers
     for q in (3.84, 4.02, 4.2): z = S.wing_te(q); y = float(S._wy(q)); tube('wick', [(q, y, z - .01), (q, y - .004, z + .11)], [.004, .0025], 'black', 3, mirror=True)
     for y in (2.35, 2.5): z = A.fin_te(y); tube('wickf', [(0, y, z - .01), (0, y, z + .10)], [.004, .0025], 'black', 3, obj='Rudder')
@@ -163,11 +168,11 @@ def outside():
 
 def gun():
     """fairing of the 20 mm gun on the left side, with the blast trough in front"""
-    Z = np.array([4.40, 4.46, 4.52, 4.58, 4.64, 4.70, 4.76, 4.83, 4.90, 4.98, 5.07, 5.17, 5.28, 5.38]); Y = np.linspace(.40, .172, 10); P = np.zeros((len(Z), len(Y), 3)); U = np.zeros((len(Z), len(Y), 2))
+    Z = np.array([4.40, 4.46, 4.52, 4.58, 4.64, 4.70, 4.76, 4.83, 4.90, 4.98, 5.07, 5.17, 5.28, 5.38]); Y = np.linspace(.40, .190, 10); P = np.zeros((len(Z), len(Y), 3)); U = np.zeros((len(Z), len(Y), 2))
     for i, z in enumerate(Z):
-        yc = lerp(.275, .285, (z - 4.4) / .98)
+        yc = lerp(.285, .297, (z - 4.4) / .98)
         for j, y in enumerate(Y):
-            p, n, a = surf(z, y, -1); r = (y - yc) / .115; b = max(0, 1 - r * r) ** 1.2 * smooth(4.42, 4.66, z) * (1 - smooth(4.95, 5.38, z)); tr = max(0, 1 - (r / .42) ** 2) * smooth(4.42, 4.50, z) * (1 - smooth(4.72, 4.79, z)); h = .036 * b - .055 * tr; e = i in (0, len(Z) - 1) or j in (0, len(Y) - 1)
+            p, n, a = surf(z, y, -1); r = (y - yc) / .100; b = max(0, 1 - r * r) ** 1.2 * smooth(4.42, 4.66, z) * (1 - smooth(4.95, 5.38, z)); tr = max(0, 1 - (r / .42) ** 2) * smooth(4.42, 4.50, z) * (1 - smooth(4.72, 4.79, z)); h = .036 * b - .055 * tr; e = i in (0, len(Z) - 1) or j in (0, len(Y) - 1)
             q, s, f = S.outline(z); P[i, j] = p + n * (h + (.0025 if not e else -.002)); U[i, j] = (z, S.chart_v(z, f, a, True))
     add(Patch('gun', P, U, 'front_L', flip=True))
 

@@ -2,6 +2,8 @@
 at twice the final resolution; then all charts are packed into two textures.
 
 Colours, camouflage and markings follow photographs of aircraft 1488 (light nose and underside, blue-grey upper surfaces)."""
+import os, pickle, hashlib
+from multiprocessing import get_context
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 import shape as S
@@ -13,7 +15,7 @@ SS = 2
 ATLAS = {'body': ('front', 'rear', 'duct_', 'spine'), 'wing': None}
 DENS = {'ductin': .40, 'fan': .8, 'noz': 1.15, 'nozin': .55, 'holder': .45, 'panel': 2.2, 'sw': 1.6, 'metal': .5, 'pivot': 1.0, 'shelf': 1.0, 'pylon2': .8, 'rail': 1.0}
 rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255
-LIGHT, LIGHT2, MID, DARK, RADOME = rgb('c6c6bf'), rgb('b0b4b4'), rgb('8794a0'), rgb('717e8b'), rgb('4d5259')
+LIGHT, LIGHT2, MID, DARK, RADOME = rgb('c6c5bd'), rgb('abafae'), rgb('78858f'), rgb('5f6c78'), rgb('484d54')
 BLACK, WHITE, RED, YELLOW, NAVY, STRIPC = rgb('17181a'), rgb('dedfdb'), rgb('8e2530'), rgb('c89a2c'), rgb('27375f'), rgb('b9b89a')
 RNG = np.random.default_rng(1488)
 
@@ -140,7 +142,7 @@ def camo(ch, kind):
     if kind == 'up': ch.col[:] = up()
     elif kind == 'low': ch.col[:] = lo()
     elif kind == 'light': ch.col[:] = LIGHT2
-    elif kind == 'fin': ch.col[:] = blend(np.broadcast_to(rgb('aeb2b0'), ch.col.shape).copy(), DARK, SIDE.put(ch, SIDE.mask(FIN_DARK, .012)))
+    elif kind == 'fin': ch.col[:] = blend(np.broadcast_to(rgb('a9adaa'), ch.col.shape).copy(), DARK, SIDE.put(ch, SIDE.mask(FIN_DARK, .012)))
     elif kind == 'body':
         y, z, ny = ch.pos[..., 1], ch.pos[..., 2], ch.nor[..., 1]
         # sides and nose
@@ -154,6 +156,8 @@ def blend(a, b, w): return a + (np.asarray(b, np.float32) - a) * np.asarray(w, n
 
 # ---------------------------------------------------------------- places on the body's charts
 _body = {}
+_store = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'idf_sections.pkl')          # sections worked out before (not in the repository)
+_mark = hashlib.md5(open(S.__file__, 'rb').read()).hexdigest()
 
 
 def bmap(z):
@@ -162,33 +166,51 @@ def bmap(z):
     return _body[k]
 
 
+def recall():
+    try:
+        with open(_store, 'rb') as f: m, d = pickle.load(f)
+        if m == _mark: _body.update(d)
+    except (OSError, ValueError, EOFError): pass
+
+
+def keep():
+    os.makedirs(os.path.dirname(_store), exist_ok=True)
+    with open(_store, 'wb') as f: pickle.dump((_mark, _body), f)
+
+
 def v_up(z, x):
     """chart coordinate across the body of the point at distance x from the centre line on the upper side"""
     P, s, f = bmap(z); e = f.get('E', f['V']); return float(S.chart_v(z, f, S.cross_x(P, s, x, 0, e), True))
 
 
+def cross(q, s, i):
+    """arc length at which q (one value per point i of the outline) changes its sign first; otherwise where it is smallest"""
+    k = np.flatnonzero(q[:-1] * q[1:] <= 0)
+    if not len(k): return s[i[np.argmin(np.abs(q))]]
+    k = k[0]; d = q[k] - q[k + 1]; return s[i[k]] + (s[i[k + 1]] - s[i[k]]) * (q[k] / d if abs(d) > 1e-12 else 0)
+
+
 def v_low(z, x):
-    P, s, f = bmap(z); i = np.flatnonzero(s >= f['C'])[::-1]; q = P[i, 0] - x; k = np.flatnonzero(q[:-1] * q[1:] <= 0); t = s[i[k[0]]] if len(k) else s[i[np.argmin(np.abs(q))]]
-    return float(S.chart_v(z, f, t, False))
+    P, s, f = bmap(z); i = np.flatnonzero(s >= f['C'])[::-1]; return float(S.chart_v(z, f, cross(P[i, 0] - x, s, i), False))
 
 
 def v_side(z, y):
     """a point at height y on the side of the fuselage"""
-    P, s, f = bmap(z); up = z <= S.ZSTR and y > S._t['ey'](z); a, b = (f['S'], f['E']) if up else (f['C'], f['G']); i = np.flatnonzero((s >= a) & (s <= b)); q = P[i, 1] - y; k = np.flatnonzero(q[:-1] * q[1:] <= 0); t = s[i[k[0]]] if len(k) else s[i[np.argmin(np.abs(q))]]
-    return float(S.chart_v(z, f, t, up))
+    P, s, f = bmap(z); up = z <= S.ZSTR and y > S._t['ey'](z); a, b = (f['S'], f['E']) if up else (f['C'], f['G']); i = np.flatnonzero((s >= a) & (s <= b)); return float(S.chart_v(z, f, cross(P[i, 1] - y, s, i), up))
 
 
 def v_shoulder(z, y):
     """a point at height y above the strake or on the flank of the shelf"""
-    P, s, f = bmap(z); b = f.get('E', f['V']); i = np.flatnonzero((s >= f['S']) & (s <= b)); q = P[i, 1] - y; k = np.flatnonzero(q[:-1] * q[1:] <= 0); t = s[i[k[0]]] if len(k) else s[i[np.argmin(np.abs(q))]]; return float(S.chart_v(z, f, t, True))
+    P, s, f = bmap(z); i = np.flatnonzero((s >= f['S']) & (s <= f.get('E', f['V']))); return float(S.chart_v(z, f, cross(P[i, 1] - y, s, i), True))
 
 
 def path(fn, pts, step=.03):
     """polyline through (z, value) points, mapped to the chart point by point"""
     out = []
     for (z0, a), (z1, b) in zip(pts[:-1], pts[1:]):
-        n = max(1, int(np.hypot(z1 - z0, b - a) / step))
-        for t in np.linspace(0, 1, n + 1)[(0 if not out else 1):]: z = z0 + (z1 - z0) * t; out.append((z, fn(z, a + (b - a) * t)))
+        if abs(z1 - z0) >= step: g = np.arange(np.ceil(min(z0, z1) / step + .2), np.floor(max(z0, z1) / step - .2) + 1) * step; t = np.sort(np.concatenate([[0, 1], (g - z0) / (z1 - z0)]))      # sections at round numbers, used again and again
+        else: t = np.linspace(0, 1, max(1, int(abs(b - a) / step)) + 1)
+        for q in t[(0 if not out else 1):]: z = z0 + (z1 - z0) * q; out.append((z, fn(z, a + (b - a) * q)))
     return np.array(out)
 
 
@@ -216,10 +238,15 @@ def detail(ch, major=(), minor=(), riv=(), slots=(), holes=(), panels=(), w=.004
     r = rivet_rows(list(riv) if len(riv) else list(major)); m = ch.dots(r, .0027) if len(r) else ch.zero(); ch.mix(m, BLACK, .30)
     if len(minor): ch.mix(ch.lines(minor, w * .72), BLACK, .36)
     if len(major):
-        m = ch.lines(major, w); hl = cv2.warpAffine(m, np.float32([[1, 0, SS * .9], [0, 1, SS * .9]]), m.shape[::-1]); ch.mix(np.clip(hl.astype(np.int16) - m, 0, 255).astype(np.uint8), WHITE, .13); ch.mix(m, BLACK, .60)
-        ch.mix(cv2.GaussianBlur(m, (0, 0), .010 * ch.s), BLACK, .30)       # dirt that gathers along the joints
+        m = ch.lines(major, w); hl = cv2.warpAffine(m, np.float32([[1, 0, SS * .9], [0, 1, SS * .9]]), m.shape[::-1]); ch.mix(np.clip(hl.astype(np.int16) - m, 0, 255).astype(np.uint8), WHITE, .13); lum = np.clip((ch.col.mean(2) - .5) / .25, 0, 1); ch.mix(m.astype(np.float32) / 255 * (.60 - .16 * lum), BLACK)
+        ch.mix(cv2.GaussianBlur(m, (0, 0), .010 * ch.s), BLACK, .22)       # dirt that gathers along the joints
     if len(slots): ch.mix(ch.poly(slots), BLACK, .93)
     if len(holes): ch.mix(ch.dots(holes, .010), BLACK, .85)
+
+
+def grille(ch, Q, n=5):
+    """opening behind bars; Q: four corners, the bars run from the side 0-1 to the side 3-2"""
+    Q = np.asarray(Q, float)[:4]; ch.mix(ch.poly([Q]), rgb('22262a'), .95); t = (np.arange(n) + .5) / n; ch.mix(ch.lines([np.array([Q[0] + (Q[1] - Q[0]) * k, Q[3] + (Q[2] - Q[3]) * k]) for k in t], .0065), rgb('7f8890'), .85); ch.mix(ch.lines([np.concatenate([Q, Q[:1]])], .005), BLACK, .6)
 
 
 def weather(ch, amount=1.0, streak=1.0):
@@ -311,27 +338,26 @@ def body(ch, side):
         maj += [ring(q, *Vu(q)) for q in (5.60, 6.29, 6.94, 7.42, 9.16, 9.72, 10.78, 11.26, 11.58, 12.24)] + [ring(q, *Vl(q)) for q in (5.50, 6.24, 7.23, 8.94, 9.75, 10.25, 10.86, 11.42, 12.24)]; mnr += [ring(q, *Vl(q)) for q in (6.62, 8.04)] + [ring(12.80, *Vu(12.80)), ring(12.80, *Vl(12.80))]
         rowA = [(7.46, 7.73), (7.81, 7.97), (8.06, 8.28), (8.34, 8.58), (8.67, 8.94), (8.985, 9.10)]; rowB = [(7.46, 7.73), (7.81, 7.97), (8.06, 8.28), (8.32, 8.59), (8.69, 8.93), (8.98, 9.12), (9.20, 9.31), (9.37, 9.68)]
         P = [up(a, b, .48, 1.06) for a, b in rowA] + [up(a, b, .115, .40) for a, b in rowB] + [up(9.20, 9.68, .76, 1.05), up(9.20, 9.68, .47, .70), up(9.78, 10.10, .47, .74), up(10.16, 10.42, .47, .74), up(10.49, 10.74, .47, .74), up(9.78, 10.20, .14, .41), up(10.31, 10.74, .14, .41), up(9.78, 10.42, .80, 1.04), up(10.49, 10.74, .80, 1.04)]
-        P += [up(6.36, 6.86, .53, .82), up(5.72, 6.22, .42, .74), up(6.02, 6.24, .84, 1.12), up(6.40, 6.86, .94, 1.20), up(10.86, 11.18, .20, .72), up(11.34, 11.52, .3, .66), up(11.66, 12.16, .22, .70)]
+        P += [*([up(6.36, 6.86, .53, .82)] if side == 'R' else [up(6.42, 6.80, .50, .78)]), up(5.72, 6.22, .42, .74), up(6.02, 6.24, .84, 1.12), up(6.40, 6.86, .94, 1.20), up(10.86, 11.18, .20, .72), up(11.34, 11.52, .3, .66), up(11.66, 12.16, .22, .70)]
         P += [lw(6.30, 6.58, .14, .40), lw(6.68, 7.16, .14, .40), lw(7.30, 7.66, .14, .36), lw(7.74, 8.0, .14, .36), lw(8.10, 8.40, .14, .40), lw(8.48, 8.88, .14, .40), lw(9.02, 9.30, .16, .52), lw(9.38, 9.70, .16, .52), lw(9.82, 10.20, .34, .72), lw(10.58, 10.82, .16, .5), lw(10.94, 11.36, .30, .66), lw(11.5, 12.16, .30, .62)]
         mnr += P; pan += P; maj += [path(v_up, [(5.62, .30), (6.24, .235)])]
         # main undercarriage doors on the underside and flank of the ducts
         a = path(v_low, [(7.23, .50), (8.94, .47)]); b = path(v_side, [(7.23, -.12), (8.94, -.10)]); maj += [a, b]; pan += [np.concatenate([a, b[::-1]])]; mnr += [path(v_side, [(7.05, -.03), (9.7, -.02)]), path(v_side, [(9.8, -.20), (12.2, -.10)])]
         q = path(v_shoulder, [(10.45, .092), (10.97, .078)]); ch.mix(ch.lines([q], .085), rgb('8b9298'), 1); ch.mix(ch.lines([q], .060), STRIPC, .95)              # formation light on the shelf
-        slot += [up(6.70, 6.775, .54, .81)] + [lw(10.26, 10.50, .15, .29), lw(9.32, 9.345, .22, .40), lw(9.31, 9.335, .70, .86), lw(7.50, 7.64, .15, .20), lw(10.98, 11.38, .10, .15)] + [np.array([(p, v_side(p, r)) for p, r in rect(10.28, 10.40, -.26, -.17)]), np.array([(p, v_side(p, r)) for p, r in rect(10.60, 10.73, -.14, -.05)])]
+        slot += [lw(9.32, 9.345, .22, .40), lw(9.31, 9.335, .70, .86), lw(7.50, 7.62, .16, .20)] + ([up(6.70, 6.775, .54, .81)] if side == 'R' else [])
+        four = lambda fn, a, b, c, d: np.array([(a, fn(a, c)), (b, fn(b, c)), (b, fn(b, d)), (a, fn(a, d))]); bars = [(four(v_low, 10.28, 10.48, .16, .28), 6), (four(v_side, 10.28, 10.40, -.26, -.18), 4), (four(v_side, 10.62, 10.73, -.13, -.05), 4)] + ([(four(v_up, 6.50, 6.72, .56, .72), 6)] if side == 'L' else [])
         hole += [(q, v_low(q, r)) for q, r in ((8.62, .22), (8.62, .62), (8.98, .92), (9.6, .56), (10.02, .80), (10.7, .60), (11.6, .45), (12.0, .52), (8.2, .9), (7.7, .62))] + [(q, v_up(q, r)) for q, r in ((6.6, .0), (6.1, .62), (9.02, .9), (11.1, .85), (12.5, .55))]
         g = up(11.62, 11.72, .27, .36); ch.mix(ch.poly([g]), STRIPC, .9)
     maj, mnr, pan = clip(maj), clip(mnr), clip(pan)
     if front: gunpaint(ch, side)
     detail(ch, maj, mnr, (), slot, hole, pan)
+    if not front: [grille(ch, *q) for q in bars]
     if front:
         m = smooth(1.346, 1.340, z); ch.mix(m, RADOME); ch.mix(smooth(1.24, 1.336, z) * m, BLACK, .16); ch.mix(np.exp(-((z - 1.343) / .004) ** 2) * (ch.cov > 0), BLACK, .55)
         for a in (.16, .5, .85): ch.mix(ch.lines([path(v_side, [(q, float(np.interp(q, sorted(S.BELLY), [S.BELLY[k] for k in sorted(S.BELLY)]) * (1 - a) + np.interp(q, sorted(S.NOSE_TOP), [S.NOSE_TOP[k] for k in sorted(S.NOSE_TOP)]) * a)) for q in np.linspace(.14, 1.33, 24)], 1)], .007), rgb('8d9297'), .30)     # lightning strips on the radome
         ch.mix(np.exp(-(z / .10) ** 2), rgb('9a9a94'), .7); marks_front(ch, side, s)
-        # non-reflecting paint in front of the windscreen
-        P = np.array([(1.62, v_up(1.62, .0)), (1.62, v_up(1.62, .10)), (2.0, v_up(2.0, .155)), (2.4, v_up(2.4, .20)), (2.62, v_up(2.62, .22)), (2.62, V(2.62)[0] + .1), (1.62, V(1.62)[0] + .1)]); ch.mix(ch.poly([P], .012), MID, .85)
     else:
         q = 11.72; ch.mix(ch.lines([ring(q, Vu(q)[0], v_shoulder(q, .16))], .016), RED, .75)
-        for t, a, b, sz in (('RESCUE', 5.86, .44, .030),): pass
         soot = smooth(11.9, 12.98, z) * (.30 + .22 * ch.noise(.05, 9, 11)); ch.mix(np.clip(soot, 0, .6) * .5, rgb('4a443e'))
         st = smooth(9.05, 9.3, z) * (1 - smooth(9.5, 10.6, z)) * smooth(.45, .9, -ch.nor[..., 1]) * np.clip(.4 + ch.noise(.06, 4, 12), 0, 1); ch.mix(st * .28, rgb('7e6a5b'))              # the brownish stain under the engine bays
         ch.mix(smooth(.6, 1, -ch.nor[..., 1]) * smooth(9.5, 11, z) * np.clip(.25 + ch.noise(.05, 10, 13) * .5, 0, 1) * .22, rgb('5c5146'))
@@ -376,10 +402,9 @@ def emblem(d, k):
 
 
 def duct(ch, side):
-    s = 1 if side == 'L' else -1; camo(ch, 'body'); z, y, x = ch.pos[..., 2], ch.pos[..., 1], np.abs(ch.pos[..., 0]); per = ch.hi[1]; ch.col[:] = blend(np.broadcast_to(LIGHT2, ch.col.shape).copy(), LIGHT, smooth(-.8, .8, ch.noise(.6, 1.4, 31)).astype(np.float32))
+    s = 1 if side == 'L' else -1; camo(ch, 'low'); z = ch.pos[..., 2]; per = ch.hi[1]
     maj = [ring(6.24, ch.lo[1], per), ring(6.55, ch.lo[1], per)]; mnr = [ring(6.86, ch.lo[1], per)] + [np.array([(6.24, v), (7.05, v)]) for v in np.linspace(0, per, 9)[1:-1:2]]; detail(ch, maj, mnr, (), (), [(6.4, v) for v in np.linspace(.1, per - .1, 9)], [])
     ch.mix(smooth(.045, .0, z - lipz(ch)), rgb('8f9596'), .55); weather(ch)
-    im, r = text('DANGER', RED, h=40); 
 
 
 def lipz(ch):
@@ -405,7 +430,7 @@ def wing(ch, up, side):
     detail(ch, maj, mnr, maj + mnr[:6], [q for q in slot], hole, pan); u, v = ch.pos[..., 2], np.abs(ch.pos[..., 0])
     hz = ch.lines([F((XF0_, 9.362), (3.742, 9.362))], .012); ch.mix(hz, BLACK, .5); a = [F((XF0_, 9.36), (XF0_, 10.23)), F((3.742, 9.36), (3.742, 9.73))]; ch.mix(ch.lines(a, .010), BLACK, .5)
     if up: decal(ch, roundel(NAVY, WHITE), 8.90, -s * 3.30, .46, .46, 1, 0)
-    else: decal(ch, roundel(rgb('232a3a'), WHITE), 8.63, -s * 2.38, .31, .31, 1, 0)
+    else: decal(ch, roundel(rgb('232a3a'), WHITE), 8.80, -s * 2.86, .31, .31, 1, 0)
     le_ = smooth(.055, .0, u - S.wing_le(v)); ch.mix(le_ * np.clip(.6 + ch.noise(.03, 1, 41) * .7, 0, 1), rgb('a3a7a8'), .45)
     if up:
         dash = [F((1.48, 7.60), (3.9, 8.61), 60)]; m = ch.lines([dash[0][i:i + 2] for i in range(0, 60, 2)], .007); ch.mix(m, rgb('3f464e'), .5)
@@ -420,7 +445,7 @@ XF0_ = 1.452
 
 def streaks(ch, z0, L):
     """dark streaks behind a hinge line"""
-    z = ch.pos[..., 2]; m = (z > z0) * np.exp(-np.maximum(z - z0, 0) / L) * np.clip(ch.noise(.028, 30, 21) - .1, 0, 1.5); ch.mix(np.clip(m, 0, 1) * .16, BLACK)
+    z = ch.pos[..., 2]; m = (z > z0) * (ch.cov > 0) * np.exp(-np.maximum(z - z0, 0) / L) * np.clip(ch.noise(.028, 30, 21) - .1, 0, 1.5); ch.mix(np.clip(m, 0, 1) * .16, BLACK)
 
 
 def stab(ch, up, side):
@@ -441,7 +466,7 @@ def fin(ch, side):
     ch.mix(ch.lines([F((12.07, 1.63), (12.28, 1.965))], .078), rgb('7c858c'), .8); ch.mix(ch.lines([F((12.075, 1.64), (12.275, 1.955))], .054), rgb('aeb09a'), .95)           # formation light
     im, r = number('1488', WHITE); h = .245; decal(ch, im, 11.605, 1.295, h * r, h, s); im, r = number('88-8119', WHITE, .16); h = .158; decal(ch, im, 11.615, 1.010, h * r, h, s)
     shield = picture(180, 280, shield_); decal(ch, shield, 12.615, 2.318, .37, .44, s, a=.9)
-    capm = smooth(2.80, 2.806, y) * smooth(12.99, 13.0, z) * smooth(2.868, 2.862, y); ch.mix(capm, rgb('9a9f9e'), .6); ch.mix(smooth(3.085, 3.10, y), BLACK, .5); weather(ch); streaks(ch, 13.0, .4)
+    capm = smooth(2.80, 2.806, y) * smooth(12.99, 13.0, z) * smooth(2.868, 2.862, y); ch.mix(capm, rgb('9a9f9e'), .6); ch.mix(smooth(3.085, 3.10, y), BLACK, .5); weather(ch); streaks(ch, np.where(y < 2.59, A.fin_hinge(y), 99), .4)
     ch.mix(smooth(.05, .0, z - A.fin_le(y)) * (y < 2.8) * .45, rgb('b9bbb7'))
 
 
@@ -493,7 +518,7 @@ def panel(ch):
     g = np.random.default_rng(5); ch.mix(ch.dots(np.stack([g.uniform(-.31, .31, 60), g.uniform(.03, .13, 60)], 1), .005), rgb('9a9c9e'), .7); ch.mix(ch.dots([(-.22, .44), (-.20, .44)], .007), RED); ch.mix(ch.dots([(.22, .44), (.20, .44)], .007), YELLOW)
 
 
-SWC = dict(black='141517', cockpit='4a4f54', console='26282b', seat='2b2c2d', cushion='4b4d38', suit='5a5f42', glove='4d5040', helmet='c3c6c6', visor='15130f', mask='34373a', metal='8b8d8e', light_l='b01818', light_r='14a048', light_w='e6e4d4', dark='34383d', rail='4b5056', white='cfcfc9', pitot='b9bab4', yellow='c29a22', harness='6a6b52', boot='1b1a19', hud='303a34')
+SWC = dict(black='141517', cockpit='4a4f54', console='26282b', seat='2b2c2d', cushion='4b4d38', suit='5a5f42', glove='4d5040', helmet='c3c6c6', visor='15130f', mask='34373a', metal='8b8d8e', light_l='b01818', light_r='14a048', light_w='e6e4d4', dark='34383d', rail='4b5056', white='cfcfc9', pitot='b9bab4', yellow='c29a22', harness='6a6b52', boot='1b1a19', hud='303a34', skin='a9aeae')
 
 
 def swatches(ch):
@@ -528,8 +553,9 @@ def paint(ch):
     elif n == 'pylon': simple(ch, LIGHT2, 1.0, (7.9, 8.6, 9.2))
     elif n == 'pylon2': simple(ch, rgb('8d9498'), 1.0, (7.3, 8.0, 8.8))
     elif n == 'metal': simple(ch, rgb('6a6e72'))
-    elif n == 'dark': ch.col[:] = rgb('26282a'); ch.cov[:] = 1
-    elif n in ('shelf', 'pivot'): camo(ch, 'light'); y = ch.pos[..., 1]; ch.col[:] = blend(np.broadcast_to(LIGHT2, ch.col.shape).copy(), MID, smooth(-.01, .01, y - .045 if n == 'shelf' else y)); weather(ch)
+    elif n in ('dark', 'skin'): ch.col[:] = rgb('26282a') if n == 'dark' else MID; ch.cov[:] = 1
+    elif n == 'shelf': ch.col[:] = blend(np.broadcast_to(LIGHT2, ch.col.shape).copy(), MID, smooth(-.01, .01, ch.pos[..., 1] - .045)); weather(ch)
+    elif n == 'pivot': ch.col[:] = MID if side == 'U' else LIGHT2; weather(ch)
     else: ch.col[:] = LIGHT2
 
 
@@ -561,11 +587,12 @@ def layout(patches, size=2048, dmax=260):
     by = {}
     for p in patches:
         if p.mat == 'glass': continue
-        if p.chart == 'dark': q = p.UV; p.UV = .02 + .06 * (q - q.reshape(-1, 2).min(0)) / np.maximum(np.ptp(q.reshape(-1, 2), axis=0), 1e-6)
+        if p.chart in ('dark', 'skin'): q = p.UV; p.UV = .02 + .06 * (q - q.reshape(-1, 2).min(0)) / np.maximum(np.ptp(q.reshape(-1, 2), axis=0), 1e-6)
         by.setdefault(p.chart, []).append(p)
     ch = {n: Chart(n, L) for n, L in by.items()}
     if 'sw' in ch: ch['sw'].lo = np.array([0., 0.]); ch['sw'].hi = np.array([8, (len(D.SW) + 7) // 8]) * D.CELL
-    if 'dark' in ch: ch['dark'].lo = np.array([0., 0.]); ch['dark'].hi = np.array([.1, .1])
+    for n in ('dark', 'skin'):
+        if n in ch: ch[n].lo = np.array([0., 0.]); ch[n].hi = np.array([.1, .1])
     out = {}
     for a, pre in ATLAS.items():
         L = [c for n, c in ch.items() if (pre and n.startswith(pre)) or (not pre and not any(q and n.startswith(q) for q in ATLAS.values()))]; lo, hi = 60., float(dmax)
@@ -582,12 +609,24 @@ def uv(ch, q, D, size=2048):
     p = (np.asarray(q, float) - ch.lo) * D * ch.k + 3.5; x, y, t = ch.at; p = p[..., ::-1] if t else p; return (p + [x, y]) / size
 
 
-def texture(charts, D, size=2048, only=None):
+def one_chart(job):
+    c, D = job; n = set(_body); c.open(D); paint(c); k = c.cov[..., None].astype(np.float32); a = cv2.resize(c.col * k, (c.w, c.h), interpolation=cv2.INTER_AREA); m = cv2.resize(c.cov.astype(np.float32), (c.w, c.h), interpolation=cv2.INTER_AREA)
+    return a / np.maximum(m, 1e-3)[..., None], (m > .2).astype(np.uint8), {q: v for q, v in _body.items() if q not in n}
+
+
+def textures(L, size=2048):
+    """all textures; the charts are painted side by side by several processes"""
+    recall(); jobs = sorted(((c, D) for D, ch in L.values() for c in ch), key=lambda j: -float(np.prod(j[0].hi - j[0].lo)))
+    with get_context('fork').Pool(min(4, os.cpu_count() or 1)) as p: R = p.map(one_chart, jobs, chunksize=1)
+    for _, _, d in R: _body.update(d)
+    keep(); done = {c.name: r for (c, _), r in zip(jobs, R)}; return {n: texture([(c, *done[c.name][:2]) for c in ch], size) for n, (D, ch) in L.items()}
+
+
+def texture(charts, size=2048):
     im = np.zeros((size, size, 3), np.float32); cov = np.zeros((size, size), np.uint8)
-    for c in charts:
-        c.open(D); paint(c); k = c.cov[..., None].astype(np.float32); w, h = c.w, c.h; a = cv2.resize(c.col * k, (w, h), interpolation=cv2.INTER_AREA); m = cv2.resize(c.cov.astype(np.float32), (w, h), interpolation=cv2.INTER_AREA); a = a / np.maximum(m, 1e-3)[..., None]; m = (m > .2).astype(np.uint8)
+    for c, a, m in charts:
         if c.at[2]: a, m = a.transpose(1, 0, 2), m.T
-        x, y, _ = c.at; im[y:y + m.shape[0], x:x + m.shape[1]] = a * m[..., None]; cov[y:y + m.shape[0], x:x + m.shape[1]] = m; c.col = c.pos = c.nor = c.cov = None
+        x, y, _ = c.at; im[y:y + m.shape[0], x:x + m.shape[1]] = a * m[..., None]; cov[y:y + m.shape[0], x:x + m.shape[1]] = m
     # colour runs on beyond the edges of the charts, so that no seams show at a distance
     _, lab = cv2.distanceTransformWithLabels(1 - cov, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); src = np.zeros(lab.max() + 1, np.int64); yy, xx = np.nonzero(cov); src[lab[yy, xx]] = yy * size + xx; im = im.reshape(-1, 3)[src[lab]].reshape(size, size, 3)
     return (np.clip(im, 0, 1) * 255 + .5).astype(np.uint8)
