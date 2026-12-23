@@ -5,7 +5,7 @@
 const HD_IDS = ['f16', 'f22', 'f15', 'f14', 'su27', 'su30', 'typhoon', 'rafale', 'm2000', 'idf', 'mig21', 'p51', 'spit', 'bf109', 'missiles'];
 const HD_CREDIT = {
   f16: ['F16-C Falcon', 'Carlos.Maciel', 'CC BY 4.0'],
-  f22: ['Lockheed Martin F-22 "Raptor"', 'andertan', 'CC BY 4.0'],
+  f22: ['F-22A 猛禽'],            // made for this game (tools/hd/f22)
   f15: ['McDonnell Douglas F-15 Strike Eagle', 'andertan', 'CC BY-ND 4.0'],
   f14: ['F-14A 雄貓'],            // made for this game (tools/hd/f14)
   su27: ['Sukhoi Su-27M (USSR)', '42manako', 'CC BY-NC 4.0'],
@@ -47,10 +47,12 @@ const HD = {
     this.pump();
   },
   wantAll(firstId) { if (firstId) this.want(firstId, true); this.want('missiles'); if (GFX.q > 1) for (const id of HD_IDS) this.want(id); },
-  // two at a time in the background; the type in view does not have to wait for them, nor they for it
+  // two at a time in the background. The type in view does not wait for them, and while its file comes in nothing new is
+  // started, so that it gets the whole line; should it not answer within 2.5 seconds, the others go on.
+  room() { const t = this.top; return this.queue[0] === t ? 4 : this.state[t] !== 'loading' ? 2 : this.got[t] >= 1 || (!this.got[t] && performance.now() - this.topT > 2500) ? 3 : 1; },
   pump() {
-    while (this.queue.length && this.busy < (this.queue[0] === this.top ? 4 : this.state[this.top] === 'loading' ? 3 : 2)) {
-      const id = this.queue.shift(); this.state[id] = 'loading'; this.busy++;
+    while (this.queue.length && this.busy < this.room()) {
+      const id = this.queue.shift(); this.state[id] = 'loading'; this.got[id] = 0; this.busy++; if (id === this.top) { this.topT = performance.now(); setTimeout(() => this.pump(), 2600); }
       Promise.race([this.load(id), this.watch(id)]).then(() => { this.state[id] = 'ready'; }, e => this.trouble(id, e)).finally(() => { this.busy--; this.pump(); });
     }
   },
@@ -82,7 +84,7 @@ const HD = {
   // server marks every file as new with each release of the game: without this, all 13 MB would come over the line again.)
   async file(id) {
     const F = HD_FILES[id], url = this.base + id + '.bin' + (F ? '?v=' + F[0] : ''); let C = null; this.got[id] = 0;
-    try { C = F && window.caches ? await caches.open('skydogfight-models') : null; const r = C && await C.match(url), b = r && await r.arrayBuffer(); if (b && b.byteLength === F[1]) { this.got[id] = 1; return b; } } catch (e) { C = null; }   // not allowed here (embedded pages)
+    try { C = F && window.caches ? await caches.open('skydogfight-models') : null; const r = C && await C.match(url), b = r && await r.arrayBuffer(); if (b && b.byteLength === F[1]) { this.got[id] = 1; this.pump(); return b; } } catch (e) { C = null; }   // not allowed here (embedded pages)
     const stop = new AbortController(); let t = 0, buf; const alive = () => { clearTimeout(t); t = setTimeout(() => stop.abort(), 12000); }; alive();   // nothing for twelve seconds: start over
     try {
       const res = await fetch(url, { signal: stop.signal, priority: id === this.top ? 'high' : 'low' }); if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -91,10 +93,10 @@ const HD = {
         const u = new Uint8Array(k); k = 0; for (const q of P) { u.set(q, k); k += q.length; } buf = u.buffer;
       } else buf = await res.arrayBuffer();
     } finally { clearTimeout(t); }
-    this.got[id] = 1; if (C && buf.byteLength === F[1]) C.put(url, new Response(buf)).then(() => C.keys()).then(K => Promise.all(K.filter(q => q.url.includes('/' + id + '.bin') && !q.url.endsWith(F[0])).map(q => C.delete(q)))).catch(() => {});   // and the older version of the file goes
+    this.got[id] = 1; this.pump(); if (C && buf.byteLength === F[1]) C.put(url, new Response(buf)).then(() => C.keys()).then(K => Promise.all(K.filter(q => q.url.includes('/' + id + '.bin') && !q.url.endsWith(F[0])).map(q => C.delete(q)))).catch(() => {});   // and the older version of the file goes
     return buf;
   },
-  top: '', got: {}, tries: {}, error: '', plain: false,
+  top: '', topT: 0, got: {}, tries: {}, error: '', plain: false,
   // Everything a model hands over to the graphics card goes through here, one piece per picture: a model that arrives in the
   // middle of a fight must not make the game stutter. pulse() is called once per picture; the type in view goes first, and in
   // the menu, where a short pause does no harm, there is more at a time.
@@ -160,8 +162,8 @@ const HD = {
     const st = buildStores(M.stores || []);
     Object.assign(m, {
       stores: st.data ? R.mesh(st.data, 'plane') : null, storeList: st.list,
-      // hinged parts: [null, { kind: stab|canard|elevon|ail|rud|swing|prop, side, pivot, axis, rest? }, ...] (index = bone byte)
-      bones: (M.bones || [null]).slice(0, 8),
+      // hinged parts: [null, { kind: stab|canard|elevon|ail|rud|swing|prop|door|slide, side, pivot, axis, rest? }, ...] (index = bone byte)
+      bones: (M.bones || [null]).slice(0, BONES),
       propBone: (M.bones || []).findIndex(b => b && b.kind === 'prop'),
       vm: {
         flames: (M.flames || []).map(HD_FLAME[id] || (f => ({ p: f.p, r: f.r }))),
@@ -172,8 +174,10 @@ const HD = {
         pylI: M.internal ? M.internal.ir : (M.launch && M.launch.ir.length ? M.launch.ir : st.pylI),
       },
     });
+    m.bones.forEach(b => { if (b && b.kind === 'slide') (m.slides = m.slides || [])[b.bay] = b.move; });   // launchers that move out of their weapon bay
     const nb = new Float32Array(IDENT_BONES); m.bones.forEach((b, k) => { if (b && b.kind === 'hide') { const o = k * 16; nb.fill(0, o, o + 16); nb[o + 12] = b.pivot[0]; nb[o + 13] = b.pivot[1]; nb[o + 14] = b.pivot[2]; nb[o + 15] = 1; } });
-    AO.model(m, nb);
+    let open = null; if (m.bones.some(b => b && b.kind === 'door')) { open = new Float32Array(nb); Plane.prototype.poseBays.call({ bay: [1, 1, 1, 1] }, open, m.bones); }
+    AO.model(m, nb, open);
     this.models[id] = m;
   },
   // hi-detail missile for a game missile id: { m, g0, g1, sc, tint, len, r } or null (not loaded / light mode)

@@ -25,6 +25,7 @@ canvas#gl { z-index: 0; touch-action: none; }
 canvas#hud { z-index: 2; pointer-events: none; }
 #disp { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0.96; contain: strict; }
 #disp canvas { position: absolute; display: block; }
+#disp canvas[hidden] { display: none; }
 body.flying canvas#gl { cursor: none; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -410,6 +411,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <label class="toggle"><input type="checkbox" id="motionIn">減少畫面晃動</label>
       <label class="toggle"><input type="checkbox" id="fpsIn">飛行時顯示幀數（FPS）</label>
       <label class="toggle"><input type="checkbox" id="sayIn">語音警告（Pull up、Missile）</label>
+      <label class="toggle"><input type="checkbox" id="bayIn">F-22 發射時顯示彈艙小畫面</label>
     </div>
     <div class="sheet-actions"><button type="button" class="btn solid" id="setClose">完成</button></div>
   </div>

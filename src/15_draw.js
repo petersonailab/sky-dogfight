@@ -35,7 +35,7 @@ vec3 bump(vec3 P, vec3 N, float h, float hx, float hy) {
 #endif
 `;
 const PLANE_VS = `attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aInfo; attribute float aAO;
-uniform mat4 uModel; uniform mat4 uVP; uniform mat4 uBones[8]; uniform vec2 uFired;
+uniform mat4 uModel; uniform mat4 uVP; uniform mat4 uBones[${BONES}]; uniform vec2 uFired;
 varying vec3 vObj; varying vec3 vObjN; varying vec3 vW; varying vec3 vN; varying vec2 vMat;
 void main() {
   float sl = aInfo.z;
@@ -153,9 +153,9 @@ void main() {
 }`,
 };
 // hi-detail textured aircraft (quantised vertices: int16 position, int16 missile slot, int8 normal, uint8 bone, uint16 uv)
-// bone 0 = rigid airframe; 1..7 = control surfaces / swing wings, moved by uBones like the procedural models
+// bone 0 = rigid airframe; 1.. = control surfaces, swing wings, bay doors, moved by uBones like the procedural models
 const HD_VS = `attribute vec3 aPos; attribute float aSlot; attribute vec3 aNor; attribute float aBone; attribute vec2 aUV; attribute float aAO;
-uniform mat4 uModel; uniform mat4 uVP; uniform mat4 uBones[8]; uniform vec3 uPC; uniform vec3 uPH; uniform vec2 uUVO; uniform vec2 uUVS; uniform vec2 uFired; uniform float uPropBone;
+uniform mat4 uModel; uniform mat4 uVP; uniform mat4 uBones[${BONES}]; uniform vec3 uPC; uniform vec3 uPH; uniform vec2 uUVO; uniform vec2 uUVS; uniform vec2 uFired; uniform float uPropBone;
 varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO;
 void main() {
   float sl = aSlot;
@@ -216,8 +216,8 @@ const AO_TAIL = `vec3 b = normalize(n.xyz); float w = max(dot(b, uDir), 0.0); ve
   int id = gl_VertexID; gl_Position = vec4((float(id % uW) + 0.5) / float(uW) * 2.0 - 1.0, (float(id / uW) + 0.5) / float(uRows) * 2.0 - 1.0, 0.0, 1.0); gl_PointSize = 1.0; }`;
 SH.planeA = { hdr: true, vs: `precision highp sampler2DShadow; attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uLVP; uniform vec3 uDir; uniform sampler2DShadow uShadow; uniform int uW; uniform int uRows; varying vec2 vV;
 void main() { vec4 p = vec4(aPos, 1.0), n = vec4(aNor, 0.0); ` + AO_TAIL, fs: AO_FS };
-SH.hdA = { hdr: true, vs: `precision highp sampler2DShadow; attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uLVP; uniform vec3 uDir; uniform sampler2DShadow uShadow; uniform int uW; uniform int uRows; uniform vec3 uPC; uniform vec3 uPH; varying vec2 vV;
-void main() { vec4 p = vec4(uPC + aPos * uPH, 1.0), n = vec4(aNor, 0.0); ` + AO_TAIL, fs: AO_FS };
+SH.hdA = { hdr: true, vs: `precision highp sampler2DShadow; attribute vec3 aPos; attribute vec3 aNor; attribute float aBone; uniform mat4 uBones[${BONES}]; uniform mat4 uLVP; uniform vec3 uDir; uniform sampler2DShadow uShadow; uniform int uW; uniform int uRows; uniform vec3 uPC; uniform vec3 uPH; varying vec2 vV;
+void main() { vec4 p = vec4(uPC + aPos * uPH, 1.0), n = vec4(aNor, 0.0); if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; } ` + AO_TAIL, fs: AO_FS };
 
 // afterburner plume, prop blur disc (mode 1) and glowing nozzle disc (mode 2).
 // The plume mesh is only a hull a little wider than the flame (unit length along +z, unit nozzle radius): each pixel
@@ -510,8 +510,14 @@ const AO = {
     const gl = R.gl; if (gl.clientWaitSync(c.sync, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(c.sync);
     const px = new Float32Array(c.w * c.h * 4), out = new Uint8Array(c.n); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, c.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(c.pbo);
     for (let i = 0; i < c.n; i++) { const w = px[i * 4 + 1]; const v = w > 0 ? px[i * 4] / w : 1; out[i] = Math.round(clamp(0.12 + 0.94 * Math.pow(v, 0.9), 0, 1) * 255); }
+    if (c.first) { if (!c.first.out) { c.first.out = out; R.free(c.acc); this.cur = null; return; } for (let i = 0; i < c.n; i++) out[i] = Math.max(out[i], c.first.out[i]); }
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); c.done(b); R.free(c.acc); this.cur = null;
   },
   plane(mesh, radius) { const look = { bones: null, firedR: 99, firedI: 99 }; this.add({ n: mesh.n, r: radius * 1.02, depth: vp => depthPlane(mesh, IDENT, look, vp), bind: p => R.bind(p, mesh), done: b => { mesh.ao = b; } }); },
-  model(m, bones) { const look = { hdBones: bones, firedR: 99, firedI: 99 }; this.add({ hd: true, n: m.nv, r: m.radius * 1.02, depth: vp => depthHD(m, IDENT, look, vp), bind: p => { R.gl.uniform3fv(p.u.uPC, m.pc); R.gl.uniform3fv(p.u.uPH, m.ph); R.hdBind(p, m); }, done: b => { m.ao = b; } }); },
+  // bones: how the parts stand (null: as built). An aircraft with weapon bays (open: its parts with the doors open) is measured twice,
+  // closed and open, and every vertex keeps the better value: the skin the one from the closed aircraft, the inside of the bays the other
+  model(m, bones, open) {
+    const first = open ? {} : null, job = (depth, points) => { const look = { hdBones: depth, firedR: 99, firedI: 99 }; this.add({ hd: true, n: m.nv, r: m.radius * 1.02, first, depth: vp => depthHD(m, IDENT, look, vp), bind: p => { const gl = R.gl; gl.uniform3fv(p.u.uPC, m.pc); gl.uniform3fv(p.u.uPH, m.ph); gl.uniformMatrix4fv(p.u.uBones, false, points); R.hdBind(p, m); }, done: b => { m.ao = b; } }); };
+    job(bones, IDENT_BONES); if (open) job(open, open);
+  },
 };

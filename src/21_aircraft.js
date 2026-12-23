@@ -91,11 +91,12 @@ const AC_DEFS = [
   },
   {
     id: 'f22', era: 'jet', name: 'F-22A 猛禽', en: 'F-22A RAPTOR', country: '美國', first: 1997, len: 18.92, span: 13.56,
-    gun: 'M61A2 20 mm 機砲', note: '匿蹤戰機，飛彈收在內藏彈艙。不開後燃器也能飛到 1,361 km/h（超音速巡航），彈艙內藏 6 枚中程彈。',
-    paint: { pattern: 1, top: '#6c7177', bot: '#686d72', c2: '#7c8187', c3: '#63686e', scale: 0.2, glass: '#8a6a2c', metal: 0.12, gloss: 0.3 },
+    gun: 'M61A2 20 mm 機砲', note: '匿蹤戰機，飛彈全部收在機身裡：機腹左右兩間主彈艙放 6 枚中程彈，進氣道兩側的側彈艙各放 1 枚響尾蛇，發射時艙門才打開。不開後燃器也能飛到 1,361 km/h（超音速巡航）。',
+    // the two greys of the detailed model (c3 has the largest share)
+    paint: { pattern: 1, top: '#74787b', bot: '#807e7a', c2: '#5c6064', c3: '#878b8d', scale: 0.3, glass: '#8a6a2c', metal: 0.12, gloss: 0.3 },
     st: { hp: 297, vab: 1510, vmax: 1361, vtab: 742, vt: 498, vc: 810, vr: 144, vs: 288, vcl: 603, aab: 47, acc: 28, wb: 40, wh: 16, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 480 },
-    loadout: [['aim120', 6], ['aim9m', 2]],
+    loadout: [['aim120', 6], ['aim9m', 2]], bays: true,   // missiles inside (see BAY in 50_plane.js)
     build(a) {
       a.body([
         { z: 0, w: 0.04, h: 0.03, y: 0 }, { z: 0.8, w: 0.3, h: 0.2, hb: 0.18, ch: 0.95 }, { z: 2.0, w: 0.62, h: 0.4, hb: 0.32, ch: 0.95 },
@@ -118,6 +119,7 @@ const AC_DEFS = [
       for (const s of [1, -1]) { a.mat(MAT.DARK); a.b.box([0.7 * s, 0.125, 16.1], 1.0, 0.52, 1.0); a.mat(MAT.BLACK); a.b.disc([0.7 * s, 0.125, 16.62], 0.42, 0.1, [0, 0, 1]); a.mat(MAT.PAINT); a.flame(0.7 * s, 0.125, 16.62, 0.24, 1.7, 0.6); }
       a.canopy(4.0, 0.55, 0.5, 0.55, 2.0);
       a.gun(1.65, 0.25, 8.2);
+      for (const [x, z] of [[0.32, 8.82], [0.6, 8.47], [0.88, 8.82]]) a.meta.pylR.push([-x, -0.45, z], [x, -0.45, z]); a.meta.pylI.push([-1.385, -0.35, 8.66], [1.385, -0.35, 8.66]);   // inside the bays
       a.tip(6.87, -0.06, 13.62); a.tip(-6.87, -0.06, 13.62);
     },
   },
@@ -616,7 +618,7 @@ function buildStores(list) {
     if (ph) { b.slot = 0; b.mat = MAT.GRAY; b.box([s.x, s.y + r + ph / 2, s.z + L * 0.48], 0.07, ph + 0.04, L * 0.5); }
     b.slot = slot; missileShape(b, s.x, s.y, s.z, s.k); b.slot = 0;
     (isIr ? pylI : pylR).push([s.x, s.y, s.z + L * 0.5]);
-    out.push({ k: s.k in MSL_DIM ? s.k : 'rad', slot, x: s.x, y: s.y, z: s.z });
+    out.push({ k: s.k in MSL_DIM ? s.k : 'rad', slot, x: s.x, y: s.y, z: s.z, bay: s.bay });
   }
   return { data: nR + nI ? b.data() : null, pylR, pylI, list: out };
 }

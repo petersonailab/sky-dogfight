@@ -87,9 +87,11 @@ const Clouds = {
     this.cur = R.target(w, h, { fmt: 'f16', n: 2 }); this.hist = [0, 1].map(() => R.target(w * 2, h * 2, { fmt: 'f16', n: 2 })); this.fresh = true;
   },
   // before the scene: brings the cloud picture for this camera up to date and binds it
+  // the finished clouds of this picture, for everything that is drawn behind or in them
+  bind() { const o = this.out; R.bindTex(13, o ? o.tex[0] : R.noCloudC); R.bindTex(14, o ? o.tex[1] : R.noCloudD); R.gl.activeTexture(R.gl.TEXTURE0); },
   render() {
     const gl = R.gl; if (R.direct) return;
-    if (!Env.volReady || !Env.detReady) { R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD); gl.activeTexture(gl.TEXTURE0); return; }
+    if (!Env.volReady || !Env.detReady) { this.out = null; this.bind(); return; }
     this.size(); this.n++;
     const c = this.cur, J = [[-0.25, -0.25], [0.25, 0.25], [0.25, -0.25], [-0.25, 0.25], [0, -0.38], [0.38, 0], [0, 0.38], [-0.38, 0]][this.n & 7], jx = J[0] * 2 / c.w, jy = J[1] * 2 / c.h;
     R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD);   // never read from the texture being written
@@ -104,7 +106,7 @@ const Clouds = {
     gl.uniformMatrix4fv(p.u.uPVP, false, this.pvp); gl.uniform3f(p.u.uMove, this.move.x, this.move.y, this.move.z);
     gl.uniform2f(p.u.uJit, jx, jy); gl.uniform2f(p.u.uSz, c.w, c.h); if (this.fresh) this.age = 0; else this.age = Math.min(8, (this.age || 0) + 1); gl.uniform1f(p.u.uKeep, 9 - this.age); R.full(p);
     this.fresh = false; this.pvp.set(TMP_M2); this.pcam.copy(R.cam.pos);
-    R.bindTex(13, out.tex[0]); R.bindTex(14, out.tex[1]); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    this.out = out; this.bind(); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
   },
   // ---------- billboards ----------
   buildPuffs() {

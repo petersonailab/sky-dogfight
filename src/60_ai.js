@@ -98,7 +98,7 @@ class Brain {
     // threat assessment
     let worst = null, wd = 6500;
     for (const m of W.missiles) {
-      if (!m.alive) continue;
+      if (!m.alive || m.t < 0) continue;
       const tk = m.local ? (m.target && !m.target.flare ? m.target.key : '') : m.targetKey;
       if (tk !== pl.key) continue;
       const d = m.pos.dist(pl.pos);

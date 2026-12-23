@@ -34,6 +34,7 @@ canvas#gl { z-index: 0; touch-action: none; }
 canvas#hud { z-index: 2; pointer-events: none; }
 #disp { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0.96; contain: strict; }
 #disp canvas { position: absolute; display: block; }
+#disp canvas[hidden] { display: none; }
 body.flying canvas#gl { cursor: none; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -373,7 +374,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 90444</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 37df1</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -410,7 +411,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 90444</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 37df1</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -421,6 +422,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <label class="toggle"><input type="checkbox" id="motionIn">減少畫面晃動</label>
       <label class="toggle"><input type="checkbox" id="fpsIn">飛行時顯示幀數（FPS）</label>
       <label class="toggle"><input type="checkbox" id="sayIn">語音警告（Pull up、Missile）</label>
+      <label class="toggle"><input type="checkbox" id="bayIn">F-22 發射時顯示彈艙小畫面</label>
     </div>
     <div class="sheet-actions"><button type="button" class="btn solid" id="setClose">完成</button></div>
   </div>
@@ -976,16 +978,16 @@ const R = {
     this.scene = this.target(this.W, this.H, { fmt, depth: !s });
     if (s) { this.ms = this.target(this.W, this.H, { fmt, depth: true, samples: s }); if (!this.ms.ok) { this.free(this.ms); this.ms = null; this.samples = 0; GFX.msaa = 0; GFX.fxaa = true; this.free(this.scene); this.scene = this.target(this.W, this.H, { fmt, depth: true }); } }
   },
-  setCamera() {
+  setCamera(asp, hpx) {   // asp, hpx: shape and height in pixels of a small picture within the picture
     const C = this.cam;
-    C.aspect = this.cssW / this.cssH;
+    C.aspect = asp || this.cssW / this.cssH;
     M4.persp(C.proj, C.fov, C.aspect, C.near, C.far);
-    if (C.ox || C.oy) { C.proj[8] = -C.ox * 2 / this.cssW; C.proj[9] = C.oy * 2 / this.cssH; }
+    if (!asp && (C.ox || C.oy)) { C.proj[8] = -C.ox * 2 / this.cssW; C.proj[9] = C.oy * 2 / this.cssH; }
     M4.view(C.view, C.q, C.pos);
     M4.mul(C.vp, C.proj, C.view);
     // inverse without the camera position: directions stay exact far from the origin
     M4.view(TMP_M, C.q, ZERO3); M4.mul(TMP_M2, C.proj, TMP_M); M4.invert(C.ivp, TMP_M2);
-    C.px = this.H / (2 * Math.tan(C.fov / 2));
+    C.px = (hpx || this.H) / (2 * Math.tan(C.fov / 2));
   },
   bindScene() { this.bindTarget(this.gl2 ? this.ms || this.scene : null); if (!this.gl2) this.gl.viewport(0, 0, this.W, this.H); },
   begin() {
@@ -1028,7 +1030,8 @@ const R = {
 const IDENT = M4.create(), TMP_M = M4.create(), TMP_M2 = M4.create(), ZERO3 = new V3();
 const ONE3 = new Float32Array([1, 1, 1]);
 const TINT4 = new Float32Array(4);
-const IDENT_BONES = (() => { const a = new Float32Array(128); for (let i = 0; i < 8; i++) { a[i * 16] = a[i * 16 + 5] = a[i * 16 + 10] = a[i * 16 + 15] = 1; } return a; })();
+const BONES = 20;   // moving parts per aircraft, at most (the F-22 has the most: its bay doors); number 0 is the rigid airframe
+const IDENT_BONES = (() => { const a = new Float32Array(BONES * 16); for (let i = 0; i < BONES; i++) a.set(IDENT, i * 16); return a; })();
 // float array -> IEEE half floats (texture upload)
 function toHalf(src) {
   const f = new Float32Array(1), u = new Uint32Array(f.buffer), out = new Uint16Array(src.length);
@@ -1705,9 +1708,11 @@ const Clouds = {
     this.cur = R.target(w, h, { fmt: 'f16', n: 2 }); this.hist = [0, 1].map(() => R.target(w * 2, h * 2, { fmt: 'f16', n: 2 })); this.fresh = true;
   },
   // before the scene: brings the cloud picture for this camera up to date and binds it
+  // the finished clouds of this picture, for everything that is drawn behind or in them
+  bind() { const o = this.out; R.bindTex(13, o ? o.tex[0] : R.noCloudC); R.bindTex(14, o ? o.tex[1] : R.noCloudD); R.gl.activeTexture(R.gl.TEXTURE0); },
   render() {
     const gl = R.gl; if (R.direct) return;
-    if (!Env.volReady || !Env.detReady) { R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD); gl.activeTexture(gl.TEXTURE0); return; }
+    if (!Env.volReady || !Env.detReady) { this.out = null; this.bind(); return; }
     this.size(); this.n++;
     const c = this.cur, J = [[-0.25, -0.25], [0.25, 0.25], [0.25, -0.25], [-0.25, 0.25], [0, -0.38], [0.38, 0], [0, 0.38], [-0.38, 0]][this.n & 7], jx = J[0] * 2 / c.w, jy = J[1] * 2 / c.h;
     R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD);   // never read from the texture being written
@@ -1722,7 +1727,7 @@ const Clouds = {
     gl.uniformMatrix4fv(p.u.uPVP, false, this.pvp); gl.uniform3f(p.u.uMove, this.move.x, this.move.y, this.move.z);
     gl.uniform2f(p.u.uJit, jx, jy); gl.uniform2f(p.u.uSz, c.w, c.h); if (this.fresh) this.age = 0; else this.age = Math.min(8, (this.age || 0) + 1); gl.uniform1f(p.u.uKeep, 9 - this.age); R.full(p);
     this.fresh = false; this.pvp.set(TMP_M2); this.pcam.copy(R.cam.pos);
-    R.bindTex(13, out.tex[0]); R.bindTex(14, out.tex[1]); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    this.out = out; this.bind(); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
   },
   // ---------- billboards ----------
   buildPuffs() {
@@ -1912,7 +1917,7 @@ vec3 bump(vec3 P, vec3 N, float h, float hx, float hy) {
 #endif
 `;
 const PLANE_VS = `attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aInfo; attribute float aAO;
-uniform mat4 uModel; uniform mat4 uVP; uniform mat4 uBones[8]; uniform vec2 uFired;
+uniform mat4 uModel; uniform mat4 uVP; uniform mat4 uBones[${BONES}]; uniform vec2 uFired;
 varying vec3 vObj; varying vec3 vObjN; varying vec3 vW; varying vec3 vN; varying vec2 vMat;
 void main() {
   float sl = aInfo.z;
@@ -2030,9 +2035,9 @@ void main() {
 }`,
 };
 // hi-detail textured aircraft (quantised vertices: int16 position, int16 missile slot, int8 normal, uint8 bone, uint16 uv)
-// bone 0 = rigid airframe; 1..7 = control surfaces / swing wings, moved by uBones like the procedural models
+// bone 0 = rigid airframe; 1.. = control surfaces, swing wings, bay doors, moved by uBones like the procedural models
 const HD_VS = `attribute vec3 aPos; attribute float aSlot; attribute vec3 aNor; attribute float aBone; attribute vec2 aUV; attribute float aAO;
-uniform mat4 uModel; uniform mat4 uVP; uniform mat4 uBones[8]; uniform vec3 uPC; uniform vec3 uPH; uniform vec2 uUVO; uniform vec2 uUVS; uniform vec2 uFired; uniform float uPropBone;
+uniform mat4 uModel; uniform mat4 uVP; uniform mat4 uBones[${BONES}]; uniform vec3 uPC; uniform vec3 uPH; uniform vec2 uUVO; uniform vec2 uUVS; uniform vec2 uFired; uniform float uPropBone;
 varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO;
 void main() {
   float sl = aSlot;
@@ -2093,8 +2098,8 @@ const AO_TAIL = `vec3 b = normalize(n.xyz); float w = max(dot(b, uDir), 0.0); ve
   int id = gl_VertexID; gl_Position = vec4((float(id % uW) + 0.5) / float(uW) * 2.0 - 1.0, (float(id / uW) + 0.5) / float(uRows) * 2.0 - 1.0, 0.0, 1.0); gl_PointSize = 1.0; }`;
 SH.planeA = { hdr: true, vs: `precision highp sampler2DShadow; attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uLVP; uniform vec3 uDir; uniform sampler2DShadow uShadow; uniform int uW; uniform int uRows; varying vec2 vV;
 void main() { vec4 p = vec4(aPos, 1.0), n = vec4(aNor, 0.0); ` + AO_TAIL, fs: AO_FS };
-SH.hdA = { hdr: true, vs: `precision highp sampler2DShadow; attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uLVP; uniform vec3 uDir; uniform sampler2DShadow uShadow; uniform int uW; uniform int uRows; uniform vec3 uPC; uniform vec3 uPH; varying vec2 vV;
-void main() { vec4 p = vec4(uPC + aPos * uPH, 1.0), n = vec4(aNor, 0.0); ` + AO_TAIL, fs: AO_FS };
+SH.hdA = { hdr: true, vs: `precision highp sampler2DShadow; attribute vec3 aPos; attribute vec3 aNor; attribute float aBone; uniform mat4 uBones[${BONES}]; uniform mat4 uLVP; uniform vec3 uDir; uniform sampler2DShadow uShadow; uniform int uW; uniform int uRows; uniform vec3 uPC; uniform vec3 uPH; varying vec2 vV;
+void main() { vec4 p = vec4(uPC + aPos * uPH, 1.0), n = vec4(aNor, 0.0); if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; } ` + AO_TAIL, fs: AO_FS };
 
 // afterburner plume, prop blur disc (mode 1) and glowing nozzle disc (mode 2).
 // The plume mesh is only a hull a little wider than the flame (unit length along +z, unit nozzle radius): each pixel
@@ -2387,10 +2392,16 @@ const AO = {
     const gl = R.gl; if (gl.clientWaitSync(c.sync, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(c.sync);
     const px = new Float32Array(c.w * c.h * 4), out = new Uint8Array(c.n); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, c.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(c.pbo);
     for (let i = 0; i < c.n; i++) { const w = px[i * 4 + 1]; const v = w > 0 ? px[i * 4] / w : 1; out[i] = Math.round(clamp(0.12 + 0.94 * Math.pow(v, 0.9), 0, 1) * 255); }
+    if (c.first) { if (!c.first.out) { c.first.out = out; R.free(c.acc); this.cur = null; return; } for (let i = 0; i < c.n; i++) out[i] = Math.max(out[i], c.first.out[i]); }
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); c.done(b); R.free(c.acc); this.cur = null;
   },
   plane(mesh, radius) { const look = { bones: null, firedR: 99, firedI: 99 }; this.add({ n: mesh.n, r: radius * 1.02, depth: vp => depthPlane(mesh, IDENT, look, vp), bind: p => R.bind(p, mesh), done: b => { mesh.ao = b; } }); },
-  model(m, bones) { const look = { hdBones: bones, firedR: 99, firedI: 99 }; this.add({ hd: true, n: m.nv, r: m.radius * 1.02, depth: vp => depthHD(m, IDENT, look, vp), bind: p => { R.gl.uniform3fv(p.u.uPC, m.pc); R.gl.uniform3fv(p.u.uPH, m.ph); R.hdBind(p, m); }, done: b => { m.ao = b; } }); },
+  // bones: how the parts stand (null: as built). An aircraft with weapon bays (open: its parts with the doors open) is measured twice,
+  // closed and open, and every vertex keeps the better value: the skin the one from the closed aircraft, the inside of the bays the other
+  model(m, bones, open) {
+    const first = open ? {} : null, job = (depth, points) => { const look = { hdBones: depth, firedR: 99, firedI: 99 }; this.add({ hd: true, n: m.nv, r: m.radius * 1.02, first, depth: vp => depthHD(m, IDENT, look, vp), bind: p => { const gl = R.gl; gl.uniform3fv(p.u.uPC, m.pc); gl.uniform3fv(p.u.uPH, m.ph); gl.uniformMatrix4fv(p.u.uBones, false, points); R.hdBind(p, m); }, done: b => { m.ao = b; } }); };
+    job(bones, IDENT_BONES); if (open) job(open, open);
+  },
 };
 
 // ---- 20_mesh.js ----
@@ -2722,11 +2733,12 @@ const AC_DEFS = [
   },
   {
     id: 'f22', era: 'jet', name: 'F-22A 猛禽', en: 'F-22A RAPTOR', country: '美國', first: 1997, len: 18.92, span: 13.56,
-    gun: 'M61A2 20 mm 機砲', note: '匿蹤戰機，飛彈收在內藏彈艙。不開後燃器也能飛到 1,361 km/h（超音速巡航），彈艙內藏 6 枚中程彈。',
-    paint: { pattern: 1, top: '#6c7177', bot: '#686d72', c2: '#7c8187', c3: '#63686e', scale: 0.2, glass: '#8a6a2c', metal: 0.12, gloss: 0.3 },
+    gun: 'M61A2 20 mm 機砲', note: '匿蹤戰機，飛彈全部收在機身裡：機腹左右兩間主彈艙放 6 枚中程彈，進氣道兩側的側彈艙各放 1 枚響尾蛇，發射時艙門才打開。不開後燃器也能飛到 1,361 km/h（超音速巡航）。',
+    // the two greys of the detailed model (c3 has the largest share)
+    paint: { pattern: 1, top: '#74787b', bot: '#807e7a', c2: '#5c6064', c3: '#878b8d', scale: 0.3, glass: '#8a6a2c', metal: 0.12, gloss: 0.3 },
     st: { hp: 297, vab: 1510, vmax: 1361, vtab: 742, vt: 498, vc: 810, vr: 144, vs: 288, vcl: 603, aab: 47, acc: 28, wb: 40, wh: 16, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 480 },
-    loadout: [['aim120', 6], ['aim9m', 2]],
+    loadout: [['aim120', 6], ['aim9m', 2]], bays: true,   // missiles inside (see BAY in 50_plane.js)
     build(a) {
       a.body([
         { z: 0, w: 0.04, h: 0.03, y: 0 }, { z: 0.8, w: 0.3, h: 0.2, hb: 0.18, ch: 0.95 }, { z: 2.0, w: 0.62, h: 0.4, hb: 0.32, ch: 0.95 },
@@ -2749,6 +2761,7 @@ const AC_DEFS = [
       for (const s of [1, -1]) { a.mat(MAT.DARK); a.b.box([0.7 * s, 0.125, 16.1], 1.0, 0.52, 1.0); a.mat(MAT.BLACK); a.b.disc([0.7 * s, 0.125, 16.62], 0.42, 0.1, [0, 0, 1]); a.mat(MAT.PAINT); a.flame(0.7 * s, 0.125, 16.62, 0.24, 1.7, 0.6); }
       a.canopy(4.0, 0.55, 0.5, 0.55, 2.0);
       a.gun(1.65, 0.25, 8.2);
+      for (const [x, z] of [[0.32, 8.82], [0.6, 8.47], [0.88, 8.82]]) a.meta.pylR.push([-x, -0.45, z], [x, -0.45, z]); a.meta.pylI.push([-1.385, -0.35, 8.66], [1.385, -0.35, 8.66]);   // inside the bays
       a.tip(6.87, -0.06, 13.62); a.tip(-6.87, -0.06, 13.62);
     },
   },
@@ -3247,7 +3260,7 @@ function buildStores(list) {
     if (ph) { b.slot = 0; b.mat = MAT.GRAY; b.box([s.x, s.y + r + ph / 2, s.z + L * 0.48], 0.07, ph + 0.04, L * 0.5); }
     b.slot = slot; missileShape(b, s.x, s.y, s.z, s.k); b.slot = 0;
     (isIr ? pylI : pylR).push([s.x, s.y, s.z + L * 0.5]);
-    out.push({ k: s.k in MSL_DIM ? s.k : 'rad', slot, x: s.x, y: s.y, z: s.z });
+    out.push({ k: s.k in MSL_DIM ? s.k : 'rad', slot, x: s.x, y: s.y, z: s.z, bay: s.bay });
   }
   return { data: nR + nI ? b.data() : null, pylR, pylI, list: out };
 }
@@ -3444,7 +3457,7 @@ for (const d of AC_DEFS) {
 const HD_IDS = ['f16', 'f22', 'f15', 'f14', 'su27', 'su30', 'typhoon', 'rafale', 'm2000', 'idf', 'mig21', 'p51', 'spit', 'bf109', 'missiles'];
 const HD_CREDIT = {
   f16: ['F16-C Falcon', 'Carlos.Maciel', 'CC BY 4.0'],
-  f22: ['Lockheed Martin F-22 "Raptor"', 'andertan', 'CC BY 4.0'],
+  f22: ['F-22A 猛禽'],            // made for this game (tools/hd/f22)
   f15: ['McDonnell Douglas F-15 Strike Eagle', 'andertan', 'CC BY-ND 4.0'],
   f14: ['F-14A 雄貓'],            // made for this game (tools/hd/f14)
   su27: ['Sukhoi Su-27M (USSR)', '42manako', 'CC BY-NC 4.0'],
@@ -3462,7 +3475,7 @@ const HD_MAT = { def: [0.05, 0.42, 0.006, 1], f22: [0.35, 0.5, 0.004, 1], missil
 // corrections to the nozzle data stored in the files: centre and radius (Su-27), flat two-dimensional nozzles (F-22)
 const HD_FLAME = { su27: f => ({ p: [f.p[0], 0.06, f.p[2]], r: 0.38 }), f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 // fingerprint and size of each file in models/, filled in by build.py
-const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["1844c2ba",1745516],"f15":["69686dee",1425512],"f16":["3eaac006",313496],"f22":["c2bb4c95",474948],"idf":["2b393907",1158776],"m2000":["574904e9",2019536],"mig21":["3a5b25aa",1870476],"missiles":["ac758aaa",644044],"p51":["1c8b2f5c",346288],"rafale":["682fb936",1049512],"spit":["c6c0684e",1299060],"su27":["e24e19f6",256460],"su30":["f1f62102",705080],"typhoon":["77c2df59",582068]};
+const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["1844c2ba",1745516],"f15":["69686dee",1425512],"f16":["3eaac006",313496],"f22":["f59c0449",1438064],"idf":["2b393907",1158776],"m2000":["574904e9",2019536],"mig21":["3a5b25aa",1870476],"missiles":["ac758aaa",644044],"p51":["1c8b2f5c",346288],"rafale":["682fb936",1049512],"spit":["c6c0684e",1299060],"su27":["e24e19f6",256460],"su30":["f1f62102",705080],"typhoon":["77c2df59",582068]};
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -3486,10 +3499,12 @@ const HD = {
     this.pump();
   },
   wantAll(firstId) { if (firstId) this.want(firstId, true); this.want('missiles'); if (GFX.q > 1) for (const id of HD_IDS) this.want(id); },
-  // two at a time in the background; the type in view does not have to wait for them, nor they for it
+  // two at a time in the background. The type in view does not wait for them, and while its file comes in nothing new is
+  // started, so that it gets the whole line; should it not answer within 2.5 seconds, the others go on.
+  room() { const t = this.top; return this.queue[0] === t ? 4 : this.state[t] !== 'loading' ? 2 : this.got[t] >= 1 || (!this.got[t] && performance.now() - this.topT > 2500) ? 3 : 1; },
   pump() {
-    while (this.queue.length && this.busy < (this.queue[0] === this.top ? 4 : this.state[this.top] === 'loading' ? 3 : 2)) {
-      const id = this.queue.shift(); this.state[id] = 'loading'; this.busy++;
+    while (this.queue.length && this.busy < this.room()) {
+      const id = this.queue.shift(); this.state[id] = 'loading'; this.got[id] = 0; this.busy++; if (id === this.top) { this.topT = performance.now(); setTimeout(() => this.pump(), 2600); }
       Promise.race([this.load(id), this.watch(id)]).then(() => { this.state[id] = 'ready'; }, e => this.trouble(id, e)).finally(() => { this.busy--; this.pump(); });
     }
   },
@@ -3521,7 +3536,7 @@ const HD = {
   // server marks every file as new with each release of the game: without this, all 13 MB would come over the line again.)
   async file(id) {
     const F = HD_FILES[id], url = this.base + id + '.bin' + (F ? '?v=' + F[0] : ''); let C = null; this.got[id] = 0;
-    try { C = F && window.caches ? await caches.open('skydogfight-models') : null; const r = C && await C.match(url), b = r && await r.arrayBuffer(); if (b && b.byteLength === F[1]) { this.got[id] = 1; return b; } } catch (e) { C = null; }   // not allowed here (embedded pages)
+    try { C = F && window.caches ? await caches.open('skydogfight-models') : null; const r = C && await C.match(url), b = r && await r.arrayBuffer(); if (b && b.byteLength === F[1]) { this.got[id] = 1; this.pump(); return b; } } catch (e) { C = null; }   // not allowed here (embedded pages)
     const stop = new AbortController(); let t = 0, buf; const alive = () => { clearTimeout(t); t = setTimeout(() => stop.abort(), 12000); }; alive();   // nothing for twelve seconds: start over
     try {
       const res = await fetch(url, { signal: stop.signal, priority: id === this.top ? 'high' : 'low' }); if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -3530,10 +3545,10 @@ const HD = {
         const u = new Uint8Array(k); k = 0; for (const q of P) { u.set(q, k); k += q.length; } buf = u.buffer;
       } else buf = await res.arrayBuffer();
     } finally { clearTimeout(t); }
-    this.got[id] = 1; if (C && buf.byteLength === F[1]) C.put(url, new Response(buf)).then(() => C.keys()).then(K => Promise.all(K.filter(q => q.url.includes('/' + id + '.bin') && !q.url.endsWith(F[0])).map(q => C.delete(q)))).catch(() => {});   // and the older version of the file goes
+    this.got[id] = 1; this.pump(); if (C && buf.byteLength === F[1]) C.put(url, new Response(buf)).then(() => C.keys()).then(K => Promise.all(K.filter(q => q.url.includes('/' + id + '.bin') && !q.url.endsWith(F[0])).map(q => C.delete(q)))).catch(() => {});   // and the older version of the file goes
     return buf;
   },
-  top: '', got: {}, tries: {}, error: '', plain: false,
+  top: '', topT: 0, got: {}, tries: {}, error: '', plain: false,
   // Everything a model hands over to the graphics card goes through here, one piece per picture: a model that arrives in the
   // middle of a fight must not make the game stutter. pulse() is called once per picture; the type in view goes first, and in
   // the menu, where a short pause does no harm, there is more at a time.
@@ -3599,8 +3614,8 @@ const HD = {
     const st = buildStores(M.stores || []);
     Object.assign(m, {
       stores: st.data ? R.mesh(st.data, 'plane') : null, storeList: st.list,
-      // hinged parts: [null, { kind: stab|canard|elevon|ail|rud|swing|prop, side, pivot, axis, rest? }, ...] (index = bone byte)
-      bones: (M.bones || [null]).slice(0, 8),
+      // hinged parts: [null, { kind: stab|canard|elevon|ail|rud|swing|prop|door|slide, side, pivot, axis, rest? }, ...] (index = bone byte)
+      bones: (M.bones || [null]).slice(0, BONES),
       propBone: (M.bones || []).findIndex(b => b && b.kind === 'prop'),
       vm: {
         flames: (M.flames || []).map(HD_FLAME[id] || (f => ({ p: f.p, r: f.r }))),
@@ -3611,8 +3626,10 @@ const HD = {
         pylI: M.internal ? M.internal.ir : (M.launch && M.launch.ir.length ? M.launch.ir : st.pylI),
       },
     });
+    m.bones.forEach(b => { if (b && b.kind === 'slide') (m.slides = m.slides || [])[b.bay] = b.move; });   // launchers that move out of their weapon bay
     const nb = new Float32Array(IDENT_BONES); m.bones.forEach((b, k) => { if (b && b.kind === 'hide') { const o = k * 16; nb.fill(0, o, o + 16); nb[o + 12] = b.pivot[0]; nb[o + 13] = b.pivot[1]; nb[o + 14] = b.pivot[2]; nb[o + 15] = 1; } });
-    AO.model(m, nb);
+    let open = null; if (m.bones.some(b => b && b.kind === 'door')) { open = new Float32Array(nb); Plane.prototype.poseBays.call({ bay: [1, 1, 1, 1] }, open, m.bones); }
+    AO.model(m, nb, open);
     this.models[id] = m;
   },
   // hi-detail missile for a game missile id: { m, g0, g1, sc, tint, len, r } or null (not loaded / light mode)
@@ -3734,7 +3751,8 @@ const Skins = {
         c.save(); c.translate(16.5, 2.05); c.strokeStyle = W; c.lineWidth = 0.075; c.lineCap = 'round'; for (const k of [1, -1]) { c.beginPath(); c.moveTo(-0.34 * k, -0.52); c.lineTo(0.34 * k, -0.2); c.stroke(); } c.fillStyle = W; c.beginPath(); c.ellipse(0, 0.12, 0.25, 0.27, 0, 0, TAU); c.fill(); c.fillRect(-0.14, -0.26, 0.28, 0.22); c.fillStyle = D; for (const k of [1, -1]) { c.beginPath(); c.arc(0.1 * k, 0.06, 0.068, 0, TAU); c.fill(); } c.restore();
       }
       sheet(0); poly(D, [1.85, 0], [1.85, 0.3], [4.9, 0.44], [7.6, 0.5], [7.6, 0]);
-    } else if (def.era === 'jet') { const n = { f16: '87-0310', f22: '09-4172', f15: '88-1701', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
+    } else if (def.id === 'f22') { const B = bodyAt(3.6); both('ED', 15.55, 1.75, 0.62, INK + '0.62)'); both('411 FLTS', 15.75, 1.3, 0.2, INK + '0.6)'); both('172', 3.6, lerp(B.b, B.t, 0.48), 0.2, INK + '0.62)');
+    } else if (def.era === 'jet') { const n = { f16: '87-0310', f15: '88-1701', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
   },
   emblem(c, k, r, P) {
     const star = (R2, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R2 * 0.382 : R2; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }, disc = (R2, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.fill(); };
@@ -4107,6 +4125,8 @@ const AU = {
   },
   hurt() { this.burst(0.05, 3800, 0.6, 'bandpass', 2.2); this.burst(0.22, 480, 0.8, 'bandpass', 1.4, 160); this.tone(150, 0.16, 0.25, 'triangle', 70, 0, this.world); },
   confirm() { this.tone(2300, 0.035, 0.045, 'square'); this.burst(0.05, 2900, 0.12, 'bandpass', 3); },
+  // the doors of a weapon bay: unlocked with a clack, thrown open by the hydraulics (whine and rush of air), and they hit the stop
+  bay() { this.burst(0.05, 1500, 0.5, 'bandpass', 1.6, 500); this.tone(240, 0.24, 0.05, 'sawtooth', 520, 0.02, this.world); this.burst(0.34, 900, 0.5, 'bandpass', 0.7, 2600, 0.03); this.burst(0.1, 190, 0.9, 'lowpass', 1, 90, 0.25, this.brown); },
   launch() { this.burst(0.08, 260, 1.1, 'lowpass', 1, 120, 0, this.brown); this.burst(1.7, 420, 0.75, 'bandpass', 0.5, 3400, 0.18); this.burst(1.3, 5200, 0.16, 'highpass', 0.5, 0, 0.2); this.burst(1.5, 160, 1.2, 'lowpass', 0.7, 60, 0.18, this.brown); },
   flare() { for (let i = 0; i < 15; i++) this.burst(0.09, rnd(640, 980), 0.36 - i * 0.012, 'bandpass', 1.1, 240, i * 0.105); this.burst(2.6, 5600, 0.1, 'highpass', 0.6, 2600, 0.12); },   // thump after thump, then the hiss of burning magnesium
   evade() { this.tone(740, 0.09, 0.075, 'triangle'); this.tone(1110, 0.09, 0.075, 'triangle', 0, 0.08); this.tone(1480, 0.2, 0.075, 'triangle', 0, 0.16); },
@@ -4121,6 +4141,10 @@ const TEAM_COL = ['#c9cdd0', '#3f86ea', '#e5484d'];
 const TEAM_NAME = ['', '藍隊', '紅隊'];
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _q = new Q(), _q2 = new Q();
 const LAT = 0.06; // assumed one-way latency for remote extrapolation (s)
+// Weapon bays (types with `bays`, the F-22). A missile that is fired waits inside until the doors of its bay are open: open, shut: s the
+// doors need, out: s from the trigger until the missile leaves, stay: s the doors stay open after that (longer when more follow).
+// Bays: 0, 1 = left and right half of the main bay under the belly, 2, 3 = the narrow ones beside the air intakes, left and right.
+const BAY = { open: 0.27, out: 0.33, stay: 0.8, shut: 0.55 };
 
 class Plane {
   constructor(o) {
@@ -4145,8 +4169,9 @@ class Plane {
     this.sweep = 20; this.propA = 0;
     this.wreck = null;
     this.snapT = 0; this.snapPos = new V3(); this.snapVel = new V3(); this.snapQ = new Q(); this.angVel = new V3(); this.corr = new V3(); this.lastSeen = 0; this.hasSnap = false;
-    this.modelM = M4.create(); this.bones = new Float32Array(128); this.bones.set(IDENT_BONES);
-    this.hdBones = new Float32Array(128); this.hdBones.set(IDENT_BONES); this.cs = new V3();
+    this.modelM = M4.create(); this.bones = new Float32Array(IDENT_BONES);
+    this.hdBones = new Float32Array(IDENT_BONES); this.bay = [0, 0, 0, 0]; this.bayT = [0, 0, 0, 0]; this.bayV = [0, 0, 0, 0]; this.bayI = 0; this.baySide = -1; // weapon bays: how far open (0..1), s until they close, speed of the doors; the last one used and the side the bay camera looks at
+    this.cs = new V3();
     this.accent = new Float32Array(3); this.look = { paint: null, accent: this.accent, firedR: 0, firedI: 0, bones: this.bones, hdBones: this.hdBones, flash: 0 };
     this.mslLook = { accent: ONE3, firedR: 0, firedI: 0, hdBones: null, flash: 0 }; this.si = null; this.siKey = '';
     this.trails = []; this.smoke = null; this.smokeT = 0; this.vapT = 0; this.hd = null; this.vm = null; this.sunK = 1; this.cl = { d: 400, sun: 1 };
@@ -4155,7 +4180,7 @@ class Plane {
   }
   setAircraft(def) {
     this.def = def; this.st = def.st; this.perf = perfOf(def); this.model = acModel(def);
-    this.bones.set(IDENT_BONES); this.hdBones.set(IDENT_BONES);
+    this.bones.set(IDENT_BONES); this.hdBones.set(IDENT_BONES); this.bay.fill(0); this.bayT.fill(0);
     if (this.wsel === 'rad' && !def.wR) this.wsel = 'ir';
     if (this.wsel === 'ir' && !def.wI) this.wsel = 'rad';
     this.hitR = clamp(this.model.length * 0.42, 4.5, 9.5);
@@ -4177,7 +4202,7 @@ class Plane {
     this.lock.t = null; this.lock.p = 0; this.lock.locked = this.lock.hms = false; this.lock.keep = 0; this.hms = null; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
     this.ctrl.thr = 0.85; this.ctrl.ab = false; this.lastHitBy = null; this.lastHitT = -1e9; this.g = 1; this.flash = 0;
     this.gunIdle = 0; this.firing = false;
-    this.hasSnap = false; this.corr.set(0, 0, 0);
+    this.hasSnap = false; this.corr.set(0, 0, 0); this.bay.fill(0); this.bayT.fill(0);
   }
   // selected missile type: { m: MISSILES entry, n: capacity } or null
   curW() { return this.wsel === 'ir' ? this.def.wI : this.def.wR; }
@@ -4297,6 +4322,7 @@ class Plane {
     cs.y += ((this.local ? this.ctrl.yaw : clamp(this.rate.y / P.yaw, -1, 1)) - cs.y) * ke;
     cs.z += ((this.local ? this.ctrl.roll : clamp(this.rate.z / P.roll, -1, 1)) - cs.z) * ke;
     this.propA = (this.propA + dt * (32 + 55 * (this.local ? this.ctrl.thr : 0.8))) % TAU;
+    if (this.def.bays) for (let i = 0; i < 4; i++) { this.bayT[i] -= dt; this.bay[i] = clamp(this.bay[i] + dt * (this.bayT[i] > 0 ? this.bayV[i] : -1 / BAY.shut), 0, 1); }
     this.poseBones(this.bones, m.bones);
     if (this.hd) this.poseBones(this.hdBones, this.hd.bones);
     M4.fromQP(this.modelM, this.q, this.pos);
@@ -4343,15 +4369,15 @@ class Plane {
   // depth-only drawing for the shadow map
   castShadow() {
     const r = this.model.radius, hd = this.hd && this.bigOnScreen(this.hd.radius, GFX.hdPx) ? this.hd : null, L = this.look;
-    L.sh = Shadow.add(this.pos, r * 1.03, vp => { if (hd) { depthHD(hd, this.modelM, L, vp); const si = this.storeInstances(); if (si) for (const it of si) { if (it.ir ? it.slot - 20 <= L.firedI : it.slot <= L.firedR) continue; M4.mul(STORE_M, this.modelM, it.M); depthHD(it.hm.m, STORE_M, this.mslLook, vp, it.hm.g0, it.hm.g1); } else if (hd.stores) depthPlane(hd.stores, this.modelM, L, vp); } else depthPlane(this.model.mesh, this.modelM, L, vp); });
+    L.sh = Shadow.add(this.pos, r * 1.03, vp => { if (hd) { depthHD(hd, this.modelM, L, vp); const si = this.storeInstances(); if (si) for (const it of si) { if (this.hung(it, L.firedR, L.firedI)) depthHD(it.hm.m, STORE_M, this.mslLook, vp, it.hm.g0, it.hm.g1); } else if (hd.stores && this.showsStores()) depthPlane(hd.stores, this.modelM, L, vp); } else depthPlane(this.model.mesh, this.modelM, L, vp); });
     this.mslLook.sh = L.sh;
   }
   // one matrix per hinged part (rotation about its hinge line). Signs: +x right, +y up, +z aft;
   // pitch up = elevator trailing edge up, roll right = right aileron up, yaw right = rudder trailing edge right
   poseBones(B, bones) {
     const pi = this.cs.x, yi = this.cs.y, ri = this.cs.z;
-    for (let k = 1; k < bones.length && k < 8; k++) {
-      const bn = bones[k]; if (!bn) continue;
+    for (let k = 1; k < bones.length && k < BONES; k++) {
+      const bn = bones[k]; if (!bn || bn.bay !== undefined) continue;
       let ang = 0;
       switch (bn.kind) {
         case 'stab': ang = (-pi * 13 - bn.side * ri * 7) * DEG; break; // all-moving tail, also helps roll
@@ -4372,7 +4398,23 @@ class Plane {
       const p = bn.pivot, rp = _a.set(p[0], p[1], p[2]).rot(_q);
       M4.fromQP(B.subarray(k * 16, k * 16 + 16), _q, _b.set(p[0] - rp.x, p[1] - rp.y, p[2] - rp.z));
     }
+    if (this.def.bays) this.poseBays(B, bones);
   }
+  // doors and launchers of the weapon bays. A door turns about its hinge line; the inner half of a folding door hangs from the outer
+  // one (par) and folds faster (rate); the launcher of a side bay slides out once its doors are half open
+  poseBays(B, bones) {
+    for (let k = 1; k < bones.length && k < BONES; k++) {
+      const bn = bones[k]; if (!bn || bn.bay === undefined) continue;
+      const o = B.subarray(k * 16, k * 16 + 16), t = this.bay[bn.bay]; if (!(t > 0)) { o.set(IDENT); continue; }
+      if (bn.kind === 'slide') { const e = bayArm(t); o.set(IDENT); o[12] = bn.move[0] * e; o[13] = bn.move[1] * e; o[14] = bn.move[2] * e; continue; }
+      const p = bn.pivot, rp = _a.set(p[0], p[1], p[2]).rot(_q.axisAngle(bn.axis[0], bn.axis[1], bn.axis[2], bn.open * DEG * Math.min(1, smooth(0, 1, t) * (bn.rate || 1))));
+      M4.fromQP(o, _q, _b.set(p[0] - rp.x, p[1] - rp.y, p[2] - rp.z)); if (bn.par) M4.mul(o, B.subarray(bn.par * 16, bn.par * 16 + 16), o);
+    }
+  }
+  // opens a bay for a missile that leaves in `left` seconds
+  openBay(i, left) { if (!this.bay.some(t => t > 0)) this.baySide = i & 1 ? 1 : -1; this.bayI = i; this.bayT[i] = Math.max(this.bayT[i], left + BAY.stay); this.bayV[i] = 1 / clamp(left - 0.05, 0.06, BAY.open); }
+  // where a missile at the place p (aircraft frame) in bay i is now: it moves out with its launcher
+  bayPoint(p, i, out) { out.set(p[0], p[1], p[2]); const s = this.hd && this.hd.slides && this.hd.slides[i]; if (s) { const e = bayArm(this.bay[i]); out.x += s[0] * e; out.y += s[1] * e; out.z += s[2] * e; } return out.rot(this.q).add(this.pos); }
   tipWorld(t, out) {
     out.set(t.p[0], t.p[1], t.p[2]);
     if (t.bone) {
@@ -4392,7 +4434,7 @@ class Plane {
     if (hd && (force || this.bigOnScreen(hd.radius, GFX.hdPx))) {
       R.drawHD(hd, this.modelM, L);
       if (si) { L.firedR = 99; L.firedI = 99; }
-      if (hd.stores) R.drawPlane(hd.stores, this.modelM, L);
+      if (hd.stores && this.showsStores()) R.drawPlane(hd.stores, this.modelM, L);
     } else {
       if (si) { L.firedR = 99; L.firedI = 99; }
       R.drawPlane(this.model.mesh, this.modelM, L);
@@ -4401,13 +4443,19 @@ class Plane {
     if (si) {
       const ml = this.mslLook; ml.flash = L.flash;
       for (const it of si) {
-        if (it.ir ? it.slot - 20 <= fi : it.slot <= fr) continue;
-        M4.mul(STORE_M, this.modelM, it.M);
-        R.drawHD(it.hm.m, STORE_M, ml, it.hm.g0, it.hm.g1, it.hm.tint);
+        if (this.hung(it, fr, fi)) R.drawHD(it.hm.m, STORE_M, ml, it.hm.g0, it.hm.g1, it.hm.tint);
       }
     }
     R.sunVis = 1;
   }
+  // is this missile still there and to be seen (not behind closed doors)? Then STORE_M is its place in the world
+  hung(it, fr, fi) {
+    if (it.ir ? it.slot - 20 <= fi : it.slot <= fr) return false; if (it.bay === undefined) { M4.mul(STORE_M, this.modelM, it.M); return true; }
+    const t = this.bay[it.bay], s = this.hd && this.hd.slides && this.hd.slides[it.bay]; if (!(t > 0)) return false;
+    M4.mul(STORE_M, this.modelM, it.M); if (s) { const e = bayArm(t), m = this.modelM; for (let i = 0; i < 3; i++) STORE_M[12 + i] += (m[i] * s[0] + m[4 + i] * s[1] + m[8 + i] * s[2]) * e; }
+    return true;
+  }
+  showsStores() { return !this.def.bays || this.bay.some(t => t > 0); }
   // where each hi-detail missile hangs (aircraft frame), cached per aircraft type and model; null until the
   // missile library has loaded. The missile keeps the nose where the simple one had it and its top at the rail.
   storeInstances() {
@@ -4419,7 +4467,7 @@ class Plane {
       if (!hm) return null;
       const M = M4.create(), rp = (MSL_DIM[s.k] || MSL_DIM.rad)[1];
       M4.fromQP(M, IDENT_Q, _a.set(s.x, s.y + rp - hm.r, s.z + hm.len / 2), hm.sc);
-      out.push({ slot: s.slot, ir, hm, M });
+      out.push({ slot: s.slot, ir, hm, M, bay: s.bay });
     }
     this.si = out; this.siKey = key;
     return out;
@@ -4470,7 +4518,7 @@ class Plane {
     }
   }
 }
-const FLAME_M = M4.create(), STORE_M = M4.create(), IDENT_Q = new Q();
+const FLAME_M = M4.create(), STORE_M = M4.create(), IDENT_Q = new Q(), bayArm = t => smooth(0.4, 1, t);
 
 // ---------- steering assistant (mouse aim and AI) ----------
 // writes pitch/roll/yaw into ctrl so the aircraft turns toward `target` (world point)
@@ -4673,16 +4721,30 @@ const W = {
     const tgt = pl.lock.locked && pl.lock.w === M ? pl.lock.t : null;
     const ms = { id: ++this.mid, key: Net.myPeer + ':' + this.mid, owner: pl, ownerKey: pl.key, ownerIdx: pl.idx, local: true, def: M,
       pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, run: 0, alive: true, q: new Q().copy(pl.q), team: pl.team };
+    if (pl.def.bays) this.stow(ms, pl, pyl, BAY.out);
     this.missiles.push(ms);
     if (pl.mslLeft(type) <= 0) { const other = type === 'ir' ? 'rad' : 'ir'; if (pl.mslLeft(other) > 0) pl.wsel = other; }
-    if (pl === Game.me) AU.launch(); else if (Game.view) AU.boom(pl.pos.dist(Game.view.pos) * 3, false);
+    if (pl === Game.me) { if (ms.t < 0) AU.bay(); else AU.launch(); } else if (Game.view) AU.boom(pl.pos.dist(Game.view.pos) * 3, false);
     return ms;
+  },
+  // Aircraft that carry their missiles inside (F-22): the missile first stays at its place `at` while the doors of its bay open;
+  // its clock runs from -left to 0. Then the launcher throws it out: from the main bay straight down, after which it flies like
+  // any other; from a side bay along the rail that has swung out, with the motor already burning.
+  stow(m, pl, at, left) { m.at = at; m.bay = (m.def.type === 'ir' ? 2 : 0) + (at[0] > 0 ? 1 : 0); m.t = -left; pl.openBay(m.bay, left); },
+  inBay(m, dt, now) {
+    const pl = m.owner; if (!pl || !pl.alive || pl.wreck) { m.alive = false; return; }   // shot down in this moment
+    const ir = m.def.type === 'ir'; m.t += dt; pl.bayPoint(m.at, m.bay, m.pos); m.prev.copy(m.pos); m.vel.copy(pl.vel); m.q.copy(pl.q);
+    if (pl === Game.me && !m.heard && m.t > (ir ? -0.17 : 0)) { m.heard = true; AU.launch(); }
+    if (m.t < 0) return;
+    if (ir) { m.t += MSL_DROP; m.rail = 0.09; m.vel.addS(pl.right(_a), m.at[0] > 0 ? 5 : -5).addS(pl.up(_b), -5); } else m.vel.addS(pl.up(_b), -8);
+    m.v0 = pl.speed; if (!m.local) m.off = m.pos.clone().sub(m.snapPos).addS(m.snapVel, -clamp((now - m.snapT) / 1000 + m.lat, 0, 0.6));   // from here on it is drawn where its owner sees it
   },
   updateMissiles(dt, now) {
     const M = this.missiles;
     for (let i = M.length - 1; i >= 0; i--) {
       const m = M[i];
       if (!m.alive) { if (m.trail) m.trail.live = false; M.splice(i, 1); continue; }
+      if (m.t < 0) { this.inBay(m, dt, now); continue; }
       m.prev.copy(m.pos);
       if (m.local) { // several short steps per picture: at a low frame rate a fast missile would otherwise jump past its target
         const from = m.pos.clone(), n = Math.max(1, Math.ceil(dt / 0.017));
@@ -4691,13 +4753,13 @@ const W = {
       } else { // remote: dead-reckon from the latest snapshot
         m.t += dt;
         const age = clamp((now - m.snapT) / 1000 + m.lat, 0, 0.6);
-        m.pos.copy(m.snapPos).addS(m.snapVel, age);
+        m.pos.copy(m.snapPos).addS(m.snapVel, age); if (m.off) m.pos.add(m.off.scale(Math.exp(-dt * 7)));
         m.vel.copy(m.snapVel);
         if ((now - m.seen) > 1500) { m.alive = false; this.markDead(m.key); continue; }
         // aimed at an aircraft flown here: the manoeuvre is judged on this side, like the hit
         const pl = !m.broke && m.targetKey && Game.byKey.get(m.targetKey); if (pl && pl.local && pl.alive && this.beam(m, pl, dt)) m.broke = true;
       }
-      if (m.vel.lenSq() > 1) m.q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0));
+      if (m.vel.lenSq() > 1) { _q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0)); if (m.t < 0.8) m.q.slerp(_q, 1 - Math.exp(-dt * 9)); else m.q.copy(_q); }   // leaves in the attitude of the aircraft and turns into the wind
       // smoke while the motor burns: a ribbon that widens with age, plus a few puffs that give it body
       if (m.t > MSL_DROP && m.t < MSL_DROP + m.def.accT + 2.2) {
         if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: m.def.thin ? 0.38 : 0.85, gap: 24 });   // thin: motor with little smoke
@@ -4731,7 +4793,7 @@ const W = {
     if (m.t > D.life || m.run > D.far * 1000 || m.t > m.lost + 0.8) { this.detonate(m, m.pos, false); return; }
     if (m.t < MSL_DROP) { m.vel.y -= 9.81 * dt; m.pos.addS(m.vel, dt); return; }
     const ta = m.t - MSL_DROP, vdir = _w3.copy(m.vel).norm(); let ns = ta < D.accT ? lerp(m.v0, D.v, ta / D.accT) : D.v;
-    if (T && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
+    if (T && !(ta < m.rail) && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
       const r = _w4.subV(T.pos, m.pos).addS(T.vel, -back), rl = r.len() || 1;
       if (Math.acos(clamp(r.dot(vdir) / rl, -1, 1)) > MSL_SEE) m.target = null;
       else {
@@ -4781,6 +4843,11 @@ const W = {
       m = { key, ownerKey, ownerIdx, local: false, def: MISSILES[wid] || MISSILES.aim120, owner: Game.byKey.get(ownerKey) || null,
         pos: new V3(x, y, z), prev: new V3(x, y, z), vel: new V3(vx, vy, vz), snapPos: new V3(), snapVel: new V3(), snapT: now, seen: now,
         t: MSL_DROP, alive: true, q: new Q(), team, lat: LAT };
+      const pl = m.owner; if (pl) m.q.copy(pl.q);
+      if (pl && pl.def.bays && pl.alive) {   // still in its bay? Then it is held there, and the doors open, on this side too
+        const p = _a.set(x, y, z).sub(pl.snapPos).irot(pl.snapQ), vm = pl.vm || pl.model; let at = null, bd = 2.4; for (const q of m.def.type === 'ir' ? vm.pylI : vm.pylR) { const d = Math.hypot(p.x - q[0], p.y - q[1], p.z - q[2]); if (d < bd) { bd = d; at = q; } }
+        if (at) this.stow(m, pl, at, clamp(BAY.out - (lat || LAT) - 0.03, 0.05, BAY.out));
+      }
       this.missiles.push(m);
       if (Game.view) AU.boom(m.pos.dist(Game.view.pos) * 3, false);
     }
@@ -4799,7 +4866,7 @@ const W = {
     const look = this.look || (this.look = { paint: SHARED.missilePaint, accent: ONE3, firedR: 0, firedI: 0, bones: null, hdBones: null, flash: 0 });
     for (const m of this.missiles) {
       if (!m.alive || !R.visible(m.pos, 4)) continue;
-      const hm = HD.missile(m.def.id);
+      const hm = HD.missile(m.def.id), pl = m.owner; look.sh = m.t < 0.6 && pl && pl.look.sh && pl.pos.dist(m.pos) < pl.model.radius ? pl.look.sh : null;   // in the shadow of the aircraft it has just left
       if (hm && R.pxSize(m.pos, hm.len) > 6) { // hi-detail model once it is more than a few pixels long
         M4.fromQP(MS_M, m.q, m.pos, hm.sc);
         R.drawHD(hm.m, MS_M, look, hm.g0, hm.g1, hm.tint);
@@ -4983,7 +5050,7 @@ class Brain {
     // threat assessment
     let worst = null, wd = 6500;
     for (const m of W.missiles) {
-      if (!m.alive) continue;
+      if (!m.alive || m.t < 0) continue;
       const tk = m.local ? (m.target && !m.target.flare ? m.target.key : '') : m.targetKey;
       if (tk !== pl.key) continue;
       const d = m.pos.dist(pl.pos);
@@ -6027,7 +6094,7 @@ const MFD = {
       this.contact(n.begin(), x, y, rel, !ally, 5); if (!ally) { c.fillStyle = 'rgba(255,91,74,0.45)'; c.fill(); } n.end(col, 1.5);
       n.begin().t(String(Math.round(t.pos.y / 100)).padStart(2, '0'), x + 9, y + 1, 7).end(col, 1); if (lk) { n.begin().arc(x, y, 11).l(cx, cy - 8, x, y).end(this.W, 1); }
     }
-    for (const m of W.missiles) { if (!m.alive) continue; const [x, y] = to(m.pos), a = Math.atan2(m.vel.x, -m.vel.z) - yaw; n.begin().l(x, y, x - Math.sin(a) * 7, y + Math.cos(a) * 7).end(m.ownerKey === me.key ? this.C : this.Y, 2); }
+    for (const m of W.missiles) { if (!m.alive || m.t < 0) continue; const [x, y] = to(m.pos), a = Math.atan2(m.vel.x, -m.vel.z) - yaw; n.begin().l(x, y, x - Math.sin(a) * 7, y + Math.cos(a) * 7).end(m.ownerKey === me.key ? this.C : this.Y, 2); }
     n.begin().p(cx, cy - 8, cx, cy + 7).l(cx - 8, cy, cx + 8, cy).l(cx - 4, cy + 7, cx + 4, cy + 7).end(this.W, 1.6); c.restore();
     const hd = ((yaw * RAD) + 360) % 360, big = 'NESW', tick = n.begin(); for (let d = 0; d < 360; d += 30) { const a = (d - hd - 90) * DEG, x = cx + Math.cos(a) * 132, y = cy + Math.sin(a) * 132; if (y < 30 || y > S - 24 || x < 12 || x > S - 12) continue; tick.t(d % 90 ? d / 10 : big[d / 90], x, y, 7.5, 'center'); } n.end(G, 1.1);
     n.begin().t('HSD', 20, 12, 9).t('12 KM', S - 18, 12, 9, 'right').t('4', cx + rr(4000) + 3, cy - 6, 6.5).t('8', cx + rr(8000) + 3, cy - 6, 6.5).end(G, 1.2); n.begin().t(String(Math.round(hd) % 360).padStart(3, '0'), cx, 14, 11, 'center').box(cx - 19, 5, 38, 17).end(this.W, 1.3);
@@ -6051,7 +6118,7 @@ const MFD = {
   // stores: where each missile hangs, what is left, gun, flares
   sms(c, n, S, me, now) {
     const d = me.def, G = this.G, vm = me.vm || me.model, o = Outline.get(d), cx = S / 2, cy = 124, sz = 172, k = sz / 2 / o.r; c.save(); c.globalAlpha = 0.5; c.drawImage(o.line, cx - sz / 2, cy - sz / 2, sz, sz); c.restore();
-    const list = (arr, left, cap, w, sel, rl, per) => { for (let i = 0; i < cap; i++) { const p = arr[i]; if (!p) continue; const has = i >= cap - left, x = cx + p[0] * k * 1.06, y = cy + p[2] * k, L = 9; const next = !has && i === cap - left - 1; n.begin().p(x, y - L, x + 2.4, y - L + 4, x + 2.4, y + L, x - 2.4, y + L, x - 2.4, y - L + 4, x, y - L).l(x - 5, y + L, x + 5, y + L); if (has) { c.fillStyle = sel ? '#eafff0' : 'rgba(77,255,134,0.6)'; c.fill(); } n.end(has ? (sel ? this.W : G) : this.DIM, 1);
+    const list = (arr, left, cap, w, sel, rl, per) => { for (let i = 0; i < cap; i++) { const p = arr[i]; if (!p) continue; const has = i >= cap - left, x = cx + p[0] * k * (d.bays ? 2.8 : 1.06), y = cy + p[2] * k, L = 9; const next = !has && i === cap - left - 1; n.begin().p(x, y - L, x + 2.4, y - L + 4, x + 2.4, y + L, x - 2.4, y + L, x - 2.4, y - L + 4, x, y - L).l(x - 5, y + L, x + 5, y + L); if (has) { c.fillStyle = sel ? '#eafff0' : 'rgba(77,255,134,0.6)'; c.fill(); } n.end(has ? (sel ? this.W : G) : this.DIM, 1);
       if (next) { const q = clamp(rl / per, 0, 1); c.fillStyle = this.Y; c.fillRect(x - 2, y + L - 2 * L * q, 4, 2 * L * q); } } };
     if (d.wR) list(vm.pylR, me.mR, d.wR.n, d.wR, me.wsel === 'rad', me.reloadR, RELOAD_RAD); if (d.wI) list(vm.pylI, me.mI, d.wI.n, d.wI, me.wsel === 'ir', me.reloadI, RELOAD_IR);
     const row = (w, left, sel, x) => { if (!w) return; const s = left + 'X ' + w.m.short.replace(/[^A-Z0-9.\- ]/gi, ''); n.begin().t(s, x, S - 30, 9.5, x < cx ? 'left' : 'right'); if (sel) { const wd = n.width(s, 9.5) + 8; n.box(x < cx ? x - 4 : x - wd + 4, S - 39, wd, 18); } n.end(sel ? this.W : left ? G : this.RED, 1.3); };
@@ -6059,6 +6126,7 @@ const MFD = {
     const st = me.st, hot = st.heat && me.gunLock > 0; n.begin().t(st.heat ? (hot ? 'GUN HOT ' + me.gunLock.toFixed(1) : 'GUN ' + Math.round(me.heat * 100) + '%') : 'GUN ' + Math.floor(me.ammo), 18, S - 11, 8.5).end(hot || (st.heat && me.heat > 0.7) || (!st.heat && me.ammo < st.ammo * 0.2) ? this.Y : G, 1.2);
     if (me.perf.flareCd > 0) n.begin().t(me.flareCdT > 0 ? 'FLARE ' + me.flareCdT.toFixed(1) : 'FLARE RDY', S - 18, S - 11, 8.5, 'right').end(me.flareCdT > 0 ? this.Y : G, 1.2);
     const w = me.curW(), rdy = w && me.mslLeft(w.m.type) > 0; n.begin().t('SMS', 20, 12, 9).t(rdy ? 'ARM' : 'SAFE', cx, 12, 9, 'center').t(w ? (w.m.type === 'ir' ? 'SRM' : 'MRM') : '-', S - 18, 12, 9, 'right').end(G, 1.2);
+    if (d.bays && me.bay.some(q => q > 0)) n.begin().t(['MAIN L', 'MAIN R', 'SIDE L', 'SIDE R'][me.bayI] + ' OPEN', cx, 26, 8, 'center').end(this.Y, 1.2);
   },
   // radar warning receiver: who is looking at me and where from
   rwr(c, n, S, me, now) {
@@ -6351,7 +6419,7 @@ const HUD = {
   hitMark(now) { this.hitT = now; },
   hurt(from, now) { if (from) this.hurts.push({ p: from.clone(), t: now }); if (this.hurts.length > 6) this.hurts.shift(); },
   // nothing to show (menu)
-  off() { this.clear(); this.disp.hidden = true; },
+  off() { this.clear(); this.disp.hidden = true; this.bayR = null; },
   clear() { this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.c.globalAlpha = 1; this.c.clearRect(0, 0, this.W, this.H); },
   // normal lettering (names, Chinese)
   text(s, x, y, size, color, align = 'left', weight = 500) {
@@ -6370,7 +6438,7 @@ const HUD = {
     const W = this.W, H = this.H, small = this.small = Input.touch || W < 760 || H < 480, prop = !!me.st.prop; this.prop = prop;
     this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.75); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
     this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive; this.eyes = Input.look.on && me.alive;
-    this.warns = []; if (me.alive) this.frame(me);
+    this.warns = []; this.bayR = null; if (me.alive) this.frame(me);
     this.drawTargets(now, small);
     if (me.alive) { if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); } else AU.setLock(0);
     if (me.alive && !this.inside) this.corners(me, now, small);
@@ -6544,7 +6612,18 @@ const HUD = {
     const k = clamp((W / 2 - 185 * u - 54) / (490 * u), 0.7, 1), s = 300 * u * k, q = 190 * u * k, t = 216 * u, e = 150 * u;
     if (this.prop) { const d = s * 0.94, g = Math.min(118 * u, (W / 2 - 105 * u - 40 - d) / 3 - 6); this.panels([['spot', 16, H - d - 14, d, 50]].concat(['asi', 'alt', 'att'].map((n, i) => [n, 26 + d + i * (g + 6), H - g - 14, g, 45])), now, false); }
     else this.panels([['hsd', 14, H - s - 16, s, 40], ['rwr', 24 + s, H - q - 16, q, 50], ['sms', W - t - 14, H - t - 16, t, 110], ['eng', W - t - 24 - e, H - e - 16, e, 90]], now, true);
+    if (me.def.bays) this.bayCam(me, now, W - t - 14, H - 2 * t - 28, t); else if (this.bayEl) this.bayEl.hidden = true;
     this.status(me, small, u);
+  },
+  // Weapon bay camera (F-22): a display above the stores page while a bay is open. Here only its frame and lettering; the picture in
+  // the hole of the frame is drawn by Main.bayView
+  bayCam(me, now, x, y, t) {
+    if (me.bay.some(b => b > 0) || me.bayT.some(b => b > 0)) this.bayTill = now + 260; const on = now < this.bayTill && UI.prefs.bayCam && me.hd && !R.direct && y > 90 * this.u, s = Math.round(t), b = Math.round(s * 0.075), key = s + ',' + this.dpr; let e = this.bayEl; x = Math.round(x); y = Math.round(y);
+    if (!on) { if (e) e.hidden = true; return; }
+    if (!e || this.bayKey !== key) { if (e) e.remove(); e = this.bayEl = this.bezel(s, b); this.bayKey = key; }
+    if (e.parentNode !== this.disp) this.disp.appendChild(e); e.hidden = false; const css = `left:${x}px;top:${y}px;width:${s}px;height:${s}px`; if (this.bayCss !== css || !e.style.width) { this.bayCss = css; e.style.cssText = css; }
+    this.bayR = { x: x + b, y: y + b, s: s - 2 * b }; this.c.clearRect(x, y, s, s); const n = this.pen, u = s / 216, i = me.bayI, w = 1.25 * u, m = W.missiles.find(q => q.owner === me && q.bay === i && q.t < 0.9), txt = m && m.t < 0 ? (me.bay[i] > 0.97 ? 'OPEN' : 'OPENING') : m ? 'AWAY' : me.bay[i] >= 1 ? 'OPEN' : me.bay[i] > 0 ? 'CLOSING' : 'CLOSED';
+    n.begin().t('WPN BAY', x + b + 8 * u, y + b + 13 * u, 9 * u).t(i < 2 ? (i ? 'MAIN R' : 'MAIN L') : i & 1 ? 'SIDE R' : 'SIDE L', x + s - b - 8 * u, y + b + 13 * u, 9 * u, 'right').t(txt, x + s / 2, y + s - b - 12 * u, 9 * u, 'center').end(this.col, w, 0.4);
   },
   // L: [page, x, y, size, ms between two pictures]; at most two pages are redrawn per frame
   panels(L, now, frames) {
@@ -6596,7 +6675,7 @@ const HUD = {
   incoming(me) {
     const out = { n: 0, d: 1e9, list: [] };
     for (const m of W.missiles) {
-      if (!m.alive || m.broke) continue;
+      if (!m.alive || m.broke || m.t < 0) continue;
       const tk = m.local ? (m.target && !m.target.flare ? m.target.key : '') : m.targetKey;
       if (tk !== me.key) continue;
       const d = m.pos.dist(me.pos); if (d > 12500) continue;
@@ -7053,7 +7132,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse',
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false,
+      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -7091,9 +7170,9 @@ const UI = {
     $('prevAc').addEventListener('click', () => this.stepAc(-1));
     $('nextAc').addEventListener('click', () => this.stepAc(1));
     const stage = $('stage');
-    stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; this.dragging = true; this.dragX = e.clientX; this.dragY = e.clientY; stage.setPointerCapture(e.pointerId); });
+    stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; this.dragging = true; this.dragX = e.clientX; this.dragY = e.clientY; if (this.dip) { this.camPitch = this.pitchNow; this.dip = 0; } stage.setPointerCapture(e.pointerId); });
     stage.addEventListener('pointermove', e => { if (!this.dragging) return; this.yaw += (e.clientX - this.dragX) * 0.01; this.dragX = e.clientX; this.idleT = 0;
-      this.camPitch = clamp(this.camPitch + (e.clientY - this.dragY) * 0.006, 0.03, 1.4); this.dragY = e.clientY; });
+      this.camPitch = clamp(this.camPitch + (e.clientY - this.dragY) * 0.006, -1.2, 1.4); this.dragY = e.clientY; });
     // mouse wheel: zoom in for a closer look at the details
     // (only in the wide layout: in the narrow one the whole menu scrolls and the wheel must keep doing that)
     stage.addEventListener('wheel', e => { if (innerWidth <= 900) return; e.preventDefault(); this.zoom = clamp(this.zoom * Math.exp(e.deltaY * 0.0012), 0.5, 1.5); this.idleT = 0; }, { passive: false });
@@ -7124,6 +7203,7 @@ const UI = {
     if (document.fullscreenEnabled) for (const id of ['fullBtn', 'fullBtn2']) { $(id).hidden = false; $(id).addEventListener('click', () => this.toggleFull()); }
     document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; for (const id of ['fullBtn', 'fullBtn2']) $(id).textContent = on ? '離開全螢幕' : '全螢幕'; if (!on && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); });
     const sayIn = $('sayIn'); sayIn.checked = P.say; AU.say = P.say; sayIn.addEventListener('change', () => { P.say = AU.say = sayIn.checked; this.save(); });
+    const bayIn = $('bayIn'); bayIn.checked = P.bayCam; bayIn.addEventListener('change', () => { P.bayCam = bayIn.checked; this.save(); });
     this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; this.save(); });
     this.seg('qualSeg', String(P.quality), v => { P.quality = +v; P.autoQ = false; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.qualNote(); this.save(); HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
@@ -7251,7 +7331,7 @@ const UI = {
   // the outline from above with the missiles at their stations (amber = infrared, white = radar)
   drawStations(cv, d) {
     const c = cv.getContext('2d'), n = cv.width, o = Outline.get(d), m = acModel(d), k = n / 2 / o.r * 0.96, r = n / 2; c.clearRect(0, 0, n, n); c.save(); c.globalAlpha = 0.2; c.drawImage(o.cv, n * 0.02, n * 0.02, n * 0.96, n * 0.96); c.globalAlpha = 0.9; c.filter = 'grayscale(1) brightness(1.4)'; c.drawImage(o.line, n * 0.02, n * 0.02, n * 0.96, n * 0.96); c.restore();
-    for (const [w, arr, col] of [[d.wR, m.pylR, '#f3f8fa'], [d.wI, m.pylI, '#ffb43c']]) if (w) arr.slice(0, w.n).forEach(p => { const x = r + p[0] * k, y = r + p[2] * k, l = 13; c.fillStyle = col; c.beginPath(); c.moveTo(x, y - l); c.lineTo(x + 2.6, y - l + 6); c.lineTo(x + 2.6, y + l - 5); c.lineTo(x + 6, y + l); c.lineTo(x - 6, y + l); c.lineTo(x - 2.6, y + l - 5); c.lineTo(x - 2.6, y - l + 6); c.closePath(); c.fill(); });
+    for (const [w, arr, col] of [[d.wR, m.pylR, '#f3f8fa'], [d.wI, m.pylI, '#ffb43c']]) if (w) arr.slice(0, w.n).forEach(p => { const x = r + p[0] * k * (d.bays ? 2.4 : 1), y = r + p[2] * k, l = 13; c.fillStyle = col; c.beginPath(); c.moveTo(x, y - l); c.lineTo(x + 2.6, y - l + 6); c.lineTo(x + 2.6, y + l - 5); c.lineTo(x + 6, y + l); c.lineTo(x - 6, y + l); c.lineTo(x - 2.6, y + l - 5); c.lineTo(x - 2.6, y - l + 6); c.closePath(); c.fill(); });
   },
   renderHangar(now, dt) {
     const p = this.hangarPlane; if (!p) return;
@@ -7260,18 +7340,22 @@ const UI = {
     const m = p.model, C = R.cam;
     const fit = Math.max(120, Math.min(stage.width * 0.78, stage.height * 1.45));
     const fov = 30 * DEG, dist = m.radius / Math.tan(fov / 2) * (R.cssH / fit) * 0.92 * this.zoom;
-    const pitch = this.pitchOverride !== undefined ? this.pitchOverride : this.camPitch;
+    // the F-22 also opens its weapon bays; as long as nobody turns the aircraft, the camera dives below it for that
+    const idle = !this.dragging && this.idleT > 1.5, cyc = p.def.bays ? 20 : 10, t = (now / 1000) % cyc, bays = p.def.bays && p.hd && t > 5.2 && t < 13;
+    this.dip = clamp((this.dip || 0) + (bays && idle && !this.prefs.reduceMotion ? dt : -dt) / 1.4, 0, 1); if (!this.dragging && this.idleT > 8 && this.camPitch < 0.2) this.camPitch = Math.min(0.2, this.camPitch + dt * 0.2);
+    const dip = smooth(0, 1, this.dip), pitch = this.pitchNow = this.pitchOverride !== undefined ? this.pitchOverride : lerp(this.camPitch, Math.min(this.camPitch, -0.62), dip);
     C.fov = fov; C.near = 0.5; C.far = 60000;
     // the aircraft cruises slowly through the real sky; the camera flies along with it
     const H = this.home || (this.home = new V3(-2600, 2350, 5200)); H.z -= dt * 42; if (H.z < -16384) H.z += 32768;
     p.pos.copy(H); p.q.ident(); p.speed = 160;
     C.pos.set(Math.sin(this.yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(this.yaw) * Math.cos(pitch) * dist);
-    C.q.lookDir(_a.copy(C.pos).scale(-1).norm(), _b.set(0, 1, 0)); C.pos.add(H);
+    C.pos.scale(1 - 0.13 * dip); C.q.lookDir(_a.copy(C.pos).scale(-1).norm(), _b.set(0, 1, 0)); const lamp = dip > 0.01 ? { x: H.x - _a.x * 12, y: H.y - _a.y * 12, z: H.z - _a.z * 12, p: 34 * dip, t: 0, life: 1, r: 1, g: 1, b: 1 } : null; C.pos.add(H);   // (the belly is in the shade: a lamp next to the camera)
     C.ox = (stage.left + stage.width / 2) - R.cssW / 2; C.oy = (stage.top + stage.height / 2) - R.cssH / 2;
     this.modelNote(now);
     // pre-flight "control check" every 10 s (stick back/forward, roll right/left, rudder right/left);
     // the F-14 also folds its wings back and spreads them again
-    const t = (now / 1000) % 10, o = this.ctrlOverride; // tests: [pitch, roll, yaw, speed]
+    const o = this.ctrlOverride; // tests: [pitch, roll, yaw, speed]
+    if (bays) for (let i = 0; i < 4; i++) if (t > (i < 2 ? 6.2 : 7.2) && t < 12.3) { p.bayT[i] = 0.1; p.bayV[i] = 1.5; }
     p.ctrl.pitch = o ? o[0] : t < 1.4 ? Math.sin(t / 1.4 * TAU) : 0;
     p.ctrl.roll = o ? o[1] : t >= 1.6 && t < 3 ? Math.sin((t - 1.6) / 1.4 * TAU) : 0;
     p.ctrl.yaw = o ? o[2] : t >= 3.2 && t < 4.6 ? Math.sin((t - 3.2) / 1.4 * TAU) : 0;
@@ -7279,7 +7363,7 @@ const UI = {
     p.visual(dt, now);
     R.frame++; R.setCamera(); Env.frame(); AO.step(4);
     Shadow.begin(); p.look.sh = p.mslLook.sh = null; if (Shadow.on) p.castShadow(); Shadow.end();
-    Env.bind(); Env.updateProbe(); FX.lights(null); Clouds.render();
+    Env.bind(); Env.updateProbe(); FX.lights(lamp); Clouds.render();
     R.begin(); R.drawSky(); p.drawBody(true); Clouds.drawPuffs(); p.drawFlames(now); Post.run();
   },
   // ---------- go / leave ----------
@@ -7501,7 +7585,7 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow, BEAM };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow, BEAM, BAY };
   },
   // phones and tablets: a note with the address, nothing else is loaded
   noPhones() {
@@ -7589,8 +7673,21 @@ const Main = {
     FXQ.begin(); W.drawTracers(); W.drawMissileGlow(); FXQ.end();
     FX.draw(); FXQ.draw();
     if (inside) Cockpit.drawGlass(me);
+    if (me && HUD.bayR) this.bayView(me, HUD.bayR, now);
     Post.run();
   },
+  // The weapon bays can't be seen from behind. While one is open, a camera under the aircraft shows it in a small display (HUD.bayCam keeps
+  // its frame, r is the hole in it): the few things in this picture are drawn once more into that part of the scene, without clouds.
+  bayView(me, r, now) {
+    const gl = R.gl, C = R.cam, k = R.W / R.cssW, x = Math.round(r.x * k), y = Math.round(R.H - (r.y + r.s) * k), w = Math.round(r.s * k), s = me.bayI < 2 ? me.baySide : me.bayI & 1 ? 1 : -1, V = this.bv || (this.bv = { p: new V3(), q: new Q() });
+    if (w < 8 || !me.alive || !me.hd) return; V.p.copy(C.pos); V.q.copy(C.q); V.fov = C.fov; V.near = C.near;
+    const K = this.bayCams[me.bayI >> 1], at = _b.set(s * K[3], K[4], K[5]); C.pos.set(s * K[0], K[1], K[2]);
+    C.q.lookDir(_a.subV(at, C.pos).norm().rot(me.q), me.up(_c)); C.pos.rot(me.q).add(me.pos); C.fov = K[6] * DEG; C.near = 0.3; V.f = V.f || [new Float32Array(8), new Float32Array(6)]; V.f[0].set(Env.flashP); V.f[1].set(Env.flashC); Env.flash(1, C.pos, 40, K[7], K[7], K[7]); R.frame++; R.setCamera(1, w);
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, w, w); gl.viewport(x, y, w, w); gl.clear(gl.DEPTH_BUFFER_BIT); R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD); gl.activeTexture(gl.TEXTURE0);
+    R.drawSky(); me.drawBody(true); W.drawMissiles(); me.drawFlames(now); FXQ.begin(); W.drawMissileGlow(); FXQ.end(); FX.draw(); FXQ.draw();
+    gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, R.W, R.H); Clouds.bind(); Env.flashP.set(V.f[0]); Env.flashC.set(V.f[1]); C.pos.copy(V.p); C.q.copy(V.q); C.fov = V.fov; C.near = V.near; R.frame++; R.setCamera();
+  },
+  bayCams: [[-1.6, -4.7, 3, 0.4, -1.2, -1.35, 47, 15], [5, -1.9, 1.5, 1.4, -0.6, -1.3, 49, 8]],   // main bay, side bay: camera, the point it looks at (m, x outwards), field of view (degrees), its lamp
   // the afterburner of the aircraft in view lights its own tail
   abLight() {
     const pl = Game.view; if (!pl || !pl.alive || pl.abK < 0.05 || !pl.vm || !pl.vm.flames.length || CAM.mode === 1) return null;

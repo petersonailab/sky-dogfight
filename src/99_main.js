@@ -22,7 +22,7 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow, BEAM };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow, BEAM, BAY };
   },
   // phones and tablets: a note with the address, nothing else is loaded
   noPhones() {
@@ -110,8 +110,21 @@ const Main = {
     FXQ.begin(); W.drawTracers(); W.drawMissileGlow(); FXQ.end();
     FX.draw(); FXQ.draw();
     if (inside) Cockpit.drawGlass(me);
+    if (me && HUD.bayR) this.bayView(me, HUD.bayR, now);
     Post.run();
   },
+  // The weapon bays can't be seen from behind. While one is open, a camera under the aircraft shows it in a small display (HUD.bayCam keeps
+  // its frame, r is the hole in it): the few things in this picture are drawn once more into that part of the scene, without clouds.
+  bayView(me, r, now) {
+    const gl = R.gl, C = R.cam, k = R.W / R.cssW, x = Math.round(r.x * k), y = Math.round(R.H - (r.y + r.s) * k), w = Math.round(r.s * k), s = me.bayI < 2 ? me.baySide : me.bayI & 1 ? 1 : -1, V = this.bv || (this.bv = { p: new V3(), q: new Q() });
+    if (w < 8 || !me.alive || !me.hd) return; V.p.copy(C.pos); V.q.copy(C.q); V.fov = C.fov; V.near = C.near;
+    const K = this.bayCams[me.bayI >> 1], at = _b.set(s * K[3], K[4], K[5]); C.pos.set(s * K[0], K[1], K[2]);
+    C.q.lookDir(_a.subV(at, C.pos).norm().rot(me.q), me.up(_c)); C.pos.rot(me.q).add(me.pos); C.fov = K[6] * DEG; C.near = 0.3; V.f = V.f || [new Float32Array(8), new Float32Array(6)]; V.f[0].set(Env.flashP); V.f[1].set(Env.flashC); Env.flash(1, C.pos, 40, K[7], K[7], K[7]); R.frame++; R.setCamera(1, w);
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, w, w); gl.viewport(x, y, w, w); gl.clear(gl.DEPTH_BUFFER_BIT); R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD); gl.activeTexture(gl.TEXTURE0);
+    R.drawSky(); me.drawBody(true); W.drawMissiles(); me.drawFlames(now); FXQ.begin(); W.drawMissileGlow(); FXQ.end(); FX.draw(); FXQ.draw();
+    gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, R.W, R.H); Clouds.bind(); Env.flashP.set(V.f[0]); Env.flashC.set(V.f[1]); C.pos.copy(V.p); C.q.copy(V.q); C.fov = V.fov; C.near = V.near; R.frame++; R.setCamera();
+  },
+  bayCams: [[-1.6, -4.7, 3, 0.4, -1.2, -1.35, 47, 15], [5, -1.9, 1.5, 1.4, -0.6, -1.3, 49, 8]],   // main bay, side bay: camera, the point it looks at (m, x outwards), field of view (degrees), its lamp
   // the afterburner of the aircraft in view lights its own tail
   abLight() {
     const pl = Game.view; if (!pl || !pl.alive || pl.abK < 0.05 || !pl.vm || !pl.vm.flames.length || CAM.mode === 1) return null;

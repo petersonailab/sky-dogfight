@@ -33,7 +33,8 @@ async def slow(b):
         if s['note'] and s['note'] not in notes: notes.append(s['note']); await pg.screenshot(path=os.path.join(SHOTS, 'hdnote.png')) if len(notes) == 2 else None
         if s['f22'] == 'ready': break
         await pg.wait_for_timeout(120)
-    n = len(set(asked)); check('slow line (3 Mbit/s): the chosen aircraft does not wait for the others', s['f22'] == 'ready' and time.time() - t < 6 and n < 9, {'seconds': round(time.time() - t, 1), 'files asked for until then': n, 'state before': before['f22']})
+    n = len(set(asked)); most = 1.5 + 1.8 * os.path.getsize(os.path.join(os.path.dirname(SHOTS), '..', 'models', 'f22.bin')) / 375000   # its file alone takes a little over half of that
+    check('slow line (3 Mbit/s): the chosen aircraft does not wait for the others', s['f22'] == 'ready' and time.time() - t < most and n < 9, {'seconds': round(time.time() - t, 1), 'at most': round(most, 1), 'files asked for until then': n, 'state before': before['f22']})
     check('progress is shown, with the better stand-in', any('%' in x for x in notes) and s['fine'], notes[:6]); await ctx.close()
 
 

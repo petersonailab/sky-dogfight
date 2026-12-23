@@ -59,6 +59,7 @@
 
 - **天空和海**：依大氣散射計算的真實天空、可以穿進去的立體雲、會反光和映出雲影的海面。每一回合換一個時段（午後、黃昏、正午、清晨），同一場的玩家看到的天空和雲完全相同。
 - **飛機**：金屬、烤漆、玻璃分開打光，有自身陰影、後燃器照亮機尾、大過載時翼尖和翼面會拉出凝結雲，高空有凝結尾。
+- **F-22 的彈艙**：飛彈平常都收在機身裡。機腹主彈艙分左右兩間，各放 3 枚 AIM-120；兩側進氣道旁各有一個側彈艙，放 1 枚 AIM-9M。按下發射後艙門先打開，飛彈彈出來才點火，接著艙門關上，整個過程約 1.7 秒（飛彈在按下後 0.33 秒離開）。從機外視角飛行時，右下角會跳出「WPN BAY」小畫面，從機腹下方看這段過程；不想看可以在「設定」關掉。連線的對手和 AI 開艙門也都看得到，選單裡放著不動也會定時展示。
 - **抬頭顯示器**：左邊空速、右邊高度、上面航向，中間是俯仰梯和航跡標記。鎖定目標後右側會出現射程尺（刻度是最大射程和不可逃逸區），進入射程閃 SHOOT。機砲射程內會出現漏斗線和提前量準星。
 - **儀表**：左下大的是 HSD（12 公里範圍的俯視圖，近處放大顯示，圓圈是 4、8、12 公里），旁邊是 RWR（誰的雷達照著你、飛彈從哪來），右下是掛載和發動機。二戰機改成反射瞄準具和指針儀表。
 - **座艙**：每架飛機都有 3D 座艙，儀表和顯示器都是即時運作的。
@@ -123,12 +124,12 @@
 
 ## 3D 模型來源
 
-十二架戰機和飛彈使用 Sketchfab 上的精細模型（轉成遊戲格式放在 `models/`）。經國號和 F-14 是為這個遊戲用 Blender 從頭做的精細模型，形狀依三視圖和照片量測，塗裝、面板線、機徽和標示也都是自己畫的（F-14 座艙旁的飛行員名字是虛構的）。零戰是依三視圖重做的程式模型。
+十一架戰機和飛彈使用 Sketchfab 上的精細模型（轉成遊戲格式放在 `models/`）。F-22、經國號和 F-14 是為這個遊戲用 Blender 從頭做的精細模型，形狀依三視圖和照片量測，塗裝、面板線、機徽和標示也都是自己畫的（F-14 座艙旁的飛行員名字是虛構的）。零戰是依三視圖重做的程式模型。
 
 | 戰機 | 模型 | 作者 | 授權 |
 |---|---|---|---|
 | F-16 | [F16-C Falcon](https://sketchfab.com/3d-models/f16-c-falcon-4bc2ff75dc584af2afd0aa6bd8b79015) | Carlos.Maciel | CC BY 4.0 |
-| F-22 | [Lockheed Martin F-22 "Raptor"](https://sketchfab.com/3d-models/lockheed-martin-f-22-raptor-7e7b3c372e374dda98e70208d09cfdcf) | andertan | CC BY 4.0 |
+| F-22 | F-22A Raptor（建模程式在 [`tools/hd/f22/`](tools/hd/f22/)） | 為這個遊戲自製 | — |
 | F-15E | [McDonnell Douglas F-15 Strike Eagle](https://sketchfab.com/3d-models/mcdonnell-douglas-f-15-strike-eagle-b7bf2e523aee40f9b048c9f7863fedc8) | andertan | CC BY-ND 4.0 |
 | F-14 | F-14A Tomcat（建模程式在 [`tools/hd/f14/`](tools/hd/f14/)） | 為這個遊戲自製 | — |
 | Su-27 | [Sukhoi Su-27M (USSR)](https://sketchfab.com/3d-models/sukhoi-su-27m-ussr-af788ebfb576454ca5eaac2313a30e5b) | 42manako | CC BY-NC 4.0 |
@@ -158,6 +159,6 @@
 
 ## 技術說明
 
-- 遊戲本體是單一 `index.html`：自製 WebGL2 繪圖引擎、合成音效，不需要安裝任何東西；天空、雲、海浪、座艙、塗裝全部由程式即時產生。精細模型放在 `models/`，下載一次後存在瀏覽器裡，更新遊戲不用重新下載；載入前先用程式產生的模型，載不到時會自動重試。不支援 WebGL2 或浮點貼圖的舊裝置會自動改用簡化的畫法（也可以在網址加 `?gl1` 強制使用）。原始碼在 `src/`，執行 `python3 build.py` 會重新產生 `index.html`；`tools/hd/` 是把 GLB 轉成 `models/*.bin` 的轉檔程式，其中 `tools/hd/idf/` 和 `tools/hd/f14/` 是產生經國號、F-14 模型和塗裝的 Blender 程式（共用的工具在 `tools/hd/kit/`）。
+- 遊戲本體是單一 `index.html`：自製 WebGL2 繪圖引擎、合成音效，不需要安裝任何東西；天空、雲、海浪、座艙、塗裝全部由程式即時產生。精細模型放在 `models/`，下載一次後存在瀏覽器裡，更新遊戲不用重新下載；載入前先用程式產生的模型，載不到時會自動重試。不支援 WebGL2 或浮點貼圖的舊裝置會自動改用簡化的畫法（也可以在網址加 `?gl1` 強制使用）。原始碼在 `src/`，執行 `python3 build.py` 會重新產生 `index.html`；`tools/hd/` 是把 GLB 轉成 `models/*.bin` 的轉檔程式，其中 `tools/hd/f22/`、`tools/hd/idf/` 和 `tools/hd/f14/` 是產生 F-22、經國號、F-14 模型和塗裝的 Blender 程式（共用的工具在 `tools/hd/kit/`）。
 - 連線：公開的 MQTT over WSS 伺服器（[EMQX](https://www.emqx.com/mqtt/public-mqtt5-broker)、[HiveMQ](https://www.mqtt-dashboard.com/)）負責配對和轉送，WebRTC DataChannel 負責直連。公開伺服器上的訊息別人也看得到，呼號不要放個人資料。
 - 進階：網址加 `?nop2p` 只用伺服器轉送；加 `?mqtt=wss://你的伺服器/mqtt` 改用自己的 MQTT 伺服器（可用逗號放多個）。

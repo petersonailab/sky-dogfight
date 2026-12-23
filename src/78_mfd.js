@@ -90,7 +90,7 @@ const MFD = {
       this.contact(n.begin(), x, y, rel, !ally, 5); if (!ally) { c.fillStyle = 'rgba(255,91,74,0.45)'; c.fill(); } n.end(col, 1.5);
       n.begin().t(String(Math.round(t.pos.y / 100)).padStart(2, '0'), x + 9, y + 1, 7).end(col, 1); if (lk) { n.begin().arc(x, y, 11).l(cx, cy - 8, x, y).end(this.W, 1); }
     }
-    for (const m of W.missiles) { if (!m.alive) continue; const [x, y] = to(m.pos), a = Math.atan2(m.vel.x, -m.vel.z) - yaw; n.begin().l(x, y, x - Math.sin(a) * 7, y + Math.cos(a) * 7).end(m.ownerKey === me.key ? this.C : this.Y, 2); }
+    for (const m of W.missiles) { if (!m.alive || m.t < 0) continue; const [x, y] = to(m.pos), a = Math.atan2(m.vel.x, -m.vel.z) - yaw; n.begin().l(x, y, x - Math.sin(a) * 7, y + Math.cos(a) * 7).end(m.ownerKey === me.key ? this.C : this.Y, 2); }
     n.begin().p(cx, cy - 8, cx, cy + 7).l(cx - 8, cy, cx + 8, cy).l(cx - 4, cy + 7, cx + 4, cy + 7).end(this.W, 1.6); c.restore();
     const hd = ((yaw * RAD) + 360) % 360, big = 'NESW', tick = n.begin(); for (let d = 0; d < 360; d += 30) { const a = (d - hd - 90) * DEG, x = cx + Math.cos(a) * 132, y = cy + Math.sin(a) * 132; if (y < 30 || y > S - 24 || x < 12 || x > S - 12) continue; tick.t(d % 90 ? d / 10 : big[d / 90], x, y, 7.5, 'center'); } n.end(G, 1.1);
     n.begin().t('HSD', 20, 12, 9).t('12 KM', S - 18, 12, 9, 'right').t('4', cx + rr(4000) + 3, cy - 6, 6.5).t('8', cx + rr(8000) + 3, cy - 6, 6.5).end(G, 1.2); n.begin().t(String(Math.round(hd) % 360).padStart(3, '0'), cx, 14, 11, 'center').box(cx - 19, 5, 38, 17).end(this.W, 1.3);
@@ -114,7 +114,7 @@ const MFD = {
   // stores: where each missile hangs, what is left, gun, flares
   sms(c, n, S, me, now) {
     const d = me.def, G = this.G, vm = me.vm || me.model, o = Outline.get(d), cx = S / 2, cy = 124, sz = 172, k = sz / 2 / o.r; c.save(); c.globalAlpha = 0.5; c.drawImage(o.line, cx - sz / 2, cy - sz / 2, sz, sz); c.restore();
-    const list = (arr, left, cap, w, sel, rl, per) => { for (let i = 0; i < cap; i++) { const p = arr[i]; if (!p) continue; const has = i >= cap - left, x = cx + p[0] * k * 1.06, y = cy + p[2] * k, L = 9; const next = !has && i === cap - left - 1; n.begin().p(x, y - L, x + 2.4, y - L + 4, x + 2.4, y + L, x - 2.4, y + L, x - 2.4, y - L + 4, x, y - L).l(x - 5, y + L, x + 5, y + L); if (has) { c.fillStyle = sel ? '#eafff0' : 'rgba(77,255,134,0.6)'; c.fill(); } n.end(has ? (sel ? this.W : G) : this.DIM, 1);
+    const list = (arr, left, cap, w, sel, rl, per) => { for (let i = 0; i < cap; i++) { const p = arr[i]; if (!p) continue; const has = i >= cap - left, x = cx + p[0] * k * (d.bays ? 2.8 : 1.06), y = cy + p[2] * k, L = 9; const next = !has && i === cap - left - 1; n.begin().p(x, y - L, x + 2.4, y - L + 4, x + 2.4, y + L, x - 2.4, y + L, x - 2.4, y - L + 4, x, y - L).l(x - 5, y + L, x + 5, y + L); if (has) { c.fillStyle = sel ? '#eafff0' : 'rgba(77,255,134,0.6)'; c.fill(); } n.end(has ? (sel ? this.W : G) : this.DIM, 1);
       if (next) { const q = clamp(rl / per, 0, 1); c.fillStyle = this.Y; c.fillRect(x - 2, y + L - 2 * L * q, 4, 2 * L * q); } } };
     if (d.wR) list(vm.pylR, me.mR, d.wR.n, d.wR, me.wsel === 'rad', me.reloadR, RELOAD_RAD); if (d.wI) list(vm.pylI, me.mI, d.wI.n, d.wI, me.wsel === 'ir', me.reloadI, RELOAD_IR);
     const row = (w, left, sel, x) => { if (!w) return; const s = left + 'X ' + w.m.short.replace(/[^A-Z0-9.\- ]/gi, ''); n.begin().t(s, x, S - 30, 9.5, x < cx ? 'left' : 'right'); if (sel) { const wd = n.width(s, 9.5) + 8; n.box(x < cx ? x - 4 : x - wd + 4, S - 39, wd, 18); } n.end(sel ? this.W : left ? G : this.RED, 1.3); };
@@ -122,6 +122,7 @@ const MFD = {
     const st = me.st, hot = st.heat && me.gunLock > 0; n.begin().t(st.heat ? (hot ? 'GUN HOT ' + me.gunLock.toFixed(1) : 'GUN ' + Math.round(me.heat * 100) + '%') : 'GUN ' + Math.floor(me.ammo), 18, S - 11, 8.5).end(hot || (st.heat && me.heat > 0.7) || (!st.heat && me.ammo < st.ammo * 0.2) ? this.Y : G, 1.2);
     if (me.perf.flareCd > 0) n.begin().t(me.flareCdT > 0 ? 'FLARE ' + me.flareCdT.toFixed(1) : 'FLARE RDY', S - 18, S - 11, 8.5, 'right').end(me.flareCdT > 0 ? this.Y : G, 1.2);
     const w = me.curW(), rdy = w && me.mslLeft(w.m.type) > 0; n.begin().t('SMS', 20, 12, 9).t(rdy ? 'ARM' : 'SAFE', cx, 12, 9, 'center').t(w ? (w.m.type === 'ir' ? 'SRM' : 'MRM') : '-', S - 18, 12, 9, 'right').end(G, 1.2);
+    if (d.bays && me.bay.some(q => q > 0)) n.begin().t(['MAIN L', 'MAIN R', 'SIDE L', 'SIDE R'][me.bayI] + ' OPEN', cx, 26, 8, 'center').end(this.Y, 1.2);
   },
   // radar warning receiver: who is looking at me and where from
   rwr(c, n, S, me, now) {

@@ -32,7 +32,9 @@ def main():
             n, k = js('return Object.keys(__df.HD.models).length'), js("return performance.getEntriesByType('resource').filter(e => /models\\//.test(e.name)).length"); print(f'visit {visit}: {n} of 15 models after {time.time() - t:.0f} s, {k} asked for on the network')
             if n < 15 or (visit == 2 and k): bad.append(f'visit {visit}')
         js("const g = __df.GFX; [g.scale, g.ss, g.msaa] = window.__k;"); frames(3); shot('wk_menu.png'); js("document.getElementById('goBtn').click();"); frames(2)
-        js("const G = __df.Game; G.brains.clear(); G.damageLocal = () => {}; __df.Input.apply = () => {}; G.me.pos.set(500, 2300, 800); G.bots.forEach((b, i) => { b.pos.set(300 + i * 260, 2350 + i * 40, -900 - i * 500); b.vel.set(0, 0, -200); }); __df.W.dropFlares(G.me, 0);"); frames(5); shot('wk_fly.png'); js('__df.CAM.mode = 1;'); frames(8); shot('wk_cockpit.png')
+        js("const G = __df.Game; G.brains.clear(); G.damageLocal = () => {}; __df.Input.apply = () => {}; G.me.pos.set(500, 2300, 800); G.bots.forEach((b, i) => { b.pos.set(300 + i * 260, 2350 + i * 40, -900 - i * 500); b.vel.set(0, 0, -200); }); __df.W.dropFlares(G.me, 0);"); frames(5); shot('wk_fly.png')
+        if AC == 'f22': js("const me = __df.Game.me; me.mslCd = 0; me.wsel = 'rad'; __df.W.fire(me, performance.now());"); frames(4); shot('wk_bay.png'); bad += [] if js('return !!__df.HUD.bayR') else ['bay camera']; frames(20)   # the open weapon bay in its small picture
+        js('__df.CAM.mode = 1;'); frames(8); shot('wk_cockpit.png')
         e = js('return __df.R.gl.getError()'), js('return window.__err'); print('WebGL error', e[0], 'script errors', e[1]); bad += ['errors'] if e[0] or e[1] else []
     finally:
         for f in (lambda: s and req('DELETE', s, None, 10), d.terminate, x.terminate):
