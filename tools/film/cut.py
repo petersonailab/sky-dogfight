@@ -72,9 +72,8 @@ def span(f, a, b, i=8, o=10): return ease((f - a) / i) * ease((b - f) / o)   # v
 
 
 # ---------- the titles: f = frame of the film ----------
-def line(im, f, a, b, text, x, y, px=58, i=16, o=14, ink=False):   # a quiet sentence whose letters drift apart; ink: dark letters on a bright picture
+def line(im, f, a, b, text, x, y, px=58, i=16, o=14):   # a quiet sentence whose letters drift apart
     k = span(f, a, b, i, o); u = (f - a) / (b - a)
-    if ink and k > 0: m = word(text, 'serif', px, 0.34 + 0.10 * u, x, y); return lay(im * (1 + 0.10 * k * soft(m, 40)[..., None]), m, (0.07, 0.10, 0.15), k * 0.94)
     return lay(im, word(text, 'serif2', px, 0.34 + 0.10 * u, x, y), a=k, glow=0.25, shade=0.55, spread=26) if k > 0 else im
 
 
@@ -125,7 +124,7 @@ def end(im, f):   # the name of the game and where to find it
 
 
 def titles(im, f):
-    A = AT; im = line(im, f, 14, 60, '每一片天空', 1290, 500); im = line(im, f, 66, 116, '都有人守護', 1290, 500); im = line(im, f, A['burst'] + 57, A['burst'] + 95, '這一次，輪到你', W / 2, 480, 72, 8, 8, True)
+    A = AT; im = line(im, f, 14, 60, '每一片天空', 1290, 500); im = line(im, f, 66, 116, '都有人守護', 1290, 500); im = line(im, f, A['burst'] + 57, A['burst'] + 95, '這一次，輪到你', 1366, 806, 66, 8, 8)
     im = card(im, f, A['hero'] + 6, A['hero'] + 84, '經國號', 'F-CK-1 CHING-KUO', '臺灣自製戰機'); im = card(im, f, A['sweep'] + 6, A['sweep'] + 84, '雄貓', 'F-14A TOMCAT', '可變後掠翼'); im = card(im, f, A['bays'] + 6, A['bays'] + 84, '猛禽', 'F-22A RAPTOR', '內置彈艙')
     im = shout(im, f, A['charge'], '迎戰', 30); im = shout(im, f, A['splash'] + 24, '擊落', 26)
     for n, t in (('lock', '雷達鎖定與飛彈發射'), ('evade', '三九機動甩開飛彈'), ('raptor', '猛禽彈艙開啟'), ('pit', '3D 座艙與抬頭顯示器')): d = next(c[2] for c in CUT if c[0] == n); im = note(im, f, A[n] + 2, A[n] + d - 1, t)
