@@ -17,7 +17,7 @@ DY = {'f15': 0.57}
 
 
 def to_game(name, path=None, yaw=None, pitch=0.0):
-    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src', f'{name}.glb')
+    path = path or os.path.join(os.environ.get('HD_SRC') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src'), f'{name}.glb')
     js, binc, prims = load_scene(path, pose=POSE.get(name))
     R = rot_x(pitch) @ rot_y(YAW[name] if yaw is None else yaw)   # pitch: level a model posed on its wheels
     P = np.concatenate([p['pos'] for p in prims]) @ R.T

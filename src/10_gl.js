@@ -319,8 +319,12 @@ const R = {
     if (!asp && (C.ox || C.oy)) { C.proj[8] = -C.ox * 2 / this.cssW; C.proj[9] = C.oy * 2 / this.cssH; }
     M4.view(C.view, C.q, C.pos);
     M4.mul(C.vp, C.proj, C.view);
-    // inverse without the camera position: directions stay exact far from the origin
-    M4.view(TMP_M, C.q, ZERO3); M4.mul(TMP_M2, C.proj, TMP_M); M4.invert(C.ivp, TMP_M2);
+    M4.view(TMP_M, C.q, ZERO3); M4.mul(TMP_M2, C.proj, TMP_M);   // without the camera position (the clouds use it too)
+    // the way back, from a point of the picture to a direction, written out term by term. A numerical inverse is not good enough here: far / near
+    // is so large that rounding moved one side of the sky by several pixels, on and off
+    const P = C.proj, V = TMP_M, I = C.ivp;
+    for (let i = 0; i < 3; i++) { const x = V[i * 4] / P[0], y = V[i * 4 + 1] / P[5]; I[i] = x; I[4 + i] = y; I[8 + i] = 0; I[12 + i] = x * P[8] + y * P[9] - V[i * 4 + 2]; }
+    I[3] = I[7] = 0; I[11] = 1 / P[14]; I[15] = P[10] / P[14];
     C.px = (hpx || this.H) / (2 * Math.tan(C.fov / 2));
   },
   bindScene() { this.bindTarget(this.gl2 ? this.ms || this.scene : null); if (!this.gl2) this.gl.viewport(0, 0, this.W, this.H); },

@@ -15,7 +15,7 @@ from parts import to_game
 from stores import comp_table
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, '..', '..', 'models')
+OUT = os.environ.get('HD_OUT') or os.path.join(HERE, '..', '..', 'models')
 PROC = json.load(open(os.path.join(HERE, 'procmeta.json')))
 MSL = {'big': (3.9, 0.19), 'rad': (3.65, 0.09), 'ir': (2.9, 0.065)}  # length, radius (matches the JS builder)
 
@@ -527,7 +527,7 @@ def encode_textures(js, binc, img_ids, cfg, alpha_imgs):
         im = Image.open(io.BytesIO(data))
         has_a = im.mode in ('RGBA', 'LA', 'P') and img in alpha_imgs
         im = im.convert('RGBA' if has_a else 'RGB')
-        lim = cfg.get('tex', 1024)
+        lim = cfg.get('tex', 1024) * int(os.environ.get('HD_SCALE', 1))
         w, h = im.size
         tw, th = pot_floor(min(w, lim)), pot_floor(min(h, lim))
         if (tw, th) != (w, h):
