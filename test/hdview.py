@@ -68,7 +68,7 @@ async def main():
                                           " return it ? [it.M[12], it.M[13], it.M[14]] : [0, -0.6, 0]; }", t)
                 await pg.evaluate("([t, o, thr, ab, fov]) => { window.__view = { t, o, fov }; window.__thr = thr; window.__ab = ab; }", [t, o, thr, ab, fov])
                 await pg.wait_for_timeout(700)
-                f = f'{SHOTS}/_v_{id}_{len(shots)}.png'
+                f = f'{SHOTS}/_v_{PRESET}_{id}_{len(shots)}.png'
                 await pg.screenshot(path=f)
                 shots.append((name, f))
             cw, ch = W // 2, H // 2
