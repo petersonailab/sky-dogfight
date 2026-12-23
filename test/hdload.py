@@ -39,9 +39,9 @@ async def slow(b):
 
 async def again(b):
     ctx = await new(b); a1, a2 = [], []
-    pg = await visit(ctx, a1); await pg.evaluate("async () => { const C = await caches.open('skydogfight-models'); await C.put('../models/f22.bin?v=0ld', new Response('old')); }"); await pg.wait_for_function("Object.keys(__df.HD.models).length === 14", timeout=60000); await pg.wait_for_timeout(600)
-    k = await pg.evaluate("async () => (await (await caches.open('skydogfight-models')).keys()).map(r => r.url.split('/models/')[1])"); check('all files are kept in the browser, older versions go', len(k) == 14 and all('?v=' in x for x in k) and not any('0ld' in x for x in k), len(k)); await pg.close()
-    pg = await visit(ctx, a2); t = time.time(); await pg.wait_for_function("Object.keys(__df.HD.models).length === 14", timeout=60000); check('next visit: nothing is downloaded again', not a2 and len(set(a1)) == 14, {'first visit': len(a1), 'second': len(a2), 'seconds': round(time.time() - t, 1)}); await ctx.close()
+    pg = await visit(ctx, a1); await pg.evaluate("async () => { const C = await caches.open('skydogfight-models'); await C.put('../models/f22.bin?v=0ld', new Response('old')); }"); await pg.wait_for_function("Object.keys(__df.HD.models).length === 15", timeout=60000); await pg.wait_for_timeout(600)
+    k = await pg.evaluate("async () => (await (await caches.open('skydogfight-models')).keys()).map(r => r.url.split('/models/')[1])"); check('all files are kept in the browser, older versions go', len(k) == 15 and all('?v=' in x for x in k) and not any('0ld' in x for x in k), len(k)); await pg.close()
+    pg = await visit(ctx, a2); t = time.time(); await pg.wait_for_function("Object.keys(__df.HD.models).length === 15", timeout=60000); check('next visit: nothing is downloaded again', not a2 and len(set(a1)) == 15, {'first visit': len(a1), 'second': len(a2), 'seconds': round(time.time() - t, 1)}); await ctx.close()
 
 
 async def broken(b):

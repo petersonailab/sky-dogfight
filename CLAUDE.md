@@ -66,7 +66,7 @@
 - 著色器迴圈裡取貼圖一律用 `textureLod`（Windows 的 D3D 編譯器不接受迴圈裡的自動 mip）；頂點和片段著色器不要共用同名 uniform；`//` 註解不要寫在同一行程式碼的中間。
 - 畫質四級在 `GFX.LV`（4「極致」的 `ss` 是超取樣倍數，`Post` 的 `uSS` 負責平均）；第一次打開時由 `GFX.guess()` 依顯示卡名稱選（`UI.startLevel`，不會蓋過玩家自己選的）。`GFX.tick` 依幀時間調整解析度，降了沒有變快就還原（代表瓶頸不在顯示卡）；找到的解析度記在 `prefs.lvl`，下次從那裡開始。
 - 光束（`SH.ray`、`Post.beams`）只有「精緻」以上，而且太陽被雲或飛機遮住時才明顯。
-- **模型檔的下載**（`HD.file`）：GitHub Pages 每次發布都把所有檔案標成新的，所以模型檔另外存在瀏覽器的 Cache Storage（`skydogfight-models`），名稱帶內容指紋，`build.py` 會把 `models/*.bin` 的指紋和大小填進 `HD_FILES`；改了模型檔要重新 `build.py`。選單裡看著的機型（`HD.top`）優先下載和上傳，斷線自動重試，等待時顯示進度（`UI.modelNote`）並改用細緻版替代模型（`HD.stand`）。失敗原因看得到：「設定」的顯示卡那一行有「精細模型 n／14」和錯誤。
+- **模型檔的下載**（`HD.file`）：GitHub Pages 每次發布都把所有檔案標成新的，所以模型檔另外存在瀏覽器的 Cache Storage（`skydogfight-models`），名稱帶內容指紋，`build.py` 會把 `models/*.bin` 的指紋和大小填進 `HD_FILES`；改了模型檔要重新 `build.py`。選單裡看著的機型（`HD.top`）優先下載和上傳，斷線自動重試，等待時顯示進度（`UI.modelNote`）並改用細緻版替代模型（`HD.stand`）。失敗原因看得到：「設定」的顯示卡那一行有「精細模型 n／15」和錯誤。
 - **不要讓畫面頓一下**：載入的模型每幀只交給顯示卡一小塊（`HD.turn`／`pulse`，大貼圖切成條）；環境遮蔽的結果用 fence 等好了才讀（`AO.fetch`）；只有飛行時才用到的著色器和座艙，在選單時先對著空的範圍畫一次（`Main.rehearse`）；座艙儀表每幀最多上傳一張（`Cockpit.EVERY`）。新增只在飛行中出現的著色器時，記得加進 `rehearse`。
 - 天空、海浪、雲由最多四個 Web Worker 同時計算（`Env.pool`），完成的先後不固定。
 
@@ -86,7 +86,7 @@
 - 滾輪換彈：每個捲動手勢（停 250 毫秒算結束）換一次，任何捲動量都算（Firefox 用行、macOS 和觸控板一開始很小）。
 
 ## 精細模型
-- 有精細模型的：F-16、F-22、F-15E、F-14、Su-27、Su-30、颱風、陣風、幻象 2000、MiG-21、P-51、噴火、Bf 109，加上飛彈庫 `models/missiles.bin`。經國號和零戰只有程式模型（依三視圖做的，機徽用塗裝的 `marks`）。
+- 有精細模型的：F-16、F-22、F-15E、F-14、Su-27、Su-30、颱風、陣風、幻象 2000、經國號（自製，見下一段）、MiG-21、P-51、噴火、Bf 109，加上飛彈庫 `models/missiles.bin`。零戰只有程式模型（依三視圖做的，機徽用塗裝的 `marks`）。經國號的程式模型還留著，載不到精細模型時用。
 - 載入在 `src/22_hd.js`（`HD_IDS`、作者標示 `HD_CREDIT`、飛彈對應 `MSL_HD`）。畫質「流暢」只載入靠得夠近的機型，貼圖減半。檔案載不到（Artifact 版）或網址加 `?lowpoly` 時，全部改用細緻版的程式模型（`HD.fallback`）。
 - 環境遮蔽和塗裝凹凸都是載入後在玩家的顯示卡上算的，模型檔本身不動（F-15E 的授權不允許改作）。
 - `.bin`（SDM1）格式：`'SDM1'` + u32 標頭長度 + JSON 標頭 + 頂點（每個 16 bytes：int16×3 位置、int16 飛彈槽、int8×3 法線、uint8 骨骼、uint16×2 UV）+ 索引 + WebP 貼圖。標頭的 `meta` 有 `bones`（舵面、F-14 後掠翼、螺旋槳的鉸鏈）、`flames`、`tips`、`stores`、`props`、`accY`。
@@ -97,6 +97,13 @@
   3. 改過程式模型先跑 `node tools/hd/procmeta.js`（重算 `procmeta.json`：尾焰、翼尖位置），再執行 `python3 tools/hd/build_hd.py <id>`。每架的設定在 `build_hd.py` 的 `CFG`：轉向、要移除的零件、掛架位置、可動零件（`node`／`cbox`／`tbox` 選取，`hide` 是繪製時收起的零件）、手動尾焰位置 `flames`。
   4. 飛彈：只有模型包 2 的原始檔在手上，用 `python3 tools/hd/build_msl.py --append <key…>` 把新飛彈加進現有的 `missiles.bin`（不要整個重建，前三個來源檔不在）。
 - 授權：README 有作者與授權表。新增模型要同時更新 README 和 `HD_CREDIT`（飛彈是 `MSL_CREDIT`）。標示 NC 的不可商用；SA 的改作檔同授權釋出。**F-15E 是 CC BY-ND（禁止改作）**：只能做格式轉換，不可減面、不可刪零件（不要用 `target`、`rm_*`、`glb_drop`），用不到的外掛用 `hide` 骨頭在繪製時收起。
+
+### 經國號（`tools/hd/idf/`，自己用 Blender 做的）
+- 使用者 2026-12 要求「自己用 blender 把經國號打磨得跟其他飛機一樣精細」，參考圖是使用者給的彩色三視圖、藍圖和模型廠的 CAD 圖（只當參考，圖和廠商標誌都不進 repo）。
+- 全部是程式：`shape.py` 尺寸與剖面、`airframe.py` 機身機翼尾翼進氣道噴口、`details.py` 座艙飛行員掛架天線等小零件、`paint.py` 兩張 2048 貼圖（迷彩、面板線、鉚釘、髒污、機徽、機號、標示）、`make.py` 組裝並輸出 `tools/hd/src/idf.glb`。
+- 安裝：`pip install bpy`（把 Blender 當成 Python 模組，需要它指定的 Python 版本）、`pip install opencv-python-headless scipy contourpy pillow`、`apt-get install -y fonts-arphic-ukai`（機頭「經國」的楷體，沒有會改用其他中文字型）。
+- 改完重做（約 10 秒）：`python3 tools/hd/idf/make.py` → `python3 tools/hd/build_hd.py idf` → `python3 build.py`。先看圖：`python3 tools/hd/idf/make.py --view 檔名前綴 名稱:方位,仰角,距離 …`（說明在檔案開頭，`--clay` 只看形狀、背面是紅色）；`--check` 找裡外相反的面，`strip_end`、`fan` 會被列出來是誤判。
+- 座標：建模用公尺，x 右、y 上、z 向後，原點在雷達罩尖端；遊戲座標 =（建模座標 − [0, 0.1003, 6.778]）× 0.9987。`build_hd.py` 的 `CFG['idf']` 有掛架、噴口、可動零件；`q` 是 WebP 品質（省略是預設值）。座艙眼睛位置 `EYE.idf` 要跟座艙罩一起看。
 
 ## 連機
 - `src/70_net.js`（`PROTO = 5`）和 `src/68_webnet.js`。改了封包格式要把 `PROTO` 加一，避免新舊版本混在同一個房間。

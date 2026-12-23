@@ -494,7 +494,7 @@ def nozin(ch):
 
 
 def ductin(ch):
-    u = (np.arange(ch.cov.shape[1]) / ch.s)[None].repeat(ch.cov.shape[0], 0); c = blend(np.broadcast_to(rgb('b4b7b6'), ch.col.shape).copy(), rgb('8f9393'), smooth(.0, .5, u)); c = blend(c, rgb('3a3c3e'), smooth(.4, 1.3, u)); ch.col[:] = blend(c, rgb('121314'), smooth(1.2, 2.2, u)); ch.mix(ch.lines([ring(q, 0, 2) for q in (.25, .75)], .006), BLACK, .5); weather(ch, 1.4)
+    u = (np.arange(ch.cov.shape[1]) / ch.s)[None].repeat(ch.cov.shape[0], 0); c = blend(np.broadcast_to(rgb('b4b7b6'), ch.col.shape).copy(), rgb('8a8e8e'), smooth(.0, .3, u)); c = blend(c, rgb('3a3c3e'), smooth(.15, .85, u)); ch.col[:] = blend(c, rgb('121314'), smooth(.75, 1.6, u)); ch.mix(ch.lines([ring(q, 0, 2) for q in (.25, .75)], .006), BLACK, .5); weather(ch, 1.4)
 
 
 def fan(ch):

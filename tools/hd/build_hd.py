@@ -153,10 +153,10 @@ CFG = {
 
     # built for the game with Blender (tools/hd/idf/make.py writes src/idf.glb): x and z as measured on the drawings
     'idf': dict(yaw=0, tex=2048, q=93, credit=dict(title='F-CK-1 Ching-Kuo', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
-                # two in line in the trough under the belly, two under the wings, two on the wingtip rails
-                stores=[S('rad', 0, -0.74, y=-0.60), S('rad', 0, 2.96, y=-0.60), S('rad', -2.1, 1.63, rail=True), S('rad', 2.1, 1.63, rail=True),
-                        S('ir', -4.49, 1.64, y=0.05), S('ir', 4.49, 1.64, y=0.05)],
-                flames=[dict(p=[-0.402, -0.02, 6.78], r=0.33), dict(p=[0.402, -0.02, 6.78], r=0.33)],
+                # two under the wings, two in line in the trough under the belly, two on the wingtip rails
+                stores=[S('rad', -2.1, 1.63, rail=True), S('rad', 2.1, 1.63, rail=True), S('rad', 0, 2.96, y=-0.63), S('rad', 0, -0.74, y=-0.63),
+                        S('ir', -4.49, 1.64, y=0.0), S('ir', 4.49, 1.64, y=0.0)],
+                flames=[dict(p=[-0.402, -0.072, 6.78], r=0.33), dict(p=[0.402, -0.072, 6.78], r=0.33)],
                 bones=[dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]) for s in (-1, 1)]
                      + [dict(kind='ail', side=s, node='^Flaperon' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=0, node='^Rudder')]),
 
