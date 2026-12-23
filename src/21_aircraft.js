@@ -446,7 +446,7 @@ const AC_DEFS = [
       a.gun(-0.62, 0.18, 4.3);
       a.rail(4.1, -0.11, 8.0, 9.55); a.rail(-4.1, -0.11, 8.0, 9.55);
       a.missile(-2.1, -0.5, 6.6, 'rad', true); a.missile(2.1, -0.5, 6.6, 'rad', true);
-      a.missile(0, -0.88, 7.95, 'rad'); a.missile(0, -0.86, 4.25, 'rad');      // two in line under the belly
+      a.missile(0, -0.86, 4.25, 'rad'); a.missile(0, -0.88, 7.95, 'rad');      // two in line under the belly, the front one goes first
       a.missile(-4.18, -0.12, 7.9, 'ir'); a.missile(4.18, -0.12, 7.9, 'ir');
       a.tip(4.1, -0.11, 9.3); a.tip(-4.1, -0.11, 9.3);
     },

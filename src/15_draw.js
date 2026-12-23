@@ -25,12 +25,13 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), u.x), u.y); }
 float fb(vec2 p) { return vn(p) * 0.55 + vn(p * 2.1 + 3.1) * 0.3 + vn(p * 4.3 + 7.7) * 0.15; }
 `;
-// bump mapping without tangents (Mikkelsen): heights in metres at the pixel and one pixel to the right / up
+// bump mapping without tangents: heights in metres at the pixel and one pixel to the right / up. The slope is taken in the
+// plane of the triangle itself, so it stays right where the smooth normal of a model leans far away from its surface.
 const GLSL_BUMP = `
 #ifdef DERIV
 vec3 bump(vec3 P, vec3 N, float h, float hx, float hy) {
-  vec3 px = dFdx(P), py = dFdy(P), a = cross(py, N), b = cross(N, px); float det = dot(px, a);
-  vec3 g = sign(det) * ((hx - h) * a + (hy - h) * b); return normalize(abs(det) * N - g); }
+  vec3 px = dFdx(P), py = dFdy(P), c = cross(px, py);
+  return normalize(N - ((hx - h) * cross(py, c) + (hy - h) * cross(c, px)) / max(dot(c, c), 1e-24)); }
 #endif
 `;
 const PLANE_VS = `attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aInfo; attribute float aAO;

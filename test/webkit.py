@@ -1,9 +1,9 @@
 """The game in WebKit, the engine of Safari: loads twice (the second time without downloading a model), flies, looks into the cockpit.
 Linux:  apt-get install -y --no-install-recommends webkit2gtk-driver xvfb libgl1-mesa-dri
-python3 test/webkit.py [address]      pictures: test/shots/wk_*.png"""
+python3 test/webkit.py [address [aircraft]]      pictures: test/shots/wk_*.png"""
 import base64, json, os, subprocess, sys, time, urllib.error, urllib.request
 SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shots'); os.makedirs(SHOTS, exist_ok=True); PORT = 4455
-URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/test/game.html'
+URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/test/game.html'; AC = sys.argv[2] if len(sys.argv) > 2 else 'f22'
 BIN = next((p for p in ('/usr/lib/x86_64-linux-gnu/webkitgtk-6.0/MiniBrowser', '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser') if os.path.exists(p)), None)
 
 
@@ -23,7 +23,7 @@ def main():
         def frames(n):
             f, t = js('return __df.R.frame'), time.time()
             while js('return __df.R.frame') < f + n and time.time() - t < 40: time.sleep(0.15)
-        go(URL); js("localStorage.setItem('skydogfight.v1', JSON.stringify({ quality: 3, autoQ: false, tab: 'practice', acJet: 'f22', pBots: 3 }));")
+        go(URL); js("localStorage.setItem('skydogfight.v1', JSON.stringify({ quality: 3, autoQ: false, tab: 'practice', acJet: '%s', pBots: 3 }));" % AC)
         for visit in (1, 2):
             go(URL + f'?visit{visit}'); t = time.time(); js("window.__err = []; window.addEventListener('error', e => window.__err.push(String(e.message))); window.addEventListener('unhandledrejection', e => window.__err.push('rejected ' + e.reason)); const c = console.error; console.error = (...a) => { window.__err.push(a.join(' ').slice(0, 300)); c(...a); };")
             while not js('return !!(window.__df && __df.Main.ready)'): time.sleep(0.2)
