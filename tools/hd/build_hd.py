@@ -24,6 +24,13 @@ def S(k, x, z, **o):
     d = dict(k=k, x=x, z=z); d.update(o); return d
 
 
+def door(obj, s, a, b, deg, bay, **o):
+    """a door of a weapon bay, given for the right side (s = 1) and mirrored for the left: fully open it has turned by deg about the line a-b.
+    bay: number of the left bay of the pair. rate: opens that much faster than the bay (and then waits); on=-1: hangs from the part listed before it"""
+    m = np.array([s, 1.0, 1.0]); a, b = np.array(a) * m, np.array(b) * m
+    return dict(kind='door', side=s, node='^' + obj + 'L R'[s + 1], pivot=a, axis=(b - a) / np.linalg.norm(b - a), open=deg * s, bay=bay + (s + 1) // 2, **o)
+
+
 CFG = {
     'f16': dict(yaw=0, tex=2048, credit=dict(title='F16-C Falcon', author='Carlos.Maciel', license='CC BY 4.0',
                                              url='https://sketchfab.com/3d-models/f16-c-falcon-4bc2ff75dc584af2afd0aa6bd8b79015'),
@@ -32,22 +39,19 @@ CFG = {
                 bones=[dict(kind='stab', side=-1, node=r'^ElevatorL01'), dict(kind='stab', side=1, node=r'^ElevatorR01'),
                        dict(kind='ail', side=-1, node=r'^AileronL01'), dict(kind='ail', side=1, node=r'^AileronR01'),
                        dict(kind='rud', side=0, node=r'^RudderL01')]),
-    'f22': dict(yaw=-90, tex=2048, credit=dict(title='Lockheed Martin F-22 "Raptor"', author='andertan', license='CC BY 4.0',
-                                               url='https://sketchfab.com/3d-models/lockheed-martin-f-22-raptor-7e7b3c372e374dda98e70208d09cfdcf'),
-                # launch points inside the weapon bays: six AIM-120 side by side in the main belly bay, one AIM-9 in each
-                # side bay on the intake trunks
-                internal=dict(rad=[[-0.25, -0.65, -1.2], [0.25, -0.65, -1.2], [-0.52, -0.65, -1.2], [0.52, -0.65, -1.2], [-0.79, -0.65, -1.2], [0.79, -0.65, -1.2]],
-                              ir=[[-1.32, -0.58, -2.1], [1.32, -0.58, -2.1]]),
-                # flat 2-D nozzles (1.0 x 0.26 m openings): the glow sits just inside the flaps, which hide the round disc's overflow
-                # (the round plume, at least 0.3 m in radius when drawn, is still taller than the opening)
-                flames=[{'p': [0.7, 0.125, 6.55], 'r': 0.24}, {'p': [-0.7, 0.125, 6.55], 'r': 0.24}],
-                # control surfaces are cut out of the one-piece airframe by triangle centroids: stabilators behind their leading
-                # edge (|x| 1.99..4.55, plus the thin leading-edge faces below the wing trailing edge they touch at the root),
-                # rudders = the aft wedge of each 20-triangle fin, hinged halfway between its two skins. No ailerons: the wing
-                # has no mesh edges along the painted aileron (its few large triangles also cover the clipped tip)
-                bones=[dict(kind='stab', side=s, xsign=s, tbox=[dict(x=(1.99, 4.65), y=(-0.5, 0.38), poly=[(1.99, 5.23), (4.65, 7.53), (4.65, 9.3), (1.99, 9.3)]),
-                                                                 dict(x=(1.99, 4.65), y=(-0.5, 0.3), poly=[(1.99, 5.12), (4.65, 7.42), (4.65, 7.53), (1.99, 5.23)])]) for s in (-1, 1)]
-                     + [dict(kind='rud', side=s, xsign=s, mid=True, tbox=dict(y=(0.6, 3.3), poly=[(1.2, 6.513), (3.1, 5.303), (3.1, 7.6), (1.2, 7.6)])) for s in (-1, 1)]),
+    # built for the game with Blender (tools/hd/f22/make.py writes src/f22.glb), the weapon bays closed; game = drawing - (0, 0.044, 9.838)
+    'f22': dict(yaw=0, tex=2048, q=92, band=0.303, credit=dict(title='F-22A Raptor', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+                # three AIM-120 side by side in each half of the main bay (bay 0 left, 1 right), one AIM-9 on the launcher in each side bay (2, 3);
+                # fired from the partition outwards, left and right in turn
+                stores=[S('rad', s * x, z, y=-0.604, bay=(s + 1) // 2) for x, z in ((0.32, -1.018), (0.60, -1.368), (0.88, -1.018)) for s in (-1, 1)]
+                       + [S('ir', s * 1.385, -1.178, y=-0.349, bay=2 + (s + 1) // 2) for s in (-1, 1)],
+                flames=[dict(p=[s * 0.626, 0.181, 6.70], r=0.24) for s in (-1, 1)],          # flat nozzles, 0.95 x 0.38 m (see HD_FLAME in src/22_hd.js)
+                # the doors (hinge lines: python3 tools/hd/f22/bays.py): A and B fold together and hang from A's hinge; C and D of the side bay; Arm slides out
+                bones=[b for s in (-1, 1) for b in (dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]), dict(kind='rud', side=s, node='^Rud' + 'L R'[s + 1], mid=True),
+                                                    dict(kind='ail', side=s, node='^Ail' + 'L R'[s + 1]), dict(kind='ail', side=s, node='^Flap' + 'L R'[s + 1]))]
+                     + [b for s in (-1, 1) for b in (door('DoorA', s, (1.045, -0.874, -2.838), (1.045, -0.874, 1.162), 128, 0), door('DoorB', s, (0.545, -0.824, -2.838), (0.545, -0.824, 1.162), -174, 0, rate=1.471, on=-1),
+                                                     door('DoorC', s, (1.7846, -0.179, -2.638), (1.8097, -0.179, 0.362), 102, 2), door('DoorD', s, (1.3079, -0.709, -2.638), (1.3128, -0.709, 0.362), -72, 2),
+                                                     dict(kind='slide', side=s, node='^Arm' + 'L R'[s + 1], move=(s * 0.291, -0.274, 0.0), bay=2 + (s + 1) // 2))]),
     # built for the game with Blender (tools/hd/f14/make.py writes src/f14.glb), wings spread at 20 degrees of sweep; game = drawing - (0, 0.21, 9.76)
     'f14': dict(yaw=0, tex=2048, q=92, band=0.345, credit=dict(title='F-14A Tomcat', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
                 # four Phoenix on the pallets in the tunnel between the engines, two Sidewinders on the rails of each glove pylon
@@ -420,6 +424,10 @@ def build(name):
         elif kind == 'hide':
             # kept in the file but folded to a point inside the airframe when drawn (stores the game does not carry)
             pivot = [float(v) for v in bc.get('pivot', (0.0, 0.0, 0.0))]; axis = [1.0, 0.0, 0.0]
+        elif kind in ('door', 'slide'):          # weapon bays: moved by poseBones in src/50_plane.js
+            pivot = [float(v) for v in bc.get('pivot', (0.0, 0.0, 0.0))]; axis = [float(v) for v in bc.get('axis', (0.0, 0.0, 1.0))]
+            extra = {k: bc[k] for k in ('bay', 'open', 'rate', 'move') if k in bc}
+            if 'on' in bc: extra['par'] = bi + bc['on']
         elif kind == 'swing':
             pivot = [float(v) for v in bc['pivot']]; axis = [0.0, 1.0, 0.0]
             # leading-edge sweep of the panel as modelled: front-most z per spanwise bin, outer 60 %
@@ -473,6 +481,7 @@ def build(name):
         gap = 0.32 + 0.14 if st.get('pylon') else 0.015
         y = st['y'] if 'y' in st else y_m - r - gap   # y given: centre height, e.g. beside a side-mounted launch rail
         stores.append(dict(k=st['k'], x=round(st['x'], 3), y=round(y, 3), z=round(st['z'] - L / 2, 3), pylon=bool(st.get('pylon'))))
+        if 'bay' in st: stores[-1]['bay'] = st['bay']
         if st.get('ph'):   # a shorter pylon of this height (m), e.g. a launch rail under a wingtip; the game draws it like a pylon
             stores[-1].update(y=round(y_m - r - st['ph'], 3), ph=st['ph'])
     # flames: refine the procedural nozzle positions on the real geometry

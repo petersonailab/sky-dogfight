@@ -173,16 +173,30 @@ const W = {
     const tgt = pl.lock.locked && pl.lock.w === M ? pl.lock.t : null;
     const ms = { id: ++this.mid, key: Net.myPeer + ':' + this.mid, owner: pl, ownerKey: pl.key, ownerIdx: pl.idx, local: true, def: M,
       pos, prev: pos.clone(), vel: pl.vel.clone().add(down), v0: pl.speed, target: tgt, t: 0, run: 0, alive: true, q: new Q().copy(pl.q), team: pl.team };
+    if (pl.def.bays) this.stow(ms, pl, pyl, BAY.out);
     this.missiles.push(ms);
     if (pl.mslLeft(type) <= 0) { const other = type === 'ir' ? 'rad' : 'ir'; if (pl.mslLeft(other) > 0) pl.wsel = other; }
-    if (pl === Game.me) AU.launch(); else if (Game.view) AU.boom(pl.pos.dist(Game.view.pos) * 3, false);
+    if (pl === Game.me) { if (ms.t < 0) AU.bay(); else AU.launch(); } else if (Game.view) AU.boom(pl.pos.dist(Game.view.pos) * 3, false);
     return ms;
+  },
+  // Aircraft that carry their missiles inside (F-22): the missile first stays at its place `at` while the doors of its bay open;
+  // its clock runs from -left to 0. Then the launcher throws it out: from the main bay straight down, after which it flies like
+  // any other; from a side bay along the rail that has swung out, with the motor already burning.
+  stow(m, pl, at, left) { m.at = at; m.bay = (m.def.type === 'ir' ? 2 : 0) + (at[0] > 0 ? 1 : 0); m.t = -left; pl.openBay(m.bay, left); },
+  inBay(m, dt, now) {
+    const pl = m.owner; if (!pl || !pl.alive || pl.wreck) { m.alive = false; return; }   // shot down in this moment
+    const ir = m.def.type === 'ir'; m.t += dt; pl.bayPoint(m.at, m.bay, m.pos); m.prev.copy(m.pos); m.vel.copy(pl.vel); m.q.copy(pl.q);
+    if (pl === Game.me && !m.heard && m.t > (ir ? -0.17 : 0)) { m.heard = true; AU.launch(); }
+    if (m.t < 0) return;
+    if (ir) { m.t += MSL_DROP; m.rail = 0.09; m.vel.addS(pl.right(_a), m.at[0] > 0 ? 5 : -5).addS(pl.up(_b), -5); } else m.vel.addS(pl.up(_b), -8);
+    m.v0 = pl.speed; if (!m.local) m.off = m.pos.clone().sub(m.snapPos).addS(m.snapVel, -clamp((now - m.snapT) / 1000 + m.lat, 0, 0.6));   // from here on it is drawn where its owner sees it
   },
   updateMissiles(dt, now) {
     const M = this.missiles;
     for (let i = M.length - 1; i >= 0; i--) {
       const m = M[i];
       if (!m.alive) { if (m.trail) m.trail.live = false; M.splice(i, 1); continue; }
+      if (m.t < 0) { this.inBay(m, dt, now); continue; }
       m.prev.copy(m.pos);
       if (m.local) { // several short steps per picture: at a low frame rate a fast missile would otherwise jump past its target
         const from = m.pos.clone(), n = Math.max(1, Math.ceil(dt / 0.017));
@@ -191,13 +205,13 @@ const W = {
       } else { // remote: dead-reckon from the latest snapshot
         m.t += dt;
         const age = clamp((now - m.snapT) / 1000 + m.lat, 0, 0.6);
-        m.pos.copy(m.snapPos).addS(m.snapVel, age);
+        m.pos.copy(m.snapPos).addS(m.snapVel, age); if (m.off) m.pos.add(m.off.scale(Math.exp(-dt * 7)));
         m.vel.copy(m.snapVel);
         if ((now - m.seen) > 1500) { m.alive = false; this.markDead(m.key); continue; }
         // aimed at an aircraft flown here: the manoeuvre is judged on this side, like the hit
         const pl = !m.broke && m.targetKey && Game.byKey.get(m.targetKey); if (pl && pl.local && pl.alive && this.beam(m, pl, dt)) m.broke = true;
       }
-      if (m.vel.lenSq() > 1) m.q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0));
+      if (m.vel.lenSq() > 1) { _q.lookDir(_a.copy(m.vel).norm(), Math.abs(m.vel.y) / m.vel.len() > 0.97 ? _b.set(1, 0, 0) : _b.set(0, 1, 0)); if (m.t < 0.8) m.q.slerp(_q, 1 - Math.exp(-dt * 9)); else m.q.copy(_q); }   // leaves in the attitude of the aircraft and turns into the wind
       // smoke while the motor burns: a ribbon that widens with age, plus a few puffs that give it body
       if (m.t > MSL_DROP && m.t < MSL_DROP + m.def.accT + 2.2) {
         if (!m.trail) m.trail = Trails.start({ life: 5.5, w0: 0.42, w1: m.def.shape === 'big' ? 5.2 : 3.9, r: 0.95, g: 0.95, b: 0.94, a: m.def.thin ? 0.38 : 0.85, gap: 24 });   // thin: motor with little smoke
@@ -231,7 +245,7 @@ const W = {
     if (m.t > D.life || m.run > D.far * 1000 || m.t > m.lost + 0.8) { this.detonate(m, m.pos, false); return; }
     if (m.t < MSL_DROP) { m.vel.y -= 9.81 * dt; m.pos.addS(m.vel, dt); return; }
     const ta = m.t - MSL_DROP, vdir = _w3.copy(m.vel).norm(); let ns = ta < D.accT ? lerp(m.v0, D.v, ta / D.accT) : D.v;
-    if (T && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
+    if (T && !(ta < m.rail) && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
       const r = _w4.subV(T.pos, m.pos).addS(T.vel, -back), rl = r.len() || 1;
       if (Math.acos(clamp(r.dot(vdir) / rl, -1, 1)) > MSL_SEE) m.target = null;
       else {
@@ -281,6 +295,11 @@ const W = {
       m = { key, ownerKey, ownerIdx, local: false, def: MISSILES[wid] || MISSILES.aim120, owner: Game.byKey.get(ownerKey) || null,
         pos: new V3(x, y, z), prev: new V3(x, y, z), vel: new V3(vx, vy, vz), snapPos: new V3(), snapVel: new V3(), snapT: now, seen: now,
         t: MSL_DROP, alive: true, q: new Q(), team, lat: LAT };
+      const pl = m.owner; if (pl) m.q.copy(pl.q);
+      if (pl && pl.def.bays && pl.alive) {   // still in its bay? Then it is held there, and the doors open, on this side too
+        const p = _a.set(x, y, z).sub(pl.snapPos).irot(pl.snapQ), vm = pl.vm || pl.model; let at = null, bd = 2.4; for (const q of m.def.type === 'ir' ? vm.pylI : vm.pylR) { const d = Math.hypot(p.x - q[0], p.y - q[1], p.z - q[2]); if (d < bd) { bd = d; at = q; } }
+        if (at) this.stow(m, pl, at, clamp(BAY.out - (lat || LAT) - 0.03, 0.05, BAY.out));
+      }
       this.missiles.push(m);
       if (Game.view) AU.boom(m.pos.dist(Game.view.pos) * 3, false);
     }
@@ -299,7 +318,7 @@ const W = {
     const look = this.look || (this.look = { paint: SHARED.missilePaint, accent: ONE3, firedR: 0, firedI: 0, bones: null, hdBones: null, flash: 0 });
     for (const m of this.missiles) {
       if (!m.alive || !R.visible(m.pos, 4)) continue;
-      const hm = HD.missile(m.def.id);
+      const hm = HD.missile(m.def.id), pl = m.owner; look.sh = m.t < 0.6 && pl && pl.look.sh && pl.pos.dist(m.pos) < pl.model.radius ? pl.look.sh : null;   // in the shadow of the aircraft it has just left
       if (hm && R.pxSize(m.pos, hm.len) > 6) { // hi-detail model once it is more than a few pixels long
         M4.fromQP(MS_M, m.q, m.pos, hm.sc);
         R.drawHD(hm.m, MS_M, look, hm.g0, hm.g1, hm.tint);

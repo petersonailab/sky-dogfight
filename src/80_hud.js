@@ -16,7 +16,7 @@ const HUD = {
   hitMark(now) { this.hitT = now; },
   hurt(from, now) { if (from) this.hurts.push({ p: from.clone(), t: now }); if (this.hurts.length > 6) this.hurts.shift(); },
   // nothing to show (menu)
-  off() { this.clear(); this.disp.hidden = true; },
+  off() { this.clear(); this.disp.hidden = true; this.bayR = null; },
   clear() { this.c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.c.globalAlpha = 1; this.c.clearRect(0, 0, this.W, this.H); },
   // normal lettering (names, Chinese)
   text(s, x, y, size, color, align = 'left', weight = 500) {
@@ -35,7 +35,7 @@ const HUD = {
     const W = this.W, H = this.H, small = this.small = Input.touch || W < 760 || H < 480, prop = !!me.st.prop; this.prop = prop;
     this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.75); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
     this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive; this.eyes = Input.look.on && me.alive;
-    this.warns = []; if (me.alive) this.frame(me);
+    this.warns = []; this.bayR = null; if (me.alive) this.frame(me);
     this.drawTargets(now, small);
     if (me.alive) { if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); } else AU.setLock(0);
     if (me.alive && !this.inside) this.corners(me, now, small);
@@ -209,7 +209,18 @@ const HUD = {
     const k = clamp((W / 2 - 185 * u - 54) / (490 * u), 0.7, 1), s = 300 * u * k, q = 190 * u * k, t = 216 * u, e = 150 * u;
     if (this.prop) { const d = s * 0.94, g = Math.min(118 * u, (W / 2 - 105 * u - 40 - d) / 3 - 6); this.panels([['spot', 16, H - d - 14, d, 50]].concat(['asi', 'alt', 'att'].map((n, i) => [n, 26 + d + i * (g + 6), H - g - 14, g, 45])), now, false); }
     else this.panels([['hsd', 14, H - s - 16, s, 40], ['rwr', 24 + s, H - q - 16, q, 50], ['sms', W - t - 14, H - t - 16, t, 110], ['eng', W - t - 24 - e, H - e - 16, e, 90]], now, true);
+    if (me.def.bays) this.bayCam(me, now, W - t - 14, H - 2 * t - 28, t); else if (this.bayEl) this.bayEl.hidden = true;
     this.status(me, small, u);
+  },
+  // Weapon bay camera (F-22): a display above the stores page while a bay is open. Here only its frame and lettering; the picture in
+  // the hole of the frame is drawn by Main.bayView
+  bayCam(me, now, x, y, t) {
+    if (me.bay.some(b => b > 0) || me.bayT.some(b => b > 0)) this.bayTill = now + 260; const on = now < this.bayTill && UI.prefs.bayCam && me.hd && !R.direct && y > 90 * this.u, s = Math.round(t), b = Math.round(s * 0.075), key = s + ',' + this.dpr; let e = this.bayEl; x = Math.round(x); y = Math.round(y);
+    if (!on) { if (e) e.hidden = true; return; }
+    if (!e || this.bayKey !== key) { if (e) e.remove(); e = this.bayEl = this.bezel(s, b); this.bayKey = key; }
+    if (e.parentNode !== this.disp) this.disp.appendChild(e); e.hidden = false; const css = `left:${x}px;top:${y}px;width:${s}px;height:${s}px`; if (this.bayCss !== css || !e.style.width) { this.bayCss = css; e.style.cssText = css; }
+    this.bayR = { x: x + b, y: y + b, s: s - 2 * b }; this.c.clearRect(x, y, s, s); const n = this.pen, u = s / 216, i = me.bayI, w = 1.25 * u, m = W.missiles.find(q => q.owner === me && q.bay === i && q.t < 0.9), txt = m && m.t < 0 ? (me.bay[i] > 0.97 ? 'OPEN' : 'OPENING') : m ? 'AWAY' : me.bay[i] >= 1 ? 'OPEN' : me.bay[i] > 0 ? 'CLOSING' : 'CLOSED';
+    n.begin().t('WPN BAY', x + b + 8 * u, y + b + 13 * u, 9 * u).t(i < 2 ? (i ? 'MAIN R' : 'MAIN L') : i & 1 ? 'SIDE R' : 'SIDE L', x + s - b - 8 * u, y + b + 13 * u, 9 * u, 'right').t(txt, x + s / 2, y + s - b - 12 * u, 9 * u, 'center').end(this.col, w, 0.4);
   },
   // L: [page, x, y, size, ms between two pictures]; at most two pages are redrawn per frame
   panels(L, now, frames) {
@@ -261,7 +272,7 @@ const HUD = {
   incoming(me) {
     const out = { n: 0, d: 1e9, list: [] };
     for (const m of W.missiles) {
-      if (!m.alive || m.broke) continue;
+      if (!m.alive || m.broke || m.t < 0) continue;
       const tk = m.local ? (m.target && !m.target.flare ? m.target.key : '') : m.targetKey;
       if (tk !== me.key) continue;
       const d = m.pos.dist(me.pos); if (d > 12500) continue;

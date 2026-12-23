@@ -94,6 +94,8 @@ const AU = {
   },
   hurt() { this.burst(0.05, 3800, 0.6, 'bandpass', 2.2); this.burst(0.22, 480, 0.8, 'bandpass', 1.4, 160); this.tone(150, 0.16, 0.25, 'triangle', 70, 0, this.world); },
   confirm() { this.tone(2300, 0.035, 0.045, 'square'); this.burst(0.05, 2900, 0.12, 'bandpass', 3); },
+  // the doors of a weapon bay: unlocked with a clack, thrown open by the hydraulics (whine and rush of air), and they hit the stop
+  bay() { this.burst(0.05, 1500, 0.5, 'bandpass', 1.6, 500); this.tone(240, 0.24, 0.05, 'sawtooth', 520, 0.02, this.world); this.burst(0.34, 900, 0.5, 'bandpass', 0.7, 2600, 0.03); this.burst(0.1, 190, 0.9, 'lowpass', 1, 90, 0.25, this.brown); },
   launch() { this.burst(0.08, 260, 1.1, 'lowpass', 1, 120, 0, this.brown); this.burst(1.7, 420, 0.75, 'bandpass', 0.5, 3400, 0.18); this.burst(1.3, 5200, 0.16, 'highpass', 0.5, 0, 0.2); this.burst(1.5, 160, 1.2, 'lowpass', 0.7, 60, 0.18, this.brown); },
   flare() { for (let i = 0; i < 15; i++) this.burst(0.09, rnd(640, 980), 0.36 - i * 0.012, 'bandpass', 1.1, 240, i * 0.105); this.burst(2.6, 5600, 0.1, 'highpass', 0.6, 2600, 0.12); },   // thump after thump, then the hiss of burning magnesium
   evade() { this.tone(740, 0.09, 0.075, 'triangle'); this.tone(1110, 0.09, 0.075, 'triangle', 0, 0.08); this.tone(1480, 0.2, 0.075, 'triangle', 0, 0.16); },

@@ -36,7 +36,7 @@
 - 常用測試：
   - `python3 test/sim2.py 60 jet 7`、`python3 test/sim2.py 60 prop 6`：AI 混戰 60 秒，檢查 NaN、撞地、武器使用
   - `python3 test/mp.py`：兩個分頁連機（模擬 room）；`python3 test/webmp.py [p2p|relay]`：真正的 MQTT／WebRTC 流程（會自己開 `node test/mqtt_broker.js`，和 `mobile_web.py` 用同一個連接埠，不能同時跑）
-  - `python3 test/reloadtest.py`：飛彈補充與熱焰彈冷卻；`python3 test/guntest.py`：機砲過熱、MICA 鎖定時間、雷達與鎖定距離；`python3 test/evade.py [net]`：三九機動（含真實飛行模型）和熱焰彈齊射，`net` 是兩人連線；`python3 test/inputtest.py`：手機搖桿與按鈕（多指觸控、手指滑出、被系統取消）和各種滑鼠滾輪換彈
+  - `python3 test/reloadtest.py`：飛彈補充與熱焰彈冷卻；`python3 test/guntest.py`：機砲過熱、MICA 鎖定時間、雷達與鎖定距離；`python3 test/evade.py [net]`：三九機動（含真實飛行模型）和熱焰彈齊射，`net` 是兩人連線；`python3 test/baytest.py [net|cam]`：F-22 彈艙（哪一間開、飛彈何時離開、何時關門；`net` 兩人連線；`cam` 是 HUD 的彈艙小畫面；`shots` 拍一次發射的連續照片）；`python3 test/inputtest.py`：手機搖桿與按鈕（多指觸控、手指滑出、被系統取消）和各種滑鼠滾輪換彈
   - `python3 test/hmstest.py [keys] [lock] [phone]`：頭瞄、自由視角和按鍵；每架噴射機的鎖定角度與側向命中；手機的頭瞄鈕和右半邊拖曳（測試瀏覽器真的鎖定滑鼠後會慢到不能用、還會送出亂跳的移動，所以只確認一次，之後用假的）
   - `python3 test/pctest.py [mouse] [settings] [fit]`：電腦專用的部分（滑鼠鎖定、設定、全螢幕、自動選畫質、各種視窗大小的儀表排版）；`python3 test/pconly.py`：哪些裝置能玩、哪些被擋
   - `python3 test/hdload.py`：精細模型的下載（慢速、斷線、沒回應、檔案不見、第二次打開）；`python3 test/webkit.py`：在 WebKit（Safari 的核心，使用者用 Mac）載入、飛行、進座艙，安裝方法寫在檔案開頭。**改了載入、貼圖或 WebGL 的寫法，兩種核心都要測**
@@ -53,6 +53,7 @@
 - 飛彈補充：`src/75_game.js` 的 `RELOAD_RAD`、`RELOAD_IR`（目前都是 7 秒補 1 枚）。熱焰彈冷卻：每架的 `st.flareCd`（噴射機都是 1.5 秒）。
 - 三九機動（`src/55_weapons.js` 的 `BEAM`）：飛彈在玩家（不含 AI）的正側方 ±30° 內維持 0.35 秒就脫鎖，0.8 秒後自爆。連線時發射方和被攻擊方各自判定，任何一方成立就不會命中。這兩個數字是用真實飛行模型測出來的（反應 0.7 秒的人，斜向約 4–5 公里外、正對或正背約 7 公里外來得及）。提示畫面是 `HUD.threeNine`；飛彈追丟玩家時（三九機動、熱焰彈、飛過頭）記在 `pl.evaded`，HUD 顯示「飛彈脫鎖」。
 - 熱焰彈齊射（`W.salvo`、`updateSalvo`、`throwFlare`）：按一次在 `st.flareDur`（表上的 1.6 秒）內往兩側灑出 24 對（「流暢」減半、離鏡頭遠的飛機更少）。每枚追著該機、3.5 公里內的飛彈，每次齊射只擲一次骰子（`decoy`），發數不影響機率。封包格式沒變，收到對方的 `F` 事件就在自己這邊重播一次齊射。
+- F-22 的彈艙（使用者 2026-12-23 要求，`def.bays`）：0／1 是主彈艙左／右半邊，2／3 是左／右側彈艙。時間都在 `src/50_plane.js` 的 `BAY`（秒）：`open` 開門、`out` 按下到飛彈離開、`stay` 飛彈離開後保持打開、`shut` 關門。按下發射時 `W.stow` 把飛彈放在艙內（`m.t` 從 `-BAY.out` 數到 0），`W.inBay` 讓它跟著飛機；`t < 0` 的飛彈不會命中、不出現在警告和雷達上，這時被擊落飛彈就作廢。`Plane.bay` 是四間各自的開度，`poseBays` 轉成艙門（`door`）和側彈艙伸出的發射架（`slide`）的位置。封包格式沒變：對方收到還在機身旁邊的飛彈（`remoteMissile`），就自己打開那一間。
 - 頭瞄（`src/55_weapons.js` 的 `HMS`）：鎖定圈大小、距離、時間都用飛彈表的數值，只是圓心從機頭改成視線 `pl.hms`。紅外線彈到該飛彈的導引頭角度 `gim`（45–90°），雷達彈到該機的雷達掃描角（`hmsLimit`）；放開後鎖定保留 3 秒；看著的目標 5 公里內算看得到。AI 不用頭瞄。
 - 飛彈很快，所以 `W.updateMissiles` 把一幀拆成 17 毫秒的小步，敵機位置也跟著內插（低幀數才不會穿過目標）；轉彎太急時會自動減速，不會繞著目標打轉。連線時命中由被打的那一方判定，他看到的飛彈位置是估算的，所以 `fuseCheck` 對別人的飛彈多給一點範圍。
 - 尾焰：`def.flame: 'ru'` 是藍色（Su-27、Su-30、MiG-21），其他是橘紅色，顏色在 `src/15_draw.js` 的 `FLAME_PAL`。
@@ -67,12 +68,13 @@
 - 著色器迴圈裡取貼圖一律用 `textureLod`（Windows 的 D3D 編譯器不接受迴圈裡的自動 mip）；頂點和片段著色器不要共用同名 uniform；`//` 註解不要寫在同一行程式碼的中間。
 - 畫質四級在 `GFX.LV`（4「極致」的 `ss` 是超取樣倍數，`Post` 的 `uSS` 負責平均）；第一次打開時由 `GFX.guess()` 依顯示卡名稱選（`UI.startLevel`，不會蓋過玩家自己選的）。`GFX.tick` 依幀時間調整解析度，降了沒有變快就還原（代表瓶頸不在顯示卡）；找到的解析度記在 `prefs.lvl`，下次從那裡開始。
 - 光束（`SH.ray`、`Post.beams`）只有「精緻」以上，而且太陽被雲或飛機遮住時才明顯。
-- **模型檔的下載**（`HD.file`）：GitHub Pages 每次發布都把所有檔案標成新的，所以模型檔另外存在瀏覽器的 Cache Storage（`skydogfight-models`），名稱帶內容指紋，`build.py` 會把 `models/*.bin` 的指紋和大小填進 `HD_FILES`；改了模型檔要重新 `build.py`。選單裡看著的機型（`HD.top`）優先下載和上傳，斷線自動重試，等待時顯示進度（`UI.modelNote`）並改用細緻版替代模型（`HD.stand`）。失敗原因看得到：「設定」的顯示卡那一行有「精細模型 n／15」和錯誤。
-- **不要讓畫面頓一下**：載入的模型每幀只交給顯示卡一小塊（`HD.turn`／`pulse`，大貼圖切成條）；環境遮蔽的結果用 fence 等好了才讀（`AO.fetch`）；只有飛行時才用到的著色器和座艙，在選單時先對著空的範圍畫一次（`Main.rehearse`）；座艙儀表每幀最多上傳一張（`Cockpit.EVERY`）。新增只在飛行中出現的著色器時，記得加進 `rehearse`。
+- **模型檔的下載**（`HD.file`）：GitHub Pages 每次發布都把所有檔案標成新的，所以模型檔另外存在瀏覽器的 Cache Storage（`skydogfight-models`），名稱帶內容指紋，`build.py` 會把 `models/*.bin` 的指紋和大小填進 `HD_FILES`；改了模型檔要重新 `build.py`。選單裡看著的機型（`HD.top`）優先下載和上傳，它的檔案下載時不開始別的下載（`HD.room`），斷線自動重試，等待時顯示進度（`UI.modelNote`）並改用細緻版替代模型（`HD.stand`）。失敗原因看得到：「設定」的顯示卡那一行有「精細模型 n／15」和錯誤。
+- **不要讓畫面頓一下**：載入的模型每幀只交給顯示卡一小塊（`HD.turn`／`pulse`，大貼圖切成條）；環境遮蔽的結果用 fence 等好了才讀（`AO.fetch`；有彈艙的飛機量兩次，關門和開門，每個頂點取比較亮的）；只有飛行時才用到的著色器和座艙，在選單時先對著空的範圍畫一次（`Main.rehearse`）；座艙儀表每幀最多上傳一張（`Cockpit.EVERY`）。新增只在飛行中出現的著色器時，記得加進 `rehearse`。
 - 天空、海浪、雲由最多四個 Web Worker 同時計算（`Env.pool`），完成的先後不固定。
 
 ## 介面
 - HUD 的綠色線條和字都是 `Pen` 畫的向量字（只有大寫英數字）；中文用 `HUD.text`。多功能顯示器的頁面只畫一次，外部視角（`HUD.corners`）和 3D 座艙（`Cockpit.put`）共用。外部視角的四個顯示器是獨立的 canvas 元素（`#disp`，`HUD.panels`），只有內容更新時才重畫，外框只畫一次。左邊兩個雷達是使用者要求放大的（`300 * u`、`190 * u`）。
+- 彈艙小畫面（`HUD.bayCam`、`Main.bayView`）：機外視角從後面看不到機腹，所以 F-22 的艙門打開時，武器頁上方多一個顯示器。外框和文字由 HUD 畫，洞裡的畫面是場景畫完後，換一台固定在飛機上的攝影機（位置在 `Main.bayCams`）把自己的飛機和飛彈再畫一次，畫完要把攝影機、雲和燈光還原。設定裡的開關是 `UI.prefs.bayCam`；WebGL1 沒有這個畫面。選單的展示在 `UI.renderHangar`（20 秒一輪，沒有人在轉飛機時鏡頭才會繞到下面）。
 - HSD 的距離不是等比例：`rr()` 把近處放大（4 公里在半徑一半的地方），圓圈上標的公里數是對的。
 - 敵機標籤（`HUD.labels`）會避開彼此、方框和 HUD 的數字：五個位置依序找空的，都沒有就只留名字。新增固定的 HUD 元素時把範圍加進 `busy`。
 - `HUDG` 是 HUD 玻璃的角度大小，`79_cockpit` 的玻璃模型和 `80_hud` 的範圍都用它。
@@ -87,26 +89,27 @@
 - 滾輪換彈：每個捲動手勢（停 250 毫秒算結束）換一次，任何捲動量都算（Firefox 用行、macOS 和觸控板一開始很小）。
 
 ## 精細模型
-- 有精細模型的：F-16、F-22、F-15E、F-14（自製）、Su-27、Su-30、颱風、陣風、幻象 2000、經國號（自製）、MiG-21、P-51、噴火、Bf 109，加上飛彈庫 `models/missiles.bin`；自製的兩架見下面「自己用 Blender 做的模型」。零戰只有程式模型（依三視圖做的，機徽用塗裝的 `marks`）。其他機型的程式模型都還留著，下載中或載不到精細模型時用；F-14 的塗裝（`23_skins` 的 `special`）刻意跟精細模型一樣，換上去時才不會突兀。
+- 有精細模型的：F-16、F-22（自製）、F-15E、F-14（自製）、Su-27、Su-30、颱風、陣風、幻象 2000、經國號（自製）、MiG-21、P-51、噴火、Bf 109，加上飛彈庫 `models/missiles.bin`；自製的三架見下面「自己用 Blender 做的模型」。零戰只有程式模型（依三視圖做的，機徽用塗裝的 `marks`）。其他機型的程式模型都還留著，下載中或載不到精細模型時用；F-14 和 F-22 的塗裝（`23_skins` 的 `special`）刻意跟精細模型一樣，換上去時才不會突兀。
 - 載入在 `src/22_hd.js`（`HD_IDS`、作者標示 `HD_CREDIT`、飛彈對應 `MSL_HD`）。畫質「流暢」只載入靠得夠近的機型，貼圖減半。檔案載不到（Artifact 版）或網址加 `?lowpoly` 時，全部改用細緻版的程式模型（`HD.fallback`）。
 - 環境遮蔽和塗裝凹凸都是載入後在玩家的顯示卡上算的，模型檔本身不動（F-15E 的授權不允許改作）。
-- `.bin`（SDM1）格式：`'SDM1'` + u32 標頭長度 + JSON 標頭 + 頂點（每個 16 bytes：int16×3 位置、int16 飛彈槽、int8×3 法線、uint8 骨骼、uint16×2 UV）+ 索引 + WebP 貼圖。標頭的 `meta` 有 `bones`（舵面、F-14 後掠翼、螺旋槳的鉸鏈）、`flames`、`tips`、`stores`、`props`、`accY`。
+- `.bin`（SDM1）格式：`'SDM1'` + u32 標頭長度 + JSON 標頭 + 頂點（每個 16 bytes：int16×3 位置、int16 飛彈槽、int8×3 法線、uint8 骨骼、uint16×2 UV）+ 索引 + WebP 貼圖。標頭的 `meta` 有 `bones`（舵面、F-14 後掠翼、螺旋槳、F-22 艙門的鉸鏈；最多 19 個，數量是 `10_gl` 的 `BONES`）、`flames`、`tips`、`stores`、`props`、`accY`。
 - 飛彈槽：雷達彈 1–20、紅外線彈 21–40，著色器依已發射的數量把掛架上的飛彈藏起來。
-- 轉檔工具在 `tools/hd/`。原始 GLB **不在 repo**（檔案太大，而且 F-22 的授權不允許單獨散布模型檔）。要重轉時：
-  1. 把使用者提供的檔案放到 `tools/hd/src/<id>.glb`（id：f16、f22、f15、su27、su30、typhoon、rafale、m2000、mig21、p51、spit、bf109），飛彈放到 `tools/hd/msl/`（`aim120.glb`、`nato_pack.glb`、`rus_pack.glb`、`pack2.glb` = 飛彈與炸彈模型包）。
+- 轉檔工具在 `tools/hd/`。原始 GLB **不在 repo**（檔案太大）。要重轉時：
+  1. 把使用者提供的檔案放到 `tools/hd/src/<id>.glb`（id：f16、f15、su27、su30、typhoon、rafale、m2000、mig21、p51、spit、bf109），飛彈放到 `tools/hd/msl/`（`aim120.glb`、`nato_pack.glb`、`rus_pack.glb`、`pack2.glb` = 飛彈與炸彈模型包）。
   2. 編譯 `tools/hd/msimp`（作法寫在 `msimp.cpp` 第一段註解，需要 meshoptimizer 原始碼）。
   3. 改過程式模型先跑 `node tools/hd/procmeta.js`（重算 `procmeta.json`：尾焰、翼尖位置），再執行 `python3 tools/hd/build_hd.py <id>`。每架的設定在 `build_hd.py` 的 `CFG`：轉向、要移除的零件、掛架位置、可動零件（`node`／`cbox`／`tbox` 選取，`hide` 是繪製時收起的零件）、手動尾焰位置 `flames`。
   4. 飛彈：只有模型包 2 的原始檔在手上，用 `python3 tools/hd/build_msl.py --append <key…>` 把新飛彈加進現有的 `missiles.bin`（不要整個重建，前三個來源檔不在）。
 - 授權：README 有作者與授權表。新增模型要同時更新 README 和 `HD_CREDIT`（飛彈是 `MSL_CREDIT`）。標示 NC 的不可商用；SA 的改作檔同授權釋出。**F-15E 是 CC BY-ND（禁止改作）**：只能做格式轉換，不可減面、不可刪零件（不要用 `target`、`rm_*`、`glb_drop`），用不到的外掛用 `hide` 骨頭在繪製時收起。
 
-### 自己用 Blender 做的模型：經國號（`tools/hd/idf/`）、F-14A（`tools/hd/f14/`）
-- 使用者 2026-12 要求「自己用 blender 把經國號打磨得跟其他飛機一樣精細」，之後 F-14 也一樣（「現在的 F14 有點不夠真實的感覺」）。參考圖是使用者給的三視圖、藍圖、照片和模型廠的 CAD 圖（只當參考，圖和廠商標誌都不進 repo）。
-- 全部是程式。每架一個資料夾：`shape.py` 尺寸與剖面、`airframe.py` 機身機翼尾翼進氣道噴口、`details.py` 座艙掛架天線等小零件、`paint.py` 2048 貼圖（迷彩、面板線、鉚釘、髒污、機徽、機號、標示；經國號兩張、F-14 三張）、`make.py` 組裝並輸出 `tools/hd/src/<id>.glb`。
+### 自己用 Blender 做的模型：經國號（`tools/hd/idf/`）、F-14A（`tools/hd/f14/`）、F-22A（`tools/hd/f22/`）
+- 使用者 2026-12 要求「自己用 blender 把經國號打磨得跟其他飛機一樣精細」，之後 F-14 和 F-22 也一樣（「有點不夠真實的感覺」）。參考圖是使用者給的三視圖、藍圖、照片和模型廠的 CAD 圖（只當參考，圖和廠商標誌都不進 repo）。
+- 全部是程式。每架一個資料夾：`shape.py` 尺寸與剖面、`airframe.py` 機身機翼尾翼進氣道噴口、`details.py` 座艙掛架天線等小零件、`paint.py` 2048 貼圖（迷彩、面板線、鉚釘、髒污、機徽、機號、標示；經國號兩張、F-14 和 F-22 三張）、`make.py` 組裝並輸出 `tools/hd/src/<id>.glb`。
 - 共用工具在 `tools/hd/kit/`：`geom.py` 曲面（`loft`、`Patch`、`both` 左右對稱）、`bits.py` 管子方塊薄片、`crew.py` 彈射椅和飛行員、`coat.py` 畫貼圖（`Chart`：畫在展開的曲面上；`Chart.find` 找曲面上某個高度或寬度的位置，面板線才會筆直）、`forge.py` 檢查、拍照、輸出。要再做別的飛機就照 `f14/` 開一個新資料夾。
 - 安裝：`pip install bpy`（把 Blender 當成 Python 模組，需要它指定的 Python 版本）、`pip install opencv-python-headless scipy contourpy pillow`、`apt-get install -y fonts-arphic-ukai`（經國號機頭「經國」的楷體，沒有會改用其他中文字型）。
-- 改完重做（約 10–20 秒，F-14 改過 `shape.py` 後第一次約 1 分鐘）：`python3 tools/hd/<id>/make.py` → `python3 tools/hd/build_hd.py <id>` → `python3 build.py`。先看圖：`python3 tools/hd/<id>/make.py --view 檔名前綴 名稱:方位,仰角,距離 …`（說明在 `idf/make.py` 開頭，`--clay` 只看形狀、背面是紅色）；`--check` 找裡外相反的面，`strip_end`、`end`、`fan` 會被列出來是誤判。
-- 座標：建模用公尺，x 右、y 上、z 向後，原點在雷達罩尖端。遊戲座標：經國號 =（建模座標 − [0, 0.1003, 6.778]）× 0.9987；F-14 = 建模座標 − [0, 0.2115, 9.7564]（模型總長 19.57 公尺，寫在 `frame.py` 的 `LEN`，改了機頭或機尾的長度要一起改）。`build_hd.py` 的 `CFG` 有掛架、噴口、可動零件、玩家顏色的高度 `band`；`q` 是 WebP 品質（省略是預設值）。座艙眼睛位置 `EYE` 要跟座艙罩一起看。
+- 改完重做（約 10–20 秒，F-14 改過 `shape.py` 後第一次約 1 分鐘）：`python3 tools/hd/<id>/make.py` → `python3 tools/hd/build_hd.py <id>` → `python3 build.py`。先看圖：`python3 tools/hd/<id>/make.py --view 檔名前綴 名稱:方位,仰角,距離 …`（說明在 `idf/make.py` 開頭，`--clay` 只看形狀、背面是紅色）；`--check` 找裡外相反的面，`strip_end`、`end`、`fan` 和 F-22 彈艙的 `front`、`back`、`partition`、`frame`、`sbay_e` 會被列出來是誤判。
+- 座標：建模用公尺，x 右、y 上、z 向後，原點在雷達罩尖端。遊戲座標：經國號 =（建模座標 − [0, 0.1003, 6.778]）× 0.9987；F-14 = 建模座標 − [0, 0.2115, 9.7564]（模型總長 19.57 公尺，寫在 `frame.py` 的 `LEN`，改了機頭或機尾的長度要一起改）；F-22 = 建模座標 − [0, 0.044, 9.838]。`build_hd.py` 的 `CFG` 有掛架、噴口、可動零件、玩家顏色的高度 `band`；`q` 是 WebP 品質（省略是預設值）。座艙眼睛位置 `EYE` 要跟座艙罩一起看。
 - F-14：機翼以後掠 20° 建模（`rest=20`），轉軸在 `CFG['f14']`；翼根藏在機身的縫裡，後掠到 68° 也不會露出缺口，改翼根或手套要兩個角度都看。垂尾頂端 0.345 公尺是玩家顏色。雙座機往後看時，自己的機身在眼睛周圍不畫（`Cockpit.cut`），`COCK.f14.back` 讓這個範圍停在後座雷達官前面。
+- F-22：多一個 `bays.py`（彈艙內部、艙門、掛架、側彈艙伸出的發射架；直接執行會印出鉸鏈的位置，填進 `CFG['f22']` 的 `door(…)`），`make.py --open` 拍艙門打開的樣子。模型是關著門建的；艙門比開口大 1.2 公釐，艙門邊緣和開口邊緣都塗深色（`seal`），關上時才不會露出白線。機身各曲面的邊緣取樣不同會有細縫，`forge` 的 `seams`（`tol`，F-22 用 9 公釐）會把落單的點接到旁邊的邊上。飛彈位置、艙門和飛彈所屬的彈艙都在 `CFG['f22']`。
 
 ## 連機
 - `src/70_net.js`（`PROTO = 5`）和 `src/68_webnet.js`。改了封包格式要把 `PROTO` 加一，避免新舊版本混在同一個房間。

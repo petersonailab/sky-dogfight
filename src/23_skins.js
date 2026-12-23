@@ -82,7 +82,8 @@ const Skins = {
         c.save(); c.translate(16.5, 2.05); c.strokeStyle = W; c.lineWidth = 0.075; c.lineCap = 'round'; for (const k of [1, -1]) { c.beginPath(); c.moveTo(-0.34 * k, -0.52); c.lineTo(0.34 * k, -0.2); c.stroke(); } c.fillStyle = W; c.beginPath(); c.ellipse(0, 0.12, 0.25, 0.27, 0, 0, TAU); c.fill(); c.fillRect(-0.14, -0.26, 0.28, 0.22); c.fillStyle = D; for (const k of [1, -1]) { c.beginPath(); c.arc(0.1 * k, 0.06, 0.068, 0, TAU); c.fill(); } c.restore();
       }
       sheet(0); poly(D, [1.85, 0], [1.85, 0.3], [4.9, 0.44], [7.6, 0.5], [7.6, 0]);
-    } else if (def.era === 'jet') { const n = { f16: '87-0310', f22: '09-4172', f15: '88-1701', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
+    } else if (def.id === 'f22') { const B = bodyAt(3.6); both('ED', 15.55, 1.75, 0.62, INK + '0.62)'); both('411 FLTS', 15.75, 1.3, 0.2, INK + '0.6)'); both('172', 3.6, lerp(B.b, B.t, 0.48), 0.2, INK + '0.62)');
+    } else if (def.era === 'jet') { const n = { f16: '87-0310', f15: '88-1701', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
   },
   emblem(c, k, r, P) {
     const star = (R2, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R2 * 0.382 : R2; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }, disc = (R2, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.fill(); };

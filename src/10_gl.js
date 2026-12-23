@@ -312,16 +312,16 @@ const R = {
     this.scene = this.target(this.W, this.H, { fmt, depth: !s });
     if (s) { this.ms = this.target(this.W, this.H, { fmt, depth: true, samples: s }); if (!this.ms.ok) { this.free(this.ms); this.ms = null; this.samples = 0; GFX.msaa = 0; GFX.fxaa = true; this.free(this.scene); this.scene = this.target(this.W, this.H, { fmt, depth: true }); } }
   },
-  setCamera() {
+  setCamera(asp, hpx) {   // asp, hpx: shape and height in pixels of a small picture within the picture
     const C = this.cam;
-    C.aspect = this.cssW / this.cssH;
+    C.aspect = asp || this.cssW / this.cssH;
     M4.persp(C.proj, C.fov, C.aspect, C.near, C.far);
-    if (C.ox || C.oy) { C.proj[8] = -C.ox * 2 / this.cssW; C.proj[9] = C.oy * 2 / this.cssH; }
+    if (!asp && (C.ox || C.oy)) { C.proj[8] = -C.ox * 2 / this.cssW; C.proj[9] = C.oy * 2 / this.cssH; }
     M4.view(C.view, C.q, C.pos);
     M4.mul(C.vp, C.proj, C.view);
     // inverse without the camera position: directions stay exact far from the origin
     M4.view(TMP_M, C.q, ZERO3); M4.mul(TMP_M2, C.proj, TMP_M); M4.invert(C.ivp, TMP_M2);
-    C.px = this.H / (2 * Math.tan(C.fov / 2));
+    C.px = (hpx || this.H) / (2 * Math.tan(C.fov / 2));
   },
   bindScene() { this.bindTarget(this.gl2 ? this.ms || this.scene : null); if (!this.gl2) this.gl.viewport(0, 0, this.W, this.H); },
   begin() {
@@ -364,7 +364,8 @@ const R = {
 const IDENT = M4.create(), TMP_M = M4.create(), TMP_M2 = M4.create(), ZERO3 = new V3();
 const ONE3 = new Float32Array([1, 1, 1]);
 const TINT4 = new Float32Array(4);
-const IDENT_BONES = (() => { const a = new Float32Array(128); for (let i = 0; i < 8; i++) { a[i * 16] = a[i * 16 + 5] = a[i * 16 + 10] = a[i * 16 + 15] = 1; } return a; })();
+const BONES = 20;   // moving parts per aircraft, at most (the F-22 has the most: its bay doors); number 0 is the rigid airframe
+const IDENT_BONES = (() => { const a = new Float32Array(BONES * 16); for (let i = 0; i < BONES; i++) a.set(IDENT, i * 16); return a; })();
 // float array -> IEEE half floats (texture upload)
 function toHalf(src) {
   const f = new Float32Array(1), u = new Uint32Array(f.buffer), out = new Uint16Array(src.length);

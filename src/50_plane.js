@@ -3,6 +3,10 @@ const TEAM_COL = ['#c9cdd0', '#3f86ea', '#e5484d'];
 const TEAM_NAME = ['', '藍隊', '紅隊'];
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _q = new Q(), _q2 = new Q();
 const LAT = 0.06; // assumed one-way latency for remote extrapolation (s)
+// Weapon bays (types with `bays`, the F-22). A missile that is fired waits inside until the doors of its bay are open: open, shut: s the
+// doors need, out: s from the trigger until the missile leaves, stay: s the doors stay open after that (longer when more follow).
+// Bays: 0, 1 = left and right half of the main bay under the belly, 2, 3 = the narrow ones beside the air intakes, left and right.
+const BAY = { open: 0.27, out: 0.33, stay: 0.8, shut: 0.55 };
 
 class Plane {
   constructor(o) {
@@ -27,8 +31,9 @@ class Plane {
     this.sweep = 20; this.propA = 0;
     this.wreck = null;
     this.snapT = 0; this.snapPos = new V3(); this.snapVel = new V3(); this.snapQ = new Q(); this.angVel = new V3(); this.corr = new V3(); this.lastSeen = 0; this.hasSnap = false;
-    this.modelM = M4.create(); this.bones = new Float32Array(128); this.bones.set(IDENT_BONES);
-    this.hdBones = new Float32Array(128); this.hdBones.set(IDENT_BONES); this.cs = new V3();
+    this.modelM = M4.create(); this.bones = new Float32Array(IDENT_BONES);
+    this.hdBones = new Float32Array(IDENT_BONES); this.bay = [0, 0, 0, 0]; this.bayT = [0, 0, 0, 0]; this.bayV = [0, 0, 0, 0]; this.bayI = 0; this.baySide = -1; // weapon bays: how far open (0..1), s until they close, speed of the doors; the last one used and the side the bay camera looks at
+    this.cs = new V3();
     this.accent = new Float32Array(3); this.look = { paint: null, accent: this.accent, firedR: 0, firedI: 0, bones: this.bones, hdBones: this.hdBones, flash: 0 };
     this.mslLook = { accent: ONE3, firedR: 0, firedI: 0, hdBones: null, flash: 0 }; this.si = null; this.siKey = '';
     this.trails = []; this.smoke = null; this.smokeT = 0; this.vapT = 0; this.hd = null; this.vm = null; this.sunK = 1; this.cl = { d: 400, sun: 1 };
@@ -37,7 +42,7 @@ class Plane {
   }
   setAircraft(def) {
     this.def = def; this.st = def.st; this.perf = perfOf(def); this.model = acModel(def);
-    this.bones.set(IDENT_BONES); this.hdBones.set(IDENT_BONES);
+    this.bones.set(IDENT_BONES); this.hdBones.set(IDENT_BONES); this.bay.fill(0); this.bayT.fill(0);
     if (this.wsel === 'rad' && !def.wR) this.wsel = 'ir';
     if (this.wsel === 'ir' && !def.wI) this.wsel = 'rad';
     this.hitR = clamp(this.model.length * 0.42, 4.5, 9.5);
@@ -59,7 +64,7 @@ class Plane {
     this.lock.t = null; this.lock.p = 0; this.lock.locked = this.lock.hms = false; this.lock.keep = 0; this.hms = null; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
     this.ctrl.thr = 0.85; this.ctrl.ab = false; this.lastHitBy = null; this.lastHitT = -1e9; this.g = 1; this.flash = 0;
     this.gunIdle = 0; this.firing = false;
-    this.hasSnap = false; this.corr.set(0, 0, 0);
+    this.hasSnap = false; this.corr.set(0, 0, 0); this.bay.fill(0); this.bayT.fill(0);
   }
   // selected missile type: { m: MISSILES entry, n: capacity } or null
   curW() { return this.wsel === 'ir' ? this.def.wI : this.def.wR; }
@@ -179,6 +184,7 @@ class Plane {
     cs.y += ((this.local ? this.ctrl.yaw : clamp(this.rate.y / P.yaw, -1, 1)) - cs.y) * ke;
     cs.z += ((this.local ? this.ctrl.roll : clamp(this.rate.z / P.roll, -1, 1)) - cs.z) * ke;
     this.propA = (this.propA + dt * (32 + 55 * (this.local ? this.ctrl.thr : 0.8))) % TAU;
+    if (this.def.bays) for (let i = 0; i < 4; i++) { this.bayT[i] -= dt; this.bay[i] = clamp(this.bay[i] + dt * (this.bayT[i] > 0 ? this.bayV[i] : -1 / BAY.shut), 0, 1); }
     this.poseBones(this.bones, m.bones);
     if (this.hd) this.poseBones(this.hdBones, this.hd.bones);
     M4.fromQP(this.modelM, this.q, this.pos);
@@ -225,15 +231,15 @@ class Plane {
   // depth-only drawing for the shadow map
   castShadow() {
     const r = this.model.radius, hd = this.hd && this.bigOnScreen(this.hd.radius, GFX.hdPx) ? this.hd : null, L = this.look;
-    L.sh = Shadow.add(this.pos, r * 1.03, vp => { if (hd) { depthHD(hd, this.modelM, L, vp); const si = this.storeInstances(); if (si) for (const it of si) { if (it.ir ? it.slot - 20 <= L.firedI : it.slot <= L.firedR) continue; M4.mul(STORE_M, this.modelM, it.M); depthHD(it.hm.m, STORE_M, this.mslLook, vp, it.hm.g0, it.hm.g1); } else if (hd.stores) depthPlane(hd.stores, this.modelM, L, vp); } else depthPlane(this.model.mesh, this.modelM, L, vp); });
+    L.sh = Shadow.add(this.pos, r * 1.03, vp => { if (hd) { depthHD(hd, this.modelM, L, vp); const si = this.storeInstances(); if (si) for (const it of si) { if (this.hung(it, L.firedR, L.firedI)) depthHD(it.hm.m, STORE_M, this.mslLook, vp, it.hm.g0, it.hm.g1); } else if (hd.stores && this.showsStores()) depthPlane(hd.stores, this.modelM, L, vp); } else depthPlane(this.model.mesh, this.modelM, L, vp); });
     this.mslLook.sh = L.sh;
   }
   // one matrix per hinged part (rotation about its hinge line). Signs: +x right, +y up, +z aft;
   // pitch up = elevator trailing edge up, roll right = right aileron up, yaw right = rudder trailing edge right
   poseBones(B, bones) {
     const pi = this.cs.x, yi = this.cs.y, ri = this.cs.z;
-    for (let k = 1; k < bones.length && k < 8; k++) {
-      const bn = bones[k]; if (!bn) continue;
+    for (let k = 1; k < bones.length && k < BONES; k++) {
+      const bn = bones[k]; if (!bn || bn.bay !== undefined) continue;
       let ang = 0;
       switch (bn.kind) {
         case 'stab': ang = (-pi * 13 - bn.side * ri * 7) * DEG; break; // all-moving tail, also helps roll
@@ -254,7 +260,23 @@ class Plane {
       const p = bn.pivot, rp = _a.set(p[0], p[1], p[2]).rot(_q);
       M4.fromQP(B.subarray(k * 16, k * 16 + 16), _q, _b.set(p[0] - rp.x, p[1] - rp.y, p[2] - rp.z));
     }
+    if (this.def.bays) this.poseBays(B, bones);
   }
+  // doors and launchers of the weapon bays. A door turns about its hinge line; the inner half of a folding door hangs from the outer
+  // one (par) and folds faster (rate); the launcher of a side bay slides out once its doors are half open
+  poseBays(B, bones) {
+    for (let k = 1; k < bones.length && k < BONES; k++) {
+      const bn = bones[k]; if (!bn || bn.bay === undefined) continue;
+      const o = B.subarray(k * 16, k * 16 + 16), t = this.bay[bn.bay]; if (!(t > 0)) { o.set(IDENT); continue; }
+      if (bn.kind === 'slide') { const e = bayArm(t); o.set(IDENT); o[12] = bn.move[0] * e; o[13] = bn.move[1] * e; o[14] = bn.move[2] * e; continue; }
+      const p = bn.pivot, rp = _a.set(p[0], p[1], p[2]).rot(_q.axisAngle(bn.axis[0], bn.axis[1], bn.axis[2], bn.open * DEG * Math.min(1, smooth(0, 1, t) * (bn.rate || 1))));
+      M4.fromQP(o, _q, _b.set(p[0] - rp.x, p[1] - rp.y, p[2] - rp.z)); if (bn.par) M4.mul(o, B.subarray(bn.par * 16, bn.par * 16 + 16), o);
+    }
+  }
+  // opens a bay for a missile that leaves in `left` seconds
+  openBay(i, left) { if (!this.bay.some(t => t > 0)) this.baySide = i & 1 ? 1 : -1; this.bayI = i; this.bayT[i] = Math.max(this.bayT[i], left + BAY.stay); this.bayV[i] = 1 / clamp(left - 0.05, 0.06, BAY.open); }
+  // where a missile at the place p (aircraft frame) in bay i is now: it moves out with its launcher
+  bayPoint(p, i, out) { out.set(p[0], p[1], p[2]); const s = this.hd && this.hd.slides && this.hd.slides[i]; if (s) { const e = bayArm(this.bay[i]); out.x += s[0] * e; out.y += s[1] * e; out.z += s[2] * e; } return out.rot(this.q).add(this.pos); }
   tipWorld(t, out) {
     out.set(t.p[0], t.p[1], t.p[2]);
     if (t.bone) {
@@ -274,7 +296,7 @@ class Plane {
     if (hd && (force || this.bigOnScreen(hd.radius, GFX.hdPx))) {
       R.drawHD(hd, this.modelM, L);
       if (si) { L.firedR = 99; L.firedI = 99; }
-      if (hd.stores) R.drawPlane(hd.stores, this.modelM, L);
+      if (hd.stores && this.showsStores()) R.drawPlane(hd.stores, this.modelM, L);
     } else {
       if (si) { L.firedR = 99; L.firedI = 99; }
       R.drawPlane(this.model.mesh, this.modelM, L);
@@ -283,13 +305,19 @@ class Plane {
     if (si) {
       const ml = this.mslLook; ml.flash = L.flash;
       for (const it of si) {
-        if (it.ir ? it.slot - 20 <= fi : it.slot <= fr) continue;
-        M4.mul(STORE_M, this.modelM, it.M);
-        R.drawHD(it.hm.m, STORE_M, ml, it.hm.g0, it.hm.g1, it.hm.tint);
+        if (this.hung(it, fr, fi)) R.drawHD(it.hm.m, STORE_M, ml, it.hm.g0, it.hm.g1, it.hm.tint);
       }
     }
     R.sunVis = 1;
   }
+  // is this missile still there and to be seen (not behind closed doors)? Then STORE_M is its place in the world
+  hung(it, fr, fi) {
+    if (it.ir ? it.slot - 20 <= fi : it.slot <= fr) return false; if (it.bay === undefined) { M4.mul(STORE_M, this.modelM, it.M); return true; }
+    const t = this.bay[it.bay], s = this.hd && this.hd.slides && this.hd.slides[it.bay]; if (!(t > 0)) return false;
+    M4.mul(STORE_M, this.modelM, it.M); if (s) { const e = bayArm(t), m = this.modelM; for (let i = 0; i < 3; i++) STORE_M[12 + i] += (m[i] * s[0] + m[4 + i] * s[1] + m[8 + i] * s[2]) * e; }
+    return true;
+  }
+  showsStores() { return !this.def.bays || this.bay.some(t => t > 0); }
   // where each hi-detail missile hangs (aircraft frame), cached per aircraft type and model; null until the
   // missile library has loaded. The missile keeps the nose where the simple one had it and its top at the rail.
   storeInstances() {
@@ -301,7 +329,7 @@ class Plane {
       if (!hm) return null;
       const M = M4.create(), rp = (MSL_DIM[s.k] || MSL_DIM.rad)[1];
       M4.fromQP(M, IDENT_Q, _a.set(s.x, s.y + rp - hm.r, s.z + hm.len / 2), hm.sc);
-      out.push({ slot: s.slot, ir, hm, M });
+      out.push({ slot: s.slot, ir, hm, M, bay: s.bay });
     }
     this.si = out; this.siKey = key;
     return out;
@@ -352,7 +380,7 @@ class Plane {
     }
   }
 }
-const FLAME_M = M4.create(), STORE_M = M4.create(), IDENT_Q = new Q();
+const FLAME_M = M4.create(), STORE_M = M4.create(), IDENT_Q = new Q(), bayArm = t => smooth(0.4, 1, t);
 
 // ---------- steering assistant (mouse aim and AI) ----------
 // writes pitch/roll/yaw into ctrl so the aircraft turns toward `target` (world point)

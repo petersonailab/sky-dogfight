@@ -15,7 +15,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse',
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false,
+      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -53,9 +53,9 @@ const UI = {
     $('prevAc').addEventListener('click', () => this.stepAc(-1));
     $('nextAc').addEventListener('click', () => this.stepAc(1));
     const stage = $('stage');
-    stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; this.dragging = true; this.dragX = e.clientX; this.dragY = e.clientY; stage.setPointerCapture(e.pointerId); });
+    stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; this.dragging = true; this.dragX = e.clientX; this.dragY = e.clientY; if (this.dip) { this.camPitch = this.pitchNow; this.dip = 0; } stage.setPointerCapture(e.pointerId); });
     stage.addEventListener('pointermove', e => { if (!this.dragging) return; this.yaw += (e.clientX - this.dragX) * 0.01; this.dragX = e.clientX; this.idleT = 0;
-      this.camPitch = clamp(this.camPitch + (e.clientY - this.dragY) * 0.006, 0.03, 1.4); this.dragY = e.clientY; });
+      this.camPitch = clamp(this.camPitch + (e.clientY - this.dragY) * 0.006, -1.2, 1.4); this.dragY = e.clientY; });
     // mouse wheel: zoom in for a closer look at the details
     // (only in the wide layout: in the narrow one the whole menu scrolls and the wheel must keep doing that)
     stage.addEventListener('wheel', e => { if (innerWidth <= 900) return; e.preventDefault(); this.zoom = clamp(this.zoom * Math.exp(e.deltaY * 0.0012), 0.5, 1.5); this.idleT = 0; }, { passive: false });
@@ -86,6 +86,7 @@ const UI = {
     if (document.fullscreenEnabled) for (const id of ['fullBtn', 'fullBtn2']) { $(id).hidden = false; $(id).addEventListener('click', () => this.toggleFull()); }
     document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; for (const id of ['fullBtn', 'fullBtn2']) $(id).textContent = on ? '離開全螢幕' : '全螢幕'; if (!on && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); });
     const sayIn = $('sayIn'); sayIn.checked = P.say; AU.say = P.say; sayIn.addEventListener('change', () => { P.say = AU.say = sayIn.checked; this.save(); });
+    const bayIn = $('bayIn'); bayIn.checked = P.bayCam; bayIn.addEventListener('change', () => { P.bayCam = bayIn.checked; this.save(); });
     this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; this.save(); });
     this.seg('qualSeg', String(P.quality), v => { P.quality = +v; P.autoQ = false; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.qualNote(); this.save(); HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
@@ -213,7 +214,7 @@ const UI = {
   // the outline from above with the missiles at their stations (amber = infrared, white = radar)
   drawStations(cv, d) {
     const c = cv.getContext('2d'), n = cv.width, o = Outline.get(d), m = acModel(d), k = n / 2 / o.r * 0.96, r = n / 2; c.clearRect(0, 0, n, n); c.save(); c.globalAlpha = 0.2; c.drawImage(o.cv, n * 0.02, n * 0.02, n * 0.96, n * 0.96); c.globalAlpha = 0.9; c.filter = 'grayscale(1) brightness(1.4)'; c.drawImage(o.line, n * 0.02, n * 0.02, n * 0.96, n * 0.96); c.restore();
-    for (const [w, arr, col] of [[d.wR, m.pylR, '#f3f8fa'], [d.wI, m.pylI, '#ffb43c']]) if (w) arr.slice(0, w.n).forEach(p => { const x = r + p[0] * k, y = r + p[2] * k, l = 13; c.fillStyle = col; c.beginPath(); c.moveTo(x, y - l); c.lineTo(x + 2.6, y - l + 6); c.lineTo(x + 2.6, y + l - 5); c.lineTo(x + 6, y + l); c.lineTo(x - 6, y + l); c.lineTo(x - 2.6, y + l - 5); c.lineTo(x - 2.6, y - l + 6); c.closePath(); c.fill(); });
+    for (const [w, arr, col] of [[d.wR, m.pylR, '#f3f8fa'], [d.wI, m.pylI, '#ffb43c']]) if (w) arr.slice(0, w.n).forEach(p => { const x = r + p[0] * k * (d.bays ? 2.4 : 1), y = r + p[2] * k, l = 13; c.fillStyle = col; c.beginPath(); c.moveTo(x, y - l); c.lineTo(x + 2.6, y - l + 6); c.lineTo(x + 2.6, y + l - 5); c.lineTo(x + 6, y + l); c.lineTo(x - 6, y + l); c.lineTo(x - 2.6, y + l - 5); c.lineTo(x - 2.6, y - l + 6); c.closePath(); c.fill(); });
   },
   renderHangar(now, dt) {
     const p = this.hangarPlane; if (!p) return;
@@ -222,18 +223,22 @@ const UI = {
     const m = p.model, C = R.cam;
     const fit = Math.max(120, Math.min(stage.width * 0.78, stage.height * 1.45));
     const fov = 30 * DEG, dist = m.radius / Math.tan(fov / 2) * (R.cssH / fit) * 0.92 * this.zoom;
-    const pitch = this.pitchOverride !== undefined ? this.pitchOverride : this.camPitch;
+    // the F-22 also opens its weapon bays; as long as nobody turns the aircraft, the camera dives below it for that
+    const idle = !this.dragging && this.idleT > 1.5, cyc = p.def.bays ? 20 : 10, t = (now / 1000) % cyc, bays = p.def.bays && p.hd && t > 5.2 && t < 13;
+    this.dip = clamp((this.dip || 0) + (bays && idle && !this.prefs.reduceMotion ? dt : -dt) / 1.4, 0, 1); if (!this.dragging && this.idleT > 8 && this.camPitch < 0.2) this.camPitch = Math.min(0.2, this.camPitch + dt * 0.2);
+    const dip = smooth(0, 1, this.dip), pitch = this.pitchNow = this.pitchOverride !== undefined ? this.pitchOverride : lerp(this.camPitch, Math.min(this.camPitch, -0.62), dip);
     C.fov = fov; C.near = 0.5; C.far = 60000;
     // the aircraft cruises slowly through the real sky; the camera flies along with it
     const H = this.home || (this.home = new V3(-2600, 2350, 5200)); H.z -= dt * 42; if (H.z < -16384) H.z += 32768;
     p.pos.copy(H); p.q.ident(); p.speed = 160;
     C.pos.set(Math.sin(this.yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(this.yaw) * Math.cos(pitch) * dist);
-    C.q.lookDir(_a.copy(C.pos).scale(-1).norm(), _b.set(0, 1, 0)); C.pos.add(H);
+    C.pos.scale(1 - 0.13 * dip); C.q.lookDir(_a.copy(C.pos).scale(-1).norm(), _b.set(0, 1, 0)); const lamp = dip > 0.01 ? { x: H.x - _a.x * 12, y: H.y - _a.y * 12, z: H.z - _a.z * 12, p: 34 * dip, t: 0, life: 1, r: 1, g: 1, b: 1 } : null; C.pos.add(H);   // (the belly is in the shade: a lamp next to the camera)
     C.ox = (stage.left + stage.width / 2) - R.cssW / 2; C.oy = (stage.top + stage.height / 2) - R.cssH / 2;
     this.modelNote(now);
     // pre-flight "control check" every 10 s (stick back/forward, roll right/left, rudder right/left);
     // the F-14 also folds its wings back and spreads them again
-    const t = (now / 1000) % 10, o = this.ctrlOverride; // tests: [pitch, roll, yaw, speed]
+    const o = this.ctrlOverride; // tests: [pitch, roll, yaw, speed]
+    if (bays) for (let i = 0; i < 4; i++) if (t > (i < 2 ? 6.2 : 7.2) && t < 12.3) { p.bayT[i] = 0.1; p.bayV[i] = 1.5; }
     p.ctrl.pitch = o ? o[0] : t < 1.4 ? Math.sin(t / 1.4 * TAU) : 0;
     p.ctrl.roll = o ? o[1] : t >= 1.6 && t < 3 ? Math.sin((t - 1.6) / 1.4 * TAU) : 0;
     p.ctrl.yaw = o ? o[2] : t >= 3.2 && t < 4.6 ? Math.sin((t - 3.2) / 1.4 * TAU) : 0;
@@ -241,7 +246,7 @@ const UI = {
     p.visual(dt, now);
     R.frame++; R.setCamera(); Env.frame(); AO.step(4);
     Shadow.begin(); p.look.sh = p.mslLook.sh = null; if (Shadow.on) p.castShadow(); Shadow.end();
-    Env.bind(); Env.updateProbe(); FX.lights(null); Clouds.render();
+    Env.bind(); Env.updateProbe(); FX.lights(lamp); Clouds.render();
     R.begin(); R.drawSky(); p.drawBody(true); Clouds.drawPuffs(); p.drawFlames(now); Post.run();
   },
   // ---------- go / leave ----------
