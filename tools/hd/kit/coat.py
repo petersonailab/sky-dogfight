@@ -7,7 +7,8 @@ from PIL import Image, ImageDraw, ImageFont
 from . import geom as G, bits as B
 from .geom import smooth
 
-SS = 2
+# HD_SCALE=2 in the environment: textures of twice the size (the canvas as it is painted), for close-ups in the trailer (tools/film)
+BIG = int(os.environ.get('HD_SCALE', 1)); SS = 2 if BIG == 1 else 1
 # set by the aircraft: atlas {texture: beginnings of the names of its charts, None = all others}, dens {beginning of a chart's name: relative
 # resolution}, paint(chart), outline(z) of the body (see geom.loft), chart_v(z, features, t, upper), store: file for sections worked out before
 # (not in the repository) and mark, which tells whether it still fits, colours {name: hex} of the plain colours in bits.SW
@@ -294,7 +295,7 @@ def pack(sizes, W, H):
     return out
 
 
-def layout(patches, size=2048, dmax=260):
+def layout(patches, size=2048 * BIG, dmax=260 * BIG):
     """charts of both textures with their places; the resolution is as high as fits"""
     by = {}
     for p in patches:
@@ -316,7 +317,7 @@ def layout(patches, size=2048, dmax=260):
     return out
 
 
-def uv(ch, q, D, size=2048):
+def uv(ch, q, D, size=2048 * BIG):
     """chart coordinates -> texture coordinates (0..1, v downwards)"""
     p = (np.asarray(q, float) - ch.lo) * D * ch.k + 3.5; x, y, t = ch.at; p = p[..., ::-1] if t else p; return (p + [x, y]) / size
 
@@ -326,7 +327,7 @@ def one_chart(job):
     return a / np.maximum(m, 1e-3)[..., None], (m > .2).astype(np.uint8), {q: v for q, v in _body.items() if q not in n}
 
 
-def textures(L, size=2048):
+def textures(L, size=2048 * BIG):
     """all textures; the charts are painted side by side by several processes"""
     recall(); jobs = sorted(((c, D) for D, ch in L.values() for c in ch), key=lambda j: -float(np.prod(j[0].hi - j[0].lo)))
     with get_context('fork').Pool(min(4, os.cpu_count() or 1)) as p: R = p.map(one_chart, jobs, chunksize=1)
@@ -334,7 +335,7 @@ def textures(L, size=2048):
     keep(); done = {c.name: r for (c, _), r in zip(jobs, R)}; return {n: texture([(c, *done[c.name][:2]) for c in ch], size) for n, (D, ch) in L.items()}
 
 
-def texture(charts, size=2048):
+def texture(charts, size=2048 * BIG):
     im = np.zeros((size, size, 3), np.float32); cov = np.zeros((size, size), np.uint8)
     for c, a, m in charts:
         if c.at[2]: a, m = a.transpose(1, 0, 2), m.T

@@ -5,7 +5,7 @@ import numpy as np, bpy, bmesh
 from mathutils import Vector, bvhtree, kdtree
 from . import geom as G, coat as C
 
-SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src')
+SRC = os.environ.get('HD_SRC') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src')   # HD_SRC, HD_OUT: other folders (tools/film/big.sh)
 
 
 def faces(p):
