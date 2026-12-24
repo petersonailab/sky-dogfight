@@ -35,13 +35,14 @@ class Plane {
     this.hdBones = new Float32Array(IDENT_BONES); this.bay = [0, 0, 0, 0]; this.bayT = [0, 0, 0, 0]; this.bayV = [0, 0, 0, 0]; this.bayI = 0; this.baySide = -1; // weapon bays: how far open (0..1), s until they close, speed of the doors; the last one used and the side the bay camera looks at
     this.cs = new V3();
     this.accent = new Float32Array(3); this.look = { paint: null, accent: this.accent, firedR: 0, firedI: 0, bones: this.bones, hdBones: this.hdBones, bonesP: new Float32Array(IDENT_BONES), hdBonesP: new Float32Array(IDENT_BONES), flash: 0 };
-    this.mslLook = { accent: ONE3, firedR: 0, firedI: 0, hdBones: null, flash: 0 }; this.si = null; this.siKey = '';
+    this.mslLook = { accent: ONE3, firedR: 0, firedI: 0, hdBones: null, flash: 0 }; this.si = null; this.siOf = null;
     this.trails = []; this.smoke = null; this.smokeT = 0; this.vapT = 0; this.hd = null; this.vm = null; this.sunK = 1; this.cl = { d: 400, sun: 1 };
     this.abK = 0; this.flSeed = Math.random() * 60; // afterburner flame 0..1 (eased), flicker phase
     this.setAircraft(o.ac || AC_DEFS[0]);
   }
   setAircraft(def) {
     this.def = def; this.st = def.st; this.perf = perfOf(def); this.model = acModel(def);
+    this.hd = HD.get(def.id); this.vm = this.hd ? this.hd.vm : this.model; this.si = this.siOf = null;   // nothing of the former type may be left: the new one can be drawn and fired from before the next visual()
     this.bones.set(IDENT_BONES); this.hdBones.set(IDENT_BONES); this.bay.fill(0); this.bayT.fill(0);
     if (this.wsel === 'rad' && !def.wR) this.wsel = 'ir';
     if (this.wsel === 'ir' && !def.wI) this.wsel = 'rad';
@@ -64,8 +65,10 @@ class Plane {
     this.lock.t = null; this.lock.p = 0; this.lock.locked = this.lock.hms = false; this.lock.keep = 0; this.hms = null; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
     this.ctrl.thr = 0.85; this.ctrl.ab = false; this.lastHitBy = null; this.lastHitT = -1e9; this.g = 1; this.flash = 0;
     this.gunIdle = 0; this.firing = false;
-    this.hasSnap = false; this.corr.set(0, 0, 0); this.bay.fill(0); this.bayT.fill(0);
+    this.hasSnap = false; this.corr.set(0, 0, 0); this.bay.fill(0); this.bayT.fill(0); this.cut(); this.fresh = true;
   }
+  // a jump to another place: the ribbons of smoke and vapour end where they are
+  cut() { for (const t of this.trails) if (t) t.live = false; this.trails.length = 0; if (this.smoke) { this.smoke.live = false; this.smoke = null; } }
   // selected missile type: { m: MISSILES entry, n: capacity } or null
   curW() { return this.wsel === 'ir' ? this.def.wI : this.def.wR; }
   mslLeft(type) { return type === 'ir' ? this.mI : this.mR; }
@@ -151,7 +154,7 @@ class Plane {
     else {
       this.predict(tLocal, _d);
       this.corr.subV(prev, _d);
-      if (this.corr.len() > 250) this.corr.set(0, 0, 0);
+      if (this.corr.len() > 250) { this.corr.set(0, 0, 0); if (this.corr.subV(prev, _d).len() > 2000) this.cut(); this.corr.set(0, 0, 0); }   // far away: a new round
     }
     this.vel.set(vx, vy, vz); this.speed = this.vel.len();
   }
@@ -317,11 +320,11 @@ class Plane {
     return true;
   }
   showsStores() { return !this.def.bays || this.bay.some(t => t > 0); }
-  // where each hi-detail missile hangs (aircraft frame), cached per aircraft type and model; null until the
+  // where each hi-detail missile hangs (aircraft frame), remembered for the model it was worked out for; null until the
   // missile library has loaded. The missile keeps the nose where the simple one had it and its top at the rail.
   storeInstances() {
-    const hd = this.hd, d = this.def, key = (hd ? 'h:' : 'p:') + d.id;
-    if (this.siKey === key) return this.si;
+    const hd = this.hd, d = this.def, of = hd || this.model;
+    if (this.siOf === of) return this.si;
     const list = hd ? hd.storeList : this.model.stores, out = [];
     for (const s of list || []) {
       const ir = s.slot > 20, w = ir ? d.wI : d.wR, hm = w && HD.missile(w.m.id);
@@ -330,7 +333,7 @@ class Plane {
       M4.fromQP(M, IDENT_Q, _a.set(s.x, s.y + rp - hm.r, s.z + hm.len / 2), hm.sc);
       out.push({ slot: s.slot, ir, hm, M, bay: s.bay });
     }
-    this.si = out; this.siKey = key;
+    this.si = out; this.siOf = of;
     return out;
   }
   bigOnScreen(r, px) {

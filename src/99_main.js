@@ -22,7 +22,7 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, AC_TAG, Shape, Shadow, BEAM, BAY, Light, Mat, SH };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, AC_TAG, Shape, Shadow, BEAM, BAY, Light, Mat, SH, Keys };
   },
   // phones and tablets: a note with the address, nothing else is loaded
   noPhones() {
@@ -34,7 +34,7 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     const now = performance.now();
     const raw = (now - this.last) / 1000, dt = clamp(raw, 0, 0.1); this.last = now;
-    R.time = now / 1000; R.dt = clamp(raw, 0.003, 0.2); HD.pulse(); Shape.step(Game.active ? 2.5 : 9); UI.count(now);
+    R.time = now / 1000; R.dt = clamp(raw, 0.003, 0.2); HD.pulse(); Shape.step(!Game.active ? 9 : UI.away() || !Game.me || !Game.me.alive ? 6 : 2.5); UI.count(now);
     GFX.tick(document.hidden || !this.ready ? 0 : raw);
     R.resize(GFX.current()); HUD.resize();
     if (!this.ready) { // the picture is shown as soon as the sky exists; the clouds form a moment later
@@ -49,16 +49,17 @@ const Main = {
   flight(dt, now) {
     const G = Game, me = G.me;
     const frozen = UI.paused && G.kind === 'practice';
-    if (!me || !me.alive || UI.paused) Input.rest();
+    if (!me || !me.alive || UI.away()) Input.rest();
     if (!frozen) {
-      if (me && me.alive && !UI.paused) Input.apply(me, dt, now);
-      else if (me) { me.ctrl.gun = false; if (UI.paused && me.alive) { me.ctrl.pitch *= 0.9; me.ctrl.roll = clamp(me.right(_a).y * 1.5, -0.6, 0.6); } }
+      if (me && me.alive && !UI.away()) Input.apply(me, dt, now);
+      else if (me) { me.ctrl.gun = false; if (me.alive) Input.idle(me, dt); }
       G.update(dt, now);
       FX.update(dt);
       if (me && me.alive) this.mist(me, dt);
     }
     Input.updateLook(me, dt); CAM.update(dt, now);
     this.renderWorld(now); if (me && me.alive && this.done !== me.def.id && CAM.mode !== 1) this.rehearse(me, now);
+    if (me && !me.alive && UI.next) { const h = UI.hangarPlane; h.visual(0, now); this.rehearse(h, now); }   // the aircraft chosen for the next take-off
     HUD.draw(now, dt);
     this.strain(me, dt, now);
     if (me && !frozen) { AU.frame(me, me.alive, CAM.mode === 1 && me.alive); } else AU.engine();
@@ -66,7 +67,7 @@ const Main = {
   },
   // Things that only show up in flight (cockpit, smoke, tracers, cannon fire) are drawn once in the menu, into nothing: the
   // graphics driver finishes its preparations at the first use, which would otherwise be a visible hitch in the air. For a
-  // type that was not chosen in the menu (swapped in flight, or take-off right away) it happens in the first moments of the flight. One part per
+  // type that was not chosen in the menu it happens while the player waits for the next take-off, or in the first moments of the flight. One part per
   // picture: all of them at once would be the hitch this is meant to prevent.
   rehearse(pl, now) {
     const menu = !Game.active;

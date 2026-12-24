@@ -167,7 +167,7 @@ const HUD = {
   },
   // steering cue of the mouse
   drawAim(me) {
-    const n = this.pen, P = this.tmp; if (Input.locked) { if (R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(Input.aimDir, 1000), P) && P.on) n.begin().arc(P.x, P.y, 10).end('rgba(255,255,255,0.8)', 1.5, 0.3); }
+    const n = this.pen, P = this.tmp; if (Input.dev === 'keys') return; if (Input.locked) { if (R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(Input.aimDir, 1000), P) && P.on) n.begin().arc(P.x, P.y, 10).end('rgba(255,255,255,0.8)', 1.5, 0.3); }
     else if (!Input.touch && Input.mouseIn && Input.scheme === 'mouse' && !UI.paused && !this.eyes) n.begin().arc(Input.mx, Input.my, 9).l(Input.mx - 3, Input.my, Input.mx + 3, Input.my).l(Input.mx, Input.my - 3, Input.mx, Input.my + 3).end('rgba(255,255,255,0.8)', 1.5, 0.3);
   },
   warnings(me, now, small) {

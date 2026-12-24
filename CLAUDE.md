@@ -22,7 +22,7 @@
   - `21_aircraft` 飛彈表 `MISSILES`、機型表 `AC_DEFS`（數值、掛載、塗裝、程式模型）；`22_hd` 精細模型載入（材質 `HD_MAT`、噴口修正 `HD_FLAME`）；`23_skins` 程式模型的塗裝貼圖（面板線、鉚釘、機徽、機號）
   - `24_shape` 從模型的三角形算出每架飛機從上面看的外形（雷達、掛載頁、選單的小圖共用）；`30_world` 戰區與重生點（60 × 60 公里開放天空）；`40_fx` 粒子 `FX`、尾煙帶 `Trails`、曳光 `FXQ`（尾煙帶是一整條三角形帶，每點 2 個頂點）；`45_audio` 音效（警報 `ALARM`、語音 `SAY`、`AU.warn`）、`46_voice` 語音資料（由 `tools/voice/make.py` 產生，不要手改）；`50_plane` 飛機（飛行模型、遠端外插、舵面、凝結雲與尾跡、尾焰）
   - `55_weapons` 機砲、飛彈、熱焰彈、雷達鎖定；`60_ai` AI 飛行員；`68_webnet` MQTT＋WebRTC 傳輸；`70_net` 連機核心
-  - `75_game` 回合與重生、飛彈補充；`78_mfd` 向量字體 `Pen`、多功能顯示器 `MFD`（hsd／fcr／sms／rwr／eng）與二戰機的指針儀表；`79_cockpit` 3D 座艙（眼睛位置 `EYE`、各機配置 `COCK`）；`80_hud` 抬頭顯示器；`85_input` 操作與攝影機；`90_ui` 選單、設定、規格表；`99_main` 主迴圈
+  - `75_game` 回合與重生、飛彈補充；`78_mfd` 向量字體 `Pen`、多功能顯示器 `MFD`（hsd／fcr／sms／rwr／eng）與二戰機的指針儀表；`79_cockpit` 3D 座艙（眼睛位置 `EYE`、各機配置 `COCK`）；`80_hud` 抬頭顯示器；`84_keys` 鍵盤怎麼飛（`Keys`）；`85_input` 操作與攝影機；`90_ui` 選單、設定、規格表；`99_main` 主迴圈
 - `src/page.html`：版面與 CSS。
 - `build.py` 產生：`index.html`（正式網站，要 commit）、`dist/skydogfight.html`（Claude Artifact 版，載不到 .bin，只有程式模型）、`test/game.html`（有測試掛鉤 `window.__df` 和模擬的 Claude room）、`test/web.html`（測真正的網路傳輸）。`python3 build.py gallery` 產生機型圖鑑 `test/gallery.html`。
 - **不要直接改 `index.html`**，改 `src/` 再執行 `build.py`。
@@ -38,11 +38,14 @@
   - `python3 test/arena.py`：60 公里戰區（開場和重生離敵機多遠、多久遇到第一架、AI 不飛出邊界、連線時新加入的人會排到戰場附近），7 秒跑完
   - `python3 test/radar.py`：雷達與敵機標示（每架飛機有自己的外形、中間是正在開的那架、沒被發現的敵機不出現、圖示不疊在一起、畫面上沒有玩家名字），9 秒跑完
   - `python3 test/voice.py [webkit|net] [存檔.wav]`：警告聲與語音（用遊戲自己的混音離線算出聲音來檢查：什麼時候喊、喊多快、什麼時候安靜、警報的音高和節奏），10–20 秒跑完；`webkit` 是 Safari 的核心，`net` 是兩人連線（對手鎖定、發射後多久聽到）
+  - `python3 test/respawn.py [webkit|look [cockpit]]`：陣亡→選飛機→重新出擊的整個流程（真的滑鼠和按鍵事件：滑鼠自動放開和抓回、用滑鼠和鍵盤選、中途開選單或換回合、飛行中立刻換上），約 50 秒；`webkit` 是 Safari 的核心；`look` 拍連續照片
+  - `python3 test/keys.py [-v]`：鍵盤操控（不畫圖，15 架都用真實飛行模型算：多快有反應、多快轉 90 度、放開後會不會多轉、輕點一下轉幾度、翻筋斗、和滑鼠輪流用時畫面會不會跳、瞄準輔助），約 30 秒；`-v` 印出每架的數字
+  - `python3 test/stores.py [coded]`：每架飛機的飛彈有沒有掛對地方（模型檔裡的位置離機身多遠、用各種方式換飛機、每一枚發射再補回來），約 40 秒；`coded` 是程式模型。**改了掛架、飛彈補充、換飛機或 `setAircraft` 就要跑**
   - `python3 test/mp.py`：兩個分頁連機（模擬 room）；`python3 test/webmp.py [p2p|relay]`：真正的 MQTT／WebRTC 流程（會自己開 `node test/mqtt_broker.js`，和 `mobile_web.py` 用同一個連接埠，不能同時跑）
   - `python3 test/reloadtest.py`：飛彈補充與熱焰彈冷卻；`python3 test/guntest.py`：機砲過熱、MICA 鎖定時間、雷達與鎖定距離；`python3 test/evade.py [net]`：三九機動（含真實飛行模型）和熱焰彈齊射，`net` 是兩人連線；`python3 test/baytest.py [net|cam]`：F-22 彈艙（哪一間開、飛彈何時離開、何時關門；`net` 兩人連線；`cam` 是 HUD 的彈艙小畫面；`shots` 拍一次發射的連續照片）；`python3 test/inputtest.py`：手機搖桿與按鈕（多指觸控、手指滑出、被系統取消）和各種滑鼠滾輪換彈
   - `python3 test/hmstest.py [keys] [lock] [phone]`：頭瞄、自由視角和按鍵；每架噴射機的鎖定角度與側向命中；手機的頭瞄鈕和右半邊拖曳（測試瀏覽器真的鎖定滑鼠後會慢到不能用、還會送出亂跳的移動，所以只確認一次，之後用假的）
   - `python3 test/pctest.py [mouse] [settings] [fit]`：電腦專用的部分（滑鼠鎖定、設定、全螢幕、自動選畫質、各種視窗大小的儀表排版）；`python3 test/pconly.py`：哪些裝置能玩、哪些被擋
-  - `python3 test/hdload.py`：精細模型的下載（慢速、斷線、沒回應、檔案不見、第二次打開）；`python3 test/webkit.py`：在 WebKit（Safari 的核心，使用者用 Mac）載入、飛行、進座艙，安裝方法寫在檔案開頭。**改了載入、貼圖或 WebGL 的寫法，兩種核心都要測**
+  - `python3 test/hdload.py`：精細模型的下載（慢速、斷線、沒回應、檔案不見、第二次打開）；`python3 test/webkit.py`：在 WebKit（Safari 的核心，使用者用 Mac）載入、飛行、進座艙，安裝方法寫在檔案開頭；裡面的 `Page` 仿照 Playwright 的寫法，別的測試（`respawn.py`）可以直接在 WebKit 裡跑。**改了載入、貼圖或 WebGL 的寫法，兩種核心都要測**
   - `python3 test/soak.py 45 jet [畫質 1-4]`（或 `prop`）：會畫圖的 AI 實戰，快速換回合（換天空）、切換座艙和頭瞄，抓腳本錯誤和 WebGL 錯誤
   - 外觀截圖：`test/hdview.py <stores|flames|prop|propfront|close> <機型…>`、`test/hdsurf2.py`（舵面）、`test/mslfly.py`（飛行中的飛彈）、`test/procshots.py`（程式模型）、`test/hdshots.py`（機庫）
   - `test/perfhd.py`：精細模型與程式模型的畫面時間比較
@@ -54,7 +57,7 @@
 - 機砲兩種：一般是彈藥制（`ammo`）；陣風、Su-30、F-15E 是過熱制（`st.heat = { t: 連射秒數, cool: 每秒散熱比例, lock: 過熱冷卻秒數 }`，`st.spin` 加特林轉速，`st.spread` 散布全角，`st.bullet` 彈速 m/s）。`gunDmg` 由表上的每秒傷害換算（實際每發傷害是 `gunDmg × 1.35`）。測試：`test/guntest.py`。
 - 戰區 60 × 60 公里（使用者 2026-12-24 要求，`WORLD.B` 是一半的邊長），雷達照舊 12 公里，所以**重生點要跟著戰場走**，不然會飛很久找不到人：`WORLD.round(n)` 依回合數決定這一回合在哪裡打（`mid`）、藍隊從哪一側來（`axis`），所有玩家算出來都一樣；回合開始的前 4 秒排成一圈，之後重生就看其他飛機在哪裡，目標是離最近的敵機 14 公里（二戰機 10 公里；敵機散得很開時會近一些，實測噴射機 10–14、二戰機 6–10）。連線時新加入的人一知道別人的位置就重新排到附近（`Game.meet`）。`W.vector` 在雷達和眼睛都沒找到敵機時指出最近的一架（5 公里內的不說）。
 - `perfOf()` 把表上的數值（km/h、°/s）換成飛行模型參數。
-- 飛彈補充：`src/75_game.js` 的 `RELOAD_RAD`、`RELOAD_IR`（目前都是 7 秒補 1 枚）。熱焰彈冷卻：每架的 `st.flareCd`（噴射機都是 1.5 秒）。
+- 飛彈補充：`src/75_game.js` 的 `RELOAD_RAD`、`RELOAD_IR`（目前都是 7 秒補 1 枚）。飛彈掛在哪裡由 `Plane.storeInstances()` 算，結果會存起來，**必須跟著機型和模型一起作廢**（`setAircraft` 會清掉）：2026-12-24 使用者回報的「補充後的飛彈跑到機背上」就是換機型後還在用上一架的位置。發射時飛彈從它掛著的地方出發。熱焰彈冷卻：每架的 `st.flareCd`（噴射機都是 1.5 秒）。
 - 三九機動（`src/55_weapons.js` 的 `BEAM`）：飛彈在玩家（不含 AI）的正側方 ±30° 內維持 0.35 秒就脫鎖，0.8 秒後自爆。連線時發射方和被攻擊方各自判定，任何一方成立就不會命中。這兩個數字是用真實飛行模型測出來的（反應 0.7 秒的人，斜向約 4–5 公里外、正對或正背約 7 公里外來得及）。提示畫面是 `HUD.threeNine`；飛彈追丟玩家時（三九機動、熱焰彈、飛過頭）記在 `pl.evaded`，HUD 顯示「飛彈脫鎖」。
 - 熱焰彈齊射（`W.salvo`、`updateSalvo`、`throwFlare`）：按一次在 `st.flareDur`（表上的 1.6 秒）內往兩側灑出 24 對（「流暢」減半、離鏡頭遠的飛機更少）。每枚追著該機、3.5 公里內的飛彈，每次齊射只擲一次骰子（`decoy`），發數不影響機率。封包格式沒變，收到對方的 `F` 事件就在自己這邊重播一次齊射。
 - F-22 的彈艙（使用者 2026-12-23 要求，`def.bays`）：0／1 是主彈艙左／右半邊，2／3 是左／右側彈艙。時間都在 `src/50_plane.js` 的 `BAY`（秒）：`open` 開門、`out` 按下到飛彈離開、`stay` 飛彈離開後保持打開、`shut` 關門。按下發射時 `W.stow` 把飛彈放在艙內（`m.t` 從 `-BAY.out` 數到 0），`W.inBay` 讓它跟著飛機；`t < 0` 的飛彈不會命中、不出現在警告和雷達上，這時被擊落飛彈就作廢。`Plane.bay` 是四間各自的開度，`poseBays` 轉成艙門（`door`）和側彈艙伸出的發射架（`slide`）的位置。封包格式沒變：對方收到還在機身旁邊的飛彈（`remoteMissile`），就自己打開那一間。
@@ -108,7 +111,10 @@
 - 換語音或加新的字：`tools/voice/make.py`（安裝方法在檔案開頭）。同一個字念的速度或音標差一點，清楚程度差很多：這四句是用語音辨識在「遊戲混音後的聲音」裡聽寫，從一百多個版本挑出來的。`VOICE_GAIN` 和 `ALARM` 的音量是照廣播響度標準量的：語音比引擎大 3–6 LU，警報和引擎差不多。
 
 ## 操作
-- 鍵盤滑鼠：左鍵／F 機砲、空白鍵飛彈、右鍵按住自由視角（頭瞄）、R 按住看向最近的敵機、C 看後方。陣亡或開選單時不記錄按鍵（不然重生會立刻發射）。
+- 鍵盤滑鼠：左鍵／F／J 機砲、空白鍵／K 飛彈、右鍵按住自由視角（頭瞄）、R／O 按住看向最近的敵機、E／L 熱焰彈、Q／I／滾輪換彈、Shift 後燃器、Z 減速、`-`／`=` 油門、C 看後方。陣亡或開選單時按下的鍵不算（`Input.stale`：重生後要放開再按才有作用，不然會立刻發射）。不要用 Ctrl（Ctrl+W 會關掉分頁）。
+- 只用鍵盤飛（使用者 2026-12-24：「用鍵盤 WASD 去操作的時候相當不靈敏…全部用鍵盤不用滑鼠來控制方向的時候很難用，要改善優化全部」）：`src/84_keys.js`。`UI.prefs.kmode`：`easy`（預設）左右是轉彎，機身自己側過去、拉桿、保持爬升角，放開就改平、朝放開時的方向直飛；`stick` 是操縱桿；`old` 是 2026-12-24 以前的樣子。S／↓ 抬頭，`kinv` 對調。`kaid` 是機砲的瞄準輔助（1.3 公里內、離提前量點約 3–5.5° 內）。滑鼠和鍵盤隨時輪流，`Input.dev` 是目前聽誰的（滑鼠要移動 14 像素才接手）。數值是量出來的：按下 0.13–0.2 秒機頭就動、0.5 秒內轉 5 度、約 3–3.9 秒轉 90 度（以前 5.5 秒以上），改了要跑 `test/keys.py`。
+- 鍵盤的攝影機：`easy` 和滑鼠共用同一台（地平線不傾斜），`Keys.look` 讓視線跟著機頭、按住時往轉彎方向多看 9°；`stick`、`old` 跟著機身傾斜。
+- 陣亡與換飛機（使用者 2026-12-24：「當我死亡的時候，我想換飛機，但是我的滑鼠出不來…去優化整個重生跟換飛機的過程，我想要更加絲滑」）：`UI.died` 馬上放開滑鼠並打開下方的選機面板（`#deathOv`，body 有 `down` 才看得到游標），選了就先下載和準備那架（`UI.ready`、`Main.rehearse`）；`UI.autoRespawn` 決定什麼時候出擊（玩家 3 秒，AI 還是 4.5 秒；正在挑就等到最後一次動作後 2.6 秒），出擊前後畫面暗一下（`UI.veil`），鏡頭從遠處拉近（`CAM.intro`），滑鼠自動抓回（`Input.capture`；程式自己放開的鎖定，Chrome 和 Safari 都允許不用點就再鎖定）。飛行中立刻換是 `Game.swapNow`，`whyNoSwap` 說明為什麼不行。回合結束的計分板上也有一排飛機（`#boardChips`，`UI.picking`），這時滑鼠放開、飛機由 `Input.idle` 自己平飛（連線時開著飛行選單也是），下一回合開始自動抓回滑鼠。會不會放開滑鼠看 `UI.away()`（開選單或在計分板上選飛機），新增這類畫面時一起改。
 - 滑鼠鎖定：起飛和關閉選單時自動鎖定（`Input.capture`）。按 Esc 之後瀏覽器約一秒內會拒絕再鎖定，所以被拒絕要再試幾次（`lockRefused`），這段時間飛機直飛；只有點了畫面也從來沒成功過（內嵌網頁）才改用游標瞄準。測試裡 `Input.autoLock` 是關的。
 - 自由視角在 `Input.look`／`updateLook`（每幀在 `CAM.update` 之前執行）：視線方向固定在世界座標，鎖定中會跟著目標走；滑鼠、手機拖曳（`#lookArea`）、R 和「頭瞄」鈕共用同一套。`CAM.place` 同時算一般視角（`nq`／`np`）和轉頭視角（`fq`／`fo`），用 `mix` 混合；座艙視角的頭是相對機身的 `head`。
 - （手機版停用中）手機（有 touch events 的瀏覽器）的搖桿、轉頭區和按鈕用 touch events，不用 pointer events。搖桿和轉頭區看「哪根手指是按在這一區上的」（`Touch.target`），每個事件都重新檢查還在螢幕上的手指，沒有手指就放開。**手指的 `identifier` 只能拿來比對是不是同一根，不能判斷正負或大小**：iPhone 會一直往上加，加到溢位變成負數（以前用 -1 代表沒有手指、只認 `>= 0`，搖桿在那些手機上完全不動）。
@@ -125,7 +131,8 @@
   1. 把使用者提供的檔案放到 `tools/hd/src/<id>.glb`（id：f16、f15、su27、su30、typhoon、rafale、m2000、mig21、p51、spit、bf109），飛彈放到 `tools/hd/msl/`（`aim120.glb`、`nato_pack.glb`、`rus_pack.glb`、`pack2.glb` = 飛彈與炸彈模型包）。
   2. 編譯 `tools/hd/msimp`（作法寫在 `msimp.cpp` 第一段註解，需要 meshoptimizer 原始碼）。
   3. 改過程式模型先跑 `node tools/hd/procmeta.js`（重算 `procmeta.json`：尾焰、翼尖位置），再執行 `python3 tools/hd/build_hd.py <id>`。每架的設定在 `build_hd.py` 的 `CFG`：轉向、要移除的零件、掛架位置、可動零件（`node`／`cbox`／`tbox` 選取，`hide` 是繪製時收起的零件）、手動尾焰位置 `flames`。
-  4. 飛彈：只有模型包 2 的原始檔在手上，用 `python3 tools/hd/build_msl.py --append <key…>` 把新飛彈加進現有的 `missiles.bin`（不要整個重建，前三個來源檔不在）。
+  4. 幻象原本每邊翼下只有一枚 Magic，遊戲要四枚：`tools/hd/twin.py` 直接在做好的 `models/m2000.bin` 裡把飛彈和掛架複製一對到內側掛點（不需要原始 GLB；`build_hd.py` 轉完會自動做）。F-15E 不能這樣做（禁止改作）。
+  5. 飛彈：只有模型包 2 的原始檔在手上，用 `python3 tools/hd/build_msl.py --append <key…>` 把新飛彈加進現有的 `missiles.bin`（不要整個重建，前三個來源檔不在）。
 - 授權：README 有作者與授權表。新增模型要同時更新 README 和 `HD_CREDIT`（飛彈是 `MSL_CREDIT`）。標示 NC 的不可商用；SA 的改作檔同授權釋出。**F-15E 是 CC BY-ND（禁止改作）**：只能做格式轉換，不可減面、不可刪零件（不要用 `target`、`rm_*`、`glb_drop`），用不到的外掛用 `hide` 骨頭在繪製時收起。
 
 ### 自己用 Blender 做的模型：經國號（`tools/hd/idf/`）、F-14A（`tools/hd/f14/`）、F-22A（`tools/hd/f22/`）

@@ -2,7 +2,10 @@
 const SWATCHES = ['#d13b2e', '#f1b434', '#3f86ea', '#2fa36b', '#e07a2b', '#9b6ad6', '#e8e8e2', '#26b5b0'];
 const UI = {
   prefs: null, paused: false, tab: 'online', era: 'jet', hangarPlane: null, yaw: -0.6, camPitch: 0.32, zoom: 1, dragging: false, dragX: 0, dragY: 0, idleT: 0,
-  toastT: 0, bannerT: 0, lastInfo: 0, autoGo: true, boardHeld: false, boardOpen: false, overShown: false,
+  toastT: 0, bannerT: 0, lastInfo: 0, pickT: 0, boardHeld: false,
+  picking: false,   // end of a round: the scoreboard is open with the aircraft for the next one. The mouse is free, the own aircraft flies on by itself
+  away() { return this.paused || this.picking; },
+  boardOpen: false, overShown: false,
   init(hot) {
     const S = Store.read();
     const P = this.prefs = {
@@ -12,7 +15,7 @@ const UI = {
       acProp: AC_BY_ID[S.acProp] && AC_BY_ID[S.acProp].era === 'prop' ? S.acProp : 'p51',
       era: S.era === 'prop' ? 'prop' : 'jet', tab: S.tab === 'practice' ? 'practice' : 'online',
       code: Net.cleanCode(S.code) || Net.newCode(),
-      sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse',
+      sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false,
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
       view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, blur: S.blur !== false, dof: S.dof !== false,
@@ -72,11 +75,14 @@ const UI = {
     $('leaveBtn').addEventListener('click', () => this.leave());
     $('boardBtn').addEventListener('click', () => this.showBoard(!this.boardOpen));
     $('boardClose').addEventListener('click', () => this.showBoard(false));
-    $('deathSwap').addEventListener('click', () => this.togglePause(true));
-    $('deathGo').addEventListener('click', () => { const me = Game.me; if (me && !me.alive && performance.now() >= me.respawnAt) { this.autoGo = true; Game.spawnLocal(me, performance.now()); } });
+    $('deathGo').addEventListener('click', () => this.launch());
+    for (const k of ['pointermove', 'pointerdown', 'wheel']) $('deathOv').addEventListener(k, e => { if (e.target.closest('.chips')) this.looking = performance.now(); }, { passive: true });
+    $('swapNow').addEventListener('click', () => { const now = performance.now(), d = this.selectedFor(Game.rules.era); if (Game.swapNow(d, now)) { this.togglePause(false); this.cut(); this.toast('換上 ' + d.name); } else this.swapRow(now); });
     const sens = $('sensIn'); sens.value = P.sens; sens.addEventListener('input', () => { P.sens = +sens.value; this.save(); });
     const vol = $('volIn'); vol.value = P.vol; vol.addEventListener('input', () => { P.vol = +vol.value; AU.setVolume(P.vol); this.save(); });
     const inv = $('invIn'); inv.checked = P.invert; inv.addEventListener('change', () => { P.invert = inv.checked; this.save(); });
+    const kin = $('kinvIn'); kin.checked = P.kinv; kin.addEventListener('change', () => { P.kinv = kin.checked; this.save(); });
+    const aid = $('kaidIn'); aid.checked = P.kaid; aid.addEventListener('change', () => { P.kaid = aid.checked; this.save(); });
     const mot = $('motionIn'); mot.checked = P.reduceMotion; mot.addEventListener('change', () => { P.reduceMotion = mot.checked; this.save(); });
     // settings and help: the same sheets from the main menu and in flight
     const sheet = (ov, open, close) => { const el = $(ov), set = on => { el.hidden = !on; if (on && Input.releaseLock) Input.releaseLock(); }; open.forEach(b => $(b).addEventListener('click', () => { set(true); AU.click(); })); $(close).addEventListener('click', () => set(false)); el.addEventListener('pointerdown', e => { if (e.target === el) set(false); }); return set; };
@@ -89,7 +95,9 @@ const UI = {
     const bayIn = $('bayIn'); bayIn.checked = P.bayCam; bayIn.addEventListener('change', () => { P.bayCam = bayIn.checked; this.save(); });
     for (const [id, k, on] of [['blurIn', 'blur', 'blurOn'], ['dofIn', 'dof', 'dofOn']]) { const b = $(id); b.checked = Post[on] = P[k]; b.parentNode.hidden = R.direct; b.addEventListener('change', () => { P[k] = Post[on] = b.checked; this.save(); }); }
     this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
-    this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; this.save(); });
+    this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; Input.dev = v; this.save(); });
+    const kNote = () => { $('kmodeNote').textContent = { easy: 'WASD 或方向鍵：左右是轉彎，飛機自己傾斜和拉桿，放開就改平。', stick: 'WASD 或方向鍵就是操縱桿：左右滾轉、上下推拉，畫面跟著飛機傾斜。', old: '方向鍵是操縱桿，W／S 油門，A／D 方向舵。' }[P.kmode]; $('kaidIn').parentNode.hidden = P.kmode !== 'easy'; }; kNote();
+    this.seg('kmodeSeg', P.kmode, v => { P.kmode = v; kNote(); this.save(); });
     this.seg('qualSeg', String(P.quality), v => { P.quality = +v; P.autoQ = false; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.qualNote(); this.save(); HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
     this.seg('teamSeg', '1', v => { const me = Game.me; if (me && Game.rules.mode === 'tdm') { me.team = +v; me.updateAccent(); if (me.alive) Game.spawnLocal(me, performance.now()); this.refreshPause(); } });
     const hostSet = (k, v) => { if (!this.canEditRules()) return; const r = {}; r[k] = v; Game.setRules(r, performance.now()); };
@@ -99,7 +107,7 @@ const UI = {
     $('rBotPlus').addEventListener('click', () => hostSet('bots', Math.min(8, Game.rules.bots + 1)));
     window.addEventListener('keydown', e => { if (e.code === 'Tab' && Game.active) { e.preventDefault(); if (!this.boardHeld) { this.boardHeld = true; this.showBoard(true); } } });
     window.addEventListener('keyup', e => { if (e.code === 'Tab' && this.boardHeld) { this.boardHeld = false; if (!(Game.rstate === 'over')) this.showBoard(false); } });
-    Input.scheme = Input.touch ? 'touch' : P.scheme; window.addEventListener('resize', () => this.fit()); setTimeout(() => this.fit(), 0);
+    Input.scheme = Input.touch ? 'touch' : P.scheme; Input.dev = P.scheme; window.addEventListener('resize', () => this.fit()); setTimeout(() => this.fit(), 0);
     FX.budget = P.quality === 1 ? 0.5 : 1;
     this.qualNote(); this.renderRooms(); this.netStatus();
   },
@@ -145,20 +153,19 @@ const UI = {
   setEra(era) {
     this.era = this.prefs.era = era;
     $('eraJet').setAttribute('aria-pressed', String(era === 'jet')); $('eraProp').setAttribute('aria-pressed', String(era === 'prop'));
-    this.renderChips($('chips'), era, false);
+    this.renderChips($('chips'), era);
     this.updateHangarPlane(); this.renderSpec(); this.save();
   },
-  renderChips(host, era, inGame) {
-    host.textContent = '';
-    const cur = this.selectedFor(era);
+  // one chip for each aircraft of the era. choose: what a click does in flight (in the menu: show it in the hangar)
+  renderChips(host, era, choose) {
+    const cur = this.selectedFor(era), mark = d => host.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.id === d.id))); host._mark = mark;
+    if (host._era === era) { mark(cur); return; } host._era = era; host.textContent = '';
     for (const d of this.list(era)) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; { const cv = document.createElement('canvas'), nm = document.createElement('span'); cv.width = cv.height = 96; Shape.show(cv, d, s => { const c = cv.getContext('2d'); c.clearRect(0, 0, 96, 96); Shape.draw(c, s, 48, 48, 92, 0, { body: 'rgba(214,230,238,0.3)', art: '#ffffff', line: '#ffffff', w: 1.5 }); }); nm.textContent = d.name.replace(/戰鬥機$/, '').replace(/^F-CK-1 /, ''); b.append(cv, nm); b.title = d.name; } b.setAttribute('aria-pressed', String(d === cur));
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; { const cv = document.createElement('canvas'), nm = document.createElement('span'); cv.width = cv.height = 96; Shape.show(cv, d, s => { const c = cv.getContext('2d'); c.clearRect(0, 0, 96, 96); Shape.draw(c, s, 48, 48, 92, 0, { body: 'rgba(214,230,238,0.3)', art: '#ffffff', line: '#ffffff', w: 1.5 }); }); nm.textContent = d.name.replace(/戰鬥機$/, '').replace(/^F-CK-1 /, ''); b.append(cv, nm); b.title = d.name; b.dataset.id = d.id; } b.setAttribute('aria-pressed', String(d === cur));
       b.addEventListener('click', () => {
+        if (choose) { choose(d); return; }
         if (era === 'prop') this.prefs.acProp = d.id; else this.prefs.acJet = d.id;
-        host.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-        this.save();
-        if (inGame) { Game.pendingAc = d; const me = Game.me; $('swapNote').textContent = me && me.alive ? `下次出擊時換上 ${d.name}` : `重生時換上 ${d.name}`; }
-        else { this.updateHangarPlane(); this.renderSpec(); AU.click(); }
+        mark(d); this.save(); this.updateHangarPlane(); this.renderSpec(); AU.click();
       });
       host.appendChild(b);
     }
@@ -166,7 +173,7 @@ const UI = {
   stepAc(dir) {
     const L = this.list(this.era), cur = this.selectedFor(this.era), i = (L.indexOf(cur) + dir + L.length) % L.length;
     if (this.era === 'prop') this.prefs.acProp = L[i].id; else this.prefs.acJet = L[i].id;
-    this.renderChips($('chips'), this.era, false); this.updateHangarPlane(); this.renderSpec(); this.save();
+    this.renderChips($('chips'), this.era); this.updateHangarPlane(); this.renderSpec(); this.save();
   },
   updateHangarPlane() {
     if (!R.ok) return;
@@ -282,16 +289,17 @@ const UI = {
   },
   enterFlight() {
     $('menu').hidden = true; $('ingame').hidden = false; document.body.classList.add('flying');
-    this.paused = false; this.overShown = false; this.autoGo = true; CAM.mode = this.prefs.view;
+    this.paused = false; this.overShown = false; CAM.mode = this.prefs.view;
     $('touch').hidden = !Input.touch; this.fit();
     this.netStatus(); this.refreshInfo(true);
-    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? '移動滑鼠控制方向，飛機會跟著準星轉向。空白鍵發射飛彈，按住右鍵用頭瞄轉頭看，Esc 開選單。' : '方向鍵操縱，F 機砲，空白鍵發射飛彈，按住 R 用頭瞄看最近的敵機。');
-    Input.capture();
+    const K = this.prefs.kmode === 'old' ? '方向鍵操縱，A／D 方向舵，W／S 油門' : `A／D ${this.prefs.kmode === 'easy' ? '左右轉彎' : '左右滾轉'}，${this.prefs.kinv ? 'W 抬頭、S 低頭' : 'S 抬頭、W 低頭'}`;
+    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? `用滑鼠指向要去的地方，或用鍵盤飛：${K}。空白鍵發射飛彈，按住右鍵轉頭看，Esc 開選單。` : `${K}。J 或 F 機砲，K 或空白鍵飛彈，按住 Shift 加速、R 看向最近的敵機。`);
+    this.cut(); Input.capture();
     if (Input.touch && innerHeight > innerWidth) $('rotateHint').hidden = false;
   },
   async leave() {
     Input.releaseLock();
-    this.paused = false; $('pauseOv').hidden = true; this.showBoard(false); $('deathOv').hidden = true;
+    this.paused = false; $('pauseOv').hidden = true; this.picking = false; this.showBoard(false); $('deathOv').hidden = true; this.wasDown = false; this.next = null; document.body.classList.remove('down'); this.veil(false);
     const wasOnline = Game.kind === 'online';
     Game.stop();
     if (wasOnline) await Net.leave();
@@ -307,7 +315,26 @@ const UI = {
     $('pauseOv').hidden = !open;
     if (!open && document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (!open) Input.capture();
-    if (open) { Input.releaseLock(); this.refreshPause(); this.renderChips($('pauseChips'), Game.rules.era, true); $('swapNote').textContent = '下次出擊時換上'; }
+    if (open) { Input.releaseLock(); this.refreshPause(); this.renderChips($('pauseChips'), Game.rules.era, d => this.choose(d)); this.swapRow(performance.now()); }
+  },
+  // the player picks an aircraft in flight (menu) or after being shot down (panel): it is made ready at once, in both places
+  next: null,
+  choose(d) {
+    const era = d.era; if (era === 'prop') this.prefs.acProp = d.id; else this.prefs.acJet = d.id; this.save(); Game.pendingAc = d; AU.click();
+    for (const id of ['pauseChips', 'deathChips', 'boardChips']) if ($(id)._era === era) $(id)._mark(d);
+    this.ready(d); this.swapRow(performance.now());
+  },
+  ready(d) {
+    if (this.next === d) return; this.next = d; const p = this.hangarPlane; if (!p) return; p.color = this.prefs.color; p.setAircraft(d); p.alive = true; p.hp = d.st.hp; p.mR = d.wR ? d.wR.n : 0; p.mI = d.wI ? d.wI.n : 0; HD.want(d.id, true);
+    const E = (host, L) => { host.textContent = ''; for (const [n, tx] of L) { if (n) { const e = document.createElement('em'); e.textContent = n; host.append(e); } host.append(tx); } };
+    $('nextName').textContent = d.name; E($('nextArms'), d.wR || d.wI ? [d.wR, d.wI].filter(Boolean).map((w, i) => [w.n + '×', w.m.name + (i ? '' : '　')]) : [['', d.gun]]);
+    $('nextStat').textContent = `極速 ${Math.round(d.st.vab).toLocaleString('en-US')} km/h・轉向 ${Math.round(d.st.wb)}°/秒・滾轉 ${Math.round(d.st.roll)}°/秒`;
+  },
+  // flight menu: put the chosen aircraft on at once
+  swapRow(now) {
+    const me = Game.me, d = Game.active ? this.selectedFor(Game.rules.era) : null, show = !!(me && d && me.alive && me.def !== d), why = show ? Game.whyNoSwap(now) : '';
+    $('swapNote').textContent = !me || !d || me.def === d && me.alive ? '點一架就能換' : me.alive ? `下次出擊時換上 ${d.name}` : `重生時換上 ${d.name}`; $('swapRow').hidden = !show; if (!show) return;
+    $('swapNow').disabled = !!why; $('swapNow').textContent = '立刻換上 ' + d.name.replace(/戰鬥機$/, ''); $('swapWhy').textContent = why || '會重新從戰場外圍出擊，不算陣亡';
   },
   // full screen; where the browser allows it, Esc then opens the flight menu instead of leaving full screen (hold it to leave)
   async toggleFull() {
@@ -336,15 +363,41 @@ const UI = {
     $('deathOv').hidden = false;
     $('deathLab').textContent = weapon >= 2 ? (weapon === 3 ? 'OUT OF AREA' : 'CRASHED') : 'SHOT DOWN';
     $('deathMain').textContent = killer && killer !== Game.me ? `被 ${killer.name} 用${WEAPON_NAME[weapon]}擊落` : (weapon === 3 ? '脫離戰區太久' : weapon === 2 ? '墜毀了' : '被擊落');
-    this.autoGo = true;
+    // the mouse comes out by itself, all aircraft are there to choose from, and the one for the next take-off is made ready meanwhile
+    this.wasDown = true; this.armed = false; this.looking = -1e9; this.goAt = 0; this.diedAt = now; document.body.classList.add('down'); Input.releaseLock(); $('toast').hidden = true;
+    const era = Game.rules.era, d = this.selectedFor(era); this.renderChips($('deathChips'), era, a => { this.looking = performance.now(); this.armed = false; this.choose(a); }); this.next = null; this.ready(d);
   },
-  spawned() { $('deathOv').hidden = true; },
-  autoRespawn() { return this.autoGo && !this.paused; },
+  // keys while shot down or between two rounds: left and right choose, Space or Enter takes off. What is pressed in the first moment was meant for flying
+  pickKey(code) {
+    const early = performance.now() - (this.picking ? this.pickT + 700 : this.diedAt) < 450, step = code === 'KeyA' || code === 'ArrowLeft' ? -1 : code === 'KeyD' || code === 'ArrowRight' ? 1 : 0;
+    if (step && early) return true;
+    if (step) { const L = this.list(Game.rules.era), i = L.indexOf(this.selectedFor(Game.rules.era)); this.looking = performance.now(); this.armed = false; this.choose(L[(i + step + L.length) % L.length]); return true; }
+    if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') { if (!early && !this.picking) this.launch(); return true; }
+    return false;
+  },
+  // off again: at once, or as soon as the wait is over
+  launch() { const me = Game.me; if (!me || me.alive) return; if (!this.armed) AU.click(); this.armed = true; },
+  // The wait is over: does the take-off happen now? Whoever has not touched anything goes at once with the same aircraft; whoever is choosing gets
+  // a moment after every change. The picture goes dark just before
+  LOOK: 2600,
+  autoRespawn(now) {
+    if (this.paused || (!this.armed && now - this.looking < this.LOOK)) { if (this.goAt) { this.goAt = 0; this.veil(false); } return false; }
+    if (!this.goAt) { this.goAt = now + 160; this.veil(true); } return now >= this.goAt;
+  },
+  // the picture goes dark for a moment (cut: at once) and comes back
+  veil(on) { const v = $('veil'); v.classList.toggle('on', on); this.veilT = on ? performance.now() : 0; },
+  cut() { const v = $('veil'); v.style.transition = 'none'; this.veil(true); requestAnimationFrame(() => requestAnimationFrame(() => { v.style.transition = ''; this.veil(false); })); },
+  spawned() {
+    $('deathOv').hidden = true; document.body.classList.remove('down'); this.veil(false); this.goAt = 0; this.next = null; Input.begin();
+    if (this.wasDown) { this.wasDown = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (!this.paused) Input.capture(); }
+  },
   roundOver() { this.overShown = true; this.showBoard(true, true); },
   roundStart(n) { if (this.overShown) { this.overShown = false; this.showBoard(false); } if (n > 1) this.banner(`第 ${n} 回合`, '擊落數歸零，重新出擊'); },
   showBoard(open, over) {
-    this.boardOpen = open; $('boardOv').hidden = !open;
-    if (open) this.renderBoard(over || Game.rstate === 'over');
+    const end = open && (over || Game.rstate === 'over'), was = this.picking; this.boardOpen = open; this.picking = end; $('boardOv').hidden = !open; $('boardSwap').hidden = !end; document.body.classList.toggle('ended', end);
+    if (open) this.renderBoard(end);
+    if (end && !was) { this.pickT = performance.now(); this.renderChips($('boardChips'), Game.rules.era, d => this.choose(d)); Input.releaseLock(); }
+    if (was && !end && !this.paused) Input.capture();
   },
   renderBoard(over) {
     const body = $('boardBody'); body.textContent = '';
@@ -390,10 +443,13 @@ const UI = {
     if (this.bannerT && now > this.bannerT) { this.bannerT = 0; $('banner').hidden = true; }
     const me = Game.me;
     if (me && !me.alive) {
-      const left = Math.max(0, me.respawnAt - now);
-      $('deathCount').textContent = left > 0 ? `${(left / 1000).toFixed(1)} 秒後重新出擊` : '準備出擊';
-      $('deathGo').disabled = left > 0;
+      const T = me.respawnAt - this.diedAt, wait = this.armed ? 0 : this.looking + this.LOOK - now, left = Math.max(0, me.respawnAt - now, wait), b = $('deathGo'), tx = this.goAt ? '' : (left / 1000).toFixed(1); if (this.cTx !== tx) { this.cTx = tx; $('deathCount').textContent = tx; }
+      b.style.setProperty('--p', clamp(1 - left / Math.max(1, wait > me.respawnAt - now ? this.LOOK : T), 0, 1).toFixed(3)); const id = this.next && this.next.id, k = HD.got[id] || 0, st = HD.state[id];
+      const sub = this.armed ? 'CLEARED FOR TAKE-OFF' : st === 'loading' || st === 'queued' ? `模型下載中 ${Math.round(k * 100)}%` : 'REMOVE BEFORE FLIGHT'; if (this.dTx !== sub) { this.dTx = sub; $('deathSub').textContent = sub; }
     }
+    if (this.paused && Game.active && now - (this.swT || 0) > 400) { this.swT = now; this.swapRow(now); }
+    // a new round: another sky and another place, so the picture goes dark for a moment as well
+    if (Game.rstate === 'over' && !this.veilT && !this.paused && Game.nextAt - now < 160 && Game.nextAt - now > -300) this.veil(true); if (this.veilT && !this.goAt && now - this.veilT > 900) this.veil(false);
     if (this.boardOpen && Game.rstate === 'over') this.boardNoteTick();
     this.refreshInfo(false);
     if (Input.touch) $('rotateHint').hidden = !(innerHeight > innerWidth);

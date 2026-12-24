@@ -1,6 +1,6 @@
 // ===================== match / session logic =====================
 const WEAPON_NAME = ['機砲', '飛彈', '墜毀', '脫離戰區'];
-const RESPAWN_MS = 4500;
+const RESPAWN_MS = 4500, RESPAWN_ME = 3000;   // the player is back sooner: time enough to see what happened and to choose an aircraft (UI.autoRespawn)
 const RELOAD_RAD = 7, RELOAD_IR = 7; // seconds to get one missile of each type back
 
 const Game = {
@@ -23,7 +23,7 @@ const Game = {
     WORLD.setEra(this.rules.era); WORLD.round(1); this.roundAt = now; this.met = kind !== 'online'; Env.load(0);
     const peer = kind === 'online' ? Net.myPeer : 'local';
     const me = new Plane({ key: peer + '.0', owner: peer, idx: 0, local: true, isMe: true, name: UI.prefs.name, color: UI.prefs.color, team: 0, ac: UI.selectedFor(this.rules.era) });
-    this.me = me; this.view = me; this.addPlane(me);
+    this.me = me; this.view = me; this.addPlane(me); this.swapT = -1e9;
     if (this.rules.mode === 'tdm') me.team = this.pickTeam(me); me.updateAccent();
     this.spawnLocal(me, now);
     if (kind === 'practice') this.syncBots(now, true);
@@ -65,7 +65,7 @@ const Game = {
   spawnLocal(pl, now) {
     const others = this.planes.filter(p => p !== pl && p.alive && !p.wreck), foes = others.filter(p => !pl.team || p.team !== pl.team);
     if (pl === this.me) {
-      const want = this.pendingAc || UI.selectedFor(this.rules.era);
+      const next = this.pendingAc, want = next && next.era === this.rules.era ? next : UI.selectedFor(this.rules.era);   // (chosen before the host changed between jets and propellers: does not count)
       if (want && want !== pl.def) pl.setAircraft(want);
       this.pendingAc = null;
     } else if (pl.bot && pl.def.era !== this.rules.era) pl.setAircraft(randomAc(this.rules.era));
@@ -73,6 +73,15 @@ const Game = {
     pl.spawn(s.pos, s.q, now);
     if (pl === this.me) { CAM.reset(); this.outT = 0; UI.spawned(); }
   },
+  // Another aircraft right now, without being shot down first: a fresh start near the fight, like after a respawn. Not as a way out of
+  // trouble, so not while somebody is after the player. Returns the reason why not
+  whyNoSwap(now) {
+    const me = this.me; if (!me || !me.alive) return ''; const s = t => Math.max(1, Math.ceil(t / 1000));
+    if (now - me.lastHitT < 8000) return `剛被擊中，${s(8000 - now + me.lastHitT)} 秒後才能換`; if (HUD.incoming(me).n) return '飛彈正在追你，甩掉以後才能換'; if (HUD.lockedBy(me) === 2) return '正被敵機鎖定，甩掉以後才能換';
+    return now - this.swapT < 20000 ? `剛換過，${s(20000 - now + this.swapT)} 秒後才能再換` : '';
+  },
+  swapT: -1e9,
+  swapNow(def, now) { if (!def || !this.me || !this.me.alive || this.whyNoSwap(now)) return false; this.swapT = now; this.pendingAc = def; this.spawnLocal(this.me, now); return true; },
   // online: the fight may have gone anywhere since the round began. Whoever joins starts again near the others as soon as it hears where they are
   meet(now) {
     if (now - this.startedAt > 12000) { this.met = true; return; } if (Net.isHost(now)) return;
@@ -164,7 +173,7 @@ const Game = {
   },
   killLocal(pl, killerKey, weapon, now) {
     if (!pl.alive) return;
-    pl.alive = false; pl.hp = 0; pl.deaths++; pl.respawnAt = now + RESPAWN_MS; pl.firing = false; pl.ctrl.gun = false;
+    pl.alive = false; pl.hp = 0; pl.deaths++; pl.respawnAt = now + (pl === this.me ? RESPAWN_ME : RESPAWN_MS); pl.firing = false; pl.ctrl.gun = false;
     this.startWreck(pl, now, weapon < 2);
     const killer = killerKey ? this.byKey.get(killerKey) : null;
     if (killer && killer !== pl && killer.local && (!killer.team || killer.team !== pl.team)) { killer.kills++; if (killer === this.me) this.onMyKill(pl, weapon); }
@@ -214,7 +223,7 @@ const Game = {
     for (const pl of this.planes) {
       if (pl.local) {
         if (pl.alive) this.stepLocal(pl, dt, now);
-        else if ((!pl.wreck || pl.wreck.done || pl.wreck.t > 3) && now >= pl.respawnAt && (pl !== this.me || UI.autoRespawn())) this.spawnLocal(pl, now);
+        else if (now >= pl.respawnAt && (pl === this.me ? UI.autoRespawn(now) : !pl.wreck || pl.wreck.done || pl.wreck.t > 3)) this.spawnLocal(pl, now);
       } else if (pl.alive && !pl.wreck) {
         pl.remoteUpdate(now, dt);
         W.guns(pl, dt, now, true);
@@ -226,11 +235,12 @@ const Game = {
     this.roundLogic(now);
     if (this.kind === 'practice' || this.kind === 'online') this.syncBots(now, false);
     if (this.kind === 'online') { if (!this.met) this.meet(now); Net.tick(now); }
+    for (const pl of this.planes) if (pl.fresh) { pl.fresh = false; pl.visual(0, now); }   // took off in this very step (new round, joined, changed type): this picture already shows it where and as it is now
   },
   stepLocal(pl, dt, now) {
     const d = pl.def;
     pl.mslCd = Math.max(0, pl.mslCd - dt); pl.flareCdT = Math.max(0, pl.flareCdT - dt); pl.flareT = Math.max(0, pl.flareT - dt);
-    // spent missiles come back one at a time (radar every 20 s, IR every 15 s)
+    // spent missiles come back one at a time (RELOAD_RAD, RELOAD_IR), at the place where the last one was fired from
     if (d.wR && pl.mR < d.wR.n) { pl.reloadR += dt; if (pl.reloadR >= RELOAD_RAD) { pl.mR++; pl.reloadR = 0; } }
     if (d.wI && pl.mI < d.wI.n) { pl.reloadI += dt; if (pl.reloadI >= RELOAD_IR) { pl.mI++; pl.reloadI = 0; } }
     if (pl.ctrl.swap) {
