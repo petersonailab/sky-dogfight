@@ -353,7 +353,10 @@ class Plane {
   }
   // position lights: red left, green right, white flash on the fin
   lamps(now) {
-    if (this.st.prop) return; const d = this.pos.dist(R.cam.pos); if (d > 5000) return; const s = Math.max(0.42, d * 0.0042), dim = 0.55 + 0.9 * (1 - this.sunK), far = R.direct ? 1 : 1 + 0.6 * smooth(500, 1800, d);   // (the smoothing over time dims what is only a pixel or two)
+    if (this.st.prop) return; const d = this.pos.dist(R.cam.pos), hot = this.abK * smooth(350, 1300, d) * smooth(7500, 4500, d);
+    // from far away an afterburner is a point of light: the flame itself would be lost between the pixels
+    if (hot > 0.02) { const f = this.vm.flames[0], p = _c.set(0, f.p[1], f.p[2] + 2.2).rot(this.q).add(this.pos), g = (FLAME_PAL[this.def.flame] || FLAME_PAL.us).far; FX.glow(p.x, p.y, p.z, Math.max(1.6, d * 0.0052), g[0], g[1], g[2], 0.5 * hot); }
+    if (d > 5000) return; const s = Math.max(0.42, d * 0.0042), dim = 0.55 + 0.9 * (1 - this.sunK), far = R.direct ? 1 : 1 + 0.6 * smooth(500, 1800, d);   // (the smoothing over time dims what is only a pixel or two)
     for (const t of this.vm.tips.slice(0, 2)) { const p = this.tipWorld(t, _c), r = t.p[0] > 0; FX.glow(p.x, p.y, p.z, s * 1.6, r ? 0.05 : 1, r ? 1 : 0.06, r ? 0.3 : 0.03, 0.5 * dim * far); }
     const ph = (now * 0.001 + this.flSeed) % 1.15; if (ph < 0.07 || (ph > 0.16 && ph < 0.21)) { const T = this.hd && this.hd.top, p = (T ? _c.set(T[0], T[1], T[2]) : _c.set(0, Math.min(this.model.radius * 0.2, 3.4), this.model.length * 0.4)).rot(this.q).add(this.pos); FX.glow(p.x, p.y, p.z, Math.max(0.5, d * 0.011), 1, 0.96, 0.92, (1.3 + 2.7 * smooth(120, 30, d)) * dim); }
   }

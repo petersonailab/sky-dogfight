@@ -168,7 +168,7 @@ const HD = {
     const m = {
       id, vb, ib, tex, maps, idx32: !!H.idx32, credit: H.credit, tris: H.ni / 3, nv: H.nv,
       pc: new Float32Array(H.pc), ph: new Float32Array(H.ph), uvo: new Float32Array(H.uvmin), uvs: new Float32Array(H.uvrange),
-      groups: H.groups.map(g => ({ start: g.start, count: g.count, tex: g.tex, color: new Float32Array(g.color), mode: g.mode, double: !!g.double, cutoff: g.cutoff,
+      groups: H.groups.map(g => ({ inner: g.name === 'noz_in', start: g.start, count: g.count, tex: g.tex, color: new Float32Array(g.color), mode: g.mode, double: !!g.double, cutoff: g.cutoff,
         mat: new Float32Array(g.mode === 2 ? [0, 0.95, 0, 1] : HD_NOZ[g.name] || ((g.tex < 0 || H.tex[g.tex].w < 512) && HD_PART.find(q => q[0].test(g.name || '')) || [0, mats])[1]), name: g.name })),
       radius: M.radius || 3, accY: M.accY !== undefined ? M.accY : 99, top: [0, 1, 2].map(k => H.pc[k] + H.ph[k] * V[top + k] / 32767),
     };

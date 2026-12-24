@@ -441,8 +441,8 @@ const NO_MARKS = new Float32Array(16);
 // colours of the fire (linear): c0 shock cells, c1 sheath, c2 core, c3 streaks and the burst when it lights up. Western engines burn orange with a violet sheath, Russian ones
 // blue with a pink core; c: the light it throws on the tail
 const FLAME_PAL = {
-  us: { c0: new Float32Array([0.33, 0.125, 0.045]), c1: new Float32Array([0.030, 0.015, 0.095]), c2: new Float32Array([0.062, 0.017, 0.009]), c3: new Float32Array([0.34, 0.15, 0.05]), c: [1, 0.42, 0.16] },
-  ru: { c0: new Float32Array([0.25, 0.115, 0.17]), c1: new Float32Array([0.008, 0.028, 0.15]), c2: new Float32Array([0.036, 0.014, 0.08]), c3: new Float32Array([0.09, 0.19, 0.34]), c: [0.45, 0.5, 1] },
+  us: { c0: new Float32Array([0.33, 0.125, 0.045]), c1: new Float32Array([0.030, 0.015, 0.095]), c2: new Float32Array([0.062, 0.017, 0.009]), c3: new Float32Array([0.34, 0.15, 0.05]), c: [1, 0.42, 0.16], far: [1, 0.78, 0.56] },
+  ru: { c0: new Float32Array([0.25, 0.115, 0.17]), c1: new Float32Array([0.008, 0.028, 0.15]), c2: new Float32Array([0.036, 0.014, 0.08]), c3: new Float32Array([0.09, 0.19, 0.34]), c: [0.45, 0.5, 1], far: [0.8, 0.78, 1] },
 };
 const LIN = (a, o) => { for (let i = 0; i < 3; i++) o[i] = Math.pow(a[i], 2.2); return o; }, LIN3 = new Float32Array(3);
 
@@ -527,9 +527,10 @@ Object.assign(R, {
     gl.uniform1f(u.uFlash, look.flash || 0); if (u.uSunVis) gl.uniform1f(u.uSunVis, this.sunVis);
     if (u.uAccY) { gl.uniform1f(u.uAccY, m.accY); gl.uniform3fv(u.uAccent, LIN(look.accent || ONE3, LIN3)); }
     if (glass) Shadow.tilesTo(u); this.hdBind(p, m);
-    const it = m.idx32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, isz = m.idx32 ? 4 : 2;
+    const it = m.idx32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, isz = m.idx32 ? 4 : 2, C = this.cam.pos;
+    const front = m.noz && (C.x - model[12]) * model[8] + (C.y - model[13]) * model[9] + (C.z - model[14]) * model[10] < m.noz.u[3];   // seen from there, the inside of the nozzles is hidden
     for (let gi = a0; gi < a1; gi++) {
-      const g = m.groups[gi], pane = g.mode === 2; if (pane) panes = true; if (!this.direct && pane !== glass) continue;
+      const g = m.groups[gi], pane = g.mode === 2; if (g.inner && front) continue; if (pane) panes = true; if (!this.direct && pane !== glass) continue;
       if (pane && !glass && !blend) { blend = true; this.blend('over'); gl.depthMask(false); }
       if (g.double) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
       const t = g.tex >= 0 ? m.tex[g.tex] : null;
@@ -627,7 +628,7 @@ function depthPlane(mesh, model, look, vp) { const gl = R.gl, p = R.use(R.P.plan
 function depthHD(m, model, look, vp, g0, g1) {
   const gl = R.gl, p = R.use(R.P.hdZ), u = p.u; gl.uniformMatrix4fv(u.uVP, false, vp); p.frame = -1; R.hdUniforms(p, m, model, look); R.hdBind(p, m); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.white);
   const it = m.idx32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, isz = m.idx32 ? 4 : 2, G = m.groups, a1 = g1 === undefined ? G.length : g1;
-  for (let i = g0 || 0; i < a1; i++) { const g = G[i]; if (g.mode === 2) continue; gl.uniform1f(u.uMode, g.mode); gl.uniform1f(u.uCut, g.cutoff || 0.5); if (g.mode === 1 && g.tex >= 0) gl.bindTexture(gl.TEXTURE_2D, m.tex[g.tex]); gl.drawElements(gl.TRIANGLES, g.count, it, g.start * isz); }
+  for (let i = g0 || 0; i < a1; i++) { const g = G[i]; if (g.mode === 2 || (g.inner && look.nozK)) continue; gl.uniform1f(u.uMode, g.mode); gl.uniform1f(u.uCut, g.cutoff || 0.5); if (g.mode === 1 && g.tex >= 0) gl.bindTexture(gl.TEXTURE_2D, m.tex[g.tex]); gl.drawElements(gl.TRIANGLES, g.count, it, g.start * isz); }
 }
 
 // ---------- ambient occlusion ----------
