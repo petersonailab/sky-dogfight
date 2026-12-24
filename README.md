@@ -65,17 +65,16 @@
 
 ### 警告聲
 
-機外和座艙視角都聽得到，聲音越急代表越危險：
+機外和座艙視角都聽得到嗶嗶的警報聲，越急代表越危險：
 
 | 聲音 | 意思 |
 |---|---|
 | 慢慢交替的兩個音 | 有敵機正在瞄準你，還沒鎖定 |
-| 「Lock, lock, lock…」和比較快的警報 | 已經被鎖定，隨時會發射；只要還被鎖著就一直喊 |
-| 「Missile, missile, missile…」和急促的警報 | 有飛彈朝你飛來；剩下不到 2 秒時警報會變得更急 |
-| 「Pull up」 | 快撞到海面了，趕快拉起 |
-| 「Over G」 | 轉彎太急，承受的 G 力過大 |
+| 快將近一倍 | 已經被鎖定，隨時會發射；只要還被鎖著就一直響 |
+| 很急促 | 有飛彈朝你飛來 |
+| 最急 | 飛彈不到 2 秒就會打到 |
 
-語音可以在「設定」的「語音警告」關掉，只留警報聲；按 M 是全部靜音。
+按 M 是全部靜音。（以前還有「Lock」「Missile」等語音，2026-12-24 先拿掉了；要加回來的方法寫在 [`tools/voice/make.py`](tools/voice/make.py) 開頭。）
 
 ### 躲飛彈
 
@@ -192,6 +191,6 @@
 
 ## 技術說明
 
-- 遊戲本體是單一 `index.html`：自製 WebGL2 繪圖引擎（延遲著色、物理材質、HDR 環境光、時間抗鋸齒）、合成音效，不需要安裝任何東西；座艙語音的四句話是用語音合成 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)（Apache 2.0）預先產生的（程式在 [`tools/voice/`](tools/voice/)）；天空、雲、海浪、座艙、塗裝全部由程式即時產生。精細模型放在 `models/`，下載一次後存在瀏覽器裡，更新遊戲不用重新下載；載入前先用程式產生的模型，載不到時會自動重試。不支援 WebGL2 或浮點貼圖的舊裝置會自動改用簡化的畫法（也可以在網址加 `?gl1` 強制使用）。原始碼在 `src/`，執行 `python3 build.py` 會重新產生 `index.html`；`tools/hd/` 是把 GLB 轉成 `models/*.bin` 的轉檔程式，其中 `tools/hd/f22/`、`tools/hd/idf/` 和 `tools/hd/f14/` 是產生 F-22、經國號、F-14 模型和塗裝的 Blender 程式（共用的工具在 `tools/hd/kit/`）。
+- 遊戲本體是單一 `index.html`：自製 WebGL2 繪圖引擎（延遲著色、物理材質、HDR 環境光、時間抗鋸齒）、合成音效，不需要安裝任何東西；天空、雲、海浪、座艙、塗裝全部由程式即時產生。精細模型放在 `models/`，下載一次後存在瀏覽器裡，更新遊戲不用重新下載；載入前先用程式產生的模型，載不到時會自動重試。不支援 WebGL2 或浮點貼圖的舊裝置會自動改用簡化的畫法（也可以在網址加 `?gl1` 強制使用）。原始碼在 `src/`，執行 `python3 build.py` 會重新產生 `index.html`；`tools/hd/` 是把 GLB 轉成 `models/*.bin` 的轉檔程式，其中 `tools/hd/f22/`、`tools/hd/idf/` 和 `tools/hd/f14/` 是產生 F-22、經國號、F-14 模型和塗裝的 Blender 程式（共用的工具在 `tools/hd/kit/`）。
 - 連線：公開的 MQTT over WSS 伺服器（[EMQX](https://www.emqx.com/mqtt/public-mqtt5-broker)、[HiveMQ](https://www.mqtt-dashboard.com/)）負責配對和轉送，WebRTC DataChannel 負責直連。公開伺服器上的訊息別人也看得到，呼號不要放個人資料。
 - 進階：網址加 `?nop2p` 只用伺服器轉送；加 `?mqtt=wss://你的伺服器/mqtt` 改用自己的 MQTT 伺服器（可用逗號放多個）。

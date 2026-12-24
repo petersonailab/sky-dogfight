@@ -2,7 +2,7 @@
 
 python3 test/look.py [-s 1280x720] [-d pixel ratio] [-q 2] [-u query] <shot> [<shot> ...]   -> test/shots/look_<name>.png
 shot = name:mode:aircraft[:options[:javascript]]
-  mode     orbit    aircraft alone, camera around it          options yaw=30,pitch=14,dist=24,fov=40
+  mode     orbit    aircraft alone, camera around it          options yaw=30,pitch=14,dist=24,fov=40; tx,ty,tz = the point of the aircraft it turns around, noz=1 the nozzle (yaw 0 = from behind)
            fly      normal view with HUD, three AI aircraft ahead
            cockpit  the same from the cockpit
            menu     main menu
@@ -29,10 +29,10 @@ SHOT = """async ([mode, ac, o, js]) => { const df = window.__df, D = Math.PI / 1
   if (!df.HD.off && d.id !== 'zero') { const g = df.GFX, full = g.most; g.most = () => 0.08; df.HD.want(d.id, true); const t = Date.now(), m = () => df.HD.models[d.id]; await wait(() => (m() && df.HD.models.missiles) || Date.now() - t > 30000); await wait(() => { df.AO.step(60); return !m() || m().ao || df.R.direct || Date.now() - t > 40000; }); g.most = full; }
   if (mode === 'menu') { df.UI.dragging = true; df.UI.yaw = o.yaw === undefined ? 2.6 : o.yaw * D; if (js) new Function('df', js)(df); window.__clock(true); return; }
   df.UI.prefs.pBots = mode === 'orbit' ? 0 : 3; df.UI.prefs.pMode = 'ffa'; document.getElementById('tabPractice').click(); document.getElementById('goBtn').click(); await wait(() => df.Game.active); await sky(o.sky || 'day');   // (the start of a round chooses a sky of its own)
-  const G = df.Game, me = G.me; G.brains.clear(); G.damageLocal = () => {}; me.invUntil = 0; me.pos.set(500, 2300, 800); me.q.ident(); me.vel.set(0, 0, -me.speed); me.trails.length = 0; document.getElementById('ingame').style.display = mode === 'orbit' ? 'none' : '';
+  const G = df.Game, me = G.me; G.brains.clear(); G.damageLocal = () => {}; me.invUntil = 0; me.pos.set(500, 2300, 800); me.q.ident(); me.vel.set(0, 0, -me.speed); me.trails.length = 0; if (o.ab) me.abK = 1; document.getElementById('ingame').style.display = mode === 'orbit' ? 'none' : '';
   G.bots.forEach((b, i) => { b.pos.set(500 + (i - 1) * 420, 2350 + i * 160, -900 - i * 900); b.q.ident(); b.vel.set(0, 0, -200); b.invUntil = 0; });
   df.Input.apply = pl => { const c = pl.ctrl; c.pitch = o.pull ? 1 : 0; c.roll = 0; c.yaw = 0; c.ab = !!o.ab; c.gun = !!o.gun; }; df.CAM.mode = mode === 'cockpit' ? 1 : 0;
-  if (mode === 'orbit') { df.HUD.draw = () => df.HUD.clear(); df.CAM.update = () => { const C = df.R.cam, y = (o.yaw || 30) * D, p = (o.pitch === undefined ? 14 : o.pitch) * D, r = o.dist || 24; C.pos.set(me.pos.x + Math.sin(y) * Math.cos(p) * r, me.pos.y + Math.sin(p) * r, me.pos.z + Math.cos(y) * Math.cos(p) * r); C.fov = (o.fov || 40) * D; C.near = 0.3; C.far = 70000; C.ox = C.oy = 0; C.q.lookDir(new df.V3().subV(me.pos, C.pos).norm(), new df.V3(0, 1, 0)); }; }
+  if (mode === 'orbit') { df.HUD.draw = () => df.HUD.clear(); df.CAM.update = () => { const C = df.R.cam, y = (o.yaw || 30) * D, p = (o.pitch === undefined ? 14 : o.pitch) * D, r = o.dist || 24; F = o.noz ? me.vm.flames[0].p : [0, 0, 0], at = new df.V3(F[0] + (o.tx || 0), F[1] + (o.ty || 0), F[2] + (o.tz || 0)).rot(me.q).add(me.pos); C.pos.set(at.x + Math.sin(y) * Math.cos(p) * r, at.y + Math.sin(p) * r, at.z + Math.cos(y) * Math.cos(p) * r); C.fov = (o.fov || 40) * D; C.near = 0.3; C.far = 70000; C.ox = C.oy = 0; C.q.lookDir(new df.V3().subV(at, C.pos).norm(), new df.V3(0, 1, 0)); }; }
   if (js) await (new (Object.getPrototypeOf(async function () {}).constructor)('df', 'me', js))(df, me); document.getElementById('toast').hidden = true; window.__clock(true); }"""
 
 

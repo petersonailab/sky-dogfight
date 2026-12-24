@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""The words of the cockpit voice -> src/46_voice.js
+"""The words of the cockpit voice -> tools/voice/voice.js
+
+The game does not speak at the moment (the user wanted only the alarm, 2026-12-24). To bring the voice back copy voice.js to
+src/46_voice.js and run build.py: the switch in the settings and the words come back by themselves.
 
 They are spoken by a speech synthesizer: Kokoro-82M (Apache 2.0, https://huggingface.co/hexgrad/Kokoro-82M), always the same
 speaker. The pronunciation is written in phonetic letters, so it does not depend on a dictionary. Afterwards the words go
@@ -18,6 +21,7 @@ import numpy as np
 from scipy.signal import butter, sosfilt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, 'tools', 'voice', 'voice.js')
 RATE, SPEAKER = 24000, 'af_nova'
 WORDS = {   # pronunciation, speed, length in seconds (cuts off the breath after the last sound)
     'lock': ('lˈɑːk!', 1.1, 0.51), 'missile': ('mˈɪsˌɪl!', 1.15, 0.62), 'pull': ('pˈʊl ˈʌp!', 1.3, 0.475), 'overg': ('ˈoʊvɚ dʒˈiː!', 1.15, 0.88)}
@@ -52,9 +56,9 @@ def main():
         if o.wav:
             import soundfile as sf
             os.makedirs(o.wav, exist_ok=True); sf.write(os.path.join(o.wav, w + '.wav'), a, RATE)
-    with open(os.path.join(ROOT, 'src', '46_voice.js'), 'w', encoding='utf-8') as f:
+    with open(OUT, 'w', encoding='utf-8') as f:
         f.write("// ===================== the words of the cockpit voice =====================\n// Written by tools/voice/make.py: speech synthesizer Kokoro-82M (Apache 2.0). 24 kHz, 8 bits per sample (see AU.buildVoice).\nconst VOICE = {\n" + ''.join(f"  {w}: '{s}',\n" for w, s in out.items()) + '};\n')
-    print('src/46_voice.js', os.path.getsize(os.path.join(ROOT, 'src', '46_voice.js')), 'bytes')
+    print(os.path.relpath(OUT, ROOT), os.path.getsize(OUT), 'bytes')
 
 
 if __name__ == '__main__':
