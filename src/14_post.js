@@ -27,7 +27,7 @@ vec4 past(vec2 uv) {
   return max(o / (m + k.x + k.y + k.z + k.w), 0.0);
 }
 void main() {
-  ivec2 last = textureSize(uA, 0) - 1; vec2 size = vec2(last + 1), q = (vUV + uScr.zw) * size; ivec2 mid = clamp(ivec2(floor(q)), ivec2(0), last), at = mid; float r = uOut.x / size.x, dz = 9.0e4, w = 0.0, w2 = 0.0, tiny = 0.0, best = 9.0, f = 0.0, fl = 99.0, fh = 0.0;
+  ivec2 last = textureSize(uA, 0) - 1; vec2 size = vec2(last + 1), q = (vUV + uScr.zw) * size; ivec2 mid = clamp(ivec2(floor(q)), ivec2(0), last), at = mid; float r = uOut.x / size.x, dz = 9.0e4, w = 0.0, w2 = 0.0, tiny = 0.0, ink = 0.0, best = 9.0, f = 0.0, fl = 99.0, fh = 0.0;
   vec3 c = vec3(0.0), c2 = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hi = vec3(-9.0);
 #ifdef LITE
 #define AROUND 5
@@ -44,14 +44,15 @@ void main() {
 #ifndef LITE
     float b = soft(l.a); f += b * g; fl = min(fl, b); fh = max(fh, b);
 #endif
-    if (l.a < -600.0) tiny = 1.0; c += t * g; w += g; c2 += t * (g * g); w2 += g * g; best = min(best, d); m1 += t; m2 += t * t; lo = min(lo, t); hi = max(hi, t); if (z < dz) { dz = z; at = k; }   // edges move with the nearer side
+    if (l.a < -600.0) tiny = 1.0; if (i == 4 && l.a < 0.0 && l.a > -3.0) ink = step(texelFetch(uGV, k, 0).b, -0.5); c += t * g; w += g; c2 += t * (g * g); w2 += g * g; best = min(best, d); m1 += t; m2 += t * t; lo = min(lo, t); hi = max(hi, t); if (z < dz) { dz = z; at = k; }   // edges move with the nearer side
   }
-  m1 /= float(AROUND); vec2 v = texelFetch(uGV, at, 0).xy, h = vUV - v; float sp = length(v * uOut.xy), x = texelFetch(uRe, mid, 0).r;
-  // an aircraft far away and its lights are only a few pixels: a narrower average, and the past is not cut down to what is around, or they would fade
-  c = mix(c / w, c2 / w2, max(tiny, min(x * 2.0, 1.0)));
+  m1 /= float(AROUND); vec2 v = texelFetch(uGV, at, 0).xy, h = vUV - v; float sp = length(v * uOut.xy), go = ink * smoothstep(0.02, 0.25, sp), x = texelFetch(uRe, mid, 0).r;
+  // an aircraft far away and its lights are only a few pixels: a narrower average, and the past is not cut down to what is around, or they would fade.
+  // Much the same for what is written on the instruments (ink): thin lines and small letters have to stay easy to read while the head moves (go)
+  c = mix(c / w, c2 / w2, max(max(tiny, ink), min(x * 2.0, 1.0)));
   // how much this picture counts: less if its sample lies far from the middle of the pixel, more where things move or effects flicker
-  float a = mix(0.05, 0.1, clamp(sp * 0.2, 0.0, 1.0)) * mix(0.45, 1.0, exp(-2.0 * best * r * r)); a = max(max(max(a, x * 0.6), 1.0 / uAge), 0.7 * smoothstep(12.0, 60.0, sp)); if (min(h.x, h.y) < 0.0 || max(h.x, h.y) > 1.0) a = 1.0;
-  vec4 old = past(h); vec3 p = yc(pack(old.rgb)), e = sqrt(max(m2 / float(AROUND) - m1 * m1, 0.0)) * mix(mix(1.5, 1.0, clamp(sp, 0.0, 1.0)), 4.0, tiny); lo = max(lo, m1 - e); hi = min(hi, m1 + e);
+  float a = mix(0.05, 0.1, clamp(sp * 0.2, 0.0, 1.0)) * mix(0.45, 1.0, exp(-2.0 * best * r * r)); a = max(max(max(a, max(x * 0.6, 0.08 * ink + 0.17 * go)), 1.0 / uAge), 0.7 * smoothstep(12.0, 60.0, sp)); if (min(h.x, h.y) < 0.0 || max(h.x, h.y) > 1.0) a = 1.0;
+  vec4 old = past(h); vec3 p = yc(pack(old.rgb)), e = sqrt(max(m2 / float(AROUND) - m1 * m1, 0.0)) * mix(mix(1.5, 1.0, clamp(sp, 0.0, 1.0)), 4.0, max(tiny, 0.6 * go)); lo = max(lo, m1 - e); hi = min(hi, m1 + e);
   vec3 cc = (lo + hi) * 0.5, u = abs((p - cc) / ((hi - lo) * 0.5 + 1e-4)); float k = max(u.x, max(u.y, u.z)); if (k > 1.0) p = cc + (p - cc) / k;
   vec3 o = min(unpack(clamp(cy(mix(p, c, a)), 0.0, 0.9989)), vec3(900.0)); if (!(o.r + o.g + o.b >= 0.0)) o = vec3(0.0);
 #ifdef LITE

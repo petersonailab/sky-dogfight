@@ -23,7 +23,7 @@ void main() { vec4 w = uModel * vec4(aPos, 1.0); vW = w.xyz; vN = (uModel * vec4
 }`;
 const COCK_FS = `varying vec3 vW; varying vec3 vN; varying vec3 vO; varying vec2 vUV; varying float vM; uniform sampler2D uTex; uniform vec3 uPaint; uniform vec3 uSide; uniform float uGlow;
 #ifdef REL
-#define PRINT texture2D(uTex, vUV, uLod - 0.35)
+#define PRINT texture2D(uTex, vUV, uLod - 1.0)
 #else
 #define PRINT texture2D(uTex, vUV)
 #endif
@@ -51,7 +51,8 @@ SH.cockS = { hdr: true, def: '#define REL 1\n', vs: COCK_VS, fs: GLSL_GBUF + GLS
 void main() {
   vec3 px = dFdx(vW), py = dFdy(vW), dx = dFdx(vO), dy = dFdy(vO), N = normalize(vN), base, emi, gd; float rough, metal, ao; vec2 grit; if (dot(N, vW) > 0.0) N = -N; float up = dot(N, uUpA); stuff(vec3(0.0, up, 0.0), base, emi, rough, metal, ao, grit);
   vec2 g = grain(vO, dx, dy, grit.x, gd); N = dent(N, px, py, dx, dy, gd * grit.y); rough += (g.x - 0.5) * 0.3 * step(0.05, grit.y); base *= 1.0 + (g.y - 0.5) * 0.2;
-  put(2.0, length(vW), base, ao, N, clamp(rough, 0.06, 0.97), metal, emi); }`,
+  put(2.0, length(vW), base, ao, N, clamp(rough, 0.06, 0.97), metal, emi); if (vM > 3.5 && vM < 5.5) gVel.b = -1.0;   // displays and printed panels: something to read, see SH.taa
+}`,
 };
 SH.cockZ = { hdr: true, vs: 'attribute vec3 aPos; uniform mat4 uModel; uniform mat4 uCVP; void main() { gl_Position = uCVP * uModel * vec4(aPos, 1.0); }', fs: 'void main() { gl_FragColor = vec4(1.0); }' };
 // canopy and HUD glass: mode 0 = canopy (faint reflections, fine scratches near the sun), 1 = HUD combiner
