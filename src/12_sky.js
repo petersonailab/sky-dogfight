@@ -1,17 +1,23 @@
 // ===================== quality settings, environment data, sky + sea =====================
 // GFX: what each quality level draws. The level is the player's choice; the resolution inside a level follows the frame time.
+// scale: resolution of the finished picture (device pixels per CSS pixel, at most). px: the same for what is drawn in every single frame; the frames
+// over time add up to the full picture (Post.taa); low: the same as a part of the finished picture, which matters on ordinary screens. ss: more pixels
+// than the screen has, where px allows it. min: how far the resolution per frame may fall; thin: and that of the finished picture, in the lower half.
+// cube: side of the map of the surroundings; ao: directions per pixel of the ambient occlusion (0: only what is baked into the models); sun: samples
+// of a soft shadow; touch: steps of the contact shadows; mirror: steps of reflections of the scene itself; blur: samples of the motion blur
 const GFX = {
-  q: 2, msaa: 4, scale: 1, ss: 1, min: 0.6, k: 1, cloudDiv: 4, cloudSteps: 72, shadow: 1024, bloom: 6, fxaa: false, volN: 256, hdPx: 5, dynamic: true,
+  q: 2, scale: 1, px: 1, low: 1, ss: 1, min: 0.6, thin: 1, k: 1, cloudDiv: 4, cloudSteps: 72, shadow: 1024, bloom: 6, volN: 256, hdPx: 5, dynamic: true, taa: true,
   LV: {
-    1: { beams: false, msaa: 0, scale: 1.25, ss: 1, min: 0.62, cloudDiv: 5, cloudSteps: 44, shadow: 768, bloom: 4, fxaa: true, volN: 192, hdPx: 34 },
-    2: { beams: false, msaa: 4, scale: 1.5, ss: 1, min: 0.62, cloudDiv: 4, cloudSteps: 64, shadow: 1024, bloom: 5, fxaa: false, volN: 256, hdPx: 5 },
-    3: { msaa: 4, scale: 2, ss: 1, min: 0.8, cloudDiv: 3, cloudSteps: 92, shadow: 2048, bloom: 6, fxaa: false, volN: 256, hdPx: 3, beams: true },
-    4: { msaa: 4, scale: 2, ss: 1.5, min: 0.66, cloudDiv: 3.4, cloudSteps: 110, shadow: 2048, bloom: 7, fxaa: false, volN: 256, hdPx: 3, beams: true },
+    1: { scale: 1.25, px: 1, low: 0.8, ss: 1, min: 0.5, thin: 0.7, cloudDiv: 4.2, cloudSteps: 44, shadow: 768, bloom: 5, volN: 192, hdPx: 34, beams: false, cube: 64, ao: 0, sun: 0, touch: 0, mirror: 0, blur: 8, haze: 0 },
+    2: { scale: 1.5, px: 1.25, low: 0.9, ss: 1, min: 0.52, thin: 0.8, cloudDiv: 3.4, cloudSteps: 64, shadow: 1024, bloom: 6, volN: 256, hdPx: 5, beams: false, cube: 128, ao: 1, sun: 8, touch: 7, mirror: 0, blur: 12, haze: 10 },
+    3: { scale: 2, px: 1.6, low: 1, ss: 1, min: 0.56, thin: 0.85, cloudDiv: 2.6, cloudSteps: 92, shadow: 2048, bloom: 6, volN: 256, hdPx: 3, beams: true, cube: 128, ao: 2, sun: 12, touch: 10, mirror: 12, blur: 17, haze: 12 },
+    4: { scale: 2, px: 2, low: 1, ss: 1.4, min: 0.6, thin: 0.85, cloudDiv: 2.8, cloudSteps: 110, shadow: 2048, bloom: 7, volN: 256, hdPx: 3, beams: true, cube: 256, ao: 3, sun: 16, touch: 14, mirror: 18, blur: 24, haze: 14 },
   },
   set(q) { this.q = this.LV[q] ? q : 2; Object.assign(this, this.LV[this.q]); this.ok = -1; this.bad = 9; this.probe = 0; this.capped = 0; this.slow = this.fast = 0; this.hold = 2; this.setLevel(1); },
-  // render scale: device pixels per CSS pixel, times the dynamic factor. ss: draw more pixels than the screen has and average
-  // them ('極致'); never more than nine million pixels
-  current() { const d = window.devicePixelRatio || 1; return Math.min(Math.max(Math.min(d, this.scale), Math.min(d * this.ss, 2)), Math.sqrt(9e6 / (innerWidth * innerHeight || 1))) * this.k; },
+  // both in device pixels per CSS pixel: of the finished picture, and of what is drawn per frame (times the dynamic factor); never more than nine million pixels
+  most() { return Math.sqrt(9e6 / (innerWidth * innerHeight || 1)); },
+  sharp() { return Math.min(window.devicePixelRatio || 1, Math.max(this.scale, 1), this.most()) * lerp(this.thin, 1, Math.min(1, this.level * 2)); },
+  current() { const d = window.devicePixelRatio || 1; return Math.min(Math.min(d, this.scale) * this.ss * (R.direct ? 1 : this.low), Math.max(this.px, this.ss), this.most()) * this.k; },
   // ---------- the graphics card ----------
   card() { if (this.cardS === undefined) { let s = ''; try { const gl = R.gl, x = gl.getExtension('WEBGL_debug_renderer_info'); s = String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''); } catch (e) { /* hidden by the browser */ } this.cardS = s; } return this.cardS; },
   // "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)" -> "NVIDIA GeForce RTX 3060"
@@ -23,12 +29,8 @@ const GFX = {
     if (/intel.*\bu?hd graphics|intel.*\bhd\b/i.test(s)) return 1;
     return 2;
   },
-  // workload inside a quality level, 1 = full .. 0 = lowest: first a little resolution, then multisampling is swapped for
-  // the cheaper edge filter, then the rest of the resolution
-  setLevel(l) {
-    const L = this.LV[this.q]; this.level = clamp(l, 0, 1); const top = !L.msaa || this.level >= 0.5; this.msaa = top ? L.msaa : 0; this.fxaa = !this.msaa;
-    this.k = !L.msaa ? lerp(this.min, 1, this.level) : top ? lerp(0.82, 1, this.level * 2 - 1) : lerp(this.min, 0.92, this.level * 2); this.slow = this.fast = 0; this.hold = 1.3;
-  },
+  // workload inside a quality level, 1 = full .. 0 = lowest: the number of pixels drawn per frame
+  setLevel(l) { this.level = clamp(l, 0, 1); this.k = Math.sqrt(lerp(this.min * this.min, 1, this.level)); this.slow = this.fast = 0; this.hold = 1.3; },
   // called once per frame with the real frame time (s): looks for the highest workload that still holds the frame rate
   slow: 0, fast: 0, crawl: 0, hold: 0, ema: 0.016, level: 1, ok: -1, bad: 9, probe: 0, capped: 0,
   tick(dt) {
@@ -63,7 +65,7 @@ const Env = {
   sunCol: new Float32Array([0.9, 0.8, 0.7]), ambU: new Float32Array(3), ambS: new Float32Array(3), ambD: new Float32Array(3), mie: new Float32Array([1.7, 1, 0.4]), seaRef: new Float32Array(3),
   bR: new Float32Array([5.802e-6, 13.558e-6, 33.1e-6]), skyA: new Float32Array([0, 1, 0, 0.02]), bM: new Float32Array([8e-6, 1 / 1300]), sunAz: new Float32Array([1, 0]),
   flashP: new Float32Array(8), flashC: new Float32Array(6), shSun: new Float32Array([1 / 32768, 0, 700, 1]), vb: new Float32Array([1 / 32768, 700, 1 / 2880, 3580]),
-  tex: {}, jobs: [], pool: null, fade: 0, probe: null, probeI: 0, probeT: -1,
+  tex: {}, jobs: [], pool: null, fade: 0, ibl: null,
   // ---------- generation (worker, or in slices on the main thread) ----------
   init() {
     const blank = (r, g, b, a) => R.texture({ w: 1, h: 1, data: new Uint8Array([r, g, b, a]) });
@@ -74,7 +76,7 @@ const Env = {
       if (R.gl2) this.swap('wave', { w: r.N, h: r.N, fmt: 'f16', data: r.data, mips: true, repeat: true, aniso: true });
       else { const d = new Uint8Array(r.data.length); for (let i = 0; i < d.length; i++) d[i] = clamp(Math.round((i & 3) < 2 ? r.data[i] * 32 + 128 : r.data[i] * 16), 0, 255); this.swap('wave', { w: r.N, h: r.N, data: d, mips: true, repeat: true, aniso: true }); }
     });
-    if (!R.direct) this.probe = [0, 1].map(() => R.target(256, 128, { fmt: 'f16', mips: true, repeat: true }));
+    if (!R.direct) this.initLight();
   },
   swap(name, o) { const old = this.tex[name]; this.tex[name] = R.texture(o); if (old) R.gl.deleteTexture(old); },
   // choose the sky (by id or index); generation runs in the background and the scene switches when it is complete
@@ -97,7 +99,7 @@ const Env = {
     // light that comes back from the sea (scattered in the water + the reflected sky)
     const E = i => atm.sun[0][i] * sun[1] + atm.ambUp[i] * 3.0, wat = [0.010, 0.026, 0.043];
     for (let i = 0; i < 3; i++) { this.ambU[i] = atm.ambUp[i]; this.ambS[i] = atm.ambSide[i]; this.seaRef[i] = E(i) / Math.PI * wat[i] + atm.ambSide[i] * 0.09; this.ambD[i] = this.seaRef[i] + atm.ambDn[i]; }
-    this.ready = true; this.probeI = 0; this.probeAll = true;
+    this.ready = true; this.probeAll = true;
     if (vol) {
       this.vol = vol; this.volReady = true;
       this.shSun[0] = 1 / vol.S; this.shSun[2] = vol.y0; this.shSun[3] = 1;
@@ -127,7 +129,7 @@ const Env = {
   // cloud data at a world position: signed distance to the cloud surface (m, negative inside) and sunlight 0..1
   at(p, out) {
     const V = this.vol; out.d = 1000; out.sun = 1; if (!V) return out;
-    const N = V.N, fx = p.x / V.S * N - 0.5, fz = p.z / V.S * N - 0.5, fy = (p.y - V.y0) / V.vy - 0.5;
+    const N = V.N, up = Math.max(V.y0 - p.y, 0) / Math.max(this.sun.y, 0.05), fx = (p.x + this.sun.x * up) / V.S * N - 0.5, fz = (p.z + this.sun.z * up) / V.S * N - 0.5, fy = (p.y - V.y0) / V.vy - 0.5;
     const x0 = Math.floor(fx), z0 = Math.floor(fz), y0 = clamp(Math.floor(fy), 0, V.NY - 2), u = fx - x0, w = fz - z0, v = clamp(fy - y0, 0, 1);
     let r = 0, g = 0;
     for (let c = 0; c < 8; c++) {
@@ -135,7 +137,7 @@ const Env = {
       const q = (((((z0 + k) % N) + N) % N * V.NY + y0 + j) * N + ((x0 + i) % N + N) % N) * 4; r += V.data[q] * wt; g += V.data[q + 1] * wt;
     }
     const t = Math.pow(g / 255, 6 * 0.7);
-    r = r / 255 - 0.5; const ar = Math.abs(r); out.d = p.y > V.top || p.y < V.y0 ? 1000 : ar < 0.25 ? r * 512 : Math.sign(r) * (128 + (ar - 0.25) * 3488); out.sun = p.y > V.top ? 1 : p.y < V.y0 ? t : t; return out;
+    r = r / 255 - 0.5; const ar = Math.abs(r); out.d = p.y > V.top || p.y < V.y0 ? 1000 : ar < 0.25 ? r * 512 : Math.sign(r) * (128 + (ar - 0.25) * 3488); out.sun = p.y > V.top ? 1 : t; return out;
   },
   // ---------- per frame ----------
   frame() {
@@ -169,26 +171,70 @@ const Env = {
   // textures every scene shader may use, bound once per frame
   bind() {
     const T = this.tex; R.bindTex(1, T.sky); R.bindTex(2, T.noise); R.bindTex(3, T.wave); R.bindTex(4, T.shadow);
-    if (R.gl2 && !R.direct) { R.bindTex(5, this.probe[this.probeI & 1].tex[0]); R.bindTex(7, T.vol, R.gl.TEXTURE_3D); R.bindTex(8, T.det, R.gl.TEXTURE_3D); }
+    if (R.gl2 && !R.direct) { const c = R.gl.TEXTURE_CUBE_MAP; R.bindTex(16, this.ibl.env[this.ibl.i], c); R.bindTex(17, this.ibl.irr[this.ibl.i], c); R.bindTex(18, this.ibl.lut.tex[0]); R.bindTex(7, T.vol, R.gl.TEXTURE_3D); R.bindTex(8, T.det, R.gl.TEXTURE_3D); }
     R.gl.activeTexture(R.gl.TEXTURE0);
   },
   // two moving lights (explosions, afterburner): position, radius^2 / intensity colour in scene units
   flash(i, p, soft, r, g, b) { const P = this.flashP, C = this.flashC; P[i * 4] = p.x; P[i * 4 + 1] = p.y; P[i * 4 + 2] = p.z; P[i * 4 + 3] = soft; C[i * 3] = r; C[i * 3 + 1] = g; C[i * 3 + 2] = b; },
-  // surroundings as seen from the camera (equirectangular, with blurred levels): used for reflections and ambient light.
-  // One eighth is redrawn per frame into the hidden copy, then the two swap.
+  // ---------- light from the surroundings ----------
+  // Sky, clouds and sea around the camera are photographed in high dynamic range onto the six sides of a cube, one side per frame. Out of this
+  // picture come a set of ever softer cubes (what surfaces of growing roughness mirror: the reflection lobe of GGX, a fifth of the roughness
+  // per level) and a tiny cube with the light a matt surface receives. When a set is complete it replaces the last one: about five times a second.
+  cube(n, levels) {
+    const gl = R.gl, T = gl.TEXTURE_CUBE_MAP, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, t); gl.texStorage2D(T, levels, gl.RGBA16F, n, n);
+    gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(T, k, gl.CLAMP_TO_EDGE); return t;
+  },
+  initLight() {
+    const gl = R.gl, n = GFX.cube, B = this.ibl || (this.ibl = { fb: gl.createFramebuffer(), i: 0, step: 0, irr: [0, 1].map(() => this.cube(16, 1)) }); B.n = n; B.src = this.cube(n, Math.log2(n) + 1); B.env = [0, 1].map(() => this.cube(n, 5));
+    if (!B.lut) { B.lut = R.target(64, 64, { fmt: 'f16' }); gl.disable(gl.DEPTH_TEST); R.bindTarget(B.lut); R.full(R.use(R.P.dfg)); gl.enable(gl.DEPTH_TEST); }
+  },
+  // draws into side f of a cube, level l (n: its size there)
+  side(t, f, l, n) { const gl = R.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, this.ibl.fb); R.cur = null; gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, t, l); gl.viewport(0, 0, n, n); },
   updateProbe() {
-    if (R.direct || !this.ready) return;
-    const gl = R.gl, all = this.probeAll, T = this.probe[(this.probeI + 1) & 1], p = R.use(R.P.probe);
-    if (all) this.probeStrip = 0;
-    R.bindTarget(T); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); R.blend(null);
-    const n = 8, s = this.probeStrip || 0;
-    if (!all) { gl.enable(gl.SCISSOR_TEST); gl.scissor(s * T.w / n, 0, T.w / n, T.h); }
-    gl.uniform1f(p.u.uVolOn, this.volReady ? 1 : 0);
-    R.full(p); gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST);
-    this.probeStrip = (s + 1) % n;
-    if (all || s === n - 1) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.tex[0]); gl.generateMipmap(gl.TEXTURE_2D); this.probeI++; this.probeAll = false; R.bindTex(5, T.tex[0]); gl.activeTexture(gl.TEXTURE0); }
+    if (R.direct || !this.ready) return; const gl = R.gl, B = this.ibl, C = gl.TEXTURE_CUBE_MAP;
+    if (B.n !== GFX.cube) { gl.deleteTexture(B.src); B.env.forEach(t => gl.deleteTexture(t)); this.initLight(); this.probeAll = true; }
+    const all = this.probeAll, o = B.i ^ 1, n = B.n; if (all) B.step = 0; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false); R.blend(null);
+    const soft = (l, f0, f1) => { const p = R.use(R.P.soften); R.bindTex(9, B.src, C); gl.uniform4f(p.u.uSoft, l / 4, n, l < 2 ? 20 : 32, 0); for (let f = f0; f < f1; f++) { this.side(B.env[o], f, l, n >> l); gl.uniformMatrix3fv(p.u.uSide, false, SIDES[f]); R.full(p); } };
+    do {
+      const s = B.step;
+      if (s < 6) { const p = R.use(R.P.probe); gl.uniform1f(p.u.uVolOn, this.volReady ? 1 : 0); gl.uniformMatrix3fv(p.u.uSide, false, SIDES[s]); this.side(B.src, s, 0, n); R.full(p); }
+      else if (s === 6) { R.bindTex(9, B.src, C); gl.generateMipmap(C); const p = R.use(R.P.matt); gl.uniform1f(p.u.uSize, n); for (let f = 0; f < 6; f++) { this.side(B.irr[o], f, 0, 16); gl.uniformMatrix3fv(p.u.uSide, false, SIDES[f]); R.full(p); } }
+      else if (s < 10) soft(1, (s - 7) * 2, (s - 6) * 2);
+      else if (s === 10) for (let l = 2; l < 5; l++) soft(l, 0, 6);
+      else { gl.activeTexture(gl.TEXTURE0 + 9); gl.bindTexture(C, B.env[o]); for (let f = 0; f < 6; f++) { this.side(B.src, f, 0, n); gl.copyTexSubImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, 0, 0, 0, 0, 0, n, n); } B.i = o; R.bindTex(16, B.env[o], C); R.bindTex(17, B.irr[o], C); }
+      B.step = (s + 1) % 12;
+    } while (all && B.step);
+    this.probeAll = false; gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.cur = null; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.activeTexture(gl.TEXTURE0);
   },
 };
+// the sides of a cube map in their order (+x, -x, +y, -y, +z, -z): directions of the picture's right, its top and its middle
+const SIDES = [[0, 0, -1, 0, -1, 0, 1, 0, 0], [0, 0, 1, 0, -1, 0, -1, 0, 0], [1, 0, 0, 0, 0, 1, 0, 1, 0], [1, 0, 0, 0, 0, -1, 0, -1, 0], [1, 0, 0, 0, -1, 0, 0, 0, 1], [-1, 0, 0, 0, -1, 0, 0, 0, -1]].map(a => new Float32Array(a));
+const SIDE_VS = 'attribute vec2 aPos; uniform mat3 uSide; varying vec3 vDir; void main() { vDir = uSide * vec3(aPos, 1.0); gl_Position = vec4(aPos, 0.0, 1.0); }';
+const GLSL_SEQ = `
+vec2 seq(int i, float n) { uint b = uint(i); b = (b << 16u) | (b >> 16u); b = ((b & 0x55555555u) << 1u) | ((b & 0xAAAAAAAAu) >> 1u); b = ((b & 0x33333333u) << 2u) | ((b & 0xCCCCCCCCu) >> 2u); b = ((b & 0x0F0F0F0Fu) << 4u) | ((b & 0xF0F0F0F0u) >> 4u); b = ((b & 0x00FF00FFu) << 8u) | ((b & 0xFF00FF00u) >> 8u); return vec2((float(i) + 0.5) / n, float(b) * 2.3283064365386963e-10); }
+void frame(vec3 n, out vec3 t, out vec3 b) { float s = n.z >= 0.0 ? 1.0 : -1.0, a = -1.0 / (s + n.z), c = n.x * n.y * a; t = vec3(1.0 + s * n.x * n.x * a, s * c, -s * n.x); b = vec3(c, s + n.y * n.y * a, -n.y); }
+`;
+// uSoft: roughness, side of the source, samples. Each sample reads the level of the source that is as blurred as the gap to its neighbours is wide
+SH.soften = { hdr: true, vs: SIDE_VS, fs: GLSL_SEQ + `varying vec3 vDir; uniform samplerCube uA; uniform vec4 uSoft;
+void main() {
+  vec3 N = normalize(vDir), t, b, o = vec3(0.0); frame(N, t, b); float a = uSoft.x * uSoft.x, a2 = a * a, w = 0.0;
+  for (int i = 0; i < 32; i++) { if (float(i) >= uSoft.z) break;
+    vec2 x = seq(i, uSoft.z); float c = sqrt((1.0 - x.y) / (1.0 + (a2 - 1.0) * x.y)), s = sqrt(1.0 - c * c), p = 6.2831853 * x.x; vec3 H = t * (s * cos(p)) + b * (s * sin(p)) + N * c, L = 2.0 * c * H - N; float nl = dot(N, L); if (nl <= 0.0) continue;
+    float q = c * c * (a2 - 1.0) + 1.0, D = a2 / (3.14159265 * q * q); float l = 0.5 * log2(4.0 / (uSoft.z * D) * 6.0 * uSoft.y * uSoft.y / 12.5663706) + 1.0;
+    o += min(textureLod(uA, L, max(l, 0.0)).rgb, vec3(60.0)) * nl; w += nl; }
+  gl_FragColor = vec4(o / max(w, 1e-4), 1.0); }` };
+SH.matt = { hdr: true, vs: SIDE_VS, fs: GLSL_SEQ + `varying vec3 vDir; uniform samplerCube uA; uniform float uSize;
+void main() {
+  vec3 N = normalize(vDir), t, b, o = vec3(0.0); frame(N, t, b);
+  for (int i = 0; i < 48; i++) { vec2 x = seq(i, 48.0); float c = sqrt(1.0 - x.y), s = sqrt(x.y), p = 6.2831853 * x.x; float l = 0.5 * log2(3.14159265 / (48.0 * max(c, 0.05)) * 6.0 * uSize * uSize / 12.5663706) + 1.0; o += min(textureLod(uA, t * (s * cos(p)) + b * (s * sin(p)) + N * c, l).rgb, vec3(60.0)); }
+  gl_FragColor = vec4(o / 48.0, 1.0); }` };
+// how much of the light from the mirror direction a surface sends to the eye: x = angle (N.V), y = roughness; red: times the reflectance at right angles, green: plus
+SH.dfg = { hdr: true, vs: 'attribute vec2 aPos; varying vec2 vUV; void main() { vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }', fs: GLSL_SEQ + `varying vec2 vUV;
+void main() {
+  float nv = max(vUV.x, 0.004), r = max(vUV.y, 0.03), a = r * r, a2 = a * a; vec3 V = vec3(sqrt(1.0 - nv * nv), 0.0, nv); vec2 o = vec2(0.0);
+  for (int i = 0; i < 160; i++) { vec2 x = seq(i, 160.0); float c = sqrt((1.0 - x.y) / (1.0 + (a2 - 1.0) * x.y)), s = sqrt(1.0 - c * c), p = 6.2831853 * x.x; vec3 H = vec3(s * cos(p), s * sin(p), c), L = 2.0 * dot(V, H) * H - V; if (L.z <= 0.0) continue;
+    float vh = max(dot(V, H), 0.0), g = 0.5 / (L.z * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(L.z * L.z * (1.0 - a2) + a2)) * 4.0 * L.z * vh / c, f = pow(1.0 - vh, 5.0); o += vec2(1.0 - f, f) * g; }
+  gl_FragColor = vec4(o / 160.0, 0.0, 1.0); }` };
 
 // the sea surface: three scrolling layers of a wave field that carries its own statistics (mean slope and mean square),
 // so far away the lost ripples become roughness; reflections, sun glitter (Cox-Munk slopes), whitecaps, cloud shadows
@@ -211,13 +257,17 @@ vec3 sea(vec3 d, float s) {
   vec3 A = vec3(0.115, 0.1, 0.062) * (0.62 + 0.75 * gust);
   vec2 sl = a.xy * A.x + (vec2(b.x * 0.83 - b.y * 0.55, b.y * 0.83 + b.x * 0.55)) * A.y + vec2(c.x * 0.36 + c.y * 0.93, c.y * 0.36 - c.x * 0.93) * A.z;
   vec3 v3 = max(vec3(a.z + a.w - dot(a.xy, a.xy), b.z + b.w - dot(b.xy, b.xy), c.z + c.w - dot(c.xy, c.xy)), 0.0) * 0.5;
-  float var = dot(v3, A * A) + 0.0011 + 0.0012 * gust, sg = sqrt(var);
+  // from close by single ripples show; from far away the finest ones, which no layer has, only make the water rougher (Cox and Munk)
+  float var = dot(v3, A * A) + 0.0011 + 0.0012 * gust + (0.0055 + 0.005 * gust) * smoothstep(40.0, 1400.0, s), sg = sqrt(var);
   float cv = max(-d.y, 0.004); vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y)); float nv = max(dot(-d, n), 0.015);
   float F = 0.02 + 0.98 * pow(1.0 - nv, 5.0 * exp(-2.69 * sg)) / (1.0 + 22.7 * pow(sg, 1.5));
   float sh = cloudSun(P);
+#if defined(HDR) && !defined(PROBE)
+  if (uShN > 0 && s < 4500.0 && uShP.w > 0.5) sh *= tilesSun(1.0, d * s, vec3(0.0, 1.0, 0.0), 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))));   // aircraft low over the water
+#endif
   vec3 r = reflect(d, n); r.y = abs(r.y) + sg * 0.55 + 0.012; r = normalize(r);
 #if defined(HDR) && !defined(PROBE)
-  vec3 ref = textureLod(uProbe, probeUV(r), 1.6 + 6.0 * sg).rgb;
+  vec3 ref = textureLod(uEnv, r, 4.0 * sqrt(1.414 * sg)).rgb;
 #else
   vec3 ref = skyRad(r, 0.4);
 #endif
@@ -233,10 +283,15 @@ vec3 sea(vec3 d, float s) {
   float cs = 21.0, wc = smoothstep(2.2, 9.0, cs * uPx / s); if (wc > 0.0) {
     vec2 k = q / cs, id = floor(k); vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)))) * 43758.5453);
     float ph = fract(t * 0.16 + h.z), on = step(h.x, 0.02 + 0.15 * gust * gust) * smoothstep(0.0, 0.12, ph) * smoothstep(1.0, 0.35, ph); vec2 e = (fract(k) - 0.5 - (h.yz - 0.5) * 0.44) * cs; e = vec2(e.x * 0.8 + e.y * 0.6, e.y * 0.8 - e.x * 0.6);
-    float sz = 1.1 + 2.1 * h.y, r = length(e * vec2(0.55 + 0.4 * ph, 1.25)) / sz + (texture2D(uNoise, q / 37.0).r - 0.5) * 2.2; L = mix(L, E * 0.3183 * 0.62, on * wc * smoothstep(1.0, 0.35, r) * 0.85); }
+    float sz = 1.3 + 2.4 * h.y, r = length(e * vec2(0.4 + 0.35 * ph, 1.4)) / sz + (texture2D(uNoise, q / 37.0).r - 0.5) * 2.2 + (texture2D(uNoise, q / 8.3).r - 0.5) * 1.7 + (texture2D(uNoise, q / 31.0 + 0.4).g - 0.45) * 1.2; L = mix(L, E * 0.3183 * 0.6, on * wc * smoothstep(1.05, 0.1, r) * 0.75); }
 #endif
   return L;
 }
+`;
+// how much of the sun gets through the clouds to a place in the world: from the volume, or below it from where the way to the sun enters it
+const GLSL_CLOUDSUN = `
+uniform sampler3D uVol; uniform vec4 uVB;
+float cloudShade(vec3 w) { if (w.y > uVB.w) return 1.0; float y = max(uVB.y - w.y, 0.0); w.xz += uSunDir.xz / max(uSunDir.y, 0.05) * y; return pow(textureLod(uVol, vec3(w.x * uVB.x, clamp((w.y + y - uVB.y) * uVB.z, 0.012, 0.988), w.z * uVB.x), 0.0).g, 4.2); }
 `;
 // high thin cloud (cirrus) on a shell 9.5 km up, and the sun itself
 const GLSL_HIGH = `
@@ -254,8 +309,8 @@ vec3 cirrus(vec3 c, vec3 d) {
 vec3 sunDisc(vec3 d) { float ct = dot(d, uSunDir); return uSunCol * (smoothstep(0.9999840, 0.9999905, ct) * 900.0 + 22.0 * exp((ct - 1.0) * 16000.0) + 0.5 * exp((ct - 1.0) * 900.0)); }
 `;
 // clouds from the 3-D volume (see 11_envgen.js): shared by the main cloud pass and the reflection probe
-const GLSL_VOL = `
-uniform sampler3D uVol; uniform sampler3D uDet; uniform vec4 uVB;
+const GLSL_VOL = GLSL_CLOUDSUN + `
+uniform sampler3D uDet;
 const float CURV = 7.85e-8, SIG = 0.032;
 vec4 volTap(vec3 p) { return textureLod(uVol, vec3(p.x * uVB.x, clamp((p.y - uVB.y) * uVB.z, 0.012, 0.988), p.z * uVB.x), 0.0); }
 float volDist(float r) { float x = r - 0.5, a = abs(x); return a < 0.25 ? x * 512.0 : sign(x) * (128.0 + (a - 0.25) * 3488.0); }
@@ -270,37 +325,47 @@ vec3 cloudLight(vec3 V, float tl, float ct, float h) {
 `;
 
 // ---------- the shared full-screen sky + sea pass ----------
-const SKY_VS = `attribute vec2 aPos; uniform mat4 uIVP; varying vec3 vDir;
-void main() { vec4 a = uIVP * vec4(aPos, 1.0, 1.0); vDir = a.xyz / a.w; gl_Position = vec4(aPos, 0.999999, 1.0); }`;
+const SKY_VS = `attribute vec2 aPos; uniform mat4 uIVP; uniform vec2 uJt; varying vec3 vDir;
+void main() { vec4 a = uIVP * vec4(aPos - uJt, 1.0, 1.0); vDir = a.xyz / a.w; gl_Position = vec4(aPos, 0.999999, 1.0); }`;
 SH.sky = {
   vs: SKY_VS,
   fs: GLSL_ENV + `
 #ifdef HDR
-uniform sampler2D uProbe; uniform sampler2D uCloudC; uniform vec2 uInvRes;
-vec2 probeUV(vec3 d) { return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5); }
-` + CLOUD_TAP + `
+layout(location = 1) out vec4 oVel; uniform samplerCube uEnv; uniform sampler2D uCloudC; uniform sampler2D uCloudD; uniform mat4 uPV; uniform vec3 uMv;
+` + GLSL_SCR + CLOUD_TAP + GLSL_TILES + `
 #endif
 ` + GLSL_SEA + GLSL_HIGH + `
 varying vec3 vDir;
 void main() {
   vec3 d = normalize(vDir), c; float s = seaDist(d), dist = 6.0e4;
-  if (s < 3.9e5) { c = aerial(sea(d, s), d, s); dist = s; }
-  else { c = cirrus(skyRad(d, 1.0), d) + sunDisc(d); }
 #ifdef HDR
-  vec4 k = cloudTap(gl_FragCoord.xy * uInvRes); c = c * k.a + k.rgb;
+  vec2 uv = scrUV(); vec4 k = cloudTap(uv), z = texture2D(uCloudD, uv); airLit = z.g;
+#endif
+  if (s < 3.9e5) dist = s;
+#ifdef HDR
+  if (k.a < 0.004) c = vec3(0.0); else   // clouds hide it
+#endif
+  if (s < 3.9e5) c = aerial(sea(d, s), d, s);
+  else { c = cirrus(skyRad(d, 1.0), d) + sunDisc(d);
+#ifdef HDR
+    c *= 1.0 - (1.0 - airLit) * 0.55 * (1.0 - exp(-airDepth(d, 1.6e4)));
+#endif
+  }
+#ifdef HDR
+  c = c * k.a + k.rgb;
+  // where this was in the last picture: the clouds if they hide what is behind them, else the sea; the sky only turns
+  float q = k.a < 0.6 ? min(z.r, dist) : dist; vec4 h = uPV * (q < 5.0e4 ? vec4(d * q + uMv, 1.0) : vec4(d, 0.0)); oVel = vec4(uv - (h.xy / h.w * 0.5 + 0.5), 0.0, 6.0e4); if (k.a < 0.2) dist = q;
 #endif
   gl_FragColor = outSolid(c, dist);
 }`,
 };
-// reflections: the same sky and sea drawn as a map of directions, with a coarse look at the clouds
+// one side of the map of the surroundings: the same sky and sea, with a coarse look at the clouds
 SH.probe = {
-  hdr: true,
-  vs: `attribute vec2 aPos; varying vec2 vUV; void main() { vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`,
-  def: '#define PROBE 1\n',
+  hdr: true, vs: SIDE_VS, def: '#define PROBE 1\n',
   fs: GLSL_ENV + GLSL_SEA + GLSL_HIGH + GLSL_VOL + `
-varying vec2 vUV; uniform float uVolOn;
+varying vec3 vDir; uniform float uVolOn;
 void main() {
-  float a = (vUV.x - 0.5) * 6.2831853, e = (vUV.y - 0.5) * 3.14159265; vec3 d = vec3(cos(a) * cos(e), sin(e), sin(a) * cos(e)), c;
+  vec3 d = normalize(vDir), c;
   float sd = seaDist(d); if (sd < 3.9e5) c = aerial(sea(d, sd), d, sd); else c = cirrus(skyRad(d, 1.0), d);
   if (uVolOn > 0.5) {
     float s = 0.0, T = 1.0, w = 0.0, sm = 0.0, ct = dot(d, uSunDir); vec3 L = vec3(0.0);
@@ -318,8 +383,8 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`,
 };
-R.drawSky = function () {
-  const gl = this.gl, p = this.use(this.P.sky);
-  gl.enable(gl.DEPTH_TEST); gl.depthMask(false); this.blend(null); gl.disable(gl.CULL_FACE);   // behind the cockpit nothing is computed
-  this.full(p); gl.depthMask(true);
+// to: draw into this instead of the picture (needs no depth). Behind the cockpit and the aircraft nothing is computed
+R.drawSky = function (to) {
+  const gl = this.gl, p = this.use(this.P.sky); if (to) this.bindTarget(to); else if (!this.direct) this.bindTarget(this.G.s);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(false); this.blend(null); gl.disable(gl.CULL_FACE); if (p.u.uShT) Shadow.tilesTo(p.u); this.full(p); gl.depthMask(true);
 };

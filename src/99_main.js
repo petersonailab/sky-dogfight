@@ -13,7 +13,7 @@ const Main = {
     HUD.init($('hud'));
     HD.init();
     buildSharedMeshes(); FX.init(); FXQ.init();
-    UI.init(hot); GFX.set(UI.prefs.quality); UI.recall(); Env.init(); Env.load(0);
+    UI.init(hot); GFX.set(UI.prefs.quality); UI.recall(); Mat.init(); Env.init(); Env.load(0);
     Input.init();
     UI.updateHangarPlane(); UI.yaw = 2.4;
     Net.init();
@@ -22,7 +22,7 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow, BEAM, BAY };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow, BEAM, BAY, Light, Mat, SH };
   },
   // phones and tablets: a note with the address, nothing else is loaded
   noPhones() {
@@ -34,7 +34,7 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     const now = performance.now();
     const raw = (now - this.last) / 1000, dt = clamp(raw, 0, 0.1); this.last = now;
-    R.time = now / 1000; HD.pulse(); UI.count(now);
+    R.time = now / 1000; R.dt = clamp(raw, 0.003, 0.2); HD.pulse(); UI.count(now);
     GFX.tick(document.hidden || !this.ready ? 0 : raw);
     R.resize(GFX.current()); HUD.resize();
     if (!this.ready) { // the picture is shown as soon as the sky exists; the clouds form a moment later
@@ -66,18 +66,21 @@ const Main = {
   },
   // Things that only show up in flight (cockpit, smoke, tracers, cannon fire) are drawn once in the menu, into nothing: the
   // graphics driver finishes its preparations at the first use, which would otherwise be a visible hitch in the air. For a
-  // type that was not chosen in the menu (swapped in flight, or take-off right away) it happens in the first moments of the flight.
+  // type that was not chosen in the menu (swapped in flight, or take-off right away) it happens in the first moments of the flight. One part per
+  // picture: all of them at once would be the hitch this is meant to prevent.
   rehearse(pl, now) {
     const menu = !Game.active;
     if (R.direct || !pl || !pl.model || this.done === pl.def.id || !Env.volReady || !R.prepare() || (!pl.hd && HD.state[pl.def.id] && !/ready|failed/.test(HD.state[pl.def.id]))) return;
-    if (!Cockpit.cache[pl.def.id]) { Cockpit.get(pl.def.id); return; } if (!Cockpit.tex) { Cockpit.initTex(); return; }   // one step per picture
-    this.done = pl.def.id; const gl = R.gl; gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 0, 0);
+    if (!Cockpit.cache[pl.def.id]) { Cockpit.get(pl.def.id); return; } if (!Cockpit.tex) { Cockpit.initTex(); return; }
+    if (this.partOf !== pl.def.id) { this.partOf = pl.def.id; this.part = 0; } const k = this.part++, gl = R.gl; gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 0, 0); if (k > 3) this.done = pl.def.id;
     try {
-      Shadow.begin(); Cockpit.shadow(pl); pl.look.sh = pl.mslLook.sh = null; if (Shadow.on) pl.castShadow(); Shadow.end(); R.bindScene(); Cockpit.draw(pl, now);
-      pl.look.cut = pl.mslLook.cut = Cockpit.cut(pl); pl.drawBody(true); pl.look.cut = pl.mslLook.cut = null;
-      if (menu) { const p = pl.pos, t = Trails.start({ life: 1, w0: 1, w1: 1, r: 1, g: 1, b: 1, a: 1, gap: 1 }); for (let i = 0; i < 3; i++) Trails.add(t, p.x, p.y, p.z + i * 5); for (let k = 0; k < 4; k++) FX.emit(p.x, p.y, p.z, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, k);
+      if (k === 0) { Shadow.begin(); Cockpit.shadow(pl); if (Shadow.on) pl.castShadow(); Shadow.end(); }
+      if (k === 1) { R.bindTarget(R.G.g); Cockpit.draw(pl, now); }
+      if (k === 2) { R.bindTarget(R.G.g); pl.look.cut = pl.mslLook.cut = Cockpit.cut(pl); pl.drawBody(true); pl.look.cut = pl.mslLook.cut = null; R.bindTarget(R.G.f); R.drawPanes(); }
+      if (k > 2) R.bindTarget(R.G.f);
+      if (k === 3 && menu) { const p = pl.pos, t = Trails.start({ life: 1, w0: 1, w1: 1, r: 1, g: 1, b: 1, a: 1, gap: 1 }); for (let i = 0; i < 3; i++) Trails.add(t, p.x, p.y, p.z + i * 5); for (let k = 0; k < 4; k++) FX.emit(p.x, p.y, p.z, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, k);
       FXQ.begin(); FXQ.quad(p.x, p.y, p.z, p.x, p.y, p.z + 1, 1, 1, 1, 1, 1); FXQ.end(); FX.draw(); FXQ.draw(); FX.clear(); }
-      Cockpit.drawGlass(pl);
+      if (k === 4) Cockpit.drawGlass(pl);
     } catch (e) { console.error(e); }
     gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.cur = null; gl.activeTexture(gl.TEXTURE0); gl.depthRange(0, 1); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); R.blend(null); Cockpit.type = '';
   },
@@ -94,35 +97,40 @@ const Main = {
   // one picture: shadow maps and cloud buffer first, then the scene, then the finishing passes
   renderWorld(now) {
     const me = Game.me, inside = CAM.mode === 1 && me && me.alive, list = Game.planes.filter(pl => !(inside && pl === me));
-    R.frame++; R.setCamera(); Env.frame(); AO.step(4);
-    Shadow.begin(); for (const pl of list) pl.look.sh = pl.mslLook.sh = null;
-    if (inside) Cockpit.shadow(me);
+    R.frame++; R.turn(); R.setCamera(); Env.frame(); AO.step(4);
+    Shadow.begin(); if (inside) { Cockpit.shadow(me); if (Shadow.on) me.castShadow(); }
     if (Shadow.on) for (const pl of list.filter(p => p.shown(now) && R.pxSize(p.pos, p.model.radius) > 26).sort((a, b) => a.pos.distSq(R.cam.pos) - b.pos.distSq(R.cam.pos)).slice(0, 4)) pl.castShadow();
     Shadow.end(); Env.bind(); Env.updateProbe(); FX.lights(this.abLight()); Clouds.render();
-    R.begin();
+    R.begin();   // everything solid; then light, sky and glass (Light.run), then effects
     if (inside) Cockpit.draw(me, now);
-    R.drawSky();
+    if (R.direct) R.drawSky();
     for (const pl of list) pl.draw(now);
-    if (inside) { me.look.cut = me.mslLook.cut = Cockpit.cut(me); me.look.sh = me.mslLook.sh = null; me.drawBody(true); me.look.cut = me.mslLook.cut = null; }
+    if (inside) { me.look.cut = me.mslLook.cut = Cockpit.cut(me); me.drawBody(true); me.look.cut = me.mslLook.cut = null; }
     W.drawMissiles();
+    Light.run(inside ? me.up(_a) : null);
     Clouds.drawPuffs();
     for (const pl of list) pl.drawFlames(now);
     FXQ.begin(); W.drawTracers(); W.drawMissileGlow(); FXQ.end();
     FX.draw(); FXQ.draw();
     if (inside) Cockpit.drawGlass(me);
-    if (me && HUD.bayR) this.bayView(me, HUD.bayR, now);
-    Post.run();
+    const bay = me && HUD.bayR && this.bayView(me, HUD.bayR, now); this.lens(me, inside);
+    Post.run(); if (bay) Post.inset(this.bv.G, bay[0], bay[1], bay[2]); R.keep();
+  },
+  // what is in focus: the aircraft in view, always sharp like all others; towards the horizon the air makes sea and clouds a touch softer. After a crash
+  // the camera takes its time and opens up. In the cockpit the eye looks far ahead, so the frames right next to it are a little soft
+  lens(me, inside) {
+    const F = Post.focus, pl = Game.view, dead = me && !me.alive; F.d = pl ? clamp(pl.pos.dist(R.cam.pos), 8, 400) : 60; F.far += ((inside ? 0.7 : dead ? 5 : 1.3) - F.far) * Math.min(1, R.dt * 3); F.near = inside ? 1.4 : 0; F.air = dead ? 0 : 15000;
   },
   // The weapon bays can't be seen from behind. While one is open, a camera under the aircraft shows it in a small display (HUD.bayCam keeps
-  // its frame, r is the hole in it): the few things in this picture are drawn once more into that part of the scene, without clouds.
+  // its frame, r is the hole in it): the few things in this picture are drawn once more into small buffers of their own, without clouds. Returns the place on the canvas.
   bayView(me, r, now) {
-    const gl = R.gl, C = R.cam, k = R.W / R.cssW, x = Math.round(r.x * k), y = Math.round(R.H - (r.y + r.s) * k), w = Math.round(r.s * k), s = me.bayI < 2 ? me.baySide : me.bayI & 1 ? 1 : -1, V = this.bv || (this.bv = { p: new V3(), q: new Q() });
-    if (w < 8 || !me.alive || !me.hd) return; V.p.copy(C.pos); V.q.copy(C.q); V.fov = C.fov; V.near = C.near;
+    if (R.direct) return null; const gl = R.gl, C = R.cam, k = R.cv.width / R.cssW, x = Math.round(r.x * k), y = Math.round(R.cv.height - (r.y + r.s) * k), w = Math.round(r.s * k), n = Math.round(w * (GFX.q > 2 ? 1.7 : 1.3)), s = me.bayI < 2 ? me.baySide : me.bayI & 1 ? 1 : -1, V = this.bv || (this.bv = { p: new V3(), q: new Q() });
+    if (w < 8 || !me.alive || !me.hd) return null; if (!V.G || V.G.w !== n) { R.dropBuffers(V.G); V.G = R.buffers(n, n); } V.p.copy(C.pos); V.q.copy(C.q); V.fov = C.fov; V.near = C.near;
     const K = this.bayCams[me.bayI >> 1], at = _b.set(s * K[3], K[4], K[5]); C.pos.set(s * K[0], K[1], K[2]);
-    C.q.lookDir(_a.subV(at, C.pos).norm().rot(me.q), me.up(_c)); C.pos.rot(me.q).add(me.pos); C.fov = K[6] * DEG; C.near = 0.3; V.f = V.f || [new Float32Array(8), new Float32Array(6)]; V.f[0].set(Env.flashP); V.f[1].set(Env.flashC); Env.flash(1, C.pos, 40, K[7], K[7], K[7]); R.frame++; R.setCamera(1, w);
-    gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, w, w); gl.viewport(x, y, w, w); gl.clear(gl.DEPTH_BUFFER_BIT); R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD); gl.activeTexture(gl.TEXTURE0);
-    R.drawSky(); me.drawBody(true); W.drawMissiles(); me.drawFlames(now); FXQ.begin(); W.drawMissileGlow(); FXQ.end(); FX.draw(); FXQ.draw();
-    gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, R.W, R.H); Clouds.bind(); Env.flashP.set(V.f[0]); Env.flashC.set(V.f[1]); C.pos.copy(V.p); C.q.copy(V.q); C.fov = V.fov; C.near = V.near; R.frame++; R.setCamera();
+    C.q.lookDir(_a.subV(at, C.pos).norm().rot(me.q), me.up(_c)); C.pos.rot(me.q).add(me.pos); C.fov = K[6] * DEG; C.near = 0.3; V.f = V.f || [new Float32Array(8), new Float32Array(6)]; V.f[0].set(Env.flashP); V.f[1].set(Env.flashC); Env.flash(1, C.pos, 40, K[7], K[7], K[7]); R.frame++; R.G = V.G; R.setCamera(1, n);
+    R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD); gl.activeTexture(gl.TEXTURE0); R.begin();
+    me.drawBody(true); W.drawMissiles(); Light.run(null); me.drawFlames(now); FXQ.begin(); W.drawMissileGlow(); FXQ.end(); FX.draw(); FXQ.draw();
+    R.G = R.main; Clouds.bind(); Env.flashP.set(V.f[0]); Env.flashC.set(V.f[1]); C.pos.copy(V.p); C.q.copy(V.q); C.fov = V.fov; C.near = V.near; R.frame++; R.setCamera(); return [x, y, w];
   },
   bayCams: [[-1.6, -4.7, 3, 0.4, -1.2, -1.35, 47, 15], [5, -1.9, 1.5, 1.4, -0.6, -1.3, 49, 8]],   // main bay, side bay: camera, the point it looks at (m, x outwards), field of view (degrees), its lamp
   // the afterburner of the aircraft in view lights its own tail

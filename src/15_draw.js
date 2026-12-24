@@ -1,12 +1,13 @@
 // ===================== drawing aircraft, missiles, flames =====================
-// Materials are physically based (see GLSL_LIGHT): paint colours are linearised, light comes from the sun, the sky map and
-// the surroundings; aircraft near the camera also cast shadows on themselves and carry baked ambient occlusion.
+// Materials are physically based. On the normal path the shaders here only say what a surface is made of (GLSL_GBUF: base colour, normal
+// and roughness maps, metal, how it moved); 16_light.js then lights it together with everything else. Glass is kept until that is done and
+// laid over the picture. The simple path (R.direct) lights each surface right here (GLSL_LIGHT).
 const GLSL_OVER = `
 #ifdef HDR
-uniform sampler2D uCloudC; uniform sampler2D uCloudD; uniform vec2 uInvRes;
-` + CLOUD_TAP + `
+uniform sampler2D uCloudC; uniform sampler2D uCloudD;
+` + GLSL_SCR + CLOUD_TAP + `
 // air and clouds between the camera and a point at distance s in direction d
-vec3 through(vec3 c, vec3 d, float s) { c = aerial(c, d, s); vec2 uv = gl_FragCoord.xy * uInvRes; vec4 k = cloudTap(uv); float z = texture2D(uCloudD, uv).r;
+vec3 through(vec3 c, vec3 d, float s) { c = aerial(c, d, s); vec2 uv = scrUV(); vec4 k = cloudTap(uv); float z = texture2D(uCloudD, uv).r;
   return mix(c, c * k.a + k.rgb, smoothstep(z * 0.7, z * 1.25, s)); }
 #else
 vec3 through(vec3 c, vec3 d, float s) { return aerial(c, d, s); }
@@ -25,31 +26,36 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), u.x), u.y); }
 float fb(vec2 p) { return vn(p) * 0.55 + vn(p * 2.1 + 3.1) * 0.3 + vn(p * 4.3 + 7.7) * 0.15; }
 `;
-// bump mapping without tangents: heights in metres at the pixel and one pixel to the right / up. The slope is taken in the
-// plane of the triangle itself, so it stays right where the smooth normal of a model leans far away from its surface.
-const GLSL_BUMP = `
-#ifdef DERIV
-vec3 bump(vec3 P, vec3 N, float h, float hx, float hy) {
-  vec3 px = dFdx(P), py = dFdy(P), c = cross(px, py);
-  return normalize(N - ((hx - h) * cross(py, c) + (hy - h) * cross(c, px)) / max(dot(c, c), 1e-24)); }
+// REL: places are relative to the camera (a float is too coarse for places kilometres from the origin of the world), and vPrev is
+// where the point was in the last picture (R.motion)
+const GLSL_REL = `
+#ifdef REL
+uniform mat4 uVR; uniform mat4 uMot; varying vec4 vPrev; uniform mat4 uBonesP[${BONES}];   // hinged parts as they were in the last picture
+#define uVP uVR
+#else
+uniform mat4 uVP;
 #endif
 `;
-const PLANE_VS = `attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aInfo; attribute float aAO;
-uniform mat4 uModel; uniform mat4 uVP; uniform mat4 uBones[${BONES}]; uniform vec2 uFired;
+const PLANE_VS = GLSL_REL + `attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aInfo; attribute float aAO;
+uniform mat4 uModel; uniform mat4 uBones[${BONES}]; uniform vec2 uFired;
 varying vec3 vObj; varying vec3 vObjN; varying vec3 vW; varying vec3 vN; varying vec2 vMat;
 void main() {
   float sl = aInfo.z;
+#ifdef REL
+  vPrev = vec4(0.0, 0.0, 0.0, 1.0);
+#endif
   if ((sl > 0.5 && sl < 20.5 && sl < uFired.x + 0.5) || (sl > 20.5 && sl - 20.0 < uFired.y + 0.5)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vObj = vec3(0.0); vObjN = vec3(0.0, 1.0, 0.0); vW = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vMat = vec2(0.0); return; }
   vec4 p = vec4(aPos, 1.0); vec4 n = vec4(aNor, 0.0);
-  if (aInfo.y > 0.5) { mat4 B = uBones[int(aInfo.y + 0.5)]; p = B * p; n = B * n; }
+  vec4 p0 = p; if (aInfo.y > 0.5) { mat4 B = uBones[int(aInfo.y + 0.5)]; p = B * p; n = B * n; }
   vObj = aPos; vObjN = aNor; vMat = vec2(aInfo.x, aAO);
   vec4 w = uModel * p; vW = w.xyz; vN = (uModel * n).xyz;
   gl_Position = uVP * w;
+#ifdef REL
+  vPrev = uMot * (aInfo.y > 0.5 ? uModel * (uBonesP[int(aInfo.y + 0.5)] * p0) : w);
+#endif
 }`;
-SH.plane = {
-  def: '#define SHADOWS 1\n',
-  vs: PLANE_VS,
-  fs: GLSL_ENV + GLSL_LIGHT + GLSL_OVER + GLSL_NOISE + GLSL_BUMP + `
+// paint of the coded models: camouflage, bands, national markings
+const PLANE_PAINT = `
 varying vec3 vObj; varying vec3 vObjN; varying vec3 vW; varying vec3 vN; varying vec2 vMat;
 uniform vec3 uTop; uniform vec3 uBot; uniform vec3 uC2; uniform vec3 uC3; uniform vec3 uRad; uniform vec3 uAccent; uniform vec3 uGlass; uniform vec3 uBandCol;
 uniform vec4 uPat; uniform vec4 uBand; uniform vec2 uMetal; uniform float uFlash; uniform float uLite;
@@ -83,8 +89,8 @@ vec3 plates(vec2 q) {
   float e = min(min(f.x, g.x - f.x), min(f.y, g.y - f.y)); vec2 sc = abs(fract((f.x < f.y ? f.y : f.x) / 0.055) - 0.5) * vec2(0.055); float s = smoothstep(0.006, 0.003, length(vec2(sc.x, e - 0.022)));
   return vec3(smoothstep(0.0085, 0.003, e), h21(id + 1.3), s);
 }
-vec3 paintCol(vec3 p, vec3 n, out float worn) {
-  float topw = smoothstep(0.25, 0.65, abs(n.y)); worn = 0.0;
+vec3 paintCol(vec3 p, vec3 n) {
+  float topw = smoothstep(0.25, 0.65, abs(n.y));
   vec2 uv = mix(vec2(p.z, p.y + abs(p.x) * 0.3), vec2(p.x, p.z), topw) * uPat.y;
   vec3 c = uTop; float pat = uPat.x;
   if (pat > 0.5 && pat < 1.5) { float v = fb(uv); c = mix(mix(uC3, uTop, smoothstep(0.385, 0.415, v)), uC2, smoothstep(0.565, 0.595, v)); }
@@ -104,6 +110,131 @@ vec3 paintCol(vec3 p, vec3 n, out float worn) {
   }
   return marks(c, p, n);
 }
+// Detailed skin drawn for this type (see Skins): upper side and lower side (one half each, mirrored), right side, left side.
+// sd: 1 = read at ts (from the side), 0 = at tt (from above or below)
+void sheet(vec3 p, vec3 on, out vec2 tt, out vec2 ts, out float sd) {
+  bool side = abs(on.x) > 0.24 && abs(on.y) < (abs(p.x) < 0.78 ? 0.87 : 0.62); float u = (p.z - uDecM.x) * uDecM.y; sd = side ? 1.0 : 0.0;
+  ts = vec2(u, 2.0 * uDecS.z + (on.x > 0.0 ? 0.0 : uDecS.w) + clamp((p.y - uDecS.x) * uDecS.y, 0.004, 0.996) * uDecS.w); tt = vec2(u, (on.y > 0.0 ? 0.0 : uDecS.z) + clamp(abs(p.x) * uDecM.z, 0.002, 0.998) * uDecS.z);
+}
+// every material but the paint: glass 2 (where it is not drawn as glass), nozzle 3, black holes 4 ...
+void other(float m, vec3 on, out vec3 base, out float metal, out float rough) {
+  metal = 0.0;
+  if (m < 1.5) { base = uAccent; rough = 0.42; }
+  else if (m < 2.5) { base = uGlass * 0.3; rough = 0.05; }
+  else if (m < 3.5) { base = vec3(0.13, 0.125, 0.12); metal = 0.85; rough = 0.42; float r = fract(atan(on.y, on.x) * 3.1831 + 0.5); base *= 0.6 + 0.4 * smoothstep(0.03, 0.09, min(r, 1.0 - r)); }
+  else if (m < 4.5) { base = vec3(0.006); rough = 0.9; }
+  else if (m < 5.5) { base = vec3(0.6, 0.61, 0.59); rough = 0.4; }
+  else if (m < 6.5) { base = vec3(0.17, 0.175, 0.18); rough = 0.45; metal = 0.2; }
+  else if (m < 7.5) { base = vec3(0.012); rough = 0.45; }
+  else if (m < 8.5) { base = vec3(0.42, 0.43, 0.42); rough = 0.28; }
+  else if (m < 9.5) { base = vec3(0.06, 0.072, 0.04); rough = 0.9; }
+  else { base = vec3(0.028, 0.026, 0.024); rough = 0.7; }
+}
+#ifdef CUT
+uniform vec4 uCutS;
+#endif
+`;
+// ---------- normal path: what the surface is made of ----------
+SH.planeG = {
+  hdr: true, def: '#define REL 1\n', vs: PLANE_VS,
+  fs: GLSL_GBUF + GLSL_NOISE + PLANE_PAINT + `uniform sampler2D uMatT;
+void main() {
+  vec3 px = dFdx(vW), py = dFdy(vW), p = vObj, dx = dFdx(p), dy = dFdy(p); vec2 tt, ts; float sd; vec3 on = normalize(vObjN); sheet(p, on, tt, ts, sd);
+  vec2 ax = dFdx(tt), ay = dFdy(tt), bx = dFdx(ts), by = dFdy(ts);
+#ifdef CUT
+  if (distance(vW, uCutS.xyz) < uCutS.w) discard;
+#endif
+  vec3 base; float metal = 0.0, rough = 0.5, m = vMat.x, ao = vMat.y, s = length(vW), near = smoothstep(150.0, 45.0, s); vec3 N = normalize(vN), gd; vec2 g = grain(p, dx, dy, 1.1, gd);
+  if (m < 0.5) {
+    base = paintCol(p, on); metal = uMetal.x; rough = 1.0 - uMetal.y;
+    if (uDecM.w > 0.5) {
+      vec2 u = sd > 0.5 ? ts : tt, ux = sd > 0.5 ? bx : ax, uy = sd > 0.5 ? by : ay; float sc = exp2(uLod);
+      vec4 k = textureGrad(uDecal, u, ux * sc, uy * sc), t = textureGrad(uMatT, u, ux * sc, uy * sc); base = base * (1.0 - k.a) + k.rgb * k.rgb / max(k.a, 0.02);
+      N = relief(N, px, py, ux, uy, (t.rg - 0.50196) * (1.2 * near)); rough += (t.b - 0.5) * 0.5; ao *= mix(1.0, min(t.a * 2.0, 1.0), 0.5);
+    } else {
+      vec2 q = abs(on.y) > 0.55 ? vec2(p.z, abs(p.x)) : vec2(p.z, p.y);
+      vec3 k = plates(q + 40.0); base *= 1.0 + (k.y - 0.5) * 0.09 * near; base *= 1.0 - (k.x * 0.42 + k.z * 0.25) * near; rough += (k.y - 0.5) * 0.1; ao *= 1.0 - 0.5 * k.x * near;
+      float dirt = fb(vec2(p.z * 0.45, abs(p.x) * 2.6 + p.y * 2.1) + 11.0); base *= 0.9 + 0.2 * dirt; rough += (dirt - 0.5) * 0.12;
+    }
+  } else other(m, on, base, metal, rough);
+  if (m < 1.5 || m > 2.5) { N = dent(N, px, py, dx, dy, gd * (m > 3.5 && m < 4.5 ? 0.0 : 0.1) * near); rough += (g.x - 0.5) * 0.34; base *= 1.0 + (g.y - 0.5) * 0.16; }
+  put(1.0, s, base * (1.0 - uFlash), ao, N, rough, metal, vec3(0.5, 0.35, 0.2) * uFlash);
+}`,
+};
+// hi-detail textured aircraft (quantised vertices: int16 position, int16 missile slot, int8 normal, uint8 bone, uint16 uv)
+// bone 0 = rigid airframe; 1.. = control surfaces, swing wings, bay doors, moved by uBones like the procedural models
+const HD_VS = GLSL_REL + `attribute vec3 aPos; attribute float aSlot; attribute vec3 aNor; attribute float aBone; attribute vec2 aUV; attribute float aAO;
+uniform mat4 uModel; uniform mat4 uBones[${BONES}]; uniform vec3 uPC; uniform vec3 uPH; uniform vec2 uUVO; uniform vec2 uUVS; uniform vec2 uFired; uniform float uPropBone;
+varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO;
+void main() {
+  float sl = aSlot;
+#ifdef REL
+  vPrev = vec4(0.0, 0.0, 0.0, 1.0);
+#endif
+  if ((sl > 0.5 && sl < 20.5 && sl < uFired.x + 0.5) || (sl > 20.5 && sl - 20.0 < uFired.y + 0.5)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vW = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vUV = vec2(0.0); vO = vec4(-99.0, 0.0, 0.0, 1.0); return; }
+  vec3 lp = uPC + aPos * uPH; vO = vec4(abs(aBone - uPropBone) < 0.5 ? -99.0 : lp.y, lp.x, lp.z, aAO); // propeller blades never get the fin-tip colour
+  vec4 p = vec4(lp, 1.0); vec4 n = vec4(aNor, 0.0);
+  vec4 p0 = p; if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; }
+  vec4 w = uModel * p; vW = w.xyz; vN = (uModel * n).xyz; vUV = uUVO + aUV * uUVS;
+  gl_Position = uVP * w;
+#ifdef REL
+  vPrev = uMot * (aBone > 0.5 ? uModel * (uBonesP[int(aBone + 0.5)] * p0) : w);
+#endif
+}`;
+// uMat: metal, smoothness, how deep the relief of the material map is, brightness of the paint
+const HD_FS = `
+varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO;
+uniform sampler2D uTex; uniform float uHasTex; uniform vec4 uColor; uniform float uMode; uniform float uCut; uniform float uFlash; uniform vec4 uMat;
+uniform float uAccY; uniform vec3 uAccent;
+float lum(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
+#ifdef CUT
+uniform vec4 uCutS;
+#endif
+`;
+SH.hdG = {
+  hdr: true, def: '#define REL 1\n', vs: HD_VS,
+  fs: GLSL_GBUF + HD_FS + `uniform sampler2D uMatT;
+void main() {
+  vec3 px = dFdx(vW), py = dFdy(vW), q = vec3(vO.y, vO.x, vO.z), dx = dFdx(q), dy = dFdy(q); vec2 ux = dFdx(vUV), uy = dFdy(vUV);
+#ifdef CUT
+  if (distance(vW, uCutS.xyz) < uCutS.w) discard;
+#endif
+  vec4 base = uColor, t = vec4(0.50196, 0.50196, 0.5, 0.5);
+  if (uHasTex > 0.5) { base *= texture2D(uTex, vUV, uLod); t = texture2D(uMatT, vUV, uLod); }
+  if (uMode > 0.5 && base.a < uCut) discard;
+  float s = length(vW), l0 = lum(base.rgb), near = smoothstep(160.0, 50.0, s), metal = uMat.x, rough = 1.0 - uMat.y, ao = vO.w; vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  base.rgb = pow(base.rgb, vec3(2.2)) * uMat.w; float tip = smoothstep(uAccY, uAccY + 0.03, vO.x) * 0.92; base.rgb = mix(base.rgb, uAccent * (0.6 + 0.9 * l0), tip);
+  // the relief that belongs to the paintwork: panel joints, rivets, hatches; and what the surface is like there
+  N = relief(N, px, py, ux, uy, (t.rg - 0.50196) * 2.0 * (uMat.z * near)); float cav = min(t.a * 2.0, 1.0), worn = max(t.a * 2.0 - 1.0, 0.0);
+  rough += (t.b - 0.5) * 0.5 + (0.3 - l0) * 0.1; ao *= mix(1.0, cav, 0.65); metal = mix(metal, 0.85, worn * 0.55); rough = mix(rough, 0.36, worn * 0.5);
+  // very dark parts (tyres, intakes, insides of nozzles) stay matt
+  float hole = smoothstep(0.03, 0.004, lum(base.rgb)); vec3 gd; vec2 g = grain(q, dx, dy, 1.1, gd);
+  N = dent(N, px, py, dx, dy, gd * (0.1 * near * (1.0 - hole))); rough += (g.x - 0.5) * 0.34 + 0.2 * hole; metal *= 1.0 - hole * 0.7; base.rgb *= 1.0 + (g.y - 0.5) * 0.14;
+  put(1.0, s, base.rgb * (1.0 - uFlash), ao, N, clamp(rough, 0.06, 1.0), metal, vec3(0.5, 0.35, 0.2) * uFlash);
+}`,
+};
+// ---------- glass ----------
+// Canopies: a thin tinted sheet. It mirrors the surroundings and the sun at both faces, dims what is behind it, and carries a trace of dust that
+// lights up. a0: how much the tint swallows; body: its colour
+const GLASS_FS = `
+#ifdef HDR
+` + GLSL_TILES + `
+#endif
+void pane(vec3 P, vec3 N, float s, vec3 body, float a0, float flash) {
+  vec3 V = -P / s; if (dot(N, V) < 0.0) N = -N; float nv = max(dot(N, V), 0.0), F = 0.04 + 0.96 * pow(1.0 - nv, 5.0); F = 2.0 * F / (1.0 + F);
+  float sh = uSunVis;
+#ifdef HDR
+  if (uShN > 0) sh *= tilesSun(1.0, P, N, 0.0);
+#endif
+  vec3 H = normalize(uSunDir + V); float nh = max(dot(N, H), 0.0), nl = max(dot(N, uSunDir), 0.0);
+  vec3 r = envRefl(reflect(-V, N), 0.02) * F + uSunCol * sh * (F * 60.0 * smoothstep(0.9985, 0.9998, nh) + 0.22 * pow(nh, 260.0));
+  float a = clamp(a0 + F * 0.9, 0.02, 0.97); vec3 c = body * a0 * (envLight(N) + uSunCol * sh * nl * 0.3183) + r + vec3(0.0035) * (envLight(-V) + uSunCol * sh * 0.3183); c = mix(c, vec3(0.5, 0.35, 0.2) * a, flash);
+  vec3 d = -V, t = through(vec3(0.0), d, s), q = through(vec3(1.0), d, s) - t; gl_FragColor = outPre(c * q + t * a, a); react(0.3 + 0.4 * F, 1.0);
+}
+`;
+SH.planeT = {
+  hdr: true, def: '#define REL 1\n', vs: PLANE_VS,
+  fs: GLSL_ENV + GLSL_LIGHT + GLSL_OVER + GLSL_REACT + GLASS_FS + `varying vec3 vW; varying vec3 vN; uniform vec3 uGlass; uniform float uFlash;
 #ifdef CUT
 uniform vec4 uCutS;
 #endif
@@ -111,15 +242,42 @@ void main() {
 #ifdef CUT
   if (distance(vW, uCutS.xyz) < uCutS.w) discard;
 #endif
+  pane(vW, normalize(vN), length(vW), uGlass * 0.6, 0.2, uFlash); }`,
+};
+SH.hdT = {
+  hdr: true, def: '#define REL 1\n', vs: HD_VS,
+  fs: GLSL_ENV + GLSL_LIGHT + GLSL_OVER + GLSL_REACT + GLASS_FS + HD_FS + `
+void main() {
+#ifdef CUT
+  if (distance(vW, uCutS.xyz) < uCutS.w) discard;
+#endif
+  // a tint colours what comes through; the sheet itself scatters hardly any light (a picture on it is paint, which does)
+  vec4 b = uColor; float k = 0.28; if (uHasTex > 0.5) { b *= texture2D(uTex, vUV); k = 0.8; } pane(vW, normalize(vN), length(vW), pow(b.rgb, vec3(2.2)) * (uMat.w * k), b.a * 0.8, uFlash); }`,
+};
+for (const k of ['planeG', 'planeT', 'hdG', 'hdT']) SH[k + 'C'] = Object.assign({}, SH[k], { def: SH[k].def + '#define CUT 1\n', lazy: true });   // without the part around the pilot's head
+// ---------- simple path: lit at once ----------
+// bump mapping without tangents: heights in metres at the pixel and one pixel to the right / up. The slope is taken in the
+// plane of the triangle itself, so it stays right where the smooth normal of a model leans far away from its surface.
+const GLSL_BUMP = `
+#ifdef DERIV
+vec3 bump(vec3 P, vec3 N, float h, float hx, float hy) {
+  vec3 px = dFdx(P), py = dFdy(P), c = cross(px, py);
+  return normalize(N - ((hx - h) * cross(py, c) + (hy - h) * cross(c, px)) / max(dot(c, c), 1e-24)); }
+#endif
+`;
+SH.plane = {
+  ldr: true, vs: PLANE_VS,
+  fs: GLSL_ENV + GLSL_LIGHT + GLSL_OVER + GLSL_NOISE + GLSL_BUMP + PLANE_PAINT + `
+void main() {
+#ifdef CUT
+  if (distance(vW, uCutS.xyz) < uCutS.w) discard;
+#endif
   vec3 base; float metal = 0.0, rough = 0.5, m = vMat.x, ao = vMat.y, s = length(vW - uCam);
   vec3 N = normalize(vN), V = (uCam - vW) / s, on = normalize(vObjN), p = vObj;
   if (m < 0.5) {
-    float worn; base = paintCol(p, on, worn); metal = uMetal.x; rough = 1.0 - uMetal.y;
-    if (uDecM.w > 0.5) { // detailed skin drawn for this type: top | side | bottom sheets, see Skins
-      // sheets: upper side and lower side (one half each, mirrored), right side, left side. Both candidates are read, then one is
-      // chosen: reading at a place that jumps from one sheet to the other would leave a line of blurred dots where they meet
-      bool side = abs(on.x) > 0.24 && abs(on.y) < (abs(p.x) < 0.78 ? 0.87 : 0.62); float u = (p.z - uDecM.x) * uDecM.y, sd = side ? 1.0 : 0.0;
-      vec2 ts = vec2(u, 2.0 * uDecS.z + (on.x > 0.0 ? 0.0 : uDecS.w) + clamp((p.y - uDecS.x) * uDecS.y, 0.004, 0.996) * uDecS.w), tt = vec2(u, (on.y > 0.0 ? 0.0 : uDecS.z) + clamp(abs(p.x) * uDecM.z, 0.002, 0.998) * uDecS.z);
+    base = paintCol(p, on); metal = uMetal.x; rough = 1.0 - uMetal.y;
+    if (uDecM.w > 0.5) { // both candidates are read, then one is chosen: reading at a place that jumps from one sheet to the other would leave a line of blurred dots
+      vec2 tt, ts; float sd; sheet(p, on, tt, ts, sd);
       vec4 k = mix(texture2D(uDecal, tt), texture2D(uDecal, ts), sd); base = base * (1.0 - k.a) + k.rgb * k.rgb / max(k.a, 0.02); rough += (k.a - 0.1) * 0.08;
 #ifdef DERIV
       float hx = mix(texture2D(uDecal, tt + dFdx(tt)).a, texture2D(uDecal, ts + dFdx(ts)).a, sd), hy = mix(texture2D(uDecal, tt + dFdy(tt)).a, texture2D(uDecal, ts + dFdy(ts)).a, sd); if (s < 90.0) N = bump(vW, N, -k.a * 0.0022, -hx * 0.0022, -hy * 0.0022);
@@ -129,54 +287,22 @@ void main() {
       vec3 k = plates(q + 40.0); base *= 1.0 + (k.y - 0.5) * 0.09 * near; base *= 1.0 - (k.x * 0.42 + k.z * 0.25) * near; rough += (k.y - 0.5) * 0.08;
       float dirt = fb(vec2(p.z * 0.45, abs(p.x) * 2.6 + p.y * 2.1) + 11.0); base *= 0.9 + 0.2 * dirt; rough += (dirt - 0.5) * 0.12;
     }
-  } else if (m < 1.5) { base = uAccent; rough = 0.42; }
-  else if (m < 2.5) { base = uGlass; rough = 0.04; }
-  else if (m < 3.5) { base = vec3(0.13, 0.125, 0.12); metal = 0.85; rough = 0.42; float r = fract(atan(on.y, on.x) * 3.1831 + 0.5); base *= 0.6 + 0.4 * smoothstep(0.03, 0.09, min(r, 1.0 - r)); }
-  else if (m < 4.5) { base = vec3(0.006); rough = 0.9; }
-  else if (m < 5.5) { base = vec3(0.6, 0.61, 0.59); rough = 0.4; }
-  else if (m < 6.5) { base = vec3(0.17, 0.175, 0.18); rough = 0.45; metal = 0.2; }
-  else if (m < 7.5) { base = vec3(0.012); rough = 0.45; }
-  else if (m < 8.5) { base = vec3(0.42, 0.43, 0.42); rough = 0.28; }
-  else if (m < 9.5) { base = vec3(0.06, 0.072, 0.04); rough = 0.9; }
-  else { base = vec3(0.028, 0.026, 0.024); rough = 0.7; }
-  float sh = sunShadow(vW, N);
+  } else other(m, on, base, metal, rough);
   if (m > 1.5 && m < 2.5) { // canopy: coated glass over a dark cockpit
-    float nv = max(dot(N, V), 0.0), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0); vec3 r = envRefl(reflect(-V, N), 0.02), H = normalize(uSunDir + V); float nh = max(dot(N, H), 0.0);
-    vec3 c = base * 0.12 * envLight(N) * 3.0 + r * mix(vec3(1.0), 0.4 + uGlass * 4.0, 0.5) * (F * 1.5 + 0.05) + uSunCol * uSunVis * sh * (F * 60.0 * smoothstep(0.9985, 0.9998, nh) + 0.35 * pow(nh, 260.0));
+    base = uGlass; float nv = max(dot(N, V), 0.0), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0); vec3 r = envRefl(reflect(-V, N), 0.02), H = normalize(uSunDir + V); float nh = max(dot(N, H), 0.0);
+    vec3 c = base * 0.12 * envLight(N) * 3.0 + r * mix(vec3(1.0), 0.4 + uGlass * 4.0, 0.5) * (F * 1.5 + 0.05) + uSunCol * uSunVis * (F * 60.0 * smoothstep(0.9985, 0.9998, nh) + 0.35 * pow(nh, 260.0));
     c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
     if (uLite < 0.5) { float a = clamp(0.2 + F, 0.0, 0.95); vec3 d = -V, t = through(vec3(0.0), d, s), q = through(vec3(1.0), d, s) - t; gl_FragColor = outPre(c * q + t * a, a); return; }
     gl_FragColor = outSolid(through(c, -V, s), s); return;
   }
-  vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao * 1.8, sh);
+  vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao * 1.8);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,
 };
-// hi-detail textured aircraft (quantised vertices: int16 position, int16 missile slot, int8 normal, uint8 bone, uint16 uv)
-// bone 0 = rigid airframe; 1.. = control surfaces, swing wings, bay doors, moved by uBones like the procedural models
-const HD_VS = `attribute vec3 aPos; attribute float aSlot; attribute vec3 aNor; attribute float aBone; attribute vec2 aUV; attribute float aAO;
-uniform mat4 uModel; uniform mat4 uVP; uniform mat4 uBones[${BONES}]; uniform vec3 uPC; uniform vec3 uPH; uniform vec2 uUVO; uniform vec2 uUVS; uniform vec2 uFired; uniform float uPropBone;
-varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO;
-void main() {
-  float sl = aSlot;
-  if ((sl > 0.5 && sl < 20.5 && sl < uFired.x + 0.5) || (sl > 20.5 && sl - 20.0 < uFired.y + 0.5)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vW = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vUV = vec2(0.0); vO = vec4(-99.0, 0.0, 0.0, 1.0); return; }
-  vec3 lp = uPC + aPos * uPH; vO = vec4(abs(aBone - uPropBone) < 0.5 ? -99.0 : lp.y, lp.x, lp.z, aAO); // propeller blades never get the fin-tip colour
-  vec4 p = vec4(lp, 1.0); vec4 n = vec4(aNor, 0.0);
-  if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; }
-  vec4 w = uModel * p; vW = w.xyz; vN = (uModel * n).xyz; vUV = uUVO + aUV * uUVS;
-  gl_Position = uVP * w;
-}`;
 SH.hd = {
-  def: '#define SHADOWS 1\n',
-  vs: HD_VS,
-  fs: GLSL_ENV + GLSL_LIGHT + GLSL_OVER + GLSL_NOISE + GLSL_BUMP + `
-varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO;
-uniform sampler2D uTex; uniform float uHasTex; uniform vec4 uColor; uniform float uMode; uniform float uCut; uniform float uFlash; uniform vec4 uMat;
-uniform float uAccY; uniform vec3 uAccent;
-float lum(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
-#ifdef CUT
-uniform vec4 uCutS;
-#endif
+  ldr: true, vs: HD_VS,
+  fs: GLSL_ENV + GLSL_LIGHT + GLSL_OVER + GLSL_NOISE + GLSL_BUMP + HD_FS + `
 void main() {
 #ifdef CUT
   if (distance(vW, uCutS.xyz) < uCutS.w) discard;
@@ -188,25 +314,24 @@ void main() {
   vec3 N = normalize(vN), V = (uCam - vW) / s; if (!gl_FrontFacing) N = -N;
 #ifdef DERIV
   if (uHasTex > 0.5 && uMat.z > 0.0 && s < 120.0) { // the painted panel lines and rivets of the texture also become relief
-    float k = uMat.z * smoothstep(120.0, 40.0, s); N = bump(vW, N, l0 * k, lum(texture2D(uTex, vUV + dFdx(vUV)).rgb) * k, lum(texture2D(uTex, vUV + dFdy(vUV)).rgb) * k); }
+    float k = uMat.z * 0.005 * smoothstep(120.0, 40.0, s); N = bump(vW, N, l0 * k, lum(texture2D(uTex, vUV + dFdx(vUV)).rgb) * k, lum(texture2D(uTex, vUV + dFdy(vUV)).rgb) * k); }
 #endif
   base.rgb = pow(base.rgb, vec3(2.2)) * uMat.w;
   if (uMode < 1.5) { float k = smoothstep(uAccY, uAccY + 0.03, vO.x); base.rgb = mix(base.rgb, uAccent * (0.6 + 0.9 * l0), k * 0.92); }
-  float sh = sunShadow(vW, N);
   if (uMode > 1.5) { // glass
     float nv = max(dot(N, V), 0.0), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0); vec3 H = normalize(uSunDir + V); float nh = max(dot(N, H), 0.0);
-    float a = clamp(base.a * 0.8 + F, 0.06, 0.97); vec3 r = envRefl(reflect(-V, N), 0.02) * (F * 1.35 + 0.02) + uSunCol * uSunVis * sh * (F * 60.0 * smoothstep(0.9985, 0.9998, nh) + 0.3 * pow(nh, 260.0));
+    float a = clamp(base.a * 0.8 + F, 0.06, 0.97); vec3 r = envRefl(reflect(-V, N), 0.02) * (F * 1.35 + 0.02) + uSunCol * uSunVis * (F * 60.0 * smoothstep(0.9985, 0.9998, nh) + 0.3 * pow(nh, 260.0));
     vec3 c = base.rgb * a * envLight(N) * 1.2 + r; c = mix(c, vec3(0.5, 0.35, 0.2) * a, uFlash);
     vec3 d = -V, t = through(vec3(0.0), d, s), q = through(vec3(1.0), d, s) - t; gl_FragColor = outPre(c * q + t * a, a); return;
   }
   // flat military paint, a little uneven; very dark parts (tyres, intakes, nozzle insides) stay matt, bright bare metal shines
   float n = fb(vec2(vO.z * 1.7, vO.y * 1.9 + vO.x * 2.3) + 9.0); rough = clamp(rough + (n - 0.5) * 0.16 + (0.35 - l0) * 0.1, 0.1, 0.95);
-  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.8, sh);
+  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.8);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,
 };
-SH.planeC = Object.assign({}, SH.plane, { def: '#define SHADOWS 1\n#define CUT 1\n', lazy: true }); SH.hdC = Object.assign({}, SH.hd, { def: '#define SHADOWS 1\n#define CUT 1\n', lazy: true });
+SH.planeC = Object.assign({}, SH.plane, { def: '#define CUT 1\n', lazy: true }); SH.hdC = Object.assign({}, SH.hd, { def: '#define CUT 1\n', lazy: true });
 // depth-only versions (shadow map, ambient occlusion)
 SH.planeZ = { hdr: true, vs: PLANE_VS, fs: 'varying vec2 vMat; void main() { if (vMat.x > 1.5 && vMat.x < 2.5) discard; gl_FragColor = vec4(1.0); }' };
 SH.hdZ = { hdr: true, vs: HD_VS, fs: 'varying vec2 vUV; uniform sampler2D uTex; uniform float uMode; uniform float uCut; void main() { if (uMode > 1.5 || (uMode > 0.5 && texture2D(uTex, vUV).a < uCut)) discard; gl_FragColor = vec4(1.0); }' };
@@ -232,7 +357,7 @@ SH.flame = {
 void main() { vL = aPos; gl_Position = uVP * (uModel * vec4(aPos * uScl, 1.0));
   float Ln = uScl.z / uScl.x, s = length(uEye - vec3(0.0, 0.0, 0.5 * Ln)) + 1.0;
   vR = vec4((aPos * vec3(1.0, 1.0, Ln) - uEye) / s, s); }`,
-  fs: GLSL_OUT + GLSL_VEIL + `varying vec3 vL; varying vec4 vR; uniform float uInt; uniform float uMode; uniform float uLn; uniform float uSteps; uniform float uIn; uniform float uDist; uniform vec3 uLit;
+  fs: GLSL_OUT + GLSL_VEIL + GLSL_REACT + `varying vec3 vL; varying vec4 vR; uniform float uInt; uniform float uMode; uniform float uLn; uniform float uSteps; uniform float uIn; uniform float uDist; uniform vec3 uLit;
 uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform float uDia; uniform float uAB; uniform float uPh;
 // one half of a shock diamond (knot units: radius / 0.62 and (z - middle) / half a cell, so the knot is |r| + |z| <= 1):
 // where the line o + v s crosses the cone |r| = 1 - sg z with 0 <= sg z <= 1, folded into the chord iv
@@ -251,12 +376,12 @@ void main() {
   if (uMode > 1.5) { // nozzle glow seen from behind: white-hot centre, coloured ring
     float r = length(vL.xy); float a = uInt * smoothstep(1.0, 0.55, r);
     vec3 col = mix(uC0 * 1.5, uC3, smoothstep(0.05, 0.85, r));
-    gl_FragColor = outAdd(col * a * a * 0.8 * vl); return; }
-  if (uMode > 0.5) { // propeller: a faint disc with a brighter arc where the blades catch the sun
-    float r = length(vL.xy), an = atan(vL.y, vL.x); float a = uInt * smoothstep(1.0, 0.93, r) * smoothstep(0.12, 0.35, r) * (0.55 + 0.45 * r);
+    gl_FragColor = outAdd(col * a * a * 0.8 * vl); react(0.0, 0.0); return; }
+  if (uMode > 0.5) { // propeller: what the blades cover on average, dense near the hub, with a brighter arc where they catch the sun
+    float r = length(vL.xy), an = atan(vL.y, vL.x); float a = uInt * smoothstep(1.0, 0.95, r) * smoothstep(0.1, 0.22, r);
     float g = pow(0.5 + 0.5 * cos((an - uPh) * 2.0), 10.0); float tip = smoothstep(0.93, 0.95, r) * smoothstep(1.0, 0.98, r);
-    vec3 c = uLit * (0.03 + 0.34 * g) + vec3(0.6, 0.42, 0.02) * uLit * tip * 0.9; float al = a * (0.07 + 0.1 * g + 0.12 * tip) * vl;
-    gl_FragColor = outOver(c / max(0.07 + 0.1 * g + 0.12 * tip, 0.05) * 0.1, al); return; }
+    float den = 0.055 / (r + 0.12) + 0.05 * g; vec3 c = mix(uLit * (0.035 + 0.3 * g), vec3(0.5, 0.34, 0.02) * uLit, tip); float al = a * (den + 0.05 * tip) * vl;
+    gl_FragColor = outOver(c, al); react(0.4, al); return; }
   // in nozzle radii from here on: e = where the ray meets the hull (or the eye, uIn), d = its direction
   float Ln = uLn;
   vec3 e = vL * vec3(1.0, 1.0, Ln), d = normalize(vR.xyz);
@@ -302,7 +427,7 @@ void main() {
     }
   }
 #ifdef HDR
-  gl_FragColor = vec4(E * uInt * 0.26 * vl * uExpo, 0.0);
+  gl_FragColor = vec4(E * uInt * 0.26 * vl * uExpo, 0.0); react(0.7 * (1.0 - exp(-tau * k * uInt * 2.0)) * vl, 0.0);
 #else
   // soft saturation: the hottest parts turn white, thin parts keep their colour; partly 'over' so it reads against a bright sky
   gl_FragColor = vec4(1.0 - exp(-E * uInt), (1.0 - exp(-tau * (k * uInt * 0.9))) * 0.7);
@@ -318,15 +443,34 @@ const FLAME_PAL = {
 const LIN = (a, o) => { for (let i = 0; i < 3; i++) o[i] = Math.pow(a[i], 2.2); return o; }, LIN3 = new Float32Array(3);
 
 Object.assign(R, {
-  sunVis: 1,
+  sunVis: 1, panes: [], spare: [],
+  // Which program draws this now: the solid parts or the glass, with or without the part around the pilot's head
+  variant(kind, look, glass) { const n = this.direct ? kind : kind + (glass ? 'T' : 'G'); return this.use(look.cut ? this.get(n + 'C') : this.P[n]); },
+  // the model matrix as the program wants it: relative to the camera on the normal path
+  place(u, model, look) {
+    const gl = this.gl, c = this.cam.pos;
+    if (u.uMot) { const m = RELM, b = this.body; m.set(model); m[12] = (b && Math.abs(b.x - m[12]) < 0.003 ? b.x : m[12]) - c.x; m[13] = (b && Math.abs(b.y - m[13]) < 0.003 ? b.y : m[13]) - c.y; m[14] = (b && Math.abs(b.z - m[14]) < 0.003 ? b.z : m[14]) - c.z; gl.uniformMatrix4fv(u.uModel, false, m); gl.uniformMatrix4fv(u.uMot, false, this.mot); }
+    else gl.uniformMatrix4fv(u.uModel, false, model);
+    if (look.cut && u.uCutS) { const k = look.cut, d = !this.direct; gl.uniform4f(u.uCutS, d ? k[0] - c.x : k[0], d ? k[1] - c.y : k[1], d ? k[2] - c.z : k[2], k[3]); }
+  },
+  // Glass waits here until everything solid has been lit; then it is laid over the picture, the farthest first
+  later(o, model, look) {
+    const r = this.spare.pop() || { M: new Float32Array(16), T: new Float32Array(16), look: {} }; Object.assign(r, o); r.M.set(model); r.T.set(this.mot); r.sun = this.sunVis; r.body = this.body;
+    for (const k of LOOKS) r.look[k] = look[k]; const c = this.cam.pos; r.d = Math.hypot(model[12] - c.x, model[13] - c.y, model[14] - c.z); this.panes.push(r);
+  },
+  drawPanes() {
+    const Q0 = this.panes; if (!Q0.length) return; const gl = this.gl; Q0.sort((a, b) => b.d - a.d); this.blend('over'); gl.depthMask(false);
+    for (const r of Q0) { this.sunVis = r.sun; this.mot.set(r.T); this.body = r.body; if (r.mesh) this.planeGlass(r.mesh, r.M, r.look); else this.hdGroups(r.m, r.M, r.look, r.g0, r.g1, null, true); r.mesh = r.m = r.body = null; this.spare.push(r); }
+    Q0.length = 0; this.sunVis = 1; this.body = null; gl.depthMask(true); this.blend(null); gl.enable(gl.CULL_FACE);
+  },
   // ---- procedural aircraft ----
   planeUniforms(p, model, look) {
     const gl = this.gl, u = p.u;
-    gl.uniformMatrix4fv(u.uModel, false, model); gl.uniformMatrix4fv(u.uBones, false, look.bones || IDENT_BONES);
+    this.place(u, model, look); gl.uniformMatrix4fv(u.uBones, false, look.bones || IDENT_BONES); if (u.uBonesP) gl.uniformMatrix4fv(u.uBonesP, false, look.bonesP || look.bones || IDENT_BONES);
     gl.uniform2f(u.uFired, look.firedR || 0, look.firedI || 0);
   },
   drawPlane(mesh, model, look) {
-    const gl = this.gl, p = this.use(look.cut ? this.get('planeC') : this.P.plane), u = p.u, pt = look.paint, L = LIN3; if (look.cut) gl.uniform4fv(u.uCutS, look.cut);
+    const gl = this.gl, p = this.variant('plane', look), u = p.u, pt = look.paint, L = LIN3, g = mesh.glass;
     this.blend(null); gl.enable(gl.CULL_FACE); this.planeUniforms(p, model, look);
     gl.uniform3fv(u.uTop, LIN(pt.top, L)); gl.uniform3fv(u.uBot, LIN(pt.bot, L)); gl.uniform3fv(u.uC2, LIN(pt.c2, L)); gl.uniform3fv(u.uC3, LIN(pt.c3, L));
     gl.uniform3fv(u.uRad, LIN(pt.rad, L)); gl.uniform3fv(u.uGlass, LIN(pt.glass, L)); gl.uniform3fv(u.uBandCol, LIN(pt.bandCol, L));
@@ -334,18 +478,20 @@ Object.assign(R, {
     gl.uniform4fv(u.uMk, pt.mk || NO_MARKS); gl.uniform1f(u.uMkStyle, pt.mkStyle || 0);
     if (pt.mk) { gl.uniform3fv(u.uMkC0, LIN(pt.mkC0, L)); gl.uniform3fv(u.uMkC1, LIN(pt.mkC1, L)); }
     gl.uniform3fv(u.uAccent, LIN(look.accent || pt.top, L));
-    const sk = pt.skin; if (u.uDecM) { gl.uniform4fv(u.uDecM, sk ? sk.m : NO_SKIN); if (sk) { gl.uniform4fv(u.uDecS, sk.s); this.bindTex(15, sk.tex); gl.activeTexture(gl.TEXTURE0); } }
+    const sk = pt.skin; if (u.uDecM) { gl.uniform4fv(u.uDecM, sk ? sk.m : NO_SKIN); if (sk) { gl.uniform4fv(u.uDecS, sk.s); this.bindTex(15, sk.tex); if (u.uMatT) this.bindTex(25, sk.mat); gl.activeTexture(gl.TEXTURE0); } }
     gl.uniform1f(u.uFlash, look.flash || 0); if (u.uSunVis) gl.uniform1f(u.uSunVis, this.sunVis);
-    this.shadowUniforms(u, look.sh);
-    this.bind(p, mesh); this.aoAttr(p, mesh.ao);
-    const g = mesh.glass; gl.uniform1f(u.uLite, g ? 0 : 1); gl.drawArrays(gl.TRIANGLES, 0, g || mesh.n);
-    if (g && g < mesh.n) { this.blend('over'); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, g, mesh.n - g); gl.depthMask(true); this.blend(null); }
+    this.bind(p, mesh); this.aoAttr(p, mesh.ao); if (u.uLite) gl.uniform1f(u.uLite, g ? 0 : 1); gl.drawArrays(gl.TRIANGLES, 0, g || mesh.n);
+    if (!g || g >= mesh.n) return; if (!this.direct) { this.later({ mesh }, model, look); return; }
+    this.blend('over'); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, g, mesh.n - g); gl.depthMask(true); this.blend(null);
+  },
+  planeGlass(mesh, model, look) {
+    const gl = this.gl, p = this.variant('plane', look, true), u = p.u; gl.enable(gl.CULL_FACE); this.planeUniforms(p, model, look); gl.uniform3fv(u.uGlass, LIN(look.paint.glass, LIN3));
+    gl.uniform1f(u.uFlash, look.flash || 0); gl.uniform1f(u.uSunVis, this.sunVis); Shadow.tilesTo(u); this.bind(p, mesh); gl.drawArrays(gl.TRIANGLES, mesh.glass, mesh.n - mesh.glass);
   },
   aoAttr(p, ao) {
     const gl = this.gl, l = p.a.aAO; if (l === undefined || l < 0) return;
     if (ao) { gl.bindBuffer(gl.ARRAY_BUFFER, ao); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 1, gl.UNSIGNED_BYTE, true, 0, 0); this.enabled.push(l); } else { gl.disableVertexAttribArray(l); gl.vertexAttrib1f(l, 1); }
   },
-  shadowUniforms(u, sh) { const gl = this.gl; if (!u.uShOn) return; gl.uniform1f(u.uShOn, sh ? sh.size : 0); if (sh) gl.uniformMatrix4fv(u.uShM, false, sh.m); },
   hdBind(p, m) {
     const gl = this.gl, a = p.a, used = []; gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
     const at = (name, n, type, norm, off) => { const l = a[name]; if (l === undefined || l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, type, norm, 16, off); used.push(l); };
@@ -356,7 +502,7 @@ Object.assign(R, {
   },
   hdUniforms(p, m, model, look) {
     const gl = this.gl, u = p.u;
-    gl.uniformMatrix4fv(u.uModel, false, model); gl.uniformMatrix4fv(u.uBones, false, look.hdBones || IDENT_BONES);
+    this.place(u, model, look); gl.uniformMatrix4fv(u.uBones, false, look.hdBones || IDENT_BONES); if (u.uBonesP) gl.uniformMatrix4fv(u.uBonesP, false, look.hdBonesP || look.hdBones || IDENT_BONES);
     if (u.uPropBone) gl.uniform1f(u.uPropBone, m.propBone === undefined ? -1 : m.propBone);
     gl.uniform3fv(u.uPC, m.pc); gl.uniform3fv(u.uPH, m.ph);
     if (u.uUVO) { gl.uniform2fv(u.uUVO, m.uvo); gl.uniform2fv(u.uUVS, m.uvs); }
@@ -365,31 +511,32 @@ Object.assign(R, {
   // textured hi-detail model: opaque groups first, glass last (premultiplied blending, no depth writes).
   // g0..g1 picks a range of groups (one missile out of the missile library); tint multiplies the colour.
   drawHD(m, model, look, g0, g1, tint) {
-    const gl = this.gl, p = this.use(look.cut ? this.get('hdC') : this.P.hd), u = p.u; if (look.cut) gl.uniform4fv(u.uCutS, look.cut);
+    const gl = this.gl, a0 = g0 || 0, a1 = g1 === undefined ? m.groups.length : g1; this.blend(null); gl.depthMask(true);
+    if (this.hdGroups(m, model, look, a0, a1, tint, false) && !this.direct) this.later({ m, g0: a0, g1: a1 }, model, look);
+    this.blend(null); gl.depthMask(true); gl.enable(gl.CULL_FACE);
+  },
+  // glass: only the glass of the model, over the finished picture. Returns whether the model has any
+  hdGroups(m, model, look, a0, a1, tint, glass) {
+    const gl = this.gl, p = this.variant('hd', look, glass), u = p.u; let blend = false, panes = false;
     this.hdUniforms(p, m, model, look);
     gl.uniform1f(u.uFlash, look.flash || 0); if (u.uSunVis) gl.uniform1f(u.uSunVis, this.sunVis);
-    gl.uniform1f(u.uAccY, m.accY); gl.uniform3fv(u.uAccent, LIN(look.accent || ONE3, LIN3));
-    this.shadowUniforms(u, look.sh); this.hdBind(p, m);
-    gl.activeTexture(gl.TEXTURE0);
+    if (u.uAccY) { gl.uniform1f(u.uAccY, m.accY); gl.uniform3fv(u.uAccent, LIN(look.accent || ONE3, LIN3)); }
+    if (glass) Shadow.tilesTo(u); this.hdBind(p, m);
     const it = m.idx32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, isz = m.idx32 ? 4 : 2;
-    let blend = false;
-    this.blend(null); gl.depthMask(true);
-    const a0 = g0 || 0, a1 = g1 === undefined ? m.groups.length : g1;
     for (let gi = a0; gi < a1; gi++) {
-      const g = m.groups[gi];
-      if (g.mode === 2 && !blend) { blend = true; this.blend('over'); gl.depthMask(false); }
+      const g = m.groups[gi], pane = g.mode === 2; if (pane) panes = true; if (!this.direct && pane !== glass) continue;
+      if (pane && !glass && !blend) { blend = true; this.blend('over'); gl.depthMask(false); }
       if (g.double) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
       const t = g.tex >= 0 ? m.tex[g.tex] : null;
       gl.uniform1f(u.uHasTex, t ? 1 : 0);
-      if (t) gl.bindTexture(gl.TEXTURE_2D, t);
+      if (t) { if (u.uMatT) this.bindTex(25, m.maps[g.tex]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); }
       if (tint) { const c = TINT4; c[0] = g.color[0] * tint[0]; c[1] = g.color[1] * tint[1]; c[2] = g.color[2] * tint[2]; c[3] = g.color[3]; gl.uniform4fv(u.uColor, c); }
       else gl.uniform4fv(u.uColor, g.color);
-      gl.uniform1f(u.uMode, g.mode); gl.uniform1f(u.uCut, g.cutoff || 0.5);
+      if (u.uMode) { gl.uniform1f(u.uMode, g.mode); gl.uniform1f(u.uCut, g.cutoff || 0.5); }
       gl.uniform4fv(u.uMat, g.mat);
       gl.drawElements(gl.TRIANGLES, g.count, it, g.start * isz);
     }
-    if (blend) { this.blend(null); gl.depthMask(true); }
-    gl.enable(gl.CULL_FACE);
+    return panes;
   },
   // mode 0: plume, 1: prop disc, 2: nozzle glow (additive); pal = { c0, c1, c2, c3 }. Plume only: dia = shock diamonds
   // per plume length, ab = afterburner 0..1, cam = camera position in the model frame (metres), ph = flicker phase.
@@ -423,7 +570,7 @@ Object.assign(R, {
   // two triangles just past the near plane that cover the screen, in the unit frame of a flame drawn with model / scale
   nearQuad(model, sx, sy, sz) {
     const nq = this.nq || (this.nq = { mesh: this.mesh(new Float32Array(18), 'p3', true), d: new Float32Array(18) });
-    const m = this.cam.ivp, c = this.cam.pos, d = nq.d, C = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
+    const m = this.cam.ivp, c = this.cam.pos, d = nq.d, e = 1.02, C = [-e, -e, e, -e, e, e, -e, -e, e, e, -e, e];
     for (let i = 0; i < 6; i++) {
       const x = C[i * 2], y = C[i * 2 + 1], z = -0.9, w = m[3] * x + m[7] * y + m[11] * z + m[15];
       const px = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w + c.x - model[12], py = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w + c.y - model[13],
@@ -436,33 +583,39 @@ Object.assign(R, {
     return nq.mesh;
   },
 });
-const NO_SKIN = new Float32Array(4);
+const NO_SKIN = new Float32Array(4), RELM = M4.create(), LOOKS = ['bones', 'hdBones', 'bonesP', 'hdBonesP', 'firedR', 'firedI', 'flash', 'paint', 'accent', 'cut'];
 
 // ---------- sun shadows on nearby aircraft ----------
-// one depth map split into four tiles; the aircraft that are largest on screen get one each, fitted to their size
+// one depth map split into four tiles; the aircraft that are largest on screen get one each, fitted to their size. GLSL_TILES reads them
 const Shadow = {
-  t: null, tiles: [], n: 0,
+  t: null, tiles: [], n: 0, M: new Float32Array(64), I: new Float32Array(16),
   init() {
     if (R.direct || !GFX.shadow) return false; const s = GFX.shadow; if (this.t && this.t.w === s * 2) return true;
     const gl = R.gl; if (this.t) { gl.deleteTexture(this.t.tex); gl.deleteFramebuffer(this.t.fb); }
-    this.t = depthTarget(s * 2); while (this.tiles.length < 4) this.tiles.push({ m: new Float32Array(16), size: 1 });
+    this.t = depthTarget(s * 2); while (this.tiles.length < 4) this.tiles.push({ c: new V3(), q: new Q(), r: 1, kind: 1 });
     return true;
   },
-  begin() { this.n = 0; this.on = this.init(); if (this.on) { const gl = R.gl; R.bindTarget(null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.t.fb); gl.viewport(0, 0, this.t.w, this.t.w); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); } },
-  // draws what fn(vp) draws as seen from the sun; returns the tile to sample from (or null)
-  add(center, radius, fn) {
+  begin() { this.n = 0; this.on = this.init(); if (this.on) { const gl = R.gl; R.bindTarget(null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.t.fb); gl.viewport(0, 0, this.t.w, this.t.w); gl.depthRange(0, 1); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); } },   // (the whole range: R.begin leaves a part of it to the cockpit)
+  // draws what fn(vp) draws as seen from the sun. kind: 1 an aircraft, 2 the own cockpit
+  add(center, radius, fn, kind = 1) {
     if (!this.on || this.n >= 4) return null; const gl = R.gl, i = this.n++, T = this.tiles[i], s = GFX.shadow, S = Env.sun;
     const up = Math.abs(S.y) > 0.95 ? _shX : _shY; SHQ.lookDir(SHD.copy(S).scale(-1), up); const V = SHV, P = SHP;
     M4.view(V, SHQ, center); P.fill(0); P[0] = P[5] = 1 / radius; P[10] = -1 / (radius * 2); P[15] = 1; M4.mul(SHM, P, V);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.t.fb); gl.viewport((i & 1) * s, (i >> 1) * s, s, s); gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.colorMask(false, false, false, false); gl.disable(gl.CULL_FACE); R.blend(null);
     fn(SHM); gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true);
-    // to the tile: clip x,y -> half size, moved to the tile's corner
-    const m = T.m, ox = (i & 1) - 0.5, oy = (i >> 1) - 0.5; for (let c = 0; c < 4; c++) { m[c * 4] = SHM[c * 4] * 0.5 + (c === 3 ? ox : 0); m[c * 4 + 1] = SHM[c * 4 + 1] * 0.5 + (c === 3 ? oy : 0); m[c * 4 + 2] = SHM[c * 4 + 2]; m[c * 4 + 3] = SHM[c * 4 + 3]; }
-    T.size = radius / 6; return T;
+    T.c.copy(center); T.q.copy(SHQ); T.r = radius; T.kind = kind; return T;
   },
-  end() { if (this.on) { const gl = R.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.cur = null; } if (this.t) { R.bindTex(6, this.t.tex); R.gl.activeTexture(R.gl.TEXTURE0); } else if (!R.direct) { if (!this.none) this.none = depthTarget(1); R.bindTex(6, this.none.tex); R.gl.activeTexture(R.gl.TEXTURE0); } },
+  // hands the tiles to a program, for places relative to the camera in use
+  tilesTo(u) {
+    if (!u.uShN) return; const gl = R.gl, n = this.on ? this.n : 0, C = R.cam.pos; gl.uniform1i(u.uShN, n);
+    for (let i = 0; i < n; i++) { const T = this.tiles[i], r = T.r, V = SHV, m = this.M, o = i * 16;
+      M4.view(V, T.q, _shC.subV(T.c, C)); for (let c = 0; c < 4; c++) { const e = c === 3 ? 0.5 : 0; m[o + c * 4] = V[c * 4] * 0.5 / r + e; m[o + c * 4 + 1] = V[c * 4 + 1] * 0.5 / r + e; m[o + c * 4 + 2] = V[c * 4 + 2] * -0.25 / r + e; m[o + c * 4 + 3] = c === 3 ? 1 : 0; }
+      this.I.set([(i & 1) * 0.5, (i >> 1) * 0.5, r, T.kind], i * 4); }
+    if (n) { gl.uniformMatrix4fv(u.uShT, false, this.M); gl.uniform4fv(u.uShI, this.I); } gl.uniform4f(u.uShP, 1 / GFX.shadow, GFX.sun, 0.0186, GFX.q > 1 ? 1 : 0);
+  },
+  end() { if (R.direct) return; const gl = R.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.cur = null; const t = this.t || this.none || (this.none = depthTarget(1)); R.bindTex(6, t.tex); R.bindTex(24, t.tex); gl.activeTexture(gl.TEXTURE0); },
 };
-const SHQ = new Q(), SHD = new V3(), SHV = M4.create(), SHP = M4.create(), SHM = M4.create(), _shX = new V3(1, 0, 0), _shY = new V3(0, 1, 0);
+const SHQ = new Q(), SHD = new V3(), SHV = M4.create(), SHP = M4.create(), SHM = M4.create(), _shX = new V3(1, 0, 0), _shY = new V3(0, 1, 0), _shC = new V3();
 function depthTarget(w) {
   const gl = R.gl, tex = gl.createTexture(), fb = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, w, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
@@ -494,7 +647,7 @@ const AO = {
     const D = this.dirs || (this.dirs = Array.from({ length: 56 }, (_, i) => { const y = 1 - 2 * (i + 0.5) / 56, a = i * 2.39996323, r = Math.sqrt(1 - y * y); return new V3(Math.cos(a) * r, y, Math.sin(a) * r); })), c = this.cur;
     for (let k = 0; k < budget && c.i < D.length; k++, c.i++) {
       const d = D[(c.i * 23) % 56]; SHQ.lookDir(SHD.copy(d).scale(-1), Math.abs(d.y) > 0.95 ? _shX : _shY); M4.view(SHV, SHQ, ZERO3); SHP.fill(0); SHP[0] = SHP[5] = 1 / c.r; SHP[10] = -1 / (c.r * 1.2); SHP[15] = 1; M4.mul(SHM, SHP, SHV);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.z.fb); gl.viewport(0, 0, 512, 512); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); R.blend(null); gl.clear(gl.DEPTH_BUFFER_BIT); c.depth(SHM);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.z.fb); gl.viewport(0, 0, 512, 512); gl.depthRange(0, 1); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); R.blend(null); gl.clear(gl.DEPTH_BUFFER_BIT); c.depth(SHM);
       R.bindTarget(c.acc); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); R.bindTex(6, this.z.tex);
       const p = R.use(c.hd ? R.P.hdA : R.P.planeA), u = p.u; gl.uniformMatrix4fv(u.uLVP, false, SHM); gl.uniform3f(u.uDir, d.x, d.y, d.z); gl.uniform1i(u.uW, c.w); gl.uniform1i(u.uRows, c.h); c.bind(p); gl.drawArrays(gl.POINTS, 0, c.n);
     }

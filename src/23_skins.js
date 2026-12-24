@@ -63,7 +63,7 @@ const Skins = {
     // to the graphics card
     const gl = R.gl, tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); if (R.ext.aniso) gl.texParameterf(gl.TEXTURE_2D, R.ext.aniso.TEXTURE_MAX_ANISOTROPY_EXT, R.maxAniso);
-    m.paint.mk = null; return { tex, cv, m: new Float32Array([z0, 1 / L, 1 / hs, 1]), s: new Float32Array([y0, 1 / hy, a, b]) };
+    m.paint.mk = null; return { tex, cv, mat: Mat.of(tex, N, N, true), m: new Float32Array([z0, 1 / L, 1 / hs, 1]), s: new Float32Array([y0, 1 / hy, a, b]) };
   },
   // markings that belong to one type
   special(def, m, T) {

@@ -34,7 +34,7 @@ class Plane {
     this.modelM = M4.create(); this.bones = new Float32Array(IDENT_BONES);
     this.hdBones = new Float32Array(IDENT_BONES); this.bay = [0, 0, 0, 0]; this.bayT = [0, 0, 0, 0]; this.bayV = [0, 0, 0, 0]; this.bayI = 0; this.baySide = -1; // weapon bays: how far open (0..1), s until they close, speed of the doors; the last one used and the side the bay camera looks at
     this.cs = new V3();
-    this.accent = new Float32Array(3); this.look = { paint: null, accent: this.accent, firedR: 0, firedI: 0, bones: this.bones, hdBones: this.hdBones, flash: 0 };
+    this.accent = new Float32Array(3); this.look = { paint: null, accent: this.accent, firedR: 0, firedI: 0, bones: this.bones, hdBones: this.hdBones, bonesP: new Float32Array(IDENT_BONES), hdBonesP: new Float32Array(IDENT_BONES), flash: 0 };
     this.mslLook = { accent: ONE3, firedR: 0, firedI: 0, hdBones: null, flash: 0 }; this.si = null; this.siKey = '';
     this.trails = []; this.smoke = null; this.smokeT = 0; this.vapT = 0; this.hd = null; this.vm = null; this.sunK = 1; this.cl = { d: 400, sun: 1 };
     this.abK = 0; this.flSeed = Math.random() * 60; // afterburner flame 0..1 (eased), flicker phase
@@ -183,10 +183,10 @@ class Plane {
     cs.x += ((this.local ? this.ctrl.pitch : clamp(this.rate.x / P.wb, -1, 1)) - cs.x) * ke;
     cs.y += ((this.local ? this.ctrl.yaw : clamp(this.rate.y / P.yaw, -1, 1)) - cs.y) * ke;
     cs.z += ((this.local ? this.ctrl.roll : clamp(this.rate.z / P.roll, -1, 1)) - cs.z) * ke;
-    this.propA = (this.propA + dt * (32 + 55 * (this.local ? this.ctrl.thr : 0.8))) % TAU;
+    this.propD = dt * (32 + 55 * (this.local ? this.ctrl.thr : 0.8)); this.propA = (this.propA + this.propD) % TAU;
     if (this.def.bays) for (let i = 0; i < 4; i++) { this.bayT[i] -= dt; this.bay[i] = clamp(this.bay[i] + dt * (this.bayT[i] > 0 ? this.bayV[i] : -1 / BAY.shut), 0, 1); }
-    this.poseBones(this.bones, m.bones);
-    if (this.hd) this.poseBones(this.hdBones, this.hd.bones);
+    this.look.bonesP.set(this.bones); this.poseBones(this.bones, m.bones, this.look.bonesP);
+    if (this.hd) { this.look.hdBonesP.set(this.hdBones); this.poseBones(this.hdBones, this.hd.bones, this.look.hdBonesP); }
     M4.fromQP(this.modelM, this.q, this.pos);
     const d = this.def;
     this.look.firedR = d.wR ? Math.max(0, d.wR.n - this.mR) : 0;
@@ -231,12 +231,12 @@ class Plane {
   // depth-only drawing for the shadow map
   castShadow() {
     const r = this.model.radius, hd = this.hd && this.bigOnScreen(this.hd.radius, GFX.hdPx) ? this.hd : null, L = this.look;
-    L.sh = Shadow.add(this.pos, r * 1.03, vp => { if (hd) { depthHD(hd, this.modelM, L, vp); const si = this.storeInstances(); if (si) for (const it of si) { if (this.hung(it, L.firedR, L.firedI)) depthHD(it.hm.m, STORE_M, this.mslLook, vp, it.hm.g0, it.hm.g1); } else if (hd.stores && this.showsStores()) depthPlane(hd.stores, this.modelM, L, vp); } else depthPlane(this.model.mesh, this.modelM, L, vp); });
-    this.mslLook.sh = L.sh;
+    Shadow.add(this.pos, r * 1.03, vp => { if (hd) { depthHD(hd, this.modelM, L, vp); const si = this.storeInstances(); if (si) for (const it of si) { if (this.hung(it, L.firedR, L.firedI)) depthHD(it.hm.m, STORE_M, this.mslLook, vp, it.hm.g0, it.hm.g1); } else if (hd.stores && this.showsStores()) depthPlane(hd.stores, this.modelM, L, vp); } else depthPlane(this.model.mesh, this.modelM, L, vp); });
   }
   // one matrix per hinged part (rotation about its hinge line). Signs: +x right, +y up, +z aft;
   // pitch up = elevator trailing edge up, roll right = right aileron up, yaw right = rudder trailing edge right
-  poseBones(B, bones) {
+  // P: the matrices of the last picture, for the motion blur. A propeller turns so far from one to the next that its way is taken along the tangent
+  poseBones(B, bones, P) {
     const pi = this.cs.x, yi = this.cs.y, ri = this.cs.z;
     for (let k = 1; k < bones.length && k < BONES; k++) {
       const bn = bones[k]; if (!bn || bn.bay !== undefined) continue;
@@ -256,9 +256,8 @@ class Plane {
           continue;
         }
       }
-      _q.axisAngle(bn.axis[0], bn.axis[1], bn.axis[2], ang);
-      const p = bn.pivot, rp = _a.set(p[0], p[1], p[2]).rot(_q);
-      M4.fromQP(B.subarray(k * 16, k * 16 + 16), _q, _b.set(p[0] - rp.x, p[1] - rp.y, p[2] - rp.z));
+      const p = bn.pivot, turn = (o, a) => { _q.axisAngle(bn.axis[0], bn.axis[1], bn.axis[2], a); const rp = _a.set(p[0], p[1], p[2]).rot(_q); M4.fromQP(o, _q, _b.set(p[0] - rp.x, p[1] - rp.y, p[2] - rp.z)); }, o = B.subarray(k * 16, k * 16 + 16);
+      turn(o, ang); if (P && bn.kind === 'prop') { const q = P.subarray(k * 16, k * 16 + 16), w = Math.min(this.propD, 1) * 50; turn(q, ang - 0.02); for (let i = 0; i < 16; i++) q[i] = o[i] + (q[i] - o[i]) * w; }
     }
     if (this.def.bays) this.poseBays(B, bones);
   }
@@ -292,7 +291,7 @@ class Plane {
   drawBody(force) {
     const hd = this.hd, L = this.look;
     const si = force || this.bigOnScreen(this.model.radius, 60) ? this.storeInstances() : null;
-    const fr = L.firedR, fi = L.firedI; R.sunVis = this.sunK;
+    const fr = L.firedR, fi = L.firedI; R.sunVis = this.sunK; R.motion(this, this.q, this.pos); R.body = this.pos;
     if (hd && (force || this.bigOnScreen(hd.radius, GFX.hdPx))) {
       R.drawHD(hd, this.modelM, L);
       if (si) { L.firedR = 99; L.firedI = 99; }
@@ -308,7 +307,7 @@ class Plane {
         if (this.hung(it, fr, fi)) R.drawHD(it.hm.m, STORE_M, ml, it.hm.g0, it.hm.g1, it.hm.tint);
       }
     }
-    R.sunVis = 1;
+    R.sunVis = 1; R.body = null;
   }
   // is this missile still there and to be seen (not behind closed doors)? Then STORE_M is its place in the world
   hung(it, fr, fi) {
@@ -340,9 +339,9 @@ class Plane {
   }
   // position lights: red left, green right, white flash on the fin
   lamps(now) {
-    if (this.st.prop) return; const d = this.pos.dist(R.cam.pos); if (d > 5000) return; const s = Math.max(0.42, d * 0.0042), dim = 0.55 + 0.9 * (1 - this.sunK);
-    for (const t of this.vm.tips.slice(0, 2)) { const p = this.tipWorld(t, _c), r = t.p[0] > 0; FX.glow(p.x, p.y, p.z, s * 1.6, r ? 0.05 : 1, r ? 1 : 0.06, r ? 0.3 : 0.03, 0.5 * dim); }
-    const ph = (now * 0.001 + this.flSeed) % 1.15; if (ph < 0.07 || (ph > 0.16 && ph < 0.21)) { const y = this.hd && this.hd.accY < 50 ? this.hd.accY : this.model.radius * 0.2, p = _c.set(0, Math.min(y, 3.4), this.model.length * 0.4).rot(this.q).add(this.pos); FX.glow(p.x, p.y, p.z, Math.max(3, d * 0.012), 1, 0.96, 0.92, 1.1 * dim); }
+    if (this.st.prop) return; const d = this.pos.dist(R.cam.pos); if (d > 5000) return; const s = Math.max(0.42, d * 0.0042), dim = 0.55 + 0.9 * (1 - this.sunK), far = R.direct ? 1 : 1 + 0.6 * smooth(500, 1800, d);   // (the smoothing over time dims what is only a pixel or two)
+    for (const t of this.vm.tips.slice(0, 2)) { const p = this.tipWorld(t, _c), r = t.p[0] > 0; FX.glow(p.x, p.y, p.z, s * 1.6, r ? 0.05 : 1, r ? 1 : 0.06, r ? 0.3 : 0.03, 0.5 * dim * far); }
+    const ph = (now * 0.001 + this.flSeed) % 1.15; if (ph < 0.07 || (ph > 0.16 && ph < 0.21)) { const T = this.hd && this.hd.top, p = (T ? _c.set(T[0], T[1], T[2]) : _c.set(0, Math.min(this.model.radius * 0.2, 3.4), this.model.length * 0.4)).rot(this.q).add(this.pos); FX.glow(p.x, p.y, p.z, Math.max(0.5, d * 0.011), 1, 0.96, 0.92, (1.3 + 2.7 * smooth(120, 30, d)) * dim); }
   }
   drawFlames(now) {
     // twice the radius: the plume reaches well past the tail

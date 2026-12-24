@@ -318,7 +318,7 @@ const W = {
     const look = this.look || (this.look = { paint: SHARED.missilePaint, accent: ONE3, firedR: 0, firedI: 0, bones: null, hdBones: null, flash: 0 });
     for (const m of this.missiles) {
       if (!m.alive || !R.visible(m.pos, 4)) continue;
-      const hm = HD.missile(m.def.id), pl = m.owner; look.sh = m.t < 0.6 && pl && pl.look.sh && pl.pos.dist(m.pos) < pl.model.radius ? pl.look.sh : null;   // in the shadow of the aircraft it has just left
+      const hm = HD.missile(m.def.id); R.motion(m, m.q, m.pos); R.body = m.pos;
       if (hm && R.pxSize(m.pos, hm.len) > 6) { // hi-detail model once it is more than a few pixels long
         M4.fromQP(MS_M, m.q, m.pos, hm.sc);
         R.drawHD(hm.m, MS_M, look, hm.g0, hm.g1, hm.tint);
@@ -328,6 +328,7 @@ const W = {
       M4.fromQP(MS_M, m.q, m.pos, sc);
       R.drawPlane(SHARED.missile, MS_M, look);
     }
+    R.body = null;
   },
   drawMissileGlow() {
     const ppu = R.H / (2 * Math.tan(R.cam.fov / 2));

@@ -10,7 +10,7 @@ def check(name, ok, st=None):
     if not ok: fails.append(name)
 
 
-SMALL = "() => { const q = setInterval(() => { if (window.__df) { const g = __df.GFX; g.dynamic = false; g.setLevel = () => {}; g.scale = g.ss = 0.15; g.msaa = 0; clearInterval(q); } }, 1); }"
+SMALL = "() => { const q = setInterval(() => { if (window.__df) { const g = __df.GFX; g.dynamic = false; g.setLevel = () => {}; g.most = () => 0.15; clearInterval(q); } }, 1); }"
 ST = "() => { const H = __df.HD, n = document.getElementById('hdNote'), c = {}; for (const k in H.state) c[H.state[k]] = (c[H.state[k]] || 0) + 1; return { f22: H.state.f22, got: +(H.got.f22 || 0).toFixed(2), note: n.hidden ? '' : n.querySelector('span').textContent, retry: !n.hidden && !n.querySelector('button').hidden, fine: !!H.own.f22, all: c, error: H.error }; }"
 PICK = "() => { [...document.querySelectorAll('#chips button')].find(b => /F-22/.test(b.textContent)).click(); }"
 
@@ -74,7 +74,7 @@ async def missing(b):
         if 'f22.bin' in r.request.url and off[0]: await r.fulfill(status=404, body='')
         else: await r.continue_()
     pg = await visit(ctx, [], first='f22', gate=gate); await pg.wait_for_function("__df.HD.state.f22 === 'failed'", timeout=30000); await pg.wait_for_timeout(1500); s = await pg.evaluate(ST); check('file missing: said so, better stand-in, button to try again', s['retry'] and s['fine'] and '失敗' in s['note'], s); off[0] = False
-    await pg.click('#hdNote button'); await pg.wait_for_function("__df.HD.state.f22 === 'ready'", timeout=30000); await pg.wait_for_timeout(400); s = await pg.evaluate(ST); check('the button loads it', not s['note'], s['f22']); await pg.click('#setBtn'); await pg.wait_for_timeout(1300); c = await pg.evaluate("() => document.getElementById('cardNote').textContent"); check('settings show how many models are there', '精細模型' in c, c); await ctx.close()
+    await pg.click('#hdNote button'); await pg.wait_for_function("__df.HD.state.f22 === 'ready' && (window.__f0 = window.__f0 || __df.R.frame) && __df.R.frame > window.__f0 + 1", timeout=30000); s = await pg.evaluate(ST); check('the button loads it', not s['note'], s['f22']); await pg.click('#setBtn'); await pg.wait_for_timeout(1300); c = await pg.evaluate("() => document.getElementById('cardNote').textContent"); check('settings show how many models are there', '精細模型' in c, c); await ctx.close()
 
 
 async def main():

@@ -209,6 +209,7 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .teamsum { display: flex; gap: 26px; font-family: var(--mono); font-size: 21px; font-weight: 700; justify-content: center; }
 .range { width: 100%; accent-color: var(--amber); height: 24px; }
 .toggle { display: flex; gap: 10px; align-items: center; font-size: 13.5px; }
+.toggle[hidden] { display: none; }
 .toggle input { accent-color: var(--amber); width: 18px; height: 18px; }
 .sheet-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .sheet-actions .btn { flex: 1 1 130px; padding: 11px 15px; }
@@ -409,6 +410,8 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <div class="field"><span class="note">出擊時的視角</span><div class="seg" id="viewSeg"><button type="button" data-v="0">機外追蹤</button><button type="button" data-v="1">座艙</button></div></div>
       <label class="toggle"><input type="checkbox" id="invIn">反轉上下</label>
       <label class="toggle"><input type="checkbox" id="motionIn">減少畫面晃動</label>
+      <label class="toggle"><input type="checkbox" id="blurIn">動態模糊（像電影鏡頭）</label>
+      <label class="toggle"><input type="checkbox" id="dofIn">景深（遠景柔焦）</label>
       <label class="toggle"><input type="checkbox" id="fpsIn">飛行時顯示幀數（FPS）</label>
       <label class="toggle"><input type="checkbox" id="sayIn">語音警告（Pull up、Missile）</label>
       <label class="toggle"><input type="checkbox" id="bayIn">F-22 發射時顯示彈艙小畫面</label>

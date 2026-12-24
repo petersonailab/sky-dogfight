@@ -15,7 +15,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse',
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false,
+      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, blur: S.blur !== false, dof: S.dof !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -87,6 +87,7 @@ const UI = {
     document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; for (const id of ['fullBtn', 'fullBtn2']) $(id).textContent = on ? '離開全螢幕' : '全螢幕'; if (!on && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); });
     const sayIn = $('sayIn'); sayIn.checked = P.say; AU.say = P.say; sayIn.addEventListener('change', () => { P.say = AU.say = sayIn.checked; this.save(); });
     const bayIn = $('bayIn'); bayIn.checked = P.bayCam; bayIn.addEventListener('change', () => { P.bayCam = bayIn.checked; this.save(); });
+    for (const [id, k, on] of [['blurIn', 'blur', 'blurOn'], ['dofIn', 'dof', 'dofOn']]) { const b = $(id); b.checked = Post[on] = P[k]; b.parentNode.hidden = R.direct; b.addEventListener('change', () => { P[k] = Post[on] = b.checked; this.save(); }); }
     this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; this.save(); });
     this.seg('qualSeg', String(P.quality), v => { P.quality = +v; P.autoQ = false; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.qualNote(); this.save(); HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
@@ -120,9 +121,9 @@ const UI = {
     const top = $('pauseBtn').getBoundingClientRect().bottom + 8, k = clamp((innerHeight - top) / (innerHeight - $('tView').getBoundingClientRect().top), 0.6, 1);
     if (k < 1) p.style.transform = `scale(${k.toFixed(3)})`; this.pad = innerWidth - p.querySelector('.thr').getBoundingClientRect().left + 4;
   },
-  qualNote() { document.body.classList.toggle('lite', this.prefs.quality === 1); const el = $('qualNote'); if (el) el.textContent = ['', '沒有獨立顯示卡或較舊的電腦適用：精細模型只用在近距離的飛機，雲和特效比較省。', '一般電腦適用。畫面不順時會自動微調解析度。', '有獨立顯示卡的電腦適用：螢幕的完整解析度、更細的雲和陰影。', '高階顯示卡適用：用 1.5 倍解析度計算再縮小，邊緣最平滑、雲最細。'][this.prefs.quality] || ''; this.cardNote(); },
+  qualNote() { document.body.classList.toggle('lite', this.prefs.quality === 1); const el = $('qualNote'); if (el) el.textContent = ['', '沒有獨立顯示卡或較舊的電腦適用：雲、陰影和特效用省力的畫法，精細模型只用在近距離的飛機。', '一般電腦適用：柔和的陰影、接觸陰影、環境遮蔽和景深。畫面不順時會自動微調解析度。', '有獨立顯示卡的電腦適用：螢幕的完整解析度，加上機身之間的即時反射、雲縫光束、更細的雲和陰影。', '高階顯示卡適用：用更高的解析度計算再縮小，反射、陰影和雲都是最細的。'][this.prefs.quality] || ''; this.cardNote(); },
   // graphics card, picture rate and size: a player who reports a problem can read it off here
-  cardNote() { const el = $('cardNote'); if (el) el.textContent = `顯示卡：${GFX.cardName() || '瀏覽器沒有提供'}${this.rate ? `・目前每秒 ${this.rate} 幀` : ''}・畫面 ${R.W} × ${R.H}${HD.off ? '' : `・精細模型 ${Object.keys(HD.models).length}／${HD_IDS.length}${HD.error && Object.keys(HD.models).length < HD_IDS.length ? `（${HD.error}）` : ''}`}`; },
+  cardNote() { const el = $('cardNote'); if (el) el.textContent = `顯示卡：${GFX.cardName() || '瀏覽器沒有提供'}${this.rate ? `・目前每秒 ${this.rate} 幀` : ''}・畫面 ${R.cv.width} × ${R.cv.height}${R.W !== R.cv.width ? `（每幀計算 ${R.W} × ${R.H}）` : ''}${HD.off ? '' : `・精細模型 ${Object.keys(HD.models).length}／${HD_IDS.length}${HD.error && Object.keys(HD.models).length < HD_IDS.length ? `（${HD.error}）` : ''}`}`; },
   // the resolution that ran smoothly the last time on this computer is where the next visit starts
   recall() { const l = this.prefs.lvl; if (Array.isArray(l) && l[0] === GFX.q && l[1] >= 0 && l[1] < 1) GFX.setLevel(l[1]); },
   // pictures per second, counted twice a second
@@ -244,10 +245,11 @@ const UI = {
     p.ctrl.yaw = o ? o[2] : t >= 3.2 && t < 4.6 ? Math.sin((t - 3.2) / 1.4 * TAU) : 0;
     if (p.def.id === 'f14') p.speed = o ? o[3] || 140 : (now / 1000) % 20 >= 10 ? 330 : 140;
     p.visual(dt, now);
-    R.frame++; R.setCamera(); Env.frame(); AO.step(4);
-    Shadow.begin(); p.look.sh = p.mslLook.sh = null; if (Shadow.on) p.castShadow(); Shadow.end();
+    R.frame++; R.turn(); R.setCamera(); Env.frame(); AO.step(4);
+    Shadow.begin(); if (Shadow.on) p.castShadow(); Shadow.end();
     Env.bind(); Env.updateProbe(); FX.lights(lamp); Clouds.render();
-    R.begin(); R.drawSky(); p.drawBody(true); Clouds.drawPuffs(); p.drawFlames(now); Post.run();
+    R.begin(); if (R.direct) R.drawSky(); p.drawBody(true); Light.run(); Clouds.drawPuffs(); p.drawFlames(now);
+    Post.focus.d = dist; Post.focus.far = 6; Post.focus.near = Post.focus.air = 0; Post.run(); R.keep();
   },
   // ---------- go / leave ----------
   updateGo() {
