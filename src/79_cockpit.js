@@ -11,33 +11,53 @@ const COCK = {
   p51: { prop: 1, col: [0.022, 0.023, 0.022], side: [0.13, 0.17, 0.085], frame: 1 }, spit: { prop: 1, col: [0.022, 0.022, 0.022], side: [0.2, 0.28, 0.17], frame: 1 }, bf109: { prop: 1, col: [0.045, 0.048, 0.05], side: [0.06, 0.063, 0.066], frame: 2 }, zero: { prop: 1, col: [0.024, 0.026, 0.028], side: [0.15, 0.185, 0.07], frame: 2 },
 };
 // materials: 0 soft black, 1 panel paint, 2 black plastic, 3 worn metal, 4 lit display, 5 printed panel, 6 rubber, 7 side wall paint, 8 cloth
-SH.cock = {
-  def: '#define SHADOWS 1\n',
-  vs: `attribute vec3 aPos; attribute vec3 aNor; attribute vec2 aUV; attribute float aMat; uniform mat4 uModel; uniform mat4 uCVP; varying vec3 vW; varying vec3 vN; varying vec3 vO; varying vec2 vUV; varying float vM;
-void main() { vec4 w = uModel * vec4(aPos, 1.0); vW = w.xyz; vN = (uModel * vec4(aNor, 0.0)).xyz; vO = aPos; vUV = aUV; vM = aMat; gl_Position = uCVP * vec4(aPos, 1.0); }`,
-  fs: GLSL_ENV + GLSL_LIGHT + GLSL_NOISE + `varying vec3 vW; varying vec3 vN; varying vec3 vO; varying vec2 vUV; varying float vM; uniform sampler2D uTex; uniform vec3 uPaint; uniform vec3 uSide; uniform float uGlow;
-void main() {
-  vec3 N = normalize(vN), V = normalize(uCam - vW), base = uPaint, emi = vec3(0.0); float m = vM, rough = 0.55, metal = 0.0, g = fb(vO.xy * 37.0 + vO.z * 23.0); if (dot(N, V) < 0.0) N = -N;
-  if (m < 0.5) { base = vec3(0.009, 0.0095, 0.01) * (0.8 + 0.5 * g); rough = 0.86; }
+// On the normal path uModel is relative to the camera and the look of each part goes into the buffers; 16_light.js lights it.
+const COCK_VS = `attribute vec3 aPos; attribute vec3 aNor; attribute vec2 aUV; attribute float aMat; uniform mat4 uModel; uniform mat4 uCVP; varying vec3 vW; varying vec3 vN; varying vec3 vO; varying vec2 vUV; varying float vM;
+#ifdef REL
+uniform mat4 uMot; varying vec4 vPrev;
+#endif
+void main() { vec4 w = uModel * vec4(aPos, 1.0); vW = w.xyz; vN = (uModel * vec4(aNor, 0.0)).xyz; vO = aPos; vUV = aUV; vM = aMat; gl_Position = uCVP * vec4(aPos, 1.0);
+#ifdef REL
+  vPrev = uMot * w;
+#endif
+}`;
+const COCK_FS = `varying vec3 vW; varying vec3 vN; varying vec3 vO; varying vec2 vUV; varying float vM; uniform sampler2D uTex; uniform vec3 uPaint; uniform vec3 uSide; uniform float uGlow;
+#ifdef REL
+#define PRINT texture2D(uTex, vUV, uLod - 0.35)
+#else
+#define PRINT texture2D(uTex, vUV)
+#endif
+// what this part is made of. coarse, deep: size (repeats per metre) and strength of its grain
+void stuff(vec3 N, out vec3 base, out vec3 emi, out float rough, out float metal, out float ao, out vec2 grit) {
+  base = uPaint; emi = vec3(0.0); metal = 0.0; rough = 0.55; grit = vec2(5.0, 0.12); float m = vM, g = fb(vO.xy * 37.0 + vO.z * 23.0);
+  if (m < 0.5) { base = vec3(0.016, 0.0165, 0.017) * (0.8 + 0.5 * g); rough = 0.78; grit = vec2(17.0, 0.42); }
   else if (m < 1.5) { base *= 0.86 + 0.28 * g; rough = 0.5 + 0.15 * g; float w = smoothstep(0.8, 0.95, vn(vO.xy * 210.0 + vO.zz * 90.0) * 0.5 + g * 0.5); base = mix(base, vec3(0.3, 0.3, 0.29), w * 0.5); }
-  else if (m < 2.5) { base = vec3(0.013, 0.0135, 0.014); rough = 0.42 + 0.1 * g; }
-  else if (m < 3.5) { base = vec3(0.34, 0.33, 0.31); metal = 0.9; rough = 0.34 + 0.2 * g; }
-  else if (m < 4.5) { vec3 t = texture2D(uTex, vUV).rgb; emi = t * t * uGlow; base = vec3(0.004); rough = 0.1; }
-  else if (m < 5.5) { vec4 t = texture2D(uTex, vUV); base = mix(uPaint * (0.9 + 0.2 * g), t.rgb * t.rgb, t.a); emi = t.rgb * t.a * 0.0022; rough = 0.5; }
-  else if (m < 6.5) { base = vec3(0.02); rough = 0.75; }
+  else if (m < 2.5) { base = vec3(0.018, 0.0185, 0.019); rough = 0.4 + 0.1 * g; grit = vec2(16.0, 0.2); }
+  else if (m < 3.5) { base = vec3(0.4, 0.39, 0.37); metal = 0.95; rough = 0.3 + 0.2 * g; }
+  else if (m < 4.5) { vec3 t = PRINT.rgb; emi = t * t * uGlow; base = vec3(0.004); rough = 0.1; grit = vec2(3.0, 0.02); }
+  else if (m < 5.5) { vec4 t = PRINT; base = mix(uPaint * (0.9 + 0.2 * g), t.rgb * t.rgb, t.a); emi = t.rgb * t.a * 0.0022; rough = 0.46; }
+  else if (m < 6.5) { base = vec3(0.026); rough = 0.7; grit = vec2(13.0, 0.35); }
   else if (m < 7.5) { base = uSide * (0.82 + 0.36 * g); rough = 0.5 + 0.15 * g; float w = smoothstep(0.82, 0.96, vn(vO.yz * 190.0) * 0.5 + g * 0.5); base = mix(base, vec3(0.3, 0.3, 0.29), w * 0.4); }
-  else { base = vec3(0.075, 0.08, 0.05) * (0.7 + 0.6 * vn(vec2(vO.x * 60.0 + vO.y * 31.0, vO.z * 26.0))) * (0.85 + 0.3 * vn(vO.xz * 900.0)); rough = 0.88; }
-  float ao = mix(0.2, 1.0, smoothstep(-0.62, -0.02, vO.y)) * (0.55 + 0.45 * smoothstep(-0.9, 0.4, N.y + 0.2)); float sh = sunShadow(vW, N);
-  vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.06, 0.95), ao, sh) + emi;
-  gl_FragColor = outSolid(c, 1.0);
-}`,
+  else { base = vec3(0.075, 0.08, 0.05) * (0.7 + 0.6 * vn(vec2(vO.x * 60.0 + vO.y * 31.0, vO.z * 26.0))) * (0.85 + 0.3 * vn(vO.xz * 900.0)); rough = 0.88; grit = vec2(9.0, 0.7); }
+  ao = mix(0.2, 1.0, smoothstep(-0.62, -0.02, vO.y)) * (0.55 + 0.45 * smoothstep(-0.9, 0.4, N.y + 0.2));
+}
+`;
+SH.cock = { ldr: true, vs: COCK_VS, fs: GLSL_ENV + GLSL_LIGHT + GLSL_NOISE + COCK_FS + `
+void main() {
+  vec3 N = normalize(vN), V = normalize(uCam - vW), base, emi; float rough, metal, ao; vec2 grit; if (dot(N, V) < 0.0) N = -N; stuff(N, base, emi, rough, metal, ao, grit);
+  gl_FragColor = outSolid(surface(vW, N, V, base, metal, clamp(rough, 0.06, 0.95), ao) + emi, 1.0); }`,
+};
+SH.cockS = { hdr: true, def: '#define REL 1\n', vs: COCK_VS, fs: GLSL_GBUF + GLSL_NOISE + COCK_FS + `uniform vec3 uUpA;
+void main() {
+  vec3 px = dFdx(vW), py = dFdy(vW), dx = dFdx(vO), dy = dFdy(vO), N = normalize(vN), base, emi, gd; float rough, metal, ao; vec2 grit; if (dot(N, vW) > 0.0) N = -N; float up = dot(N, uUpA); stuff(vec3(0.0, up, 0.0), base, emi, rough, metal, ao, grit);
+  vec2 g = grain(vO, dx, dy, grit.x, gd); N = dent(N, px, py, dx, dy, gd * grit.y); rough += (g.x - 0.5) * 0.3 * step(0.05, grit.y); base *= 1.0 + (g.y - 0.5) * 0.2;
+  put(2.0, length(vW), base, ao, N, clamp(rough, 0.06, 0.97), metal, emi); }`,
 };
 SH.cockZ = { hdr: true, vs: 'attribute vec3 aPos; uniform mat4 uModel; uniform mat4 uCVP; void main() { gl_Position = uCVP * uModel * vec4(aPos, 1.0); }', fs: 'void main() { gl_FragColor = vec4(1.0); }' };
 // canopy and HUD glass: mode 0 = canopy (faint reflections, fine scratches near the sun), 1 = HUD combiner
 SH.cockG = {
-  def: '#define SHADOWS 1\n',
   vs: `attribute vec3 aPos; attribute vec3 aNor; attribute vec2 aUV; uniform mat4 uModel; uniform mat4 uCVP; varying vec3 vW; varying vec3 vN; varying vec3 vO; varying vec2 vUV; void main() { vec4 w = uModel * vec4(aPos, 1.0); vW = w.xyz; vN = (uModel * vec4(aNor, 0.0)).xyz; vO = aPos; vUV = aUV; gl_Position = uCVP * vec4(aPos, 1.0); }`,
-  fs: GLSL_ENV + GLSL_LIGHT + GLSL_NOISE + `varying vec3 vW; varying vec3 vN; varying vec3 vO; varying vec2 vUV; uniform float uKind; uniform vec3 uTint;
+  fs: GLSL_ENV + GLSL_LIGHT + GLSL_NOISE + GLSL_REACT + `varying vec3 vW; varying vec3 vN; varying vec3 vO; varying vec2 vUV; uniform float uKind; uniform vec3 uTint;
 vec4 outPre(vec3 c, float a) {
 #ifdef HDR
   return vec4(min(c * uExpo, vec3(900.0)), a);
@@ -46,7 +66,12 @@ vec4 outPre(vec3 c, float a) {
 #endif
 }
 void main() {
-  vec3 N = normalize(vN), V = normalize(uCam - vW), d = -V; if (dot(N, V) < 0.0) N = -N; float nv = max(dot(N, V), 0.0), F = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+#ifdef HDR
+  vec3 V = normalize(-vW);
+#else
+  vec3 V = normalize(uCam - vW);
+#endif
+  vec3 N = normalize(vN), d = -V; if (dot(N, V) < 0.0) N = -N; react(0.15, 1.0); float nv = max(dot(N, V), 0.0), F = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
   if (uKind > 0.5) { float e = min(min(vUV.x, 1.0 - vUV.x), min(vUV.y, 1.0 - vUV.y)); float rim = smoothstep(0.012, 0.004, e); vec3 r = envRefl(reflect(d, N), 0.05); gl_FragColor = outPre(r * (F * 0.5 + 0.012) * uTint + vec3(0.006, 0.011, 0.009) * rim * uSunCol, 0.045 + 0.2 * rim); return; }
   // inner reflections of the bright sky, and light caught in fine scratches around the sun
   vec3 r = envRefl(reflect(d, N), 0.12); float ct = max(dot(d, uSunDir), 0.0), a = atan(vO.x * 3.0, vO.y), sc = vn(vec2(a * 40.0, vO.z * 26.0)) * vn(vec2(vO.x * 90.0 + 7.0, vO.z * 70.0));
@@ -56,12 +81,13 @@ void main() {
 };
 
 const Cockpit = {
-  cache: {}, tex: null, cell: 320, atlas: null, m: M4.create(), cvp: M4.create(), pose: new Q(), eye: new V3(), sway: new V3(), look: { y: 0, p: 0 },
+  cache: {}, tex: null, cell: 320, atlas: null, m: M4.create(), cvp: M4.create(), mr: M4.create(), org: new V3(), pose: new Q(), eye: new V3(), sway: new V3(), look: { y: 0, p: 0 },
   SLOT: { hsd: [0, 0], sms: [1, 0], rwr: [2, 0], eng: [3, 0], fcr: [0, 1], asi: [1, 1], alt: [2, 1], att: [3, 1], hdg: [0, 2], rpm: [1, 2], vsi: [2, 2], lights: [3, 2], ded: [3, 2.5] },
   EVERY: { hsd: 60, fcr: 60, rwr: 90, sms: 180, eng: 130 },   // ms between two pictures of a display (dials: 45)
   // ---------- texture atlas: 4 x 4 cells, the last row holds the printed panel ----------
   initTex() {
-    const gl = R.gl, C = this.cell = GFX.q === 1 ? 256 : 384, n = C * 4; if (this.tex) return; const cv = document.createElement('canvas'); cv.width = cv.height = n; 
+    const gl = R.gl, C = GFX.q === 1 ? 256 : 384, n = C * 4; if (this.tex) { if (this.cell === C) return; gl.deleteTexture(this.tex); this.era = undefined; this.type = ''; }   // the quality was changed: cells of another size, everything has to be drawn again
+    this.cell = C; const cv = document.createElement('canvas'); cv.width = cv.height = n;
     this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
   },
@@ -194,17 +220,17 @@ const Cockpit = {
   // ---------- drawing ----------
   // the cockpit has its own projection (it starts a few centimetres from the eye) and sits in front of the scene's depth
   matrices(me) {
-    const C = R.cam, V = this.v || (this.v = M4.create()), P = this.p || (this.p = M4.create()), e = _a.copy(this.sway), q = _q.copy(me.q).conj().mul(C.q); M4.fromQP(this.m, me.q, _b.copy(C.pos).sub(_c.copy(e).rot(me.q)));
-    M4.persp(P, C.fov, C.aspect, 0.04, 12); M4.view(V, q, e); M4.mul(this.cvp, P, V);
+    const C = R.cam, V = this.v || (this.v = M4.create()), P = this.p || (this.p = M4.create()), e = _a.copy(this.sway), q = _q.copy(me.q).conj().mul(C.q); _c.copy(e).rot(me.q); M4.fromQP(this.m, me.q, this.org.copy(C.pos).sub(_c)); M4.fromQP(this.mr, me.q, _c.scale(-1));
+    M4.persp(P, C.fov, C.aspect, PIT_NEAR, PIT_FAR); M4.view(V, q, e); R.nudge(M4.mul(this.cvp, P, V));
   },
   // the aircraft's own model is left out this close to the eye (a ball: centre, radius); in the two-seaters it ends in front of the other crew member
   cut(pl) {
     const c = this.ball || (this.ball = new Float32Array(4)), a = pl.st.prop ? 1.15 : 1.75, b = (COCK[pl.def.id] || 0).back || a, p = pl.fwd(_a).scale((a - b) / 2).add(R.cam.pos); c[0] = p.x; c[1] = p.y; c[2] = p.z; c[3] = (a + b) / 2; return c;
   },
-  uniforms(p) { const gl = R.gl, u = p.u; gl.uniformMatrix4fv(u.uModel, false, this.m); gl.uniformMatrix4fv(u.uCVP, false, this.cvp); if (u.uSunVis) gl.uniform1f(u.uSunVis, this.sun); if (u.uShOn) { gl.uniform1f(u.uShOn, this.sh ? 0.51 : 0); if (this.sh) gl.uniformMatrix4fv(u.uShM, false, this.sh.m); } },
-  shadow(me) { this.mod = this.get(me.def.id); this.matrices(me); this.sh = Shadow.on ? Shadow.add(R.cam.pos, 1.55, vp => { const gl = R.gl, p = R.use(R.P.cockZ); gl.uniformMatrix4fv(p.u.uCVP, false, vp); gl.uniformMatrix4fv(p.u.uModel, false, this.m); p.frame = -1; R.bind(p, this.mod.main); gl.drawArrays(gl.TRIANGLES, 0, this.mod.main.n); }) : null; this.sun = me.sunK; },
+  uniforms(p) { const gl = R.gl, u = p.u; gl.uniformMatrix4fv(u.uModel, false, R.direct ? this.m : this.mr); gl.uniformMatrix4fv(u.uCVP, false, this.cvp); if (u.uSunVis) gl.uniform1f(u.uSunVis, this.sun); },
+  shadow(me) { this.mod = this.get(me.def.id); this.matrices(me); if (Shadow.on) Shadow.add(R.cam.pos, 1.55, vp => { const gl = R.gl, p = R.use(R.P.cockZ); gl.uniformMatrix4fv(p.u.uCVP, false, vp); gl.uniformMatrix4fv(p.u.uModel, false, this.m); p.frame = -1; R.bind(p, this.mod.main); gl.drawArrays(gl.TRIANGLES, 0, this.mod.main.n); }, 2); this.sun = me.sunK; },
   draw(me, now) {
-    this.update(me, now); if (!this.mod) this.shadow(me); const gl = R.gl, K = this.mod.K, p = R.use(R.P.cock); this.uniforms(p); R.bindTex(0, this.tex); gl.uniform3fv(p.u.uPaint, K.col); gl.uniform3fv(p.u.uSide, K.side || K.col); gl.uniform1f(p.u.uGlow, 0.13);
+    this.update(me, now); if (!this.mod) this.shadow(me); const gl = R.gl, K = this.mod.K, p = R.use(R.direct ? R.P.cock : R.P.cockS); this.uniforms(p); if (!R.direct) { R.motion(this, me.q, this.org); gl.uniformMatrix4fv(p.u.uMot, false, R.mot); const n = me.up(_a); gl.uniform3f(p.u.uUpA, n.x, n.y, n.z); } R.bindTex(0, this.tex); gl.uniform3fv(p.u.uPaint, K.col); gl.uniform3fv(p.u.uSide, K.side || K.col); gl.uniform1f(p.u.uGlow, 0.13);
     gl.depthRange(0, 0.02); R.blend(null); gl.disable(gl.CULL_FACE); gl.depthMask(true); R.bind(p, this.mod.main); gl.drawArrays(gl.TRIANGLES, 0, this.mod.main.n); gl.depthRange(0.02, 1);
   },
   drawGlass(me) {

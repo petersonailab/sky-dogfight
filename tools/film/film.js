@@ -13,7 +13,7 @@
   // ---------- extra passes ----------
   const FS = 'attribute vec2 aPos; varying vec2 vUV; void main() { vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }', P = {};
   const pass = (name, fs) => { const p = R.program(name, { hdr: true, vs: FS, fs }); R.ready(p); P[name] = p; };
-  pass('fAdd', 'varying vec2 vUV; uniform sampler2D uA; uniform float uK; void main() { vec4 c = textureLod(uA, vUV, 0.0); gl_FragColor = vec4(min(c.rgb, vec3(600.0)) * uK, c.a); }');
+  pass('fAdd', 'varying vec2 vUV; uniform sampler2D uA; uniform float uK; void main() { vec4 c = textureLod(uA, vUV, 0.0); gl_FragColor = vec4(min(c.rgb, vec3(600.0)) * uK, abs(c.a)); }');   // (solid things have a negative distance)
   // depth of field, at half the resolution: samples on a golden-angle spiral, each one counts only as far as its own blur reaches
   // (uB: focus distance, blur in pixels at infinity, most, spacing); then the sharp picture is laid over what is in focus
   const COC = 'uniform vec4 uB; float coc(float s) { return clamp(uB.y * abs(s - uB.x) / max(s, 0.5), 0.0, uB.z); }';
@@ -38,7 +38,7 @@ void main() {
   // the clouds of this frame, seen from where the camera is a moment later
   { const p = R.program('fWarp', { hdr: true, vs: 'attribute vec2 aPos; uniform mat4 uIVP; varying vec3 vDir; void main() { vec4 a = uIVP * vec4(aPos, 1.0, 1.0); vDir = a.xyz / a.w; gl_Position = vec4(aPos, 0.0, 1.0); }', fs: `layout(location = 1) out vec4 oDist;
 varying vec3 vDir; uniform sampler2D uA; uniform sampler2D uB; uniform mat4 uPVP; uniform vec3 uMove;
-void main() { vec3 d = normalize(vDir); float s = 3.0e4; vec2 q = vec2(0.5); for (int i = 0; i < 3; i++) { vec4 h = uPVP * vec4(d * min(s, 3.0e4) + uMove, 1.0); q = h.xy / h.w * 0.5 + 0.5; s = textureLod(uB, q, 0.0).r; } gl_FragColor = textureLod(uA, q, 0.0); oDist = vec4(s, 0.0, 0.0, 1.0); }` }); R.ready(p); P.fWarp = p; }
+void main() { vec3 d = normalize(vDir); float s = 3.0e4; vec2 q = vec2(0.5), l = vec2(s, 1.0); for (int i = 0; i < 3; i++) { vec4 h = uPVP * vec4(d * min(l.x, 3.0e4) + uMove, 1.0); q = h.xy / h.w * 0.5 + 0.5; l = textureLod(uB, q, 0.0).rg; } gl_FragColor = textureLod(uA, q, 0.0); oDist = vec4(l, 0.0, 1.0); }` }); R.ready(p); P.fWarp = p; }
 
   // sky and sea of this frame (a little wider than the view), seen from where the camera is a moment later, with the clouds laid over
   { const p = R.program('fSky', { hdr: true, vs: 'attribute vec2 aPos; uniform mat4 uIVP; varying vec3 vDir; void main() { vec4 a = uIVP * vec4(aPos, 1.0, 1.0); vDir = a.xyz / a.w; gl_Position = vec4(aPos, 0.999999, 1.0); }', fs: `varying vec3 vDir; uniform sampler2D uA; uniform sampler2D uCloudC; uniform mat4 uPVP; uniform vec3 uMove; uniform vec2 uInvRes; uniform float uExpo;
@@ -55,7 +55,7 @@ void main() { vec3 d = normalize(vDir); float s = 3.0e4; vec2 q = vec2(0.5); for
     // ---------- one-time set-up ----------
     async begin(o) {
       Object.assign(this, o); const G = GFX; G.dynamic = false; G.tick = () => {}; UI.prefs.reduceMotion = false; UI.prefs.bayCam = true;
-      G.set(o.q || 3); Object.assign(G, { msaa: 0, fxaa: true, scale: 1, ss: 1, k: 1, cloudDiv: o.div || 3, cloudSteps: o.steps || 92 }); G.setLevel = () => {};
+      G.set(o.q || 3); Object.assign(G, { taa: false, scale: 1, px: 1, low: 1, ss: 1, k: 1, cloudDiv: o.div || 3, cloudSteps: o.steps || 92 }); G.setLevel = () => {}; Post.auto = false; Post.blurOn = Post.dofOn = false;   // one picture at a time: no sums over time, no exposure that follows by itself, own blur and own lens
       const march = Clouds.render, self = this; Clouds.render = function () {
         if (!self.shot || self.dry || self.i % Math.ceil(self.n / (self.shot.march || 1)) === 0 || !this.out) { march.call(this); self.cp = { m: this.pvp.slice(), p: this.pcam.clone(), o: this.out }; return; }
         const gl = R.gl, c = self.cp, o = c.o; if (!self.warp || self.warp.w !== o.w || self.warp.h !== o.h) { R.free(self.warp); self.warp = R.target(o.w, o.h, { fmt: 'f16', n: 2 }); }
@@ -65,13 +65,13 @@ void main() { vec3 d = normalize(vDir); float s = 3.0e4; vec2 q = vec2(0.5); for
         const n = self.n, C = R.cam, gl = R.gl; if (!self.shot || self.dry || !(n >= 4) || self.skies++) return sky.call(this);
         if (self.i % Math.ceil(n / (self.shot.seas || 2)) === 0) {
           const K = 1.06, w = Math.ceil(R.W * K / 2) * 2, h = Math.ceil(R.H * K / 2) * 2, f = C.fov; if (!self.far || self.far.w !== w || self.far.h !== h) { R.free(self.far); self.far = R.target(w, h, { fmt: 'f16' }); }
-          C.fov = 2 * Math.atan(Math.tan(f / 2) * K); R.frame++; R.setCamera(); R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD); R.bindTarget(self.far); sky.call(this); const m = C.vp.slice(); for (let k = 12; k < 16; k++) m[k] = C.proj[k]; self.fp = { m, p: C.pos.clone() };
-          C.fov = f; R.frame++; R.setCamera(); R.bindScene(); Clouds.bind(); }
-        const p = this.use(P.fSky), o = self.fp; gl.enable(gl.DEPTH_TEST); gl.depthMask(false); this.blend(null); gl.disable(gl.CULL_FACE); R.bindTex(9, self.far.tex[0]); gl.uniformMatrix4fv(p.u.uPVP, false, o.m); gl.uniform3f(p.u.uMove, C.pos.x - o.p.x, C.pos.y - o.p.y, C.pos.z - o.p.z); this.full(p); gl.depthMask(true); gl.activeTexture(gl.TEXTURE0); };
+          C.fov = 2 * Math.atan(Math.tan(f / 2) * K); R.frame++; R.setCamera(); R.bindTex(13, R.noCloudC); R.bindTex(14, R.noCloudD); sky.call(this, self.far); const m = C.vp.slice(); for (let k = 12; k < 16; k++) m[k] = C.proj[k]; self.fp = { m, p: C.pos.clone() };
+          C.fov = f; R.frame++; R.setCamera(); Clouds.bind(); }
+        R.bindTarget(R.scene); const p = this.use(P.fSky), o = self.fp; gl.enable(gl.DEPTH_TEST); gl.depthMask(false); this.blend(null); gl.disable(gl.CULL_FACE); R.bindTex(9, self.far.tex[0]); gl.uniformMatrix4fv(p.u.uPVP, false, o.m); gl.uniform3f(p.u.uMove, C.pos.x - o.p.x, C.pos.y - o.p.y, C.pos.z - o.p.z); this.full(p); gl.depthMask(true); gl.activeTexture(gl.TEXTURE0); };
       this.post = Post.run; Post.run = () => this.collect(); this.lookUp = CAM.update; CAM.update = () => {}; Input.apply = () => {}; Input.updateLook = () => {}; Input.rest = () => {};
-      HD.minPx = 0; const wait = f => new Promise(r => { const q = () => (f() ? r() : setTimeout(q, 40)); q(); }), g = [G.scale, G.ss]; G.scale = G.ss = 0.06;
+      HD.minPx = 0; const wait = f => new Promise(r => { const q = () => (f() ? r() : setTimeout(q, 40)); q(); }), most = G.most; G.most = () => 0.06;
       for (const id of [...(o.types || []), 'missiles']) if (id !== 'missiles') HD.want(id, true);
-      await wait(() => (o.types || []).every(id => HD.models[id]) && HD.models.missiles); await wait(() => { AO.step(60); return (o.types || []).every(id => HD.models[id].ao); }); [G.scale, G.ss] = g;
+      await wait(() => (o.types || []).every(id => HD.models[id]) && HD.models.missiles); await wait(() => { AO.step(60); return (o.types || []).every(id => HD.models[id].ao); }); G.most = most;
       UI.prefs.pBots = 0; UI.prefs.pMode = 'ffa'; document.getElementById('tabPractice').click(); document.getElementById('goBtn').click(); await wait(() => Game.active); await wait(() => Env.volReady && Env.detReady && !Env.jobs.length);
       R.prepare(); await wait(() => R.prepare()); const me = Game.me; for (let i = 0; i < 12 && !Main.done; i++) await new Promise(r => setTimeout(r, 120));
       window.__hold(true); await new Promise(r => setTimeout(r, 300)); document.getElementById('toast').hidden = true; for (const id of ['ingame']) document.getElementById(id).style.display = 'none';
@@ -162,9 +162,11 @@ void main() { vec3 d = normalize(vDir); float s = 3.0e4; vec2 q = vec2(0.5); for
       const C = R.cam; C.ox = jx; C.oy = jy; this.skies = 0; R.time = this.T / 1000; Math.random = draw; Main.renderWorld(this.T); Math.random = act; C.ox = C.oy = 0;
     },
     collect() {
-      if (this.dry) return; const gl = R.gl, w = R.W, h = R.H; if (!this.acc || this.acc.w !== w || this.acc.h !== h) { R.free(this.acc); this.acc = R.target(w, h, { fmt: 'f16' }); for (const k of ['out', 'tmp', 'ldr']) { R.free(this[k]); this[k] = R.target(w, h, { fmt: 'f16' }); } R.free(Post.ldr); Post.ldr = this.ldr; this.half = [0, 1].map(() => R.target(w >> 1, h >> 1, { fmt: 'f16' })); const a = Math.max(2, w >> 2), b = Math.max(2, h >> 2); this.an = [0, 1].map(() => R.target(a, b, { fmt: 'f16' })); }
-      R.resolve(); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false); const i = this.i, mid = i === (this.n >> 1); R.bindTarget(this.acc); if (!i) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
-      gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, mid ? gl.ONE : gl.ZERO, mid ? gl.ZERO : gl.ONE); const p = R.use(P.fAdd); R.bindTex(9, R.scene.tex[0]); gl.uniform1f(p.u.uK, 1 / this.n); R.full(p); R.blend(null); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0);
+      if (this.dry) return; const gl = R.gl, w = R.W, h = R.H; if (!this.acc || this.acc.w !== w || this.acc.h !== h) { R.free(this.acc); this.acc = R.target(w, h, { fmt: 'f16' }); for (const k of ['out', 'tmp', 'ldr', 'past']) { R.free(this[k]); this[k] = R.target(w, h, { fmt: 'f16' }); } R.free(Post.ldr); Post.ldr = this.ldr; this.half = [0, 1].map(() => R.target(w >> 1, h >> 1, { fmt: 'f16' })); const a = Math.max(2, w >> 2), b = Math.max(2, h >> 2); this.an = [0, 1].map(() => R.target(a, b, { fmt: 'f16' })); }
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false); const i = this.i, mid = i === (this.n >> 1); R.bindTarget(this.acc); if (!i) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+      gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, mid ? gl.ONE : gl.ZERO, mid ? gl.ZERO : gl.ONE); const p = R.use(P.fAdd); R.bindTex(9, R.scene.tex[0]); gl.uniform1f(p.u.uK, 1 / this.n); R.full(p); R.blend(null);
+      R.bindTarget(this.past); gl.uniform1f(p.u.uK, 1); R.full(p); Post.last = this.past.tex[0];   // what shiny surfaces mirror in the next moment
+      gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0);
     },
     // the finished exposure -> lens -> the game's own bloom, glare and tone curve
     develop() {
@@ -179,7 +181,7 @@ void main() { vec3 d = normalize(vDir); float s = 3.0e4; vec2 q = vec2(0.5); for
         const [a, b] = this.an, e = 1 / (Env.expo * Env.expoK || 1); p = R.use(P.fPick); R.bindTarget(a); R.bindTex(9, S.tex[0]); gl.uniform2f(p.u.uPxl, 1 / R.W, 1 / R.H); gl.uniform1f(p.u.uK, 34 * e); R.full(p);
         p = R.use(P.fWide); for (const [x, y, k] of [[a, b, 1.2], [b, a, 4.5], [a, b, 15]]) { R.bindTarget(y); R.bindTex(9, x.tex[0]); gl.uniform1f(p.u.uK, k / a.w); R.full(p); }
         p = R.use(P.fStreak); R.bindTarget(S); R.bindTex(9, b.tex[0]); R.bindTex(10, b.tex[0]); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); gl.uniform3f(p.u.uK, 0.055 * an, 0.085 * an, 0.16 * an); R.full(p); R.blend(null); }
-      gl.depthMask(true); gl.enable(gl.DEPTH_TEST); Post.vign = c.vign === undefined ? 0.3 : c.vign; Post.hurt = Post.grey = Post.tunnel = 0; GFX.fxaa = true; Math.random = draw; this.post.call(Post); Math.random = act;
+      gl.depthMask(true); gl.enable(gl.DEPTH_TEST); Post.vign = c.vign === undefined ? 0.3 : c.vign; Post.hurt = Post.grey = Post.tunnel = 0; Math.random = draw; this.post.call(Post); Math.random = act; Post.last = this.past.tex[0];
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false); p = R.use(R.P.fxaa); R.bindTarget(this.out); R.bindTex(9, this.ldr.tex[0]); gl.uniform2f(p.u.uPxl, 1 / R.W, 1 / R.H); gl.uniform2f(p.u.uOpt, 1, 0); R.full(p); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0);
     },
     // how far the aircraft and missiles in the picture move while the shutter is open (in widths of the picture): decides how many moments a frame needs

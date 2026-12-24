@@ -19,7 +19,9 @@ const HD_CREDIT = {
   spit: ["Isn'treal Spitfire Mk.IX (CW) (War Thunder)", 'KojfDiscord', 'CC BY 4.0'],
   bf109: ['BF 109 F-2 Messerschmitt', 'GRIP420', 'CC BY 4.0'],
 };
-const HD_MAT = { def: [0.05, 0.42, 0.006, 1], f22: [0.35, 0.5, 0.004, 1], missiles: [0.05, 0.55, 0, 0.9], mig21: [0.6, 0.6, 0.005, 1], p51: [0.55, 0.6, 0.004, 1] };
+// what each type is painted with: metal, smoothness, depth of the relief, brightness of the paint. Parts with a name of their own in the file are of another material (HD_PART)
+const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.85, 1], f14: [0.04, 0.4, 0.85, 1], f22: [0.3, 0.46, 0.5, 1], su27: [0.04, 0.4, 0.55, 0.84], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
+const HD_PART = [[/plume|engine|exhaust/i, [0.85, 0.5, 1, 1]], [/gold/i, [0.95, 0.68, 0, 1]], [/screen/i, [0, 0.88, 0, 1]], [/dark|black/i, [0.02, 0.28, 0.5, 1]], [/pil(ot)?$/i, [0, 0.2, 0.5, 1]]];
 // corrections to the nozzle data stored in the files: centre and radius (Su-27), flat two-dimensional nozzles (F-22)
 const HD_FLAME = { su27: f => ({ p: [f.p[0], 0.06, f.p[2]], r: 0.38 }), f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 // fingerprint and size of each file in models/, filled in by build.py
@@ -56,12 +58,12 @@ const HD = {
       Promise.race([this.load(id), this.watch(id)]).then(() => { this.state[id] = 'ready'; }, e => this.trouble(id, e)).finally(() => { this.busy--; this.pump(); });
     }
   },
-  // Should a file have arrived and yet not turn into a model (more than twenty seconds and three hundred pictures): once more,
+  // Should a file have arrived and yet not turn into a model (for twenty seconds and three hundred pictures nothing moves): once more,
   // the plain way, everything in one go
   watch(id) {
     return new Promise((ok, no) => { let t = 0, f = 0; const q = setInterval(() => {
       if (this.state[id] !== 'loading') { clearInterval(q); return; } const now = performance.now(); if (!t || (this.got[id] || 0) < 1) { t = now; f = R.frame; return; }
-      if (now - t > 20000 && R.frame - f > 300) { clearInterval(q); this.plain = true; while (this.gate.length) this.gate.shift()[1](); no(new Error('stuck')); } }, 1000); });
+      if (now - Math.max(t, this.beat) > 20000 && R.frame - f > 300) { clearInterval(q); this.plain = true; while (this.gate.length) this.gate.shift()[1](); no(new Error('stuck')); } }, 1000); });
   },
   // a broken connection is tried again a few times; files that are not there (Claude artifact, file://) are given up at once
   trouble(id, e) {
@@ -99,11 +101,16 @@ const HD = {
   top: '', topT: 0, got: {}, tries: {}, error: '', plain: false,
   // Everything a model hands over to the graphics card goes through here, one piece per picture: a model that arrives in the
   // middle of a fight must not make the game stutter. pulse() is called once per picture; the type in view goes first, and in
-  // the menu, where a short pause does no harm, there is more at a time.
-  gate: [],
+  // the menu, where a short pause does no harm, there is more at a time. A slow graphics card gets the next piece only when it is done with
+  // the one before the last: they would pile up and come out as one long pause.
+  gate: [], beat: 0, marks: [],
   turn(id) { return this.plain ? Promise.resolve() : new Promise(r => this.gate.push([id, r])); },
   share(id) { return Game.active ? 6e5 : id === this.top ? 4.2e6 : 1e6; },   // pixels per piece
-  pulse() { for (let n = Game.active ? 1 : 3; n > 0 && this.gate.length; n--) this.gate.splice(Math.max(0, this.gate.findIndex(g => g[0] === this.top)), 1)[0][1](); },
+  pulse() {
+    const gl = R.gl, Q = this.marks; while (Q.length && gl.clientWaitSync(Q[0], 0, 0) !== gl.TIMEOUT_EXPIRED) gl.deleteSync(Q.shift()); if (Q.length > (Game.active ? 1 : 3) || !this.gate.length) return; this.beat = performance.now();
+    for (let n = Game.active ? 1 : 3; n > 0 && this.gate.length; n--) this.gate.splice(Math.max(0, this.gate.findIndex(g => g[0] === this.top)), 1)[0][1]();
+    if (R.gl2) queueMicrotask(() => { Q.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush(); });   // (after the pieces themselves, which wait for the same moment)
+  },
   // big pictures are cut into strips of about a million pixels
   async strips(im) {
     if (!R.gl2 || this.plain || im.width * im.height <= 1.5e6 || typeof createImageBitmap !== 'function') return [im]; const n = Math.ceil(im.width * im.height / 1.1e6), h = Math.ceil(im.height / n), out = [];
@@ -122,11 +129,12 @@ const HD = {
     if (H.idx32 && !this.ext32) throw new Error('32-bit indices unsupported');
     // textures first (decoding is async), then the GPU buffers in one go
     const imgs = await Promise.all(H.tex.map(t => decodeImage(new Blob([new Uint8Array(buf, base + t.off, t.len)], { type: t.mime || 'image/webp' })).then(im => (t.nearest ? [im] : this.strips(this.shrink(im))))));
+    const V = new Int16Array(buf, base, H.nv * 8); let top = 0; for (let i = 0; i < V.length; i += 8) if (V[i + 2] > 0 && V[i + 1] > V[top + 1]) top = i;   // highest point of the rear half: the tip of a fin, place of the strobe light
     const gl = R.gl; await this.turn(id);
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, base, H.vbytes), gl.STATIC_DRAW);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, H.idx32 ? new Uint32Array(buf, base + H.ioff, H.ni) : new Uint16Array(buf, base + H.ioff, H.ni), gl.STATIC_DRAW);
-    const tex = []; let free = this.share(id);   // pixels that may still go with this picture
+    const tex = [], maps = [], sizes = []; let free = this.share(id);   // pixels that may still go with this picture
     for (let i = 0; i < imgs.length; i++) {
       const P = imgs[i], t = gl.createTexture(), nearest = !!H.tex[i].nearest, W2 = P[0].width, H2 = P.reduce((s, p) => s + p.height, 0); let y = 0;
       for (const im of P) {
@@ -145,18 +153,22 @@ const HD = {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
         if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, this.maxAniso);
       }
-      tex.push(t);
+      tex.push(t); maps.push(nearest ? Mat.flat : null); sizes.push([W2, H2]);   // the pictures themselves are gone by now
+    }
+    for (let i = 0; i < tex.length; i++) if (!maps[i]) {
+      await this.turn(id); if (this.plain || (!Game.active && id === this.top)) { maps[i] = Mat.of(tex[i], sizes[i][0], sizes[i][1]); continue; }
+      const g = Mat.steps(tex[i], sizes[i][0], sizes[i][1], false, Game.active ? 256 : 1024); let s = g.next(); while (!s.done) { await this.turn(id); s = g.next(); } maps[i] = s.value;
     }
     if (Game.active) await this.turn(id);
     const M = H.meta;
     // metalness, smoothness, relief taken from the texture (m), brightness of the paint
     const mats = HD_MAT[id] || HD_MAT.def;
     const m = {
-      id, vb, ib, tex, idx32: !!H.idx32, credit: H.credit, tris: H.ni / 3, nv: H.nv,
+      id, vb, ib, tex, maps, idx32: !!H.idx32, credit: H.credit, tris: H.ni / 3, nv: H.nv,
       pc: new Float32Array(H.pc), ph: new Float32Array(H.ph), uvo: new Float32Array(H.uvmin), uvs: new Float32Array(H.uvrange),
       groups: H.groups.map(g => ({ start: g.start, count: g.count, tex: g.tex, color: new Float32Array(g.color), mode: g.mode, double: !!g.double, cutoff: g.cutoff,
-        mat: new Float32Array(g.mode === 2 ? [0, 0.95, 0, 1] : mats), name: g.name })),
-      radius: M.radius || 3, accY: M.accY !== undefined ? M.accY : 99,
+        mat: new Float32Array(g.mode === 2 ? [0, 0.95, 0, 1] : ((g.tex < 0 || H.tex[g.tex].w < 512) && HD_PART.find(q => q[0].test(g.name || '')) || [0, mats])[1]), name: g.name })),
+      radius: M.radius || 3, accY: M.accY !== undefined ? M.accY : 99, top: [0, 1, 2].map(k => H.pc[k] + H.ph[k] * V[top + k] / 32767),
     };
     if (id === 'missiles') { m.missiles = M.missiles; this.msl = m; this.models[id] = m; return; }
     const st = buildStores(M.stores || []);
