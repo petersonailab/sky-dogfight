@@ -1,14 +1,22 @@
-// ===================== synthesized audio =====================
+// ===================== audio =====================
 // Everything is generated: engine (rumble, roar, compressor whine, afterburner crackle / piston firing order), guns as a
 // continuous burst, seeker growl and radar tones, warning receiver, explosions that arrive late and dull from far away.
+// Only the words of the cockpit voice are recordings (46_voice.js).
+// The alarm of the warning receiver is the one of a recording the user sent, rebuilt from measurements: C sharp 5 and F sharp 4 in
+// turn, the strength of their overtones in dB, and four speeds: seconds of one round, seconds of the first note, loudness.
+const ALARM = { notes: [[554.365, [-11.8, -18.5, -29.8, -32.5, -39.4, -29.2]], [369.994, [-37.5, -22, -17.4, -27.8, -39.5, -33, -48.5, -42.4, -39.7, -56.3]]],
+  level: [null, [0.45, 0.2235, 0.27], [0.2655, 0.1315, 0.46], [0.1553, 0.0755, 0.57], [0.0893, 0.0445, 0.6]] };   // 1 somebody aims at us, 2 locked, 3 missile on its way, 4 about to arrive
+// What the voice says: how often in a row, seconds from one word to the next, the pause after the last one, how urgent it is; `once`: not again within so many seconds
+// (lock and missile keep step with their alarm: two rounds and four rounds to a word)
+const SAY = { pull: { n: 2, step: 0.6, rest: 0.3, rank: 4 }, missile: { n: 3, step: 0.6212, rest: 0.1553, rank: 3 }, lock: { n: 3, step: 0.531, rest: 0.2655, rank: 2 }, overg: { n: 2, step: 0.95, rest: 0.4, rank: 1, once: 5.2 } }, VOICE_GAIN = 0.7;
 const AU = {
-  ctx: null, master: null, noise: null, vol: 0.7, muted: false, eng: null, lock: null, lastBeep: 0, say: true, spoken: {},
+  ctx: null, master: null, noise: null, vol: 0.7, muted: false, eng: null, lock: null, say: true,
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     try { this.ctx = new C(); } catch (e) { return; }
     const ctx = this.ctx, len = ctx.sampleRate * 3, mk = fn => { const b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0); fn(d); return b; };
-    const cmp = ctx.createDynamicsCompressor(); cmp.threshold.value = -16; cmp.knee.value = 18; cmp.ratio.value = 5; cmp.attack.value = 0.004; cmp.release.value = 0.22; cmp.connect(ctx.destination);
+    const cmp = ctx.createDynamicsCompressor(); cmp.threshold.value = -16; cmp.knee.value = 18; cmp.ratio.value = 5; cmp.attack.value = 0.004; cmp.release.value = 0.22; cmp.connect(ctx.destination); this.out = cmp;
     this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.vol; this.master.connect(cmp);
     // world: engines, guns, explosions (dulled inside the cockpit); cabin: tones and switches
     this.world = ctx.createBiquadFilter(); this.world.type = 'lowpass'; this.world.frequency.value = 18000; this.world.Q.value = 0.3; this.world.connect(this.master); this.cabin = ctx.createGain(); this.cabin.connect(this.master);
@@ -16,10 +24,10 @@ const AU = {
     this.brown = mk(d => { let b = 0; for (let i = 0; i < len; i++) { b = (b + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = b * 3.4; } const f = 2000; for (let i = 0; i < f; i++) d[i] = d[i] * i / f + d[len - f + i] * (1 - i / f); });
     // afterburner: sparse sharp crackles in the roar
     this.crack = mk(d => { let e = 0; for (let i = 0; i < len; i++) { if (Math.random() < 0.0016) e = 0.5 + Math.random() * 0.7; e *= 0.9925; d[i] = (Math.random() * 2 - 1) * (0.16 + e); } });
-    this.buildEngine(); this.buildLock();
+    this.buildEngine(); this.buildAlarm(); this.buildVoice(); this.buildLock();
   },
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : v, this.ctx.currentTime, 0.05); },
-  setMuted(m) { this.muted = m; this.setVolume(this.vol); if (m && window.speechSynthesis) speechSynthesis.cancel(); },
+  setMuted(m) { this.muted = m; this.setVolume(this.vol); },
   loop(buf, type, f, q, gain, dest) { const c = this.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = gain; s.connect(fl); fl.connect(g); g.connect(dest); s.start(0, Math.random() * 2); return { s, f: fl, g }; },
   buildEngine() {
     const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; g.connect(this.world); const E = this.eng = { g };
@@ -36,7 +44,7 @@ const AU = {
   buildLock() {
     const ctx = this.ctx, o = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(), f = ctx.createBiquadFilter(), am = ctx.createGain(), ag = ctx.createGain();
     f.type = 'lowpass'; f.frequency.value = 1600; lfo.frequency.value = 11; lg.gain.value = 0; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency); ag.gain.value = 0; lfo.connect(ag); ag.connect(am.gain); am.gain.value = 1;
-    g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(am); am.connect(g); g.connect(this.cabin); o.start(); o2.start(); lfo.start(); this.lock = { o, o2, lfo, lg, ag, f, g, state: 0, kind: '' };
+    g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(am); am.connect(g); g.connect(this.al.duck); o.start(); o2.start(); lfo.start(); this.lock = { o, o2, lfo, lg, ag, f, g, state: 0, kind: '' };
   },
   // per frame: sounds of the viewer's own aircraft and of whatever passes close by
   frame(me, alive, inside) {
@@ -62,19 +70,42 @@ const AU = {
     if (kind === 'ir') { L.o.type = L.o2.type = 'sawtooth'; const hot = state === 2; S(L.o.frequency, hot ? 640 : 165); S(L.o2.frequency, hot ? 652 : 171); S(L.lfo.frequency, hot ? 34 : 23); S(L.lg.gain, hot ? 14 : 26); S(L.ag.gain, hot ? 0.12 : 0.35); S(L.f.frequency, hot ? 2100 : 620); S(L.g.gain, hot ? 0.05 : 0.085, 0.03); }
     else { L.o.type = L.o2.type = 'sine'; const hot = state === 2; S(L.o.frequency, hot ? 1050 : 760); S(L.o2.frequency, hot ? 1050 : 760); S(L.lfo.frequency, 7.5); S(L.lg.gain, 0); S(L.ag.gain, hot ? 0 : 0.95); S(L.f.frequency, 3000); S(L.g.gain, 0.036, 0.03); }
   },
-  // incoming missile: urgent two-tone; level 0 = none, 1 = imminent
-  warn(level) {
-    if (!this.ctx || level <= 0) return; const t = this.ctx.currentTime, period = lerp(0.42, 0.13, level); if (t - this.lastBeep < period) return; this.lastBeep = t; this.alt = !this.alt; this.tone(this.alt ? 1480 : 1090, period * 0.8, 0.055, 'square'); this.voice('missile', performance.now());
+  // ---------- warning receiver and cockpit voice ----------
+  buildAlarm() {
+    const c = this.ctx, r = c.sampleRate, duck = c.createGain(); duck.connect(this.cabin); this.al = { duck, g: null, level: 0, want: 0, since: 0, call: 0, next: 0 };
+    this.al.round = ALARM.level.map(L => {
+      if (!L) return null; const n = Math.round(L[0] * r), m = Math.round(L[1] * r), b = c.createBuffer(1, n, r), d = b.getChannelData(0);
+      ALARM.notes.forEach(([f, db], k) => {
+        const i0 = k ? m : 0, len = k ? n - m : m; db.forEach((q, h) => { const a = 10 ** (q / 20) * L[2], w = TAU * f * (h + 1) / r; for (let i = 0; i < len; i++) d[i0 + i] += a * Math.sin(w * i + h * h * 1.3); });
+        for (let i = 0; i < len; i++) { const t = i / r; d[i0 + i] *= Math.min(1, t / 0.004, (len - i) / r / 0.004) * (0.84 + 0.29 * (i / len) ** 0.7 + (k ? 0 : 0.3 * Math.exp(-(((t - 0.01) / 0.01) ** 2)))); }   // the first note begins with an accent, then both swell
+      });
+      return b;
+    });
   },
-  // radar warning: a chirp now and then while someone is locking, fast warble while locked
-  rwr(level) {
-    if (!this.ctx || level <= 0) return; const t = this.ctx.currentTime, period = level >= 2 ? 0.2 : 0.95; if (t - this.lastBeep < period) return; this.lastBeep = t; this.alt = !this.alt; this.tone(level >= 2 ? (this.alt ? 1720 : 1530) : 940, level >= 2 ? 0.13 : 0.06, 0.036, 'square');
+  buildVoice() {
+    this.words = {}; this.vo = { id: '', n: 0, next: 0, end: 0, had: [], last: {}, g: null, said: [] };
+    for (const id in VOICE) { const s = atob(VOICE[id]), b = this.ctx.createBuffer(1, s.length, 24000), d = b.getChannelData(0); for (let i = 0; i < s.length; i++) { const v = s.charCodeAt(i) - 128; d[i] = Math.sign(v) * (256 ** (Math.abs(v) / 127) - 1) / 255; } this.words[id] = b; }
   },
-  // the cockpit voice (only where the system has an English voice; can be switched off)
-  voice(id, now) {
-    if (!this.say || this.muted || !this.ctx || !window.speechSynthesis || Input.touch || now - (this.spoken[id] || -1e9) < 5200 || now - (this.spokenAny || -1e9) < 1900) return;
-    const S = { pull: 'Pull up. Pull up.', missile: 'Missile. Missile.', overg: 'Over G. Over G.', bingo: 'Warning. Warning.' }[id]; if (!S) return;
-    try { const V = this.vx || (this.vx = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).sort((a, b) => /female|samantha|zira|jenny|aria|google us/i.test(b.name) - /female|samantha|zira|jenny|aria|google us/i.test(a.name))[0]); if (!V) { this.vx = null; return; } const u = new SpeechSynthesisUtterance(S); u.voice = V; u.lang = V.lang; u.rate = 1.12; u.pitch = 1.05; u.volume = clamp(this.vol, 0, 1) * 0.85; speechSynthesis.speak(u); this.spoken[id] = this.spokenAny = now; } catch (e) { this.say = false; }
+  // Once per picture while flying: how serious it is (see ALARM) and what else the voice has to say. Only the next moment is handed
+  // to the sound card, so everything falls silent by itself as soon as nobody calls any more (menu, end of the flight).
+  warn(level, more) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime, A = this.al, V = this.vo, ahead = clamp((t - A.call) * 2.5, 0.12, 0.5);
+    if (t - A.call > 0.6) { A.level = A.want = 0; V.id = ''; V.n = 0; V.had = []; } A.call = t;
+    // a radar that touches us, or lets go of us, for a blink is not worth a sound; a missile is, at once
+    if (level !== A.want) { A.want = level; A.since = t; } const to = level > 2 || A.level > 2 || t - A.since >= (level > A.level ? 0.1 : 0.25) ? level : A.level;
+    if (to !== A.level) { if (A.g) A.g.gain.setTargetAtTime(0, t, 0.006); A.g = null; A.level = to; A.next = 0; if (to) { A.g = c.createGain(); A.g.connect(A.duck); } }
+    if (to) { if (A.next < t) A.next = t + 0.01; while (A.next < t + ahead) { const s = c.createBufferSource(); s.buffer = A.round[to]; s.connect(A.g); s.start(A.next); A.next += s.buffer.duration; } }
+    this.speak(this.say ? more.concat(to > 2 ? 'missile' : to === 2 ? 'lock' : []).sort((a, b) => SAY[b].rank - SAY[a].rank) : [], t, ahead);
+  },
+  // The voice: goes on for as long as there is a reason to. When the reason is gone the word is finished, but not the phrase;
+  // something urgent and new does not even wait for the end of the word
+  speak(say, t, ahead) {
+    const c = this.ctx, V = this.vo, now = say.find(id => SAY[id].rank > 2 && !V.had.includes(id)), cut = now && (!V.id || SAY[V.id].rank < SAY[now].rank);
+    if (now || V.id && !say.includes(V.id)) V.n = 0; V.had = say; if (cut) { if (V.g) V.g.gain.setTargetAtTime(0, t, 0.008); V.next = t + 0.02; }
+    if (V.next > t + ahead) return;
+    if (V.n <= 0) { const L = say.filter(id => !SAY[id].once || t - (V.last[id] || -99) > SAY[id].once); V.id = (cut ? now : L.length > 1 && L[0] === V.id && SAY[L[1]].rank > 2 ? L[1] : L[0]) || ''; if (!V.id) return; V.n = SAY[V.id].n; V.last[V.id] = t; }   // pull up and missile take turns
+    const S = SAY[V.id], s = c.createBufferSource(), at = Math.max(V.next, t + 0.01), G = this.al.duck.gain; s.buffer = this.words[V.id]; V.g = c.createGain(); V.g.gain.value = VOICE_GAIN; s.connect(V.g); V.g.connect(this.cabin); s.start(at);
+    V.end = at + s.buffer.duration; V.next = at + S.step + (--V.n ? 0 : S.rest); G.cancelScheduledValues(at); G.setTargetAtTime(0.45, at, 0.012); G.setTargetAtTime(1, V.end + 0.06, 0.07); V.said.push([V.id, at]); if (V.said.length > 60) V.said.shift();   // the tones make room for it
   },
   tone(f, dur, vol, type = 'sine', f2, at = 0, dest) {
     if (!this.ctx) return; const t = this.ctx.currentTime + at, o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
@@ -101,5 +132,4 @@ const AU = {
   evade() { this.tone(740, 0.09, 0.075, 'triangle'); this.tone(1110, 0.09, 0.075, 'triangle', 0, 0.08); this.tone(1480, 0.2, 0.075, 'triangle', 0, 0.16); },
   click() { this.tone(1900, 0.018, 0.04, 'square'); this.burst(0.02, 3200, 0.1, 'bandpass', 2, 0, 0, null, this.cabin); },
   kill() { this.tone(660, 0.12, 0.08, 'triangle'); this.tone(990, 0.2, 0.08, 'triangle', 0, 0.11); },
-  alarm() { this.tone(520, 0.12, 0.08, 'sawtooth'); },
 };

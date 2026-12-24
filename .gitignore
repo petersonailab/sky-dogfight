@@ -7,5 +7,6 @@ __pycache__/
 node_modules/
 
 tools/hd/src/
+tools/voice/src/
 tools/hd/msimp
 tools/hd/msl/

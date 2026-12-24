@@ -61,7 +61,7 @@ const Main = {
     this.renderWorld(now); if (me && me.alive && this.done !== me.def.id && CAM.mode !== 1) this.rehearse(me, now);
     HUD.draw(now, dt);
     this.strain(me, dt, now);
-    if (me && !frozen) { AU.frame(me, me.alive, CAM.mode === 1 && me.alive); if (me.alive && me.g > 13) AU.voice('overg', now); } else AU.engine();
+    if (me && !frozen) { AU.frame(me, me.alive, CAM.mode === 1 && me.alive); } else AU.engine();
     UI.tick(now);
   },
   // Things that only show up in flight (cockpit, smoke, tracers, cannon fire) are drawn once in the menu, into nothing: the
