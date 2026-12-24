@@ -251,7 +251,7 @@ const UI = {
     p.ctrl.roll = o ? o[1] : t >= 1.6 && t < 3 ? Math.sin((t - 1.6) / 1.4 * TAU) : 0;
     p.ctrl.yaw = o ? o[2] : t >= 3.2 && t < 4.6 ? Math.sin((t - 3.2) / 1.4 * TAU) : 0;
     if (p.def.id === 'f14') p.speed = o ? o[3] || 140 : (now / 1000) % 20 >= 10 ? 330 : 140;
-    p.abOn = !p.st.prop && !o && !this.prefs.reduceMotion && (p.def.bays ? t > 14.2 && t < 18.2 : t > 5.6 && t < 8.8); p.ctrl.thr = p.abOn ? 1 : !o && !p.def.bays && t > 9.1 ? 0.15 : 0.62;   // and lights its afterburner, then closes the throttle (the F-15 puts out its air brake)
+    p.abOn = !p.st.prop && !o && !this.prefs.reduceMotion && (p.def.bays ? t > 14.2 && t < 18.2 : t > 5 && t < 7.8); p.ctrl.thr = p.abOn ? 1 : !o && !p.def.bays && t > 8.1 ? 0.15 : 0.62;   // and lights its afterburner, then closes the throttle (the F-15 puts out its air brake)
     p.visual(dt, now);
     R.frame++; R.turn(); R.setCamera(); Env.frame(); AO.step(4);
     Shadow.begin(); if (Shadow.on) p.castShadow(); Shadow.end();

@@ -7,7 +7,7 @@ It can be run again at any time: a nozzle fitted earlier is taken out first. Onl
 In the file the petals stand wide open. The game closes them in its vertex shader (GLSL_NOZ in src/15_draw.js), which needs to know the part
 each corner belongs to: bone = 100 + part (shape.MOVE, 0 = does not move) + 8 for the right engine; and how brightly it glows in the
 afterburner: slot = 1000 + 0..255. meta.noz holds the measures."""
-import io, json, os, struct, sys
+import io, json, os, struct, subprocess, sys
 import numpy as np
 from PIL import Image
 
@@ -94,7 +94,9 @@ def run(name, path=None):
     old = [k for k, g in enumerate(H['groups']) if g['name'].startswith('noz_')]
     if old: tx = {H['groups'][k]['tex'] for k in old}; keep = ~np.isin(G, old); I, G = I[keep], G[keep]; G = G - np.searchsorted(old, G); H['groups'] = [g for k, g in enumerate(H['groups']) if k not in old]; T = [b for k, b in enumerate(T) if k not in tx]; H['tex'] = [q for k, q in enumerate(H['tex']) if k not in tx]
     dx = plan.get('dx', 0); axes = [(dx - x0, y0), (dx + x0, y0)] if x0 else [(0.0, y0)]; d, I, G = cut(H, d, I, G, axes, plan, lean, z0) if plan else (d, I, G)
-    js, binc, prims = load_scene(os.path.join(SRC, f'noz_{name}.glb')); zf = -t['deep']; new = {k: [] for k in d}; tris, grp = [], []; n = len(d['P']); m0 = len(H['groups'])
+    glb = os.path.join(SRC, f'noz_{name}.glb')
+    if not os.path.exists(glb): subprocess.run([sys.executable, '-B', os.path.join(HERE, 'nozzle', 'make.py'), name], check=True)   # (these files are not in git)
+    js, binc, prims = load_scene(glb); zf = -t['deep']; new = {k: [] for k in d}; tris, grp = [], []; n = len(d['P']); m0 = len(H['groups'])
     for (ax, ay), side in zip(axes, (0, 1) if len(axes) > 1 else (1,)):
         for p in prims:
             o = p['node'].split('.')[0]; q = p['pos']; w = np.full(len(q), GLOW[o]); r = np.hypot(q[:, 0], q[:, 1]); z = q[:, 2]; f = S.fit(t)['z']; sg = 1 if ax >= 0 else -1
@@ -109,7 +111,8 @@ def run(name, path=None):
     f = S.fit(t); M = H['meta']; ro = t['ro'] - S.EDGE; rd = lambda v: [round(float(x), 4) for x in v]
     M['noz'] = dict(n=t['n'], z=rd(np.array(f['z']) + z0), tip=rd(f['tip']), throat=rd(f['throat']), axes=[rd(a) for a in axes], lean=rd(lean), exit=rd([ro, t['rc'] - S.EDGE]), liner=t['rl'], holder=round(z0 + zf, 4))
     M['flames'] = [dict(p=rd([ax + (1 if ax >= 0 else -1) * lean[0] * t['l'], ay + lean[1] * t['l'], z0 + t['l']]), r=round(ro, 4)) for ax, ay in axes]
-    d = {k: np.concatenate([d[k]] + new[k]) for k in d}; write(path, H, d, np.concatenate([I] + tris), G, T); print(f"  {name}: {H['nv']} corners, {H['ni'] // 3} triangles, {os.path.getsize(path) / 1e6:.2f} MB, flames {M['flames']}")
+    d = {k: np.concatenate([d[k]] + new[k]) for k in d}; own = np.array([g['name'].startswith('noz_') for g in H['groups']]); I = np.concatenate([I] + tris); assert (own[G] == (d['B'].ravel()[I[:, 0]] >= 100)).all(), 'parts of the aircraft among those of the nozzle'
+    write(path, H, d, I, G, T); print(f"  {name}: {H['nv']} corners, {H['ni'] // 3} triangles, {os.path.getsize(path) / 1e6:.2f} MB, flames {M['flames']}")
 
 
 if __name__ == '__main__':
