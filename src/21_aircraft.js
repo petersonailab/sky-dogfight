@@ -126,8 +126,8 @@ const AC_DEFS = [
   {
     id: 'f15', era: 'jet', name: 'F-15EX 鷹 II', en: 'F-15EX EAGLE II', country: '美國', first: 2021, len: 19.43, span: 13.05,
     gun: 'M61A1 20 mm 機砲（加特林）', note: '鷹式戰機家族最新的一型：雙座、雙發，機身兩側貼著適形油箱。極速 1,552 km/h 全場最快、生命值 296；加特林機砲要先轉 0.8 秒才全速，射速每秒 60 發。',
-    // gunship grey like the hi-detail textures
-    paint: { pattern: 0, top: '#7b7d82', bot: '#7f8085', c2: '#7b7d82', c3: '#7b7d82', scale: 0.3, rad: '#76777b', radZ: 1.9, glass: '#2f3b46', metal: 0.08, gloss: 0.34 },
+    // two greys in large patches, like the detailed model
+    paint: { pattern: 1, top: '#80868a', bot: '#83898c', c2: '#5a6671', c3: '#7d8387', scale: 0.24, rad: '#69717a', radZ: 1.55, glass: '#6e5a36', metal: 0.06, gloss: 0.32 },
     // M61A1: 60 rounds/s, 511 damage/s, spins up in 0.8 s; overheats after 5.98 s of fire, cools 16 %/s, 6.25 s to recover
     st: { hp: 296, vab: 1552, vmax: 987, vtab: 797, vt: 513, vc: 882, vr: 216, vs: 288, vcl: 620, aab: 49, acc: 30, wb: 36, wh: 15, roll: 190, resp: 6,
       abFuel: 18.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,

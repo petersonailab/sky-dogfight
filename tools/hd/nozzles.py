@@ -58,6 +58,7 @@ def cut(H, d, I, G, axes, plan, lean, z0):
         for zf, R in plan.get('whole', ()):
             ok = ((r[I] < R) & (z[I] > zf)).all(1); bad = np.unique(part[~ok]); gone |= ok & ~np.isin(part, bad)
         for zf, R in plan.get('cut', ()):
+            z = np.where(np.abs(z - zf) < 6e-4, zf, z)   # corners on the edge of an earlier cut stay as they are
             inside = (r[I].mean(1) < R) & ~glass & ~gone; back = z[I] > zf; gone |= inside & back.all(1)
             for t in np.flatnonzero(inside & back.any(1) & ~back.all(1)):
                 gone[t] = True; q = I[t]; out = []
@@ -77,10 +78,21 @@ def cut(H, d, I, G, axes, plan, lean, z0):
     return d, np.concatenate([I[~gone], np.array(tri, np.int64).reshape(-1, 3)]), np.concatenate([G[~gone], np.array(grp, np.int64)])
 
 
+# Flat nozzles (F-22) are part of the aircraft's own model; build_hd.py has marked their parts. What is missing here: how much each corner inside glows, and the measures.
+# z: where the flaps start to turn and their end; y: how far each one moves inwards when the nozzle closes; axes: middle of the exits; (z, glow) along the inside
+FLAT = {'f22': dict(z=(5.88, 7.03), y=.07, axes=[(-.626, .181), (.626, .181)], holder=3.72, glow=([3.70, 4.06, 5.53, 5.9, 7.0], [150, 140, 84, 52, 6]))}
+
+
+def flat(name, path=None):
+    path = path or os.path.join(OUT, name + '.bin'); t = FLAT[name]; H, d, I, G, T = read(path); b = d['B'].astype(int).ravel(); k = np.where(b >= 108, b - 108, b - 100); on = b >= 100; ny, z = d['N'].reshape(-1, 3)[:, 1], d['P'].reshape(-1, 3)[:, 2]
+    w = np.round(np.interp(z, *t['glow'])); w = np.where((k == 0) | ((k == 6) & (ny < -.3)) | ((k == 7) & (ny > .3)), w, 0); d['S'] = np.where(on, 1000 + w, d['S'].ravel()).reshape(d['S'].shape).astype(d['S'].dtype)
+    H['meta']['noz'] = dict(n=1, z=[*t['z'], 0, 0], tip=[t['y'], 0], throat=[0, 0], axes=[list(a) for a in t['axes']], lean=[0, 0], exit=[1, .63], liner=.47, holder=t['holder'], flat=1); write(path, H, d, I, G, T); print(f"  {name}: flat nozzle, {int(on.sum())} corners")
+
+
 def run(name, path=None):
     path = path or os.path.join(OUT, name + '.bin'); plan, t = PLAN[name], S.T[name]; H, d, I, G, T = read(path); (x0, y0, z0), lean = t['at'], t['lean']
     old = [k for k, g in enumerate(H['groups']) if g['name'].startswith('noz_')]
-    if old: tx = {H['groups'][k]['tex'] for k in old}; keep = ~np.isin(G, old); I, G = I[keep], G[keep]; H['groups'] = [g for k, g in enumerate(H['groups']) if k not in old]; T = [b for k, b in enumerate(T) if k not in tx]; H['tex'] = [q for k, q in enumerate(H['tex']) if k not in tx]
+    if old: tx = {H['groups'][k]['tex'] for k in old}; keep = ~np.isin(G, old); I, G = I[keep], G[keep]; G = G - np.searchsorted(old, G); H['groups'] = [g for k, g in enumerate(H['groups']) if k not in old]; T = [b for k, b in enumerate(T) if k not in tx]; H['tex'] = [q for k, q in enumerate(H['tex']) if k not in tx]
     dx = plan.get('dx', 0); axes = [(dx - x0, y0), (dx + x0, y0)] if x0 else [(0.0, y0)]; d, I, G = cut(H, d, I, G, axes, plan, lean, z0) if plan else (d, I, G)
     js, binc, prims = load_scene(os.path.join(SRC, f'noz_{name}.glb')); zf = -t['deep']; new = {k: [] for k in d}; tris, grp = [], []; n = len(d['P']); m0 = len(H['groups'])
     for (ax, ay), side in zip(axes, (0, 1) if len(axes) > 1 else (1,)):

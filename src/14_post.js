@@ -115,7 +115,7 @@ SH.final = { hdr: true, vs: `attribute vec2 aPos; varying vec2 vUV; varying vec4
 void main() { vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); float v = 0.0; vEx = exp2(textureLod(uExpT, vec2(0.5), 0.0).r);
   if (uSunP.z > 0.0) { for (int i = 0; i < 9; i++) { vec2 o = vec2(float(i % 3) - 1.0, float(i / 3) - 1.0) * 0.006; vec2 q = uSunP.xy + o * vec2(uAspV, 1.0); if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) v += step(5.0e4, textureLod(uD, q, 0.0).a) * pow(textureLod(uCloudC, q, 0.0).a, 2.0) / 9.0; } }
   vSun = vec4(uSunP.xy, v * uSunP.z, uSunP.w); }`,
-  fs: GLSL_OUT + GLSL_PACK + `varying vec2 vUV; varying vec4 vSun; varying float vEx; uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D uC; uniform sampler2D uGV; uniform sampler2D uRe; uniform sampler2D uGrade; uniform vec2 uAsp; uniform vec4 uScr; uniform vec4 uLens; uniform vec4 uHurt; uniform vec4 uHow; uniform vec4 uTone; uniform float uTime; uniform vec3 uSunCol; uniform vec4 uHeat[2]; uniform float uRays;
+  fs: GLSL_OUT + GLSL_PACK + `varying vec2 vUV; varying vec4 vSun; varying float vEx; uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D uC; uniform sampler2D uGV; uniform sampler2D uRe; uniform sampler2D uGrade; uniform vec2 uAsp; uniform vec4 uScr; uniform vec4 uLens; uniform vec4 uHurt; uniform vec4 uHow; uniform vec4 uTone; uniform float uTime; uniform vec3 uSunCol; uniform vec4 uHeat[4]; uniform float uRays;
 // uLens: share of the light the lens scatters (bloom), vignette, lens ghosts, grain; uHurt: damage colour strength, grey-out (high G), tunnel vision, saturation
 // uHow: shutter time as a part of the time between two pictures, samples of the motion blur, sharpening, depth of field on; uTone: contrast, warmth, one over the weight of the bloom, colour fringes
 float disc(vec2 p, float r, float e) { return smoothstep(r, r - e, length(p)); }
@@ -143,9 +143,9 @@ vec3 crisp(vec2 uv, vec3 c, float k) {
 }
 void main() {
   vec2 uv = vUV, as = vec2(uAsp.x / uAsp.y, 1.0);
-  for (int i = 0; i < 2; i++) if (uHeat[i].w > 0.0) { // hot air behind the nozzles
-    vec2 q = (vUV - uHeat[i].xy) * as; float r = length(q) / uHeat[i].w, k = exp(-r * r * 2.0) * uHeat[i].z; vec2 w = vUV * as * (3.0 / uHeat[i].w);
-    uv += vec2(sin(w.y * 7.0 + uTime * 21.0) + sin(w.y * 13.0 - uTime * 33.0 + w.x * 5.0), cos(w.x * 9.0 - uTime * 27.0)) * k * uHeat[i].w * 0.009; }
+  for (int i = 0; i < 2; i++) { vec4 h = uHeat[i * 2 + 1]; if (h.z <= 0.0) continue;   // hot air behind the engines: it trembles and flows aft (Post.haze)
+    vec2 a = uHeat[i * 2].xy * as, b = uHeat[i * 2].zw * as - a, q = vUV * as - a; float l = max(length(b), 1e-4); vec2 d = b / l, n = vec2(-d.y, d.x), s = vec2(dot(q, d), dot(q, n)); float m = clamp(s.x / l, 0.0, 1.0), r = mix(h.x, h.y, m), e = length(vec2(s.x - m * l, s.y)) / r, w = uTime * 24.0;
+    if (e > 2.0) continue; s /= r; uv += (d * sin(s.x * 3.9 - w + sin(s.y * 3.7 + w * 0.31)) + n * sin(s.x * 5.3 - w * 1.17 + cos(s.y * 4.9 - w * 0.23))) * (exp(-e * e * 1.6) * h.z * r * (1.0 - 0.7 * m)) / as; }
   vec4 t = textureLod(uA, uv, 0.0); vec3 c = t.rgb; float noise = rnd2(gl_FragCoord.xy + fract(uTime) * 61.0), vg = length((vUV - 0.5) * vec2(1.12, 1.0)); vec2 mv = vec2(0.0); float ml = 0.0;
   if (uHow.y > 0.5) { mv = textureLod(uRe, uv + (vec2(noise, fract(noise * 57.31)) - 0.5) * 8.0 * uScr.xy, 0.0).xy; float l = length(mv * uAsp) * uHow.x, most = 0.042 * uAsp.y; if (l > most) mv *= most / l; if (l < 1.0) mv = vec2(0.0); else ml = l; }
   vec3 cr = uHow.z > 0.0 ? crisp(uv, c, uHow.z) - c : vec3(0.0); if (ml > 0.0) { vec4 b = smear(uv, c, mv); c = b.rgb; cr *= b.a * b.a; } c = max(c + cr, 0.0);   // a trace has no edges to sharpen
@@ -195,7 +195,7 @@ void main() { vec2 p = uPxl; vec3 c = min(textureLod(uA, vUV + p, 0.0).rgb, vec3
 SH.copy = { vs: FS_VS, fs: `varying vec2 vUV; uniform sampler2D uA; void main() { gl_FragColor = vec4(texture2D(uA, vUV).rgb, 1.0); }` };
 
 const Post = {
-  chain: null, ldr: null, hist: null, i: 0, age: 1, last: null, hurt: 0, grey: 0, tunnel: 0, sat: 1.05, heat: new Float32Array(8), vign: 0.3, ghosts: 1, lens: new Float32Array(4), hp: new Float32Array(4), sp: new Float32Array(4), tone: new Float32Array(4),
+  chain: null, ldr: null, hist: null, i: 0, age: 1, last: null, hurt: 0, grey: 0, tunnel: 0, sat: 1.05, heat: new Float32Array(16), hot: [new V3(), new V3()], vign: 0.3, ghosts: 1, lens: new Float32Array(4), hp: new Float32Array(4), sp: new Float32Array(4), tone: new Float32Array(4),
   blurOn: true, dofOn: true, shutter: 1 / 110, ev: 0,   // switches in the settings; the shutter stays open this long (s)
   focus: { d: 20, far: 0, near: 0, air: 0 },   // set for every picture by who draws it: distance in focus, blur of what lies far behind it and right in front of the eye (px on a screen 1080 px high), see SH.taa
   size() {
@@ -205,6 +205,18 @@ const Post = {
       for (let i = 0; i < n; i++) this.chain.push(R.target(Math.max(2, w0 >> i), Math.max(2, h0 >> i), { fmt: 'f16' }));
     }
     if (!this.meter) { this.meter = [0, 1].map(() => R.target(1, 1, { fmt: 'f16', nearest: true })); this.mi = 0; this.metered = false; }
+  },
+  // The air behind the engines is hot and makes everything behind it tremble: for the two nearest of these aircraft. In the shader every one is a widening
+  // tube from the nozzles aft: its two ends in the picture, how wide it is there (picture heights) and how strong. What lies beside or behind the eye is left out
+  haze(list) {
+    const H = this.heat, C = R.cam, V = [], [a, b] = this.hot, k = C.px / R.H; H.fill(0); if (R.direct || GFX.q < 2 || UI.prefs.reduceMotion) return;
+    for (const pl of list) { const F = pl.vm && pl.vm.flames; if (pl.alive && F && F.length) { const d = pl.pos.dist(C.pos); if (d < 260) V.push([d, pl]); } } V.sort((p, q) => p[0] - q[0]);
+    for (let i = 0; i < 2 && i < V.length; i++) {
+      const pl = V[i][1], F = pl.vm.flames, f = F[0], x = F.length > 1 ? 0 : f.p[0], r = f.r + Math.abs(f.p[0] - x), o = i * 8;
+      a.set(x, f.p[1], f.p[2] + 0.2).rot(pl.q).add(pl.pos).sub(C.pos).irot(C.q); b.set(x, f.p[1], f.p[2] + 6 + 8 * pl.abK).rot(pl.q).add(pl.pos).sub(C.pos).irot(C.q); if (a.z > -1.2) continue;
+      if (b.z > -1.2) b.sub(a).scale((-1.2 - a.z) / b.z).add(a); const P = (p, j) => { H[o + j] = 0.5 + C.ox / R.cssW - p.x / p.z * C.px / R.W; H[o + j + 1] = 0.5 - C.oy / R.cssH - p.y / p.z * k; }; P(a, 0); P(b, 2);
+      H[o + 4] = r * 1.1 * k / -a.z; H[o + 5] = r * 1.9 * k / -b.z; H[o + 6] = (0.022 + 0.022 * pl.abK) * smooth(260, 120, V[i][0]);
+    }
   },
   // sunbeams at a quarter of the resolution, only while the sun is in the picture or just outside; returns their strength
   beams(S, sp) {

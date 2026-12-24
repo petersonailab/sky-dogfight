@@ -242,7 +242,7 @@ const Net = {
       if (!alive && pl.alive) { pl.alive = false; if (!pl.wreck) Game.startWreck(pl, now, true); }
       pl.hp = clamp(num(e[4]), 0, 999);
       const fl = num(e[15]) | 0;
-      pl.firing = !!(fl & 1); pl.abOn = !!(fl & 2); pl.invUntil = (fl & 4) ? now + 400 : 0; pl.wsel = (fl & 8) ? 'ir' : 'rad';
+      pl.firing = !!(fl & 1); pl.abOn = !!(fl & 2); pl.invUntil = (fl & 4) ? now + 400 : 0; pl.wsel = (fl & 8) ? 'ir' : 'rad'; pl.idle = !!(fl & 16);
       pl.kills = num(e[16]) | 0; pl.deaths = num(e[17]) | 0;
       pl.mR = clamp(num(e[18]) | 0, 0, 12); pl.mI = clamp(num(e[19]) | 0, 0, 12);
       pl.rLockKey = typeof e[20] === 'string' ? e[20].slice(0, 40) : ''; pl.rLockState = clamp(num(e[21]) | 0, 0, 2);
@@ -301,7 +301,7 @@ const Net = {
   recordDet(key, p) { this.ring('X', [++this.seq, key, r1(p.x), r1(p.y), r1(p.z)]); },
   encodeEnt(pl, now) {
     const q = pl.q, p = pl.pos, v = pl.vel, L = pl.lock;
-    const fl = (pl.firing ? 1 : 0) | (pl.abOn ? 2 : 0) | (pl.invuln(now) ? 4 : 0) | (pl.wsel === 'ir' ? 8 : 0);
+    const fl = (pl.firing ? 1 : 0) | (pl.abOn ? 2 : 0) | (pl.invuln(now) ? 4 : 0) | (pl.wsel === 'ir' ? 8 : 0) | (pl.ctrl.thr < 0.24 ? 16 : 0);
     const e = [pl.idx, pl.def.index, pl.team, pl.alive ? 1 : 0, Math.max(0, Math.round(pl.hp)), r1(p.x), r1(p.y), r1(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w),
       Math.round(v.x), Math.round(v.y), Math.round(v.z), fl, pl.kills, pl.deaths, pl.mR, pl.mI,
       L.t ? L.t.key : '', L.t ? (L.locked ? 2 : 1) : 0];

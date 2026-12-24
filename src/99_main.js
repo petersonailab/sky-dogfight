@@ -79,7 +79,7 @@ const Main = {
       if (k === 1) { R.bindTarget(R.G.g); Cockpit.draw(pl, now); }
       if (k === 2) { R.bindTarget(R.G.g); pl.look.cut = pl.mslLook.cut = Cockpit.cut(pl); pl.drawBody(true); pl.look.cut = pl.mslLook.cut = null; R.bindTarget(R.G.f); R.drawPanes(); }
       if (k > 2) R.bindTarget(R.G.f);
-      if (k === 3 && menu) { const p = pl.pos, t = Trails.start({ life: 1, w0: 1, w1: 1, r: 1, g: 1, b: 1, a: 1, gap: 1 }); for (let i = 0; i < 3; i++) Trails.add(t, p.x, p.y, p.z + i * 5); for (let k = 0; k < 4; k++) FX.emit(p.x, p.y, p.z, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, k);
+      if (k === 3 && menu) { const p = pl.pos, t = Trails.start({ life: 1, w0: 1, w1: 1, r: 1, g: 1, b: 1, a: 1, gap: 1 }); for (let i = 0; i < 3; i++) Trails.add(t, p.x, p.y, p.z + i * 5); for (let k = 0; k < 4; k++) FX.emit(p.x, p.y, p.z, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, k); const ab = pl.abK; pl.abK = 1; pl.drawFlames(now); pl.abK = ab;
       FXQ.begin(); FXQ.quad(p.x, p.y, p.z, p.x, p.y, p.z + 1, 1, 1, 1, 1, 1); FXQ.end(); FX.draw(); FXQ.draw(); FX.clear(); }
       if (k === 4) Cockpit.drawGlass(pl);
     } catch (e) { console.error(e); }
@@ -114,7 +114,7 @@ const Main = {
     FXQ.begin(); W.drawTracers(); W.drawMissileGlow(); FXQ.end();
     FX.draw(); FXQ.draw();
     if (inside) Cockpit.drawGlass(me);
-    const bay = me && HUD.bayR && this.bayView(me, HUD.bayR, now); this.lens(me, inside);
+    const bay = me && HUD.bayR && this.bayView(me, HUD.bayR, now); this.lens(me, inside); Post.haze(list);
     Post.run(); if (bay) Post.inset(this.bv.G, bay[0], bay[1], bay[2]); R.keep();
   },
   // what is in focus: the aircraft in view, always sharp like all others; towards the horizon the air makes sea and clouds a touch softer. After a crash

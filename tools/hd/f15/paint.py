@@ -305,8 +305,8 @@ def fan(ch):
     p = ch.pos; r, t = np.hypot(np.abs(p[..., 0]) - .70, p[..., 1] - .395), np.arctan2(p[..., 1] - .395, np.abs(p[..., 0]) - .70); ch.col[:] = rgb('17181a'); m = smooth(.10, .14, r) * smooth(.46, .45, r); b = .5 + .5 * np.sin(t * 38 + r * 9); ch.mix(m * b, rgb('6d7072'), .75); ch.mix((np.abs(np.sin(t * 6)) < .10) * m, rgb('8d9092'), .5); ch.mix(smooth(.10, .09, r), rgb('8b8e90'), .8)
 
 
-def well(ch): ch.col[:] = rgb('b9bbb5'); detail(ch, [ring(q, -1, 2) for q in np.arange(9.7, 12.6, .36)], [np.array([(9.3, q), (12.7, q)]) for q in (.15, .30, .45)]); weather(ch, 2, 2); ch.mix(np.clip(ch.noise(.06, 4, 85), 0, 1) * .4, rgb('4a4640'))
-def brakein(ch): ch.col[:] = rgb('c2c4be'); detail(ch, [ring(q, -1, 2) for q in np.arange(9.6, 12.6, .30)], [np.array([(9.3, q), (12.7, q)]) for q in (.12, .30, .45)]); weather(ch, 1.6, 1)
+def well(ch): ch.col[:] = rgb('b9bbb5'); detail(ch, [ring(q, -1, 2) for q in np.arange(9.7, 12.6, .36)], [np.array([(9.3, q), (12.7, q)]) for q in (.15, .30, .45)]); weather(ch, .6, .4); ch.mix(np.clip(ch.noise(.35, 2, 85), 0, 1) * .22, rgb('6b665c'))
+def brakein(ch): ch.col[:] = rgb('c2c4be'); detail(ch, [ring(q, -1, 2) for q in np.arange(9.6, 12.6, .30)], [np.array([(9.3, q), (12.7, q)]) for q in (.12, .30, .45)]); weather(ch, .5, .3)
 def wedge(ch): ch.col[:] = LIGHT; weather(ch, 1.4, 1.5); ch.mix(smooth(7.4, 8.6, ch.pos[..., 2]) * .35, rgb('3f4346'))
 
 

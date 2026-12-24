@@ -47,6 +47,7 @@ CFG = {
                 stores=[S('rad', s * x, z, y=-0.604, bay=(s + 1) // 2) for x, z in ((0.32, -1.018), (0.60, -1.368), (0.88, -1.018)) for s in (-1, 1)]
                        + [S('ir', s * 1.385, -1.178, y=-0.349, bay=2 + (s + 1) // 2) for s in (-1, 1)],
                 flames=[dict(p=[s * 0.626, 0.181, 6.70], r=0.24) for s in (-1, 1)],          # flat nozzles, 0.95 x 0.38 m (see HD_FLAME in src/22_hd.js)
+                noz=[dict(part=k, side=s, node='^Noz' + n + 'L R'[s + 1]) for s in (-1, 1) for k, n in ((6, 'T'), (7, 'B'), (0, 'D'))],
                 # the doors (hinge lines: python3 tools/hd/f22/bays.py): A and B fold together and hang from A's hinge; C and D of the side bay; Arm slides out
                 bones=[b for s in (-1, 1) for b in (dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]), dict(kind='rud', side=s, node='^Rud' + 'L R'[s + 1], mid=True),
                                                     dict(kind='ail', side=s, node='^Ail' + 'L R'[s + 1]), dict(kind='ail', side=s, node='^Flap' + 'L R'[s + 1]))]
@@ -429,6 +430,12 @@ def build(name):
             extra['rest'] = float(bc['rest']) if 'rest' in bc else round(float(np.degrees(np.arctan(slope))), 2)
         bone_meta.append(dict(kind=kind, side=int(bc.get('side', 0)), pivot=[round(v, 4) for v in pivot], axis=[round(v, 4) for v in axis], **extra))
         print(f'  bone {bi} {kind} side {bc.get("side")}: {m.sum()} tris, pivot {np.round(pivot, 2)}, axis {np.round(axis, 2)} {extra}')
+    # parts of a flat exhaust nozzle: no bones, the shaders move them (codes: see nozzles.py)
+    for nc in cfg.get('noz', []):
+        rn = re.compile(nc['node']); m = np.zeros(len(F), bool)
+        for i, p in enumerate(prims):
+            if any(rn.search(n or '') for n in p['path'].split('/')): m[offs[i]:offs[i + 1]] = True
+        assert m.any(), nc; tri_bone[m & tri_keep] = 100 + nc['part'] + (8 if nc['side'] > 0 else 0)
     Fk = F[tri_keep]; Gk = G[tri_keep]; Sk = tri_slot[tri_keep]; Bk = tri_bone[tri_keep]
     print(f'{name}: kept {len(Fk)} / {len(F)} tris, removed comps {len(removed_comps)}')
     # ---------- measurements on the kept geometry ----------
@@ -648,4 +655,5 @@ if __name__ == '__main__':
         R = build(n)
         write_model(n, R)
         if n in twin.PLAN: twin.run(n, os.path.join(OUT, n + '.bin'))   # a second pair of missiles that belong to the model
+        if n in nozzles.FLAT: nozzles.flat(n, os.path.join(OUT, n + '.bin'))
         if n in nozzles.PLAN: nozzles.run(n, os.path.join(OUT, n + '.bin'))   # the exhaust nozzles (made by nozzle/make.py)

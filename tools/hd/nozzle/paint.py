@@ -44,7 +44,7 @@ def paint(ch):
         if rib == 'edge': edge(ch, np.abs(np.abs(v) - .80 * w), .007, .42, BLACK); ch.mix(ch.lines([[(q, -.6 * w.min()), (q, .6 * w.min())] for q in (.22 * l, .5 * l, .78 * l)], .003), BLACK, .30)
         if rib in ('flat', 'thin'): ch.mix(ch.dots([(q, sg * .66 * float(np.interp(q / l, [0, 1], [w.max(), w.min()]))) for q in np.arange(.05, l - .03, .045) for sg in (1, -1)], .0030), BLACK, .40); ch.mix(ch.lines([[(.62 * l, -w.max()), (.62 * l, w.max())]], .0032), BLACK, .38)
         ch.mix(ch.dots([(q, j * .024) for q in (.030, .052) for j in range(-12, 13)], .0036), BLACK, .5); ch.mix(ch.lines([[(.072, -1), (.072, 1)]], .004), BLACK, .55)
-        edge(ch, np.abs(d - .003), .0045, .42); edge(ch, np.maximum(d - .008, 0), .02, .16, BLACK); ch.mix(smooth(.80, 1.0, s + .05 * ch.noise(.03, 1.5, 41)) * L['soot'], rgb('1c1916')); edge(ch, np.abs(u - l), .006, .30)
+        edge(ch, np.abs(d - .003), .0045, .42); edge(ch, np.maximum(d - .008, 0), .02, .16, BLACK); ch.mix(smooth(.80, 1.0, s + .05 * ch.noise(.03, 1.5, 41)) * L['soot'], rgb('1c1916')); edge(ch, np.maximum(l - .004 - u, 0), .007, .45, rgb('2b2723'))
     elif k == 'sea':
         metal(ch, L['sea'], L['heat'], .35 + .5 * u / l, .16); edge(ch, np.abs(np.abs(v) - .008), .004, .5, BLACK); edge(ch, np.abs(v), .005, .20); ch.mul((1 - .35 * smooth(.0, .6, 1 - u / l)).astype(np.float32))
     elif k in ('flp', 'fse', 'con'):

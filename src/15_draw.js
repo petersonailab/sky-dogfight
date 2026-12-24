@@ -169,7 +169,7 @@ void main() {
 const GLSL_NOZ = `uniform vec4 uNoz[4]; uniform vec4 uNozK;
 vec3 petals(vec3 p, float b, vec2 k, inout vec4 n) {
   float s = step(107.5, b), c = b - 100.0 - 8.0 * s, zh = uNoz[0].w, zt = uNoz[2].y, l = uNoz[1].w - zh, u = clamp((p.z - zh) / l, 0.0, 1.05), g; vec2 d; if (c < 0.5) return p;
-  if (c > 5.5) { g = (uNoz[3].x * (c > 6.5 ? -1.0 : 1.0) * k.x + k.y) * step(0.001, u); n.z -= g / l * n.y; return p + vec3(0.0, g * u, 0.0); }
+  if (c > 5.5) { g = (uNoz[3].x * (c > 6.5 ? 1.0 : -1.0) * k.x + k.y) * 1.2121; float a = min(u, 0.35); n.z -= g * a / (0.35 * l) * n.y; return p + vec3(0.0, g * (a * a * 1.4286 + u - a), 0.0); }
   vec2 q = p.xy - vec2(mix(uNoz[0].x, uNoz[0].y, s), uNoz[0].z) - vec2((s * 2.0 - 1.0) * uNoz[1].x, uNoz[1].y) * (p.z - zh); float w = 6.2831853 / uNoz[1].z, t = atan(q.x, q.y) / w;
   t = c < 1.5 || (c > 2.5 && c < 3.5) ? floor(t) + 0.5 : c < 4.5 ? floor(t + 0.5) : t; vec2 e = vec2(sin(t * w), cos(t * w));
   if (c < 2.5) { d = uNoz[3].xy * u; g = uNoz[3].x / l; }
@@ -433,7 +433,7 @@ void main() {
 #ifdef HDR
   float vl = veil(uDist); E *= uJet.w * vl; gl_FragColor = outAdd(E); float l = dot(E, vec3(0.4, 0.4, 0.2)) * uExpo; react(0.75 * l / (l + 0.25), 0.0);
 #else
-  E *= uJet.w * uExpo; gl_FragColor = vec4(1.0 - exp(-E * 1.3), (1.0 - exp(-tau * uJet.w)) * 0.35);
+  E *= uJet.w * uExpo; gl_FragColor = vec4(1.0 - exp(-E * 0.6), (1.0 - exp(-tau * uJet.w)) * 0.3);
 #endif
 }`,
 };
@@ -665,8 +665,8 @@ const AO = {
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); c.done(b); R.free(c.acc); this.cur = null;
   },
   plane(mesh, radius) { const look = { bones: null, firedR: 99, firedI: 99 }; this.add({ n: mesh.n, r: radius * 1.02, depth: vp => depthPlane(mesh, IDENT, look, vp), bind: p => R.bind(p, mesh), done: b => { mesh.ao = b; } }); },
-  // bones: how the parts stand (null: as built). An aircraft with weapon bays (open: its parts with the doors open) is measured twice,
-  // closed and open, and every vertex keeps the better value: the skin the one from the closed aircraft, the inside of the bays the other
+  // bones: how the parts stand (null: as built). An aircraft with weapon bays or an air brake (open: its parts with those open) is measured twice,
+  // closed and open, and every vertex keeps the better value: the skin the one from the closed aircraft, the inside of the bays and of the brake the other
   model(m, bones, open) {
     const first = open ? {} : null, job = (depth, points) => { const look = { hdBones: depth, firedR: 99, firedI: 99 }; this.add({ hd: true, n: m.nv, r: m.radius * 1.02, first, depth: vp => depthHD(m, IDENT, look, vp), bind: p => { const gl = R.gl; gl.uniform3fv(p.u.uPC, m.pc); gl.uniform3fv(p.u.uPH, m.ph); gl.uniformMatrix4fv(p.u.uBones, false, points); R.hdBind(p, m); }, done: b => { m.ao = b; } }); };
     job(bones, IDENT_BONES); if (open) job(open, open);
