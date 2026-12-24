@@ -121,7 +121,7 @@ def assemble(patches, L, mats, tol=0):
     print(f'{total} triangles'); return total
 
 
-def views(out, specs, samples=8, look=(0, .1, 7)):
+def views(out, specs, samples=int(os.environ.get('SAMPLES', 8)), look=(0, .1, 7)):
     sc = bpy.context.scene; w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (.55, .65, .8, 1); b.inputs[1].default_value = .75
     for e, a, r in ((3.0, .02, (48, 0, -140)), (.8, .5, (150, 0, 30))): s = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); s.data.energy = e; s.data.angle = a; s.rotation_euler = [math.radians(v) for v in r]; sc.collection.objects.link(s)
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = samples; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3; sc.view_settings.view_transform = 'Standard'

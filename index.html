@@ -401,7 +401,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 7bc70</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 2671d</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -438,7 +438,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 7bc70</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 2671d</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -3422,8 +3422,8 @@ const AC_DEFS = [
     },
   },
   {
-    id: 'f15', era: 'jet', name: 'F-15E 打擊鷹', en: 'F-15E STRIKE EAGLE', country: '美國', first: 1986, len: 19.43, span: 13.05,
-    gun: 'M61A1 20 mm 機砲（加特林）', note: '雙座雙發重型戰機，機身兩側貼著保形油箱。極速 1,552 km/h 全場最快、生命值 296；加特林機砲要先轉 0.8 秒才全速，射速每秒 60 發。',
+    id: 'f15', era: 'jet', name: 'F-15EX 鷹 II', en: 'F-15EX EAGLE II', country: '美國', first: 2021, len: 19.43, span: 13.05,
+    gun: 'M61A1 20 mm 機砲（加特林）', note: '鷹式戰機家族最新的一型：雙座、雙發，機身兩側貼著適形油箱。極速 1,552 km/h 全場最快、生命值 296；加特林機砲要先轉 0.8 秒才全速，射速每秒 60 發。',
     // gunship grey like the hi-detail textures
     paint: { pattern: 0, top: '#7b7d82', bot: '#7f8085', c2: '#7b7d82', c3: '#7b7d82', scale: 0.3, rad: '#76777b', radZ: 1.9, glass: '#2f3b46', metal: 0.08, gloss: 0.34 },
     // M61A1: 60 rounds/s, 511 damage/s, spins up in 0.8 s; overheats after 5.98 s of fire, cools 16 %/s, 6.25 s to recover
@@ -4115,7 +4115,7 @@ const HD_IDS = ['f16', 'f22', 'f15', 'f14', 'su27', 'su30', 'typhoon', 'rafale',
 const HD_CREDIT = {
   f16: ['F16-C Falcon', 'Carlos.Maciel', 'CC BY 4.0'],
   f22: ['F-22A 猛禽'],            // made for this game (tools/hd/f22)
-  f15: ['McDonnell Douglas F-15 Strike Eagle', 'andertan', 'CC BY-ND 4.0'],
+  f15: ['F-15EX 鷹 II'],          // made for this game (tools/hd/f15)
   f14: ['F-14A 雄貓'],            // made for this game (tools/hd/f14)
   su27: ['Sukhoi Su-27M (USSR)', '42manako', 'CC BY-NC 4.0'],
   su30: ['Sukhoi Su-30 flanker c', 'andertan', 'CC BY 4.0'],
@@ -4129,12 +4129,12 @@ const HD_CREDIT = {
   bf109: ['BF 109 F-2 Messerschmitt', 'GRIP420', 'CC BY 4.0'],
 };
 // what each type is painted with: metal, smoothness, depth of the relief, brightness of the paint. Parts with a name of their own in the file are of another material (HD_PART)
-const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.85, 1], f14: [0.04, 0.4, 0.85, 1], f22: [0.3, 0.46, 0.5, 1], su27: [0.04, 0.4, 0.55, 0.84], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
+const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.85, 1], f14: [0.04, 0.4, 0.85, 1], f15: [0.04, 0.4, 0.85, 1], f22: [0.3, 0.46, 0.5, 1], su27: [0.04, 0.4, 0.55, 0.84], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
 const HD_PART = [[/plume|engine|exhaust/i, [0.85, 0.5, 1, 1]], [/gold/i, [0.95, 0.68, 0, 1]], [/screen/i, [0, 0.88, 0, 1]], [/dark|black/i, [0.02, 0.28, 0.5, 1]], [/pil(ot)?$/i, [0, 0.2, 0.5, 1]]];
 // corrections to the nozzle data stored in the files: centre and radius (Su-27), flat two-dimensional nozzles (F-22)
 const HD_FLAME = { su27: f => ({ p: [f.p[0], 0.06, f.p[2]], r: 0.38 }), f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 // fingerprint and size of each file in models/, filled in by build.py
-const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["1844c2ba",1745516],"f15":["69686dee",1425512],"f16":["3eaac006",313496],"f22":["f59c0449",1438064],"idf":["2b393907",1158776],"m2000":["b239268e",2070372],"mig21":["3a5b25aa",1870476],"missiles":["ac758aaa",644044],"p51":["1c8b2f5c",346288],"rafale":["682fb936",1049512],"spit":["c6c0684e",1299060],"su27":["e24e19f6",256460],"su30":["f1f62102",705080],"typhoon":["77c2df59",582068]};
+const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["1844c2ba",1745516],"f15":["dda25b88",1580112],"f16":["3eaac006",313496],"f22":["f59c0449",1438064],"idf":["2b393907",1158776],"m2000":["b239268e",2070372],"mig21":["3a5b25aa",1870476],"missiles":["ac758aaa",644044],"p51":["1c8b2f5c",346288],"rafale":["682fb936",1049512],"spit":["c6c0684e",1299060],"su27":["e24e19f6",256460],"su30":["f1f62102",705080],"typhoon":["77c2df59",582068]};
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -6925,7 +6925,7 @@ class Pen {
 
 // what a type is called next to its marker, on the displays (capitals and figures only) and on the radar warning receiver
 const AC_TAG = {
-  f16: ['F-16V', 'F-16V', '16'], f22: ['F-22A', 'F-22A', '22'], f15: ['F-15E', 'F-15E', '15'], f14: ['F-14A', 'F-14A', '14'], su27: ['Su-27', 'SU-27', '27'], su30: ['Su-30', 'SU-30', '30'], typhoon: ['颱風', 'TYPHOON', 'EF'], rafale: ['陣風', 'RAFALE', 'RF'],
+  f16: ['F-16V', 'F-16V', '16'], f22: ['F-22A', 'F-22A', '22'], f15: ['F-15EX', 'F-15EX', '15'], f14: ['F-14A', 'F-14A', '14'], su27: ['Su-27', 'SU-27', '27'], su30: ['Su-30', 'SU-30', '30'], typhoon: ['颱風', 'TYPHOON', 'EF'], rafale: ['陣風', 'RAFALE', 'RF'],
   m2000: ['幻象 2000', 'M2000', 'M2'], idf: ['經國號', 'F-CK-1', 'CK'], mig21: ['MiG-21', 'MIG-21', '21'], p51: ['P-51D', 'P-51D', ''], spit: ['噴火', 'SPITFIRE', ''], zero: ['零戰', 'A6M2', ''], bf109: ['Bf 109', 'BF109', ''],
 };
 const MFD = {
@@ -7165,7 +7165,7 @@ MFD.dials.spot = (c, S, me) => {
 // Seen from the pilot's eye (origin; metres; -z forward). Built in code per type: coaming, instrument panel, displays that
 // really work (the same pages as in 78_mfd.js), HUD glass, canopy frames, side consoles. Lit like the aircraft itself, with
 // the canopy frames throwing moving shadows across the panel.
-const EYE = { f14: [0, 1.1, -5.34], f15: [0, 1.22, -5.3], f16: [0, 0.96, -3.85], f22: [0, 1.14, -5.75], m2000: [0, 0.5, -3.3], mig21: [0, 0.82, -2.9], p51: [0, 0.76, -0.75], rafale: [0, 0.7, -4.0], spit: [0, 0.36, -0.55], su27: [0, 1.6, -5.9], su30: [0, 1.22, -5.75], typhoon: [0, 1.17, -4.25], bf109: [0, 0.2, -0.75], idf: [0, 0.62, -2.69], zero: [0, 0.68, -0.45] };
+const EYE = { f14: [0, 1.1, -5.34], f15: [0, 1.07, -5.72], f16: [0, 0.96, -3.85], f22: [0, 1.14, -5.75], m2000: [0, 0.5, -3.3], mig21: [0, 0.82, -2.9], p51: [0, 0.76, -0.75], rafale: [0, 0.7, -4.0], spit: [0, 0.36, -0.55], su27: [0, 1.6, -5.9], su30: [0, 1.22, -5.75], typhoon: [0, 1.17, -4.25], bf109: [0, 0.2, -0.75], idf: [0, 0.62, -2.69], zero: [0, 0.68, -0.45] };
 // bow: front canopy frame; panel paint; displays; hud: 'jet' glass | 'sight' reflector sight; back: how far behind the eye the crew member of the rear seat begins
 const COCK = {
   f16: { bow: 0, col: [0.075, 0.08, 0.085], mfd: 2, ped: 1 }, f22: { bow: 0, col: [0.06, 0.063, 0.067], mfd: 3 }, f15: { bow: 1, col: [0.08, 0.083, 0.088], mfd: 3 }, f14: { bow: 1, col: [0.085, 0.088, 0.09], mfd: 1, dials: 1, back: 1.42 },

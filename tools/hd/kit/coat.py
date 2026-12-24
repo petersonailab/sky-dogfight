@@ -8,7 +8,7 @@ from . import geom as G, bits as B
 from .geom import smooth
 
 # HD_SCALE=2 in the environment: textures of twice the size (the canvas as it is painted), for close-ups in the trailer (tools/film)
-BIG = int(os.environ.get('HD_SCALE', 1)); SS = 2 if BIG == 1 else 1
+BIG = int(os.environ.get('HD_SCALE', 1)); SS = 1 if BIG > 1 or os.environ.get('HD_DRAFT') else 2
 # set by the aircraft: atlas {texture: beginnings of the names of its charts, None = all others}, dens {beginning of a chart's name: relative
 # resolution}, paint(chart), outline(z) of the body (see geom.loft), chart_v(z, features, t, upper), store: file for sections worked out before
 # (not in the repository) and mark, which tells whether it still fits, colours {name: hex} of the plain colours in bits.SW
