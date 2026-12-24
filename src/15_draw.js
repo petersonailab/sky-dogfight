@@ -161,24 +161,46 @@ void main() {
   put(1.0, s, base * (1.0 - uFlash), ao, N, rough, metal, vec3(0.5, 0.35, 0.2) * uFlash);
 }`,
 };
+// Exhaust nozzles (made by tools/hd/nozzle, fitted by tools/hd/nozzles.py). In the file the petals stand wide open; here they close by k.x (0..1).
+// b: bone byte of the corner, 100 + part + 8 for the right engine; the petals 1, their seals 2, the flaps inside 3 and their seals 4 keep their width and
+// go inwards along their own middle, the folded ring 5 goes in all around; 6 and 7: upper and lower flap of a flat nozzle, which also turn the jet by k.y.
+// uNoz: [0] left x, right x, y and z of the hinges; [1] how the axis leans outwards and upwards per metre, number of petals, z of the tips;
+// [2] z of the hinges inside and of the throat; [3] way of the tips and of the throat when they close: outwards, aft
+const GLSL_NOZ = `uniform vec4 uNoz[4]; uniform vec4 uNozK;
+vec3 petals(vec3 p, float b, vec2 k, inout vec4 n) {
+  float s = step(107.5, b), c = b - 100.0 - 8.0 * s, zh = uNoz[0].w, zt = uNoz[2].y, l = uNoz[1].w - zh, u = clamp((p.z - zh) / l, 0.0, 1.05), g; vec2 d; if (c < 0.5) return p;
+  if (c > 5.5) { g = (uNoz[3].x * (c > 6.5 ? 1.0 : -1.0) * k.x + k.y) * 1.2121; float a = min(u, 0.35); n.z -= g * a / (0.35 * l) * n.y; return p + vec3(0.0, g * (a * a * 1.4286 + u - a), 0.0); }
+  vec2 q = p.xy - vec2(mix(uNoz[0].x, uNoz[0].y, s), uNoz[0].z) - vec2((s * 2.0 - 1.0) * uNoz[1].x, uNoz[1].y) * (p.z - zh); float w = 6.2831853 / uNoz[1].z, t = atan(q.x, q.y) / w;
+  t = c < 1.5 || (c > 2.5 && c < 3.5) ? floor(t) + 0.5 : c < 4.5 ? floor(t + 0.5) : t; vec2 e = vec2(sin(t * w), cos(t * w));
+  if (c < 2.5) { d = uNoz[3].xy * u; g = uNoz[3].x / l; }
+  else if (p.z < zt) { float m = zt - uNoz[2].x; d = uNoz[3].zw * clamp((p.z - uNoz[2].x) / m, 0.0, 1.0); g = uNoz[3].z / m; }
+  else { float m = uNoz[1].w - zt; d = mix(uNoz[3].zw, uNoz[3].xy, min((p.z - zt) / m, 1.05)); g = (uNoz[3].x - uNoz[3].z) / m; }
+  n.z -= g * k.x * dot(n.xy, e); return p + vec3(e * d.x, d.y) * k.x;
+}
+`;
+// metal in the fire of the afterburner, from dark red to a yellowish orange. vG: how close it is to the fire (part of the model), uHeat: how hot the engine is
+const GLSL_EMBER = `varying float vG; uniform float uHeat;
+vec3 ember() { float x = vG * uHeat; return vec3(1.0, 0.05 + 0.2 * x, 0.006 + 0.04 * x * x) * (x * x * 0.32); }
+`;
 // hi-detail textured aircraft (quantised vertices: int16 position, int16 missile slot, int8 normal, uint8 bone, uint16 uv)
-// bone 0 = rigid airframe; 1.. = control surfaces, swing wings, bay doors, moved by uBones like the procedural models
-const HD_VS = GLSL_REL + `attribute vec3 aPos; attribute float aSlot; attribute vec3 aNor; attribute float aBone; attribute vec2 aUV; attribute float aAO;
+// bone 0 = rigid airframe; 1.. = control surfaces, swing wings, bay doors, moved by uBones like the procedural models; from 100: exhaust nozzles.
+// slot from 1000: no missile but how much this corner glows in the afterburner (0..255)
+const HD_VS = GLSL_REL + GLSL_NOZ + `attribute vec3 aPos; attribute float aSlot; attribute vec3 aNor; attribute float aBone; attribute vec2 aUV; attribute float aAO;
 uniform mat4 uModel; uniform mat4 uBones[${BONES}]; uniform vec3 uPC; uniform vec3 uPH; uniform vec2 uUVO; uniform vec2 uUVS; uniform vec2 uFired; uniform float uPropBone;
-varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO;
+varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO; varying float vG;
 void main() {
-  float sl = aSlot;
+  float sl = aSlot; vG = max(sl - 1000.0, 0.0) / 255.0;
 #ifdef REL
   vPrev = vec4(0.0, 0.0, 0.0, 1.0);
 #endif
   if ((sl > 0.5 && sl < 20.5 && sl < uFired.x + 0.5) || (sl > 20.5 && sl - 20.0 < uFired.y + 0.5)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vW = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vUV = vec2(0.0); vO = vec4(-99.0, 0.0, 0.0, 1.0); return; }
   vec3 lp = uPC + aPos * uPH; vO = vec4(abs(aBone - uPropBone) < 0.5 ? -99.0 : lp.y, lp.x, lp.z, aAO); // propeller blades never get the fin-tip colour
   vec4 p = vec4(lp, 1.0); vec4 n = vec4(aNor, 0.0);
-  vec4 p0 = p; if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; }
+  vec4 p0 = p; if (aBone > 99.5) { vec4 o = n; p0.xyz = petals(lp, aBone, uNozK.zw, o); p.xyz = petals(lp, aBone, uNozK.xy, n); } else if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; }
   vec4 w = uModel * p; vW = w.xyz; vN = (uModel * n).xyz; vUV = uUVO + aUV * uUVS;
   gl_Position = uVP * w;
 #ifdef REL
-  vPrev = uMot * (aBone > 0.5 ? uModel * (uBonesP[int(aBone + 0.5)] * p0) : w);
+  vPrev = uMot * (aBone > 99.5 ? uModel * p0 : aBone > 0.5 ? uModel * (uBonesP[int(aBone + 0.5)] * p0) : w);
 #endif
 }`;
 // uMat: metal, smoothness, how deep the relief of the material map is, brightness of the paint
@@ -193,7 +215,7 @@ uniform vec4 uCutS;
 `;
 SH.hdG = {
   hdr: true, def: '#define REL 1\n', vs: HD_VS,
-  fs: GLSL_GBUF + HD_FS + `uniform sampler2D uMatT;
+  fs: GLSL_GBUF + HD_FS + GLSL_EMBER + `uniform sampler2D uMatT;
 void main() {
   vec3 px = dFdx(vW), py = dFdy(vW), q = vec3(vO.y, vO.x, vO.z), dx = dFdx(q), dy = dFdy(q); vec2 ux = dFdx(vUV), uy = dFdy(vUV);
 #ifdef CUT
@@ -210,7 +232,7 @@ void main() {
   // very dark parts (tyres, intakes, insides of nozzles) stay matt
   float hole = smoothstep(0.03, 0.004, lum(base.rgb)); vec3 gd; vec2 g = grain(q, dx, dy, 1.1, gd);
   N = dent(N, px, py, dx, dy, gd * (0.1 * near * (1.0 - hole))); rough += (g.x - 0.5) * 0.34 + 0.2 * hole; metal *= 1.0 - hole * 0.7; base.rgb *= 1.0 + (g.y - 0.5) * 0.14;
-  put(1.0, s, base.rgb * (1.0 - uFlash), ao, N, clamp(rough, 0.06, 1.0), metal, vec3(0.5, 0.35, 0.2) * uFlash);
+  put(1.0, s, base.rgb * (1.0 - uFlash), ao, N, clamp(rough, 0.06, 1.0), metal, vec3(0.5, 0.35, 0.2) * uFlash + ember());
 }`,
 };
 // ---------- glass ----------
@@ -302,7 +324,7 @@ void main() {
 };
 SH.hd = {
   ldr: true, vs: HD_VS,
-  fs: GLSL_ENV + GLSL_LIGHT + GLSL_OVER + GLSL_NOISE + GLSL_BUMP + HD_FS + `
+  fs: GLSL_ENV + GLSL_LIGHT + GLSL_OVER + GLSL_NOISE + GLSL_BUMP + HD_FS + GLSL_EMBER + `
 void main() {
 #ifdef CUT
   if (distance(vW, uCutS.xyz) < uCutS.w) discard;
@@ -326,7 +348,7 @@ void main() {
   }
   // flat military paint, a little uneven; very dark parts (tyres, intakes, nozzle insides) stay matt, bright bare metal shines
   float n = fb(vec2(vO.z * 1.7, vO.y * 1.9 + vO.x * 2.3) + 9.0); rough = clamp(rough + (n - 0.5) * 0.16 + (0.35 - l0) * 0.1, 0.1, 0.95);
-  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.8);
+  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.8) + ember();
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,
@@ -342,103 +364,85 @@ const AO_TAIL = `vec3 b = normalize(n.xyz); float w = max(dot(b, uDir), 0.0); ve
 SH.planeA = { hdr: true, vs: `precision highp sampler2DShadow; attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uLVP; uniform vec3 uDir; uniform sampler2DShadow uShadow; uniform int uW; uniform int uRows; varying vec2 vV;
 void main() { vec4 p = vec4(aPos, 1.0), n = vec4(aNor, 0.0); ` + AO_TAIL, fs: AO_FS };
 SH.hdA = { hdr: true, vs: `precision highp sampler2DShadow; attribute vec3 aPos; attribute vec3 aNor; attribute float aBone; uniform mat4 uBones[${BONES}]; uniform mat4 uLVP; uniform vec3 uDir; uniform sampler2DShadow uShadow; uniform int uW; uniform int uRows; uniform vec3 uPC; uniform vec3 uPH; varying vec2 vV;
-void main() { vec4 p = vec4(uPC + aPos * uPH, 1.0), n = vec4(aNor, 0.0); if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; } ` + AO_TAIL, fs: AO_FS };
+void main() { vec4 p = vec4(uPC + aPos * uPH, 1.0), n = vec4(aNor, 0.0); if (aBone > 0.5 && aBone < 99.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; } ` + AO_TAIL, fs: AO_FS };
 
-// afterburner plume, prop blur disc (mode 1) and glowing nozzle disc (mode 2).
-// The plume mesh is only a hull a little wider than the flame (unit length along +z, unit nozzle radius): each pixel
-// marches its view ray through the glowing gas inside (uSteps <= 6 steps, nozzle frame), so the edges are soft and no
-// facets show from any side. Layers: envelope (c1, turning c2 downstream), shorter white-hot core (c0) and the shock
-// diamonds, which are solid bicones lit by their exact chord along the ray (crisp from the side, no stepping artefacts
-// when seen along the plume). uAB 0..1 = dry heat glow .. full afterburner. c3 = nozzle ring.
-// The vertex shader works out the view ray (uEye = camera in nozzle radii) and hands it on divided by a per-draw
-// constant, so a mediump fragment shader only sees small numbers; no uniform is shared between the two shaders.
-SH.flame = {
-  vs: `attribute vec3 aPos; uniform mat4 uModel; uniform mat4 uVR; uniform vec3 uScl; uniform vec3 uEye; varying vec3 vL; varying vec4 vR;
-void main() { vL = aPos; gl_Position = uVR * (uModel * vec4(aPos * uScl, 1.0));
-  float Ln = uScl.z / uScl.x, s = length(uEye - vec3(0.0, 0.0, 0.5 * Ln)) + 1.0;
-  vR = vec4((aPos * vec3(1.0, 1.0, Ln) - uEye) / s, s); }`,
-  fs: GLSL_OUT + GLSL_VEIL + GLSL_REACT + `varying vec3 vL; varying vec4 vR; uniform float uInt; uniform float uMode; uniform float uLn; uniform float uSteps; uniform float uIn; uniform float uDist; uniform vec3 uLit;
-uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform float uDia; uniform float uAB; uniform float uPh;
-// one half of a shock diamond (knot units: radius / 0.62 and (z - middle) / half a cell, so the knot is |r| + |z| <= 1):
-// where the line o + v s crosses the cone |r| = 1 - sg z with 0 <= sg z <= 1, folded into the chord iv
-vec2 knotHalf(vec3 o, vec3 v, float sg, vec2 iv) {
-  float m = 1.0 - sg * o.z, n = sg * v.z;
-  float A = dot(v.xy, v.xy) - n * n, B = dot(o.xy, v.xy) + m * n, C = dot(o.xy, o.xy) - m * m, D = B * B - A * C;
-  if (D < -1e-4) return iv;
-  float q = sqrt(max(D, 0.0));
-  vec2 s = abs(A) > 1e-4 ? vec2(-B - q, -B + q) / A : vec2(-0.5 * C / B), w = m - n * s;
-  if (w.x >= 0.0 && w.x <= 1.0) iv = vec2(min(iv.x, s.x), max(iv.y, s.x));
-  if (w.y >= 0.0 && w.y <= 1.0) iv = vec2(min(iv.x, s.y), max(iv.y, s.y));
-  return iv;
-}
+// A turning propeller: what the blades cover on average, dense near the hub, with a brighter arc where they catch the sun
+SH.prop = { vs: `attribute vec3 aPos; uniform mat4 uModel; uniform mat4 uVR; uniform float uScl; varying vec2 vL; void main() { vL = aPos.xy; gl_Position = uVR * (uModel * vec4(aPos * uScl, 1.0)); }`,
+  fs: GLSL_OUT + GLSL_VEIL + GLSL_REACT + `varying vec2 vL; uniform float uDist; uniform float uPh; uniform vec3 uLit;
 void main() {
-  float vl = veil(uDist);
-  if (uMode > 1.5) { // nozzle glow seen from behind: white-hot centre, coloured ring
-    float r = length(vL.xy); float a = uInt * smoothstep(1.0, 0.55, r);
-    vec3 col = mix(uC0 * 1.5, uC3, smoothstep(0.05, 0.85, r));
-    gl_FragColor = outAdd(col * a * a * 0.8 * vl); react(0.0, 0.0); return; }
-  if (uMode > 0.5) { // propeller: what the blades cover on average, dense near the hub, with a brighter arc where they catch the sun
-    float r = length(vL.xy), an = atan(vL.y, vL.x); float a = uInt * smoothstep(1.0, 0.95, r) * smoothstep(0.1, 0.22, r);
-    float g = pow(0.5 + 0.5 * cos((an - uPh) * 2.0), 10.0); float tip = smoothstep(0.93, 0.95, r) * smoothstep(1.0, 0.98, r);
-    float den = 0.055 / (r + 0.12) + 0.05 * g; vec3 c = mix(uLit * (0.035 + 0.3 * g), vec3(0.5, 0.34, 0.02) * uLit, tip); float al = a * (den + 0.05 * tip) * vl;
-    gl_FragColor = outOver(c, al); react(0.4, al); return; }
-  // in nozzle radii from here on: e = where the ray meets the hull (or the eye, uIn), d = its direction
-  float Ln = uLn;
-  vec3 e = vL * vec3(1.0, 1.0, Ln), d = normalize(vR.xyz);
-  if (uIn > 0.5) e -= vR.xyz * vR.w;
-  // the ray leaves the gas through the bounding cylinder or the nozzle / tail planes
-  float a = dot(d.xy, d.xy), b = dot(e.xy, d.xy), c = dot(e.xy, e.xy) - 1.5;
-  float t = a > 1e-6 ? (sqrt(max(b * b - a * c, 0.0)) - b) / a : 1e4;
-  if (d.z > 1e-4) t = min(t, (Ln - e.z) / d.z); else if (d.z < -1e-4) t = min(t, -e.z / d.z);
-  t = max(t, 0.0);
-  float k = t / uSteps;
-  vec3 st = d * k, p = e + st * 0.5;
-  float zc = mix(0.1, 0.4, uAB), hot = mix(0.6, 1.4, uAB), cool = 0.4 - 0.4 * uAB;
-  vec3 E = vec3(0.0); float tau = 0.0;
-  for (int i = 0; i < 6; i++) {
-    if (float(i) >= uSteps) break;
-    float z = clamp(p.z / Ln, 0.0, 1.0), y = 1.0 - z, q2 = dot(p.xy, p.xy);
-    // envelope: bulges a little after the exit, then a long taper; turbulence carried downstream, stronger toward the tail
-    float bz = 1.0 + 0.6 * z * y * y * y;
-    float env = max(1.0 - q2 / (y * (1.0 + 0.8 * z) * bz * bz + 1e-4), 0.0) * y * (1.0 + 0.3 * z * sin(p.z * 1.3 + p.x * 1.7 - uPh));
-    // white-hot core, shorter and narrower
-    float cz = max(1.0 - z / zc, 0.0), cr = max(1.0 - q2 / (0.15 * cz + 0.01), 0.0);
-    float core = cz * cz * cr * cr;
-    E += mix(uC1, uC2, smoothstep(0.1, 0.95, z + cool)) * (env * env * 1.9) + uC0 * (core * hot);
-    tau += env + core * 0.5;
-    p += st;
+  float r = length(vL), an = atan(vL.y, vL.x), a = 0.9 * smoothstep(1.0, 0.95, r) * smoothstep(0.1, 0.22, r), g = pow(0.5 + 0.5 * cos((an - uPh) * 2.0), 10.0), tip = smoothstep(0.93, 0.95, r) * smoothstep(1.0, 0.98, r);
+  float den = 0.055 / (r + 0.12) + 0.05 * g, al = a * (den + 0.05 * tip) * veil(uDist); gl_FragColor = outOver(mix(uLit * (0.035 + 0.3 * g), vec3(0.5, 0.34, 0.02) * uLit, tip), al); react(0.4, al); }` };
+
+// The afterburner. The mesh is only a hull around the flame (half an ellipsoid behind the exit); every pixel follows its line of sight through the glowing gas,
+// up to whatever solid thing lies in it, and seen from behind on through the exit into the engine as far as the flame holder. Lengths are nozzle radii,
+// z runs aft from the exit. Three things glow (after photographs of test runs): a thin sheath, blue to violet, where the jet burns with the air around it;
+// a pink core; and in it the shock cells ("diamonds"), soft balls that get smaller and closer together, whose light along the line has an exact formula, so
+// they need no steps. Everything is carried downstream by a three-dimensional noise.
+// uForm: length of the flame, of the burner in front of the exit, width of the hull, how square the nozzle is; uJet: radius of the exit now (it closes),
+// afterburner 0..1, burst of flame when it lights up, brightness; uFlow: phase, steps, picture number
+SH.flame = {
+  vs: `attribute vec3 aPos; uniform mat4 uModel; uniform mat4 uVR; uniform vec3 uScl; uniform vec2 uHull; uniform vec3 uEye; varying vec3 vL; varying vec3 vR;
+void main() { vL = aPos * vec3(uHull.xx, uHull.y); vec3 p = vL * uScl; vR = p - uEye; gl_Position = uVR * (uModel * vec4(p, 1.0)); }`,
+  fs: GLSL_OUT + GLSL_VEIL + GLSL_REACT + `varying vec3 vL; varying vec3 vR; uniform vec3 uRad; uniform vec4 uForm; uniform vec4 uJet; uniform vec3 uFlow; uniform float uDist; uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;
+#ifdef HDR
+uniform sampler3D uDet; uniform sampler2D uGV;
+vec4 churn(vec3 p) { return textureLod(uDet, p, 0.0); }
+#else
+uniform sampler2D uNoise;
+vec4 churn(vec3 p) { float z = p.z * 9.0, i = floor(z), f = z - i; vec2 a = p.xy + i * vec2(0.37, 0.17); vec4 n = mix(texture2D(uNoise, a), texture2D(uNoise, a + vec2(0.37, 0.17)), f * f * (3.0 - 2.0 * f)); return vec4(n.r, 1.0 - n.g, n.b, n.r); }
+#endif
+float across(vec2 p, float s) { vec2 q = abs(p); return mix(length(p), max(q.x, q.y) * 1.06, uForm.w * (1.0 - 0.7 * s)); }
+float taper(float s) { return pow(max(1.0 - s * s, 0.0), 0.9); }
+void main() {
+  float Ln = uForm.x, dist = length(vR), kab = uJet.y, rim = min(uJet.x, 1.0), n = uFlow.y, jt = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFlow.z, vec2(0.06711056, 0.00583715))));
+  // the way through the flame: e + v t, t in metres
+  vec3 e = vL, v = vR / dist / uRad, i3 = vec3(1.0 / uForm.zz, 1.0 / Ln), a0 = e * i3, a1 = v * i3; float A = dot(a1, a1), B = dot(a0, a1), H = B * B - A * (dot(a0, a0) - 1.0);
+  if (H <= 0.0) discard;
+  H = sqrt(H); float t0 = max((-B - H) / A, 0.0), t1 = (-B + H) / A, td = -1.0, lim = 1e6;
+#ifdef HDR
+  lim = max(texelFetch(uGV, ivec2(gl_FragCoord.xy), 0).a - dist, 0.0);
+#endif
+  if (v.z < -1e-5) { float tz = -e.z / v.z; if (tz < t1) { vec2 x = e.xy + v.xy * tz; t1 = tz; if (across(x, 0.0) < rim * 1.01 && tz < lim) td = max(tz, 0.0); } } else if (e.z < 0.0) t0 = max(t0, -e.z / v.z);
+  t1 = min(t1, lim); if (t1 <= t0 && td < 0.0) discard;
+  vec3 E = vec3(0.0); float dt = max(t1 - t0, 0.0) / n, k = dt / uRad.z, tau = 0.0, grow = smoothstep(0.15, 0.9, kab);
+  if (k > 0.0) for (int i = 0; i < 12; i++) {
+    if (float(i) >= n) break;
+    vec3 q = e + v * (t0 + dt * (float(i) + jt)); float s = clamp(q.z / Ln, 0.0, 1.0), y = 1.0 - s, R = taper(s) * mix(rim, 1.0, min(q.z * 0.8, 1.0)) * (1.0 + 0.32 * s * y * y * y);
+    vec4 w = churn(vec3(q.xy * 0.17, q.z * 0.05 - uFlow.x)); float r = across(q.xy, s) / (R + 0.02) + (w.g - 0.5) * (0.12 + 0.8 * s), o = max(1.0 - r * r, 0.0), h = (r - 0.84) / 0.19;
+    E += uC1 * ((exp(-h * h) * 0.75 + o * 0.3) * y * (0.4 + 1.2 * w.r)) + uC2 * (o * o * y * y * (0.25 + 0.95 * w.a)); tau += o * y;
   }
-  E *= k;
-  // shock diamonds (afterburner only): one knot per cell, the first shock 0.1 cell behind the exit; each knot is a
-  // bicone 0.62 nozzle radii wide in the middle and as long as the cell, fading downstream. Short chords (rim, tips)
-  // count less, which keeps the edges soft. Only rays that pass that close to the axis can meet a knot.
-  float dd = dot(d.xy, d.xy), ed = dot(e.xy, d.xy);
-  if (uAB > 0.0 && dot(e.xy, e.xy) - (dd > 1e-6 ? ed * ed / dd : 0.0) < 0.385) {
-    float h = 0.5 * Ln / uDia, g = uAB * uAB * 4.2, z0 = min(e.z, e.z + d.z * t), z1 = max(e.z, e.z + d.z * t);
-    vec3 v = vec3(d.xy / 0.62, d.z / h), dc = mix(uC0, uC1, 0.35);
-    for (int j = 0; j < 4; j++) {
-      float zj = (float(j) + 0.6) / uDia, f = 1.0 - zj / 0.86;
-      if (f <= 0.0) break;
-      if (zj * Ln + h < z0 || zj * Ln - h > z1) continue;   // the ray never gets level with this knot
-      vec3 o = vec3(e.xy / 0.62, (e.z - zj * Ln) / h);
-      vec2 iv = knotHalf(o, v, -1.0, knotHalf(o, v, 1.0, vec2(1e4, -1e4)));
-      float ch = max(min(iv.y, t) - max(iv.x, 0.0), 0.0);
-      E += dc * (ch * ch / (ch + 0.5) * f * f * g);
+  E *= k; tau *= k;
+  // shock cells: brightest a little way down the flame; they light up one after the other
+  for (int i = 0; i < 10; i++) {
+    float x = float(i) + 1.0, u = x * (0.1216 - 0.00356 * x), R = taper(u), on = smoothstep(0.0, 0.25, grow * 1.3 - 0.1 * x); if (on <= 0.0) break;
+    vec3 g = vec3(vec2(1.0 / (0.44 * R)), 1.0 / (0.36 * Ln * (0.1216 - 0.00712 * x))), o = (e - vec3(0.0, 0.0, u * Ln)) * g, d = v * g; float dd = dot(d, d), od = dot(o, d), m = dot(o, o) - od * od / dd; if (m > 7.0) continue;
+    float q = sqrt(dd), tc = -od / dd; E += uC0 * (exp(-m) * 1.7725 / (q * uRad.z) * on * min(0.45 + 0.2 * x, 1.05) * (1.0 - 0.055 * x) * smoothstep(-1.2, 1.2, (t1 - tc) * q) * smoothstep(-1.2, 1.2, (tc - t0) * q));
+  }
+  // the burst when it lights up: a short fat ball of burning fuel
+  if (uJet.z > 0.01) { vec3 g = vec3(1.05, 1.05, 0.7), o = (e - vec3(0.0, 0.0, 1.1)) * g, d = v * g; float dd = dot(d, d), od = dot(o, d), q = sqrt(dd), m = dot(o, o) - od * od / dd; E += uC3 * (uJet.z * exp(-m) * 1.2 / (q * uRad.z) * smoothstep(-1.2, 1.2, t1 * q + od / q)); }
+  // inside the engine: blue and violet fire with bright streaks, hotter towards the flame holder
+  if (td >= 0.0) {
+    float m = max(ceil(n * 0.6), 3.0); dt = max(min(lim, td + uForm.y / max(-v.z, 0.02)) - td, 0.0) / m; k = dt / uRad.z; vec3 F = vec3(0.0);
+    for (int i = 0; i < 8; i++) {
+      if (float(i) >= m) break;
+      vec3 q = e + v * (td + dt * (float(i) + 0.5)); float z = clamp(-q.z / uForm.y, 0.0, 1.0); vec4 a = churn(vec3(q.xy * 0.2, q.z * 0.05 - uFlow.x * 1.6)), b = churn(vec3(q.yx * 0.37 + 0.3, q.z * 0.08 - uFlow.x * 2.3));
+      float c = smoothstep(0.4, 0.66, a.a), l = smoothstep(0.62, 0.95, a.r * 0.5 + b.g * 0.7); F += uC1 * (0.12 + 2.6 * c * b.r * b.r) + uC2 * ((1.0 - c) * (0.1 + 2.2 * b.a * b.a)) + uC3 * (l * l * 1.3 + z * z * z * z * 0.5);
     }
+    E += F * (k * (0.22 + uJet.z * 2.0) * smoothstep(0.0, 0.5, kab));
   }
 #ifdef HDR
-  gl_FragColor = vec4(E * uInt * 0.26 * vl * uExpo, 0.0); react(0.7 * (1.0 - exp(-tau * k * uInt * 2.0)) * vl, 0.0);
+  float vl = veil(uDist); E *= uJet.w * vl; gl_FragColor = outAdd(E); float l = dot(E, vec3(0.4, 0.4, 0.2)) * uExpo; react(0.75 * l / (l + 0.25), 0.0);
 #else
-  // soft saturation: the hottest parts turn white, thin parts keep their colour; partly 'over' so it reads against a bright sky
-  gl_FragColor = vec4(1.0 - exp(-E * uInt), (1.0 - exp(-tau * (k * uInt * 0.9))) * 0.7);
+  E *= uJet.w * uExpo; gl_FragColor = vec4(1.0 - exp(-E * 0.6), (1.0 - exp(-tau * uJet.w)) * 0.3);
 #endif
 }`,
 };
 const NO_MARKS = new Float32Array(16);
-// afterburner colours (linear): Western engines burn orange-red, Soviet/Russian ones blue (with the white-hot core and a reddish nozzle ring)
+// colours of the fire (linear): c0 shock cells, c1 sheath, c2 core, c3 streaks and the burst when it lights up. Western engines burn orange with a violet sheath, Russian ones
+// blue with a pink core; c: the light it throws on the tail
 const FLAME_PAL = {
-  us: { c0: new Float32Array([1.0, 0.86, 0.6]), c1: new Float32Array([1.0, 0.27, 0.035]), c2: new Float32Array([0.6, 0.05, 0.01]), c3: new Float32Array([1.0, 0.2, 0.04]) },
-  ru: { c0: new Float32Array([0.72, 0.84, 1.0]), c1: new Float32Array([0.12, 0.3, 1.0]), c2: new Float32Array([0.16, 0.06, 0.75]), c3: new Float32Array([1.0, 0.15, 0.16]) },
+  us: { c0: new Float32Array([0.33, 0.125, 0.045]), c1: new Float32Array([0.030, 0.015, 0.095]), c2: new Float32Array([0.062, 0.017, 0.009]), c3: new Float32Array([0.34, 0.15, 0.05]), c: [1, 0.42, 0.16], far: [1, 0.78, 0.56] },
+  ru: { c0: new Float32Array([0.25, 0.115, 0.17]), c1: new Float32Array([0.008, 0.028, 0.15]), c2: new Float32Array([0.036, 0.014, 0.08]), c3: new Float32Array([0.09, 0.19, 0.34]), c: [0.45, 0.5, 1], far: [0.8, 0.78, 1] },
 };
 const LIN = (a, o) => { for (let i = 0; i < 3; i++) o[i] = Math.pow(a[i], 2.2); return o; }, LIN3 = new Float32Array(3);
 
@@ -504,6 +508,7 @@ Object.assign(R, {
     const gl = this.gl, u = p.u;
     this.place(u, model, look); gl.uniformMatrix4fv(u.uBones, false, look.hdBones || IDENT_BONES); if (u.uBonesP) gl.uniformMatrix4fv(u.uBonesP, false, look.hdBonesP || look.hdBones || IDENT_BONES);
     if (u.uPropBone) gl.uniform1f(u.uPropBone, m.propBone === undefined ? -1 : m.propBone);
+    if (u.uNoz && m.noz) { gl.uniform4fv(u.uNoz, m.noz.u); gl.uniform4fv(u.uNozK, look.nozK || NOZ_REST); } if (u.uHeat) gl.uniform1f(u.uHeat, look.heat || 0);
     gl.uniform3fv(u.uPC, m.pc); gl.uniform3fv(u.uPH, m.ph);
     if (u.uUVO) { gl.uniform2fv(u.uUVO, m.uvo); gl.uniform2fv(u.uUVS, m.uvs); }
     gl.uniform2f(u.uFired, look.firedR || 0, look.firedI || 0);
@@ -522,9 +527,10 @@ Object.assign(R, {
     gl.uniform1f(u.uFlash, look.flash || 0); if (u.uSunVis) gl.uniform1f(u.uSunVis, this.sunVis);
     if (u.uAccY) { gl.uniform1f(u.uAccY, m.accY); gl.uniform3fv(u.uAccent, LIN(look.accent || ONE3, LIN3)); }
     if (glass) Shadow.tilesTo(u); this.hdBind(p, m);
-    const it = m.idx32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, isz = m.idx32 ? 4 : 2;
+    const it = m.idx32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, isz = m.idx32 ? 4 : 2, C = this.cam.pos;
+    const front = m.noz && (C.x - model[12]) * model[8] + (C.y - model[13]) * model[9] + (C.z - model[14]) * model[10] < m.noz.u[3];   // seen from there, the inside of the nozzles is hidden
     for (let gi = a0; gi < a1; gi++) {
-      const g = m.groups[gi], pane = g.mode === 2; if (pane) panes = true; if (!this.direct && pane !== glass) continue;
+      const g = m.groups[gi], pane = g.mode === 2; if (g.inner && front) continue; if (pane) panes = true; if (!this.direct && pane !== glass) continue;
       if (pane && !glass && !blend) { blend = true; this.blend('over'); gl.depthMask(false); }
       if (g.double) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
       const t = g.tex >= 0 ? m.tex[g.tex] : null;
@@ -538,34 +544,26 @@ Object.assign(R, {
     }
     return panes;
   },
-  // mode 0: plume, 1: prop disc, 2: nozzle glow (additive); pal = { c0, c1, c2, c3 }; model: the place is relative to the camera. Plume only: dia = shock diamonds
-  // per plume length, ab = afterburner 0..1, cam = camera position in the model frame (metres), ph = flicker phase.
-  // Front faces only, so every pixel marches through the plume once; when the camera is inside the hull, or so close
-  // that the near plane would cut it, a quad just past the near plane takes its place and the march starts at the eye.
-  // Fewer steps when the plume is small on screen.
-  drawFlame(mesh, model, sx, sy, sz, intensity, mode, pal, dia, ab, cam, ph) {
-    const gl = this.gl, p = this.use(this.P.flame), u = p.u;
-    let inside = false;
-    gl.depthMask(false); this.blend(mode === 2 ? 'add' : mode === 1 || this.direct ? 'over' : 'add');
-    gl.uniformMatrix4fv(u.uModel, false, model);
-    gl.uniform3f(u.uScl, sx, sy, sz); gl.uniform1f(u.uInt, intensity); gl.uniform1f(u.uMode, mode || 0); gl.uniform1f(u.uPh, ph || 0);
+  // the disc of a turning propeller; model: its place relative to the camera
+  drawProp(model, r, ph) {
+    const gl = this.gl, p = this.use(this.P.prop), u = p.u, S = this.sunVis * 0.3; gl.depthMask(false); this.blend('over'); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(u.uModel, false, model); gl.uniform1f(u.uScl, r); gl.uniform1f(u.uPh, ph);
+    if (u.uDist) gl.uniform1f(u.uDist, Math.hypot(model[12], model[13], model[14])); gl.uniform3f(u.uLit, Env.sunCol[0] * S + Env.ambU[0] * 2, Env.sunCol[1] * S + Env.ambU[1] * 2, Env.sunCol[2] * S + Env.ambU[2] * 2);
+    this.bind(p, SHARED.disc); gl.drawArrays(gl.TRIANGLES, 0, SHARED.disc.n); gl.depthMask(true); this.blend(null); gl.enable(gl.CULL_FACE);
+  },
+  // An afterburner flame. model: frame of the nozzle exit, its place relative to the camera; cam: the camera in that frame (m). f: { rx, ry, r: metres per
+  // nozzle radius across, upwards and along; len, duct, sq: see uForm; exit, k, flash, gain: uJet; ph: phase; pal }.
+  // Front faces only, so every pixel follows its line through the flame once; when the camera is inside the hull, or so close
+  // that the near plane would cut it, a quad just past the near plane takes its place. Fewer steps for a small flame.
+  drawFlame(model, f, cam) {
+    const gl = this.gl, p = this.use(this.P.flame), u = p.u, P = f.pal, W = (f.sq ? 1.46 : 1.2) + f.flash * 0.8, ex = cam.x / f.rx, ey = cam.y / f.ry, ez = cam.z / f.r, near = this.cam.near * 1.6 / f.r;
+    const inside = ez > -near && ez < f.len + near && Math.hypot(ex, ey) < W * 1.03 + near, mesh = inside ? this.nearQuad(model, f.rx, f.ry, f.r) : SHARED.flame, px = this.cam.px / Math.max(Math.hypot(ex, ey, ez - clamp(ez, 0, f.len)), 1), most = this.direct ? 6 : 4 + GFX.q * 2;
+    gl.depthMask(false); this.blend(this.direct ? 'over' : 'add'); if (inside) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
+    if (!this.direct) this.bindTex(21, this.G.V);
+    gl.uniformMatrix4fv(u.uModel, false, model); gl.uniform3f(u.uScl, f.rx, f.ry, f.r); gl.uniform3f(u.uRad, f.rx, f.ry, f.r); gl.uniform2f(u.uHull, inside ? 1 : W * 1.025, inside ? 1 : f.len); gl.uniform3f(u.uEye, cam.x, cam.y, cam.z);
+    gl.uniform4f(u.uForm, f.len, f.duct, W, f.sq || 0); gl.uniform4f(u.uJet, f.exit, f.k, f.flash, f.gain); gl.uniform3f(u.uFlow, f.ph, clamp(Math.round(px * 0.35 + 3), 4, most), this.frame % 64);
     if (u.uDist) gl.uniform1f(u.uDist, Math.hypot(model[12], model[13], model[14]));
-    if (u.uLit) gl.uniform3f(u.uLit, Env.sunCol[0] * this.sunVis * 0.3 + Env.ambU[0] * 2, Env.sunCol[1] * this.sunVis * 0.3 + Env.ambU[1] * 2, Env.sunCol[2] * this.sunVis * 0.3 + Env.ambU[2] * 2);
-    const P = pal || FLAME_PAL.us;
     gl.uniform3fv(u.uC0, P.c0); gl.uniform3fv(u.uC1, P.c1); gl.uniform3fv(u.uC2, P.c2); gl.uniform3fv(u.uC3, P.c3);
-    if (!mode) {
-      const ex = cam.x / sx, ey = cam.y / sy, ez = cam.z / sx, Ln = sz / sx;
-      inside = ez > 0 && ez < Ln && Math.hypot(ex, ey) < 1.25 + this.cam.near * 1.5 / sx;
-      if (inside) mesh = this.nearQuad(model, sx, sy, sz);
-      // pixels per nozzle radius: 6 steps from ~8 px up, 4 below ~3 px
-      const rp = this.cam.px / Math.max(Math.hypot(ex, ey, ez - Ln / 2), 1);
-      gl.uniform3f(u.uEye, ex, ey, ez); gl.uniform1f(u.uLn, Ln); gl.uniform1f(u.uIn, inside ? 1 : 0);
-      gl.uniform1f(u.uSteps, clamp(Math.round(rp * 0.4 + 2.8), 4, 6));
-      gl.uniform1f(u.uDia, dia || 3); gl.uniform1f(u.uAB, ab || 0);
-    }
-    if (mode === 1 || inside) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
-    this.bind(p, mesh); gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
-    gl.depthMask(true); this.blend(null); gl.enable(gl.CULL_FACE);
+    this.bind(p, mesh); gl.drawArrays(gl.TRIANGLES, 0, mesh.n); gl.depthMask(true); this.blend(null); gl.enable(gl.CULL_FACE);
   },
   // two triangles just past the near plane that cover the screen, in the unit frame of a flame drawn with model / scale
   nearQuad(model, sx, sy, sz) {
@@ -583,7 +581,8 @@ Object.assign(R, {
     return nq.mesh;
   },
 });
-const NO_SKIN = new Float32Array(4), RELM = M4.create(), LOOKS = ['bones', 'hdBones', 'bonesP', 'hdBonesP', 'firedR', 'firedI', 'flash', 'paint', 'accent', 'cut'];
+const NOZ_REST = new Float32Array([0.35, 0, 0.35, 0]);   // nozzle: closed, turned; the same in the last picture
+const NO_SKIN = new Float32Array(4), RELM = M4.create(), LOOKS = ['bones', 'hdBones', 'bonesP', 'hdBonesP', 'firedR', 'firedI', 'flash', 'paint', 'accent', 'cut', 'nozK', 'heat'];
 
 // ---------- sun shadows on nearby aircraft ----------
 // one depth map split into four tiles; the aircraft that are largest on screen get one each, fitted to their size. GLSL_TILES reads them
@@ -629,7 +628,7 @@ function depthPlane(mesh, model, look, vp) { const gl = R.gl, p = R.use(R.P.plan
 function depthHD(m, model, look, vp, g0, g1) {
   const gl = R.gl, p = R.use(R.P.hdZ), u = p.u; gl.uniformMatrix4fv(u.uVP, false, vp); p.frame = -1; R.hdUniforms(p, m, model, look); R.hdBind(p, m); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.white);
   const it = m.idx32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, isz = m.idx32 ? 4 : 2, G = m.groups, a1 = g1 === undefined ? G.length : g1;
-  for (let i = g0 || 0; i < a1; i++) { const g = G[i]; if (g.mode === 2) continue; gl.uniform1f(u.uMode, g.mode); gl.uniform1f(u.uCut, g.cutoff || 0.5); if (g.mode === 1 && g.tex >= 0) gl.bindTexture(gl.TEXTURE_2D, m.tex[g.tex]); gl.drawElements(gl.TRIANGLES, g.count, it, g.start * isz); }
+  for (let i = g0 || 0; i < a1; i++) { const g = G[i]; if (g.mode === 2 || (g.inner && look.nozK)) continue; gl.uniform1f(u.uMode, g.mode); gl.uniform1f(u.uCut, g.cutoff || 0.5); if (g.mode === 1 && g.tex >= 0) gl.bindTexture(gl.TEXTURE_2D, m.tex[g.tex]); gl.drawElements(gl.TRIANGLES, g.count, it, g.start * isz); }
 }
 
 // ---------- ambient occlusion ----------
@@ -667,8 +666,8 @@ const AO = {
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW); c.done(b); R.free(c.acc); this.cur = null;
   },
   plane(mesh, radius) { const look = { bones: null, firedR: 99, firedI: 99 }; this.add({ n: mesh.n, r: radius * 1.02, depth: vp => depthPlane(mesh, IDENT, look, vp), bind: p => R.bind(p, mesh), done: b => { mesh.ao = b; } }); },
-  // bones: how the parts stand (null: as built). An aircraft with weapon bays (open: its parts with the doors open) is measured twice,
-  // closed and open, and every vertex keeps the better value: the skin the one from the closed aircraft, the inside of the bays the other
+  // bones: how the parts stand (null: as built). An aircraft with weapon bays or an air brake (open: its parts with those open) is measured twice,
+  // closed and open, and every vertex keeps the better value: the skin the one from the closed aircraft, the inside of the bays and of the brake the other
   model(m, bones, open) {
     const first = open ? {} : null, job = (depth, points) => { const look = { hdBones: depth, firedR: 99, firedI: 99 }; this.add({ hd: true, n: m.nv, r: m.radius * 1.02, first, depth: vp => depthHD(m, IDENT, look, vp), bind: p => { const gl = R.gl; gl.uniform3fv(p.u.uPC, m.pc); gl.uniform3fv(p.u.uPH, m.ph); gl.uniformMatrix4fv(p.u.uBones, false, points); R.hdBind(p, m); }, done: b => { m.ao = b; } }); };
     job(bones, IDENT_BONES); if (open) job(open, open);

@@ -73,6 +73,15 @@ def rounded(P, R, n=5):
     return np.concatenate(out)
 
 
+def softened(P, D, n=5):
+    """like rounded, but with parabolas: always the same number of points, however flat a corner is. D: how far from the corner they begin (0: a sharp corner), n: pieces; one value or one for each corner"""
+    P = np.asarray(P, float); D = np.broadcast_to(np.asarray(D, float), (len(P),)); n = np.broadcast_to(n, (len(P),)); out = []
+    for i, (p, d) in enumerate(zip(P, D)):
+        if d <= 0: out.append(p[None]); continue
+        a, b = P[i - 1] - p, P[(i + 1) % len(P)] - p; a, b = (v * min(d / max(np.hypot(*v), 1e-9), .48) for v in (a, b)); q = np.linspace(0, 1, n[i] + 1)[:, None]; out.append(p + (1 - q) ** 2 * a + q ** 2 * b)
+    return np.concatenate(out)
+
+
 def smin(a, b, k):
     h = np.maximum(k - np.abs(a - b), 0) / np.maximum(k, 1e-6)
     return np.minimum(a, b) - h * h * k * .25

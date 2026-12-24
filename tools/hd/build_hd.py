@@ -13,7 +13,7 @@ from PIL import Image
 from glb import image_bytes, material_info
 from parts import to_game
 from stores import comp_table
-import twin
+import twin, nozzles
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get('HD_OUT') or os.path.join(HERE, '..', '..', 'models')
@@ -47,6 +47,7 @@ CFG = {
                 stores=[S('rad', s * x, z, y=-0.604, bay=(s + 1) // 2) for x, z in ((0.32, -1.018), (0.60, -1.368), (0.88, -1.018)) for s in (-1, 1)]
                        + [S('ir', s * 1.385, -1.178, y=-0.349, bay=2 + (s + 1) // 2) for s in (-1, 1)],
                 flames=[dict(p=[s * 0.626, 0.181, 6.70], r=0.24) for s in (-1, 1)],          # flat nozzles, 0.95 x 0.38 m (see HD_FLAME in src/22_hd.js)
+                noz=[dict(part=k, side=s, node='^Noz' + n + 'L R'[s + 1]) for s in (-1, 1) for k, n in ((6, 'T'), (7, 'B'), (0, 'D'))],
                 # the doors (hinge lines: python3 tools/hd/f22/bays.py): A and B fold together and hang from A's hinge; C and D of the side bay; Arm slides out
                 bones=[b for s in (-1, 1) for b in (dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]), dict(kind='rud', side=s, node='^Rud' + 'L R'[s + 1], mid=True),
                                                     dict(kind='ail', side=s, node='^Ail' + 'L R'[s + 1]), dict(kind='ail', side=s, node='^Flap' + 'L R'[s + 1]))]
@@ -133,29 +134,15 @@ CFG = {
                       + [dict(kind='ail', side=s, droop=0.185, tbox=dict(x=(2.2, 5.42), y=(-0.25, 0.0), poly=[(2.2, 3.962), (5.42, 5.389), (5.42, 6.2), (2.2, 6.2)]), xsign=s) for s in (-1, 1)]
                       + [dict(kind='rud', side=s, tbox=dict(x=(1.85, 2.0), y=(0.06, 2.7047), z=(6.3, 7.7), half=((0, 0, 6.49), (0, -0.1, 1))), xsign=s) for s in (-1, 1)]),
 
-    # CC BY-ND 4.0 (no derivatives): only format conversion — no simplification, no parts cut out of the file;
-    # stores the game does not use are folded away when drawn ('hide' bones), not deleted
-    'f15': dict(yaw=90, tex=2048, credit=dict(title='McDonnell Douglas F-15 Strike Eagle', author='andertan', license='CC BY-ND 4.0',
-                                              url='https://sketchfab.com/3d-models/mcdonnell-douglas-f-15-strike-eagle-b7bf2e523aee40f9b048c9f7863fedc8'),
-                # air-to-air fit: AIM-7s on the conformal tanks' undersides (front pair, rear pair) and under the wing pylons,
-                # AIM-9s at the ends of the pylons' side rails, where the model's own missiles sit (y = their centre height)
-                stores=[S('rad', -1.5, -0.8), S('rad', 1.5, -0.8), S('rad', -1.5, 3.4), S('rad', 1.5, 3.4), S('rad', -2.8, 1.4), S('rad', 2.8, 1.4),
-                        S('ir', -3.19, 0.745, y=-0.12), S('ir', 3.19, 0.745, y=-0.12), S('ir', -2.41, 0.745, y=-0.12), S('ir', 2.41, 0.745, y=-0.12)],
-                # the inner opening of the round nozzles (the outer petals are 0.37..0.45 m)
-                flames=[dict(p=[-0.709, -0.118, 7.62], r=0.3), dict(p=[0.709, -0.118, 7.62], r=0.3)],
-                # stabilators: the 9 triangles of each flat (one-sided) tailplane; ailerons: the upper skin panel behind the
-                # hinge line and the trailing-edge strip (the lower skin is one big triangle across the hinge and stays).
-                # The fins are a few big triangles from leading to trailing edge: no rudders.
-                # hide: the model's AIM-120s / AIM-9s and fins, the bombs and laser-guided bombs on the conformal tanks with their
-                # racks, the bomb under each wing pylon (its triangles only: the pylon is the same part, other materials;
-                # its lower strake and tail fins are separate parts), the centreline tank and its rack
-                bones=[dict(kind='stab', side=s, xsign=s, tbox=dict(x=(1.8, 4.4), y=(-0.227, -0.219), z=(5.9, 9.4))) for s in (-1, 1)]
-                     + [dict(kind='ail', side=s, xsign=s, tbox=dict(y=(0.22, 0.33), poly=[(3.88, 4.2), (5.62, 4.85), (5.55, 5.23), (3.86, 4.86)])) for s in (-1, 1)]
-                     + [dict(kind='hide', side=0, pivot=(0.0, -0.17, 0.5),
-                             cbox=[dict(x=(2.2, 2.52), y=(-0.27, 0.05), z=(-0.5, 2.2)), dict(x=(3.05, 3.35), y=(-0.27, 0.05), z=(-0.5, 2.2)),
-                                   dict(x=(1.6, 2.1), y=(-1.52, -0.62), z=(-1.2, 6.1)), dict(x=(0.0, 0.2), y=(-1.57, -0.67), z=(-2.5, 3.7), mintris=1),
-                                   dict(x=(2.7, 2.9), y=(-0.7, -0.6), z=(1.5, 2.0)), dict(x=(2.9, 3.1), y=(-0.75, -0.25), z=(3.1, 3.4))],
-                             tbox=dict(x=(2.45, 3.1), y=(-0.82, -0.17), z=(-0.7, 3.5), mat=r'^(F15_R|Not_so_dark|darkenss)'))]),
+    # built for the game with Blender (tools/hd/f15/make.py writes src/f15.glb): x and z as measured on the drawings, minus 10.28
+    'f15': dict(yaw=0, tex=2048, q=92, band=0.37, credit=dict(title='F-15EX Eagle II', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+                # radar missiles: two in line at the lower corner of each conformal tank, one under each outer wing pylon; the others on the side rails of the inner ones
+                stores=[S('rad', -2.07, -0.56, y=-0.965), S('rad', 2.07, -0.56, y=-0.965), S('rad', -2.03, 3.34, y=-0.945), S('rad', 2.03, 3.34, y=-0.945), S('rad', -4.10, 2.02, y=-0.300), S('rad', 4.10, 2.02, y=-0.300),
+                        S('ir', -3.334, 0.80, y=-0.175), S('ir', 3.334, 0.80, y=-0.175), S('ir', -2.526, 0.80, y=-0.175), S('ir', 2.526, 0.80, y=-0.175)],
+                flames=[dict(p=[s * 0.70, -0.105, 7.60], r=0.44) for s in (-1, 1)],
+                bones=[dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]) for s in (-1, 1)]
+                     + [dict(kind='ail', side=s, node='^Ail' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=s, node='^Rud' + 'L R'[s + 1], mid=True) for s in (-1, 1)]
+                     + [dict(kind='brake', side=0, node='^Brake', pivot=(0.0, 0.79, -0.96))]),
 
     # built for the game with Blender (tools/hd/idf/make.py writes src/idf.glb): x and z as measured on the drawings
     'idf': dict(yaw=0, tex=2048, q=93, credit=dict(title='F-CK-1 Ching-Kuo', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
@@ -425,6 +412,8 @@ def build(name):
         elif kind == 'hide':
             # kept in the file but folded to a point inside the airframe when drawn (stores the game does not carry)
             pivot = [float(v) for v in bc.get('pivot', (0.0, 0.0, 0.0))]; axis = [1.0, 0.0, 0.0]
+        elif kind == 'brake':                    # air brake: turns about its front edge
+            pivot = [float(v) for v in bc['pivot']]; axis = [1.0, 0.0, 0.0]
         elif kind in ('door', 'slide'):          # weapon bays: moved by poseBones in src/50_plane.js
             pivot = [float(v) for v in bc.get('pivot', (0.0, 0.0, 0.0))]; axis = [float(v) for v in bc.get('axis', (0.0, 0.0, 1.0))]
             extra = {k: bc[k] for k in ('bay', 'open', 'rate', 'move') if k in bc}
@@ -441,6 +430,12 @@ def build(name):
             extra['rest'] = float(bc['rest']) if 'rest' in bc else round(float(np.degrees(np.arctan(slope))), 2)
         bone_meta.append(dict(kind=kind, side=int(bc.get('side', 0)), pivot=[round(v, 4) for v in pivot], axis=[round(v, 4) for v in axis], **extra))
         print(f'  bone {bi} {kind} side {bc.get("side")}: {m.sum()} tris, pivot {np.round(pivot, 2)}, axis {np.round(axis, 2)} {extra}')
+    # parts of a flat exhaust nozzle: no bones, the shaders move them (codes: see nozzles.py)
+    for nc in cfg.get('noz', []):
+        rn = re.compile(nc['node']); m = np.zeros(len(F), bool)
+        for i, p in enumerate(prims):
+            if any(rn.search(n or '') for n in p['path'].split('/')): m[offs[i]:offs[i + 1]] = True
+        assert m.any(), nc; tri_bone[m & tri_keep] = 100 + nc['part'] + (8 if nc['side'] > 0 else 0)
     Fk = F[tri_keep]; Gk = G[tri_keep]; Sk = tri_slot[tri_keep]; Bk = tri_bone[tri_keep]
     print(f'{name}: kept {len(Fk)} / {len(F)} tris, removed comps {len(removed_comps)}')
     # ---------- measurements on the kept geometry ----------
@@ -660,3 +655,5 @@ if __name__ == '__main__':
         R = build(n)
         write_model(n, R)
         if n in twin.PLAN: twin.run(n, os.path.join(OUT, n + '.bin'))   # a second pair of missiles that belong to the model
+        if n in nozzles.FLAT: nozzles.flat(n, os.path.join(OUT, n + '.bin'))
+        if n in nozzles.PLAN: nozzles.run(n, os.path.join(OUT, n + '.bin'))   # the exhaust nozzles (made by nozzle/make.py)

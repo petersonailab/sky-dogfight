@@ -98,7 +98,7 @@ const Shape = {
     this.add(id, true, this.work(id, 640, H.nv, () => {
       const V = new Float32Array(H.nv * 6); for (let i = 0; i < H.nv; i++) for (let k = 0; k < 3; k++) { V[i * 6 + k] = H.pc[k] + H.ph[k] * S[i * 8 + k] / 32767; V[i * 6 + 3 + k] = B[i * 16 + 8 + k]; }
       for (const g of H.groups) if (g.mode === 2) for (let i = g.start; i < g.start + g.count; i++) glass[I[i]] = 1; return V;
-    }, I, H.ni, M.bones || [null], i => B[i * 16 + 11], i => (S[i * 8 + 3] ? 0 : glass[i] ? 2 : 1), (M.props || [])[0], true));
+    }, I, H.ni, M.bones || [null], i => B[i * 16 + 11], i => (S[i * 8 + 3] && S[i * 8 + 3] < 1000 ? 0 : glass[i] ? 2 : 1), (M.props || [])[0], true));
   },
   // N corners from get(), count: how many of them the triangles use; bones: the hinges, bone(i): the one a corner hangs on; solid(i): 0 leave out (missiles), 1 solid, 2 glass
   *work(id, n, N, get, I, count, bones, bone, solid, prop, hd) {

@@ -70,6 +70,10 @@ async def net():
             check(f'online {sel}: the other player sees this bay open, and only this one', max(r[1 + bay] for r in L) > 0.95 and all(max(r[1 + k] for r in L) == 0 for k in range(4) if k != bay), {'most open': [max(r[1 + k] for r in L) for k in range(4)]})
             check(f'online {sel}: the missile stays in its bay until then, then flies away', bool(inside) and bool(after) and jump < 0.6 and after[0][1 + bay] > 0.8 and after[-1][6][2] < -40, {'inside': [round((inside[-1][0] - t0) / 1000, 2), inside[0][6], inside[-1][6]] if inside else None, 'open when it leaves': after[0][1 + bay] if after else None, 'after': [[round((r[0] - t0) / 1000, 2), r[6]] for r in after[:4]]})
             check(f'online {sel}: closed again', max(L[-1][1:5]) == 0, L[-1][1:5])
+        # the throttle is closed (key Z): the other player sees the air brake come out (F-15EX) and the nozzles of an idling engine, and the opposite afterwards
+        I = []
+        for thr in (0.15, 0.9): await A.evaluate('t => { __df.Game.me.ctrl.thr = t; }', thr); await B.wait_for_timeout(1900); I.append(await B.evaluate('() => { const p = __df.Game.planes.find(p => !p.local); return [!!p.idle, +p.brake.toFixed(2), +p.nozC.toFixed(2)]; }'))
+        check('online: air brake out while the throttle is closed', I[0][0] and I[0][1] > 0.95 and I[0][2] < 0.4 and not I[1][0] and I[1][1] == 0 and I[1][2] > 0.8, I)
         for e in errs[:5]: check('page error: ' + e, False)
         await b.close()
 

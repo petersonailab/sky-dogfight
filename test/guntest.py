@@ -1,4 +1,4 @@
-"""Guns with overheating (Rafale, Su-30, F-15E) and the range-dependent MICA lock time, stepped in game time:
+"""Guns with overheating (Rafale, Su-30, F-15EX) and the range-dependent MICA lock time, stepped in game time:
 hold the trigger until the gun overheats, count the rounds and the damage per second, time the lock-out, then let a
 half-hot barrel cool. An ammunition gun (F-16) is checked for comparison."""
 import asyncio, json

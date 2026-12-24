@@ -124,10 +124,10 @@ const AC_DEFS = [
     },
   },
   {
-    id: 'f15', era: 'jet', name: 'F-15E 打擊鷹', en: 'F-15E STRIKE EAGLE', country: '美國', first: 1986, len: 19.43, span: 13.05,
-    gun: 'M61A1 20 mm 機砲（加特林）', note: '雙座雙發重型戰機，機身兩側貼著保形油箱。極速 1,552 km/h 全場最快、生命值 296；加特林機砲要先轉 0.8 秒才全速，射速每秒 60 發。',
-    // gunship grey like the hi-detail textures
-    paint: { pattern: 0, top: '#7b7d82', bot: '#7f8085', c2: '#7b7d82', c3: '#7b7d82', scale: 0.3, rad: '#76777b', radZ: 1.9, glass: '#2f3b46', metal: 0.08, gloss: 0.34 },
+    id: 'f15', era: 'jet', name: 'F-15EX 鷹 II', en: 'F-15EX EAGLE II', country: '美國', first: 2021, len: 19.43, span: 13.05,
+    gun: 'M61A1 20 mm 機砲（加特林）', note: '鷹式戰機家族最新的一型：雙座、雙發，機身兩側貼著適形油箱。極速 1,552 km/h 全場最快、生命值 296；加特林機砲要先轉 0.8 秒才全速，射速每秒 60 發。',
+    // two greys in large patches, like the detailed model
+    paint: { pattern: 1, top: '#80868a', bot: '#83898c', c2: '#5a6671', c3: '#7d8387', scale: 0.24, rad: '#69717a', radZ: 1.55, glass: '#6e5a36', metal: 0.06, gloss: 0.32 },
     // M61A1: 60 rounds/s, 511 damage/s, spins up in 0.8 s; overheats after 5.98 s of fire, cools 16 %/s, 6.25 s to recover
     st: { hp: 296, vab: 1552, vmax: 987, vtab: 797, vt: 513, vc: 882, vr: 216, vs: 288, vcl: 620, aab: 49, acc: 30, wb: 36, wh: 15, roll: 190, resp: 6,
       abFuel: 18.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
@@ -748,17 +748,10 @@ function buildSharedMeshes() {
   mb.box([0, 0, -0.95], 0.26, 0.012, 0.14); mb.box([0, 0, -0.95], 0.012, 0.26, 0.14);
   SHARED.missile = R.mesh(mb.data(), 'plane');
   SHARED.missilePaint = paintUniforms({ paint: { top: '#d9dad6', bot: '#d9dad6' } }, 0);
-  // afterburner plume hull along +z (unit length, unit nozzle radius), closed at the tail and wound outward: a little
-  // wider than the gas envelope the flame shader marches through (same profile: slight bulge, then a long taper),
-  // rings packed toward the nozzle and the tip
-  const fb = [];
-  const seg = 20, rings = 16;
-  const ring = (k) => { const z = 0.5 - 0.5 * Math.cos(k / rings * Math.PI), y = 1 - z, r = 1.1 * Math.sqrt(y * (1 + 0.8 * z)) * (1 + 0.6 * z * y * y * y) + 0.04 * y;
-    const pts = []; for (let i = 0; i < seg; i++) { const t = i / seg * TAU; pts.push([Math.cos(t) * r, Math.sin(t) * r, z]); } return pts; };
-  for (let k = 0; k < rings; k++) {
-    const A = ring(k), B = ring(k + 1);
-    for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; fb.push(...A[i], ...A[j], ...B[j], ...A[i], ...B[j], ...B[i]); }
-  }
+  // hull of an afterburner flame: half an ellipsoid along +z with a flat front (unit length and radius, wound outward), its rings closer together at the tip
+  const fb = [], seg = 24, rings = 12;
+  const ring = k => { const a = Math.max(k, 0) / rings * Math.PI / 2, z = Math.sin(a), r = k < 0 ? 0 : Math.cos(a); return Array.from({ length: seg }, (_, i) => [Math.cos(i / seg * TAU) * r, Math.sin(i / seg * TAU) * r, z]); };
+  for (let k = -1; k < rings; k++) { const A = ring(k), B = ring(k + 1); for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; if (k >= 0) fb.push(...A[i], ...A[j], ...B[j]); if (k < rings - 1) fb.push(...A[i], ...B[j], ...B[i]); } }
   SHARED.flame = R.mesh(new Float32Array(fb), 'p3');
   // prop blur disc (unit, in xy plane)
   const db = [];
