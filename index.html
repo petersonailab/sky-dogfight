@@ -375,7 +375,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 d3351</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 301ac</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -412,7 +412,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 d3351</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 301ac</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -7545,10 +7545,12 @@ const HUD = {
   },
   warnings(me, now, small) {
     const W = this.W, H = this.H, u = this.u, n = this.pen, warns = [], more = [], ahead = me.pos.y + me.vel.y * 3.2, blink = Math.floor(now / 230) % 2 === 0, inc = this.incoming(me), rwr = this.lockedBy(me); let level = 0;
-    if (inc.n) { warns.push(['飛彈接近', 'MISSILE', this.foe]); level = inc.eta < 1.8 ? 4 : 3; }
-    else if (now - me.evaded < 1600) warns.push(['飛彈脫鎖', 'EVADED', this.col]);
-    else if (rwr) { warns.push(rwr === 2 ? ['被鎖定', 'LOCKED', this.foe] : ['被雷達瞄準', 'SPIKE', this.warn]); level = rwr; }
-    const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); more.push('pull'); }
+    if (inc.n) { warns.push(['飛彈接近', 'MISSILE', this.foe]); level = inc.eta < (this.brink ? 3 : 1.8) ? 4 : 3; }   // (another player's missile is where we guess it to be: no wavering between the two alarms)
+    else {   // shaking off a missile does not shake off the radar: the good news first (a chime of 0.4 s), then on with the warning
+      const ago = now - me.evaded; if (ago < 1600) warns.push(['飛彈脫鎖', 'EVADED', this.col]);
+      if (rwr) { warns.push(rwr === 2 ? ['被鎖定', 'LOCKED', this.foe] : ['被雷達瞄準', 'SPIKE', this.warn]); if (ago > 400) level = rwr; }
+    }
+    this.brink = level === 4; const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); more.push('pull'); }
     if (me.g > 13) more.push('overg'); if (!UI.paused || Game.kind !== 'practice') AU.warn(level, more);
     if (me.speed < me.perf.vs * 1.05) warns.push(['失速', 'STALL', this.warn]);
     if (me.invUntil > now) warns.push([`重生保護 ${((me.invUntil - now) / 1000).toFixed(1)}`, 'SHIELD', this.col]);

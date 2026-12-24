@@ -172,10 +172,12 @@ const HUD = {
   },
   warnings(me, now, small) {
     const W = this.W, H = this.H, u = this.u, n = this.pen, warns = [], more = [], ahead = me.pos.y + me.vel.y * 3.2, blink = Math.floor(now / 230) % 2 === 0, inc = this.incoming(me), rwr = this.lockedBy(me); let level = 0;
-    if (inc.n) { warns.push(['飛彈接近', 'MISSILE', this.foe]); level = inc.eta < 1.8 ? 4 : 3; }
-    else if (now - me.evaded < 1600) warns.push(['飛彈脫鎖', 'EVADED', this.col]);
-    else if (rwr) { warns.push(rwr === 2 ? ['被鎖定', 'LOCKED', this.foe] : ['被雷達瞄準', 'SPIKE', this.warn]); level = rwr; }
-    const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); more.push('pull'); }
+    if (inc.n) { warns.push(['飛彈接近', 'MISSILE', this.foe]); level = inc.eta < (this.brink ? 3 : 1.8) ? 4 : 3; }   // (another player's missile is where we guess it to be: no wavering between the two alarms)
+    else {   // shaking off a missile does not shake off the radar: the good news first (a chime of 0.4 s), then on with the warning
+      const ago = now - me.evaded; if (ago < 1600) warns.push(['飛彈脫鎖', 'EVADED', this.col]);
+      if (rwr) { warns.push(rwr === 2 ? ['被鎖定', 'LOCKED', this.foe] : ['被雷達瞄準', 'SPIKE', this.warn]); if (ago > 400) level = rwr; }
+    }
+    this.brink = level === 4; const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); more.push('pull'); }
     if (me.g > 13) more.push('overg'); if (!UI.paused || Game.kind !== 'practice') AU.warn(level, more);
     if (me.speed < me.perf.vs * 1.05) warns.push(['失速', 'STALL', this.warn]);
     if (me.invUntil > now) warns.push([`重生保護 ${((me.invUntil - now) / 1000).toFixed(1)}`, 'SHIELD', this.col]);
