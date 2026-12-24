@@ -175,8 +175,8 @@ const W = {
     const firedBefore = Math.max(0, w.n - left);
     if (type === 'ir') { pl.mI--; pl.reloadI = 0; } else { pl.mR--; pl.reloadR = 0; }
     pl.mslCd = 0.5;
-    const vm = pl.vm || pl.model;
-    const pyl = (type === 'ir' ? vm.pylI : vm.pylR)[firedBefore] || [0, -1.2, 0];
+    const vm = pl.vm || pl.model, si = pl.def.bays ? null : pl.storeInstances(), it = si && si.find(s => s.slot === (type === 'ir' ? 21 : 1) + firedBefore);
+    const pyl = it ? [it.M[12], it.M[13], it.M[14]] : (type === 'ir' ? vm.pylI : vm.pylR)[firedBefore] || [0, -1.2, 0];   // leaves from the very place where it has been hanging
     const pos = _a.set(pyl[0], pyl[1], pyl[2]).rot(pl.q).add(pl.pos).clone();
     const down = pl.up(_b).scale(-8);
     const tgt = pl.lock.locked && pl.lock.w === M ? pl.lock.t : null;

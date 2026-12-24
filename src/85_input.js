@@ -14,6 +14,8 @@ const Input = {
   locked: false, lockFailed: false, hadLock: false, waitLock: 0, autoLock: !window.__DF_TEST__, aimYaw: 0, aimPitch: 0, aimDir: new V3(0, 0, -1), aimInit: false,
   touch: false, stick: { on: false, id: 0, ox: 0, oy: 0, x: 0, y: 0 }, tGun: false, tAB: false, thrT: 0.85,
   edge: Object.create(null), scheme: 'mouse', wheelT: -1e9, wheelDone: false, wheelEdge: false,
+  dev: 'mouse', mv: 0, mvT: 0,   // which of the two steers at the moment: 'mouse' or 'keys' (see Keys)
+  stale: Object.create(null), cruise: 0.85,   // keys that were pressed for something else (choosing an aircraft); the throttle setting
   // free look with the helmet sight. dir: line of sight (world); tgt: enemy the head follows by itself; dx, dy: mouse or
   // finger movement not used yet (radians); idle: s since the last movement; pt, prev: target being followed, where it was
   look: { on: false, auto: false, dir: new V3(0, 0, -1), tgt: null, dx: 0, dy: 0, push: 0, idle: 0, pt: null, prev: new V3(), wait: 0 },
@@ -24,18 +26,19 @@ const Input = {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (!Game.active) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
-      if (!this.keys[e.code] && !UI.paused && Game.me && Game.me.alive) this.edge[e.code] = true;
+      if (!this.keys[e.code] && !UI.paused && Game.me) { if (Game.me.alive && !UI.picking) this.edge[e.code] = true; else { this.stale[e.code] = true; if (UI.pickKey(e.code)) e.preventDefault(); } }
       this.keys[e.code] = true;
       if (e.code === 'Escape' || e.code === 'KeyP') UI.togglePause();
       if (e.code === 'KeyM') UI.toggleMute();
       if (e.code === 'KeyV') CAM.toggle();
     });
-    window.addEventListener('keyup', e => { this.keys[e.code] = false; });
-    window.addEventListener('blur', () => { this.keys = Object.create(null); this.lmb = this.rmb = false; });
+    window.addEventListener('keyup', e => { this.keys[e.code] = this.stale[e.code] = false; });
+    window.addEventListener('blur', () => { this.keys = Object.create(null); this.stale = Object.create(null); this.lmb = this.rmb = false; });
     cv.addEventListener('mousemove', e => {
       this.mouseIn = true;
       if (this.rmb && !this.locked && !(e.buttons & 2)) this.rmb = false;   // let go outside the window (while captured, `buttons` cannot be trusted everywhere)
       if (this.rmb || this.look.on) { const s = UI.prefs.sens * 0.0027; this.look.dx += e.movementX * s; this.look.dy += e.movementY * s * (UI.prefs.invert ? -1 : 1); return; }
+      if (this.dev === 'keys' && !this.takeBack(e)) { if (!this.locked) { this.mx = e.clientX; this.my = e.clientY; } return; }
       if (this.locked) {
         const s = UI.prefs.sens * 0.0021, inv = UI.prefs.invert ? -1 : 1;
         this.aimYaw -= e.movementX * s; this.aimPitch = clamp(this.aimPitch - e.movementY * s * inv, -1.48, 1.48);
@@ -43,7 +46,7 @@ const Input = {
     });
     cv.addEventListener('mouseleave', () => { this.mouseIn = false; });
     cv.addEventListener('mousedown', e => {
-      if (!Game.active || UI.paused) return;
+      if (!Game.active || UI.paused || !Game.me || !Game.me.alive) return;
       AU.init();
       if (e.button === 0) this.lmb = true; else if (e.button === 2) this.rmb = true; else return;
       if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock(true);
@@ -63,8 +66,9 @@ const Input = {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === cv;
+      if (this.locked && !(Game.active && !UI.away() && Game.me && Game.me.alive)) { this.ask = null; this.releaseLock(); return; }   // granted too late: shot down or in the menu by now
       if (this.locked) { this.hadLock = true; this.waitLock = 0; this.ask = null; this.syncAim(); } else this.rmb = false;
-      if (was && !this.locked && Game.active && !UI.paused) UI.togglePause(true);
+      if (was && !this.locked && Game.active && !UI.away() && Game.me && Game.me.alive) UI.togglePause(true);   // Esc. (After being shot down and at the end of a round the game itself lets the mouse go: there is an aircraft to choose)
     });
     document.addEventListener('pointerlockerror', () => this.lockRefused());
     this.initTouch();
@@ -78,41 +82,53 @@ const Input = {
   },
   lockRefused() { // reported twice by some browsers (event and promise)
     const a = this.ask; if (!a) return; this.ask = null;
-    if (a.n < 4 && Game.active && !UI.paused && !this.locked) setTimeout(() => { if (Game.active && !UI.paused && !this.locked && !this.ask) this.requestLock(a.click, a.n + 1); }, 450);
-    else { this.waitLock = 0; if (a.click && !this.hadLock) this.lockFailed = true; else if (!this.locked && Game.active && !UI.paused) UI.toast('點一下畫面鎖定滑鼠'); }
+    const up = () => Game.active && !UI.away() && !this.locked && Game.me && Game.me.alive; if (!up()) return;
+    if (a.n < 4) setTimeout(() => { if (up() && !this.ask) this.requestLock(a.click, a.n + 1); }, 450);
+    else { this.waitLock = 0; if (a.click && !this.hadLock) this.lockFailed = true; else UI.toast('點一下畫面鎖定滑鼠'); }
   },
   // take-off, or back from the menu: capture the mouse without another click; until then the aircraft flies straight on
-  capture() { if (!this.autoLock || this.scheme !== 'mouse' || this.touch || this.locked || this.lockFailed) return; this.waitLock = performance.now() + 2600; this.requestLock(false); },
+  capture() { if (!this.autoLock || UI.picking || this.scheme !== 'mouse' || this.touch || this.locked || this.lockFailed || !Game.me || !Game.me.alive) return; this.waitLock = performance.now() + 2600; this.requestLock(false); },
   releaseLock() { if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { /* ignore */ } } },
   syncAim() {
     const pl = Game.me; if (!pl) return;
     const f = pl.fwd(_a);
     this.aimYaw = Math.atan2(-f.x, -f.z); this.aimPitch = Math.asin(clamp(f.y, -1, 1));
   },
+  // The mouse steers again as soon as it is really moved (a nudge is not enough) while no steering key is down. It goes on from
+  // where the camera looks, so nothing jumps
+  takeBack(e) {
+    if (this.scheme !== 'mouse' || Keys.x || Keys.y) return false; const t = e.timeStamp || performance.now();
+    this.mv = (t - this.mvT > 200 ? 0 : this.mv) + Math.hypot(e.movementX || 0, e.movementY || 0); this.mvT = t; if (this.mv < 14) return false;
+    this.mv = 0; this.dev = 'mouse'; const pl = Game.me; if (!pl) return true; if (CAM.mode === 1 || UI.prefs.kmode !== 'easy') this.syncAim(); else { const d = Keys.dir; this.aimYaw = Math.atan2(-d.x, -d.z); this.aimPitch = clamp(Math.asin(clamp(d.y, -1, 1)), -1.48, 1.48); } return true;
+  },
+  on(code) { return !!this.keys[code] && !this.stale[code]; },
   takeEdge(code) { const v = !!this.edge[code]; this.edge[code] = false; return v; },
+  // a new aircraft
+  begin() { this.rest(); this.cruise = 0.85; this.mv = 0; this.mouseIn = false; },   // (the cursor is still where the aircraft was chosen: nothing to steer by until it moves)
   // dead or paused: keys pressed now must not act later (Space would fire a missile right after the respawn)
-  rest() { this.edge = Object.create(null); this.wheelEdge = false; this.drag.left = 0; if (this.tHms) this.setHms(false); },
+  rest() { Keys.reset(); this.edge = Object.create(null); this.wheelEdge = false; this.drag.left = 0; if (this.tHms) this.setHms(false); },
   setHms(on) { this.tHms = on; const b = $('tHms'); if (b) { b.classList.toggle('act', on); b.setAttribute('aria-pressed', String(on)); } },
+  // Nobody at the stick (flight menu while others play on, scoreboard at the end of a round): wings level, back to level flight, the view goes along
+  idle(pl, dt) {
+    const c = pl.ctrl, f = pl.fwd(_a), fx = f.x, fy = f.y, fz = f.z, uy = pl.up(_c).y, phi = Math.atan2(-pl.right(_b).y, uy), k = 1 - Math.exp(-dt * 2.5), flat = Math.sqrt(Math.max(0, 1 - fy * fy));
+    c.gun = c.ab = false; c.yaw = 0; c.roll = Keys.bank(pl, -phi, dt) * smooth(0.05, 0.2, flat); c.pitch = clamp(((pl.pos.y < 700 ? 0.12 : 0) - Math.asin(clamp(fy, -1, 1))) * 2.2, -0.35, 1) * smooth(-0.1, 0.5, uy);
+    this.aimYaw += wrapPi(Math.atan2(-fx, -fz) - this.aimYaw) * k; this.aimPitch += (clamp(Math.asin(clamp(fy, -1, 1)), -1.48, 1.48) - this.aimPitch) * k;
+  },
   // fill the player's controls
   apply(pl, dt, now) {
-    const c = pl.ctrl, K = this.keys, inv = UI.prefs.invert ? -1 : 1;
-    let kp = 0, kr = 0, ky = 0;
-    if (K.ArrowUp) kp -= 1 * inv; if (K.ArrowDown) kp += 1 * inv;
-    if (K.ArrowLeft) kr -= 1; if (K.ArrowRight) kr += 1;
-    if (K.KeyA) ky -= 1; if (K.KeyD) ky += 1;
-    if (K.KeyW) c.thr = Math.min(1, c.thr + dt * 0.6);
-    if (K.KeyS) c.thr = Math.max(0.15, c.thr - dt * 0.6);
-    const keyStick = kp !== 0 || kr !== 0;
+    const c = pl.ctrl, K = Keys, on = k => this.on(k), old = UI.prefs.kmode === 'old', inv = UI.prefs.invert ? -1 : 1;
+    K.read(this); const ky = old ? (on('KeyD') ? 1 : 0) - (on('KeyA') ? 1 : 0) : 0;
+    if (K.x || K.y || this.scheme === 'keys') { if (this.dev !== 'keys') { this.dev = 'keys'; K.takeOver(pl, this.locked && this.scheme === 'mouse' && CAM.mode !== 1 ? this.aimDir : null); } }
+    // throttle: a setting (- and =), and Z to slow down for as long as it is held
+    const more = on('Equal') || on('NumpadAdd') || (old && on('KeyW')), less = on('Minus') || on('NumpadSubtract') || (old && on('KeyS'));
+    this.cruise = clamp(this.cruise + ((more ? 1 : 0) - (less ? 1 : 0)) * dt * 0.6, 0.15, 1); c.thr += clamp((on('KeyZ') ? 0.15 : this.cruise) - c.thr, -dt * 1.8, dt * 1.8);
     const ts = this.stick;
-    if (this.touch && ts.on) {
-      const p = clamp(ts.y / 60, -1, 1) * inv, r = clamp(ts.x / 60, -1, 1);
-      c.pitch = Math.sign(p) * p * p; c.roll = Math.sign(r) * Math.abs(r) ** 1.5; c.yaw = 0;
+    if (this.touch) {
+      const p = clamp(ts.y / 60, -1, 1) * inv, r = clamp(ts.x / 60, -1, 1); c.yaw = 0;
+      if (ts.on) { c.pitch = Math.sign(p) * p * p; c.roll = Math.sign(r) * Math.abs(r) ** 1.5; } else { c.pitch = 0; c.roll = clamp(pl.right(_a).y * 1.4, -0.5, 0.5); }
       this.syncAim();
-    } else if (keyStick || this.scheme === 'keys' || this.touch) {
-      c.pitch = kp; c.roll = kr; c.yaw = ky;
-      if (!kr && !this.touch && Math.abs(c.roll) < 0.01) { const right = pl.right(_a); if (Math.abs(right.y) < 0.5) c.roll = clamp(right.y * 1.2, -0.35, 0.35); }
-      if (this.touch) { const right = pl.right(_a); c.roll = clamp(right.y * 1.4, -0.5, 0.5); c.pitch = 0; }
-      this.syncAim();
+    } else if (this.dev === 'keys') {
+      if (UI.prefs.kmode === 'easy') K.easy(pl, K.x, K.y, c, dt); else { K.stick(pl, K.x, K.y, c); if (ky) c.yaw = ky; }
     } else {
       let dir = null;
       if (this.locked) {
@@ -129,12 +145,14 @@ const Input = {
         if (ky) c.yaw = ky;
       } else { c.pitch = 0; c.yaw = ky; const right = pl.right(_a); c.roll = clamp(right.y * 1.5, -0.5, 0.5); }
     }
-    c.ab = !!(K.ShiftLeft || K.ShiftRight || this.tAB);
+    c.ab = !!(on('ShiftLeft') || on('ShiftRight') || this.tAB);
     if (this.touch) c.thr = this.thrT;
-    c.gun = !!(K.KeyF || this.lmb || this.tGun);
-    if (this.takeEdge('Space')) c.msl = true;
-    if (this.takeEdge('KeyE') || this.takeEdge('KeyX')) c.flare = true;
-    if (this.takeEdge('KeyQ') || this.wheelEdge) c.swap = true;
+    // each of these twice: next to WASD for the hand on the mouse or the arrow keys, and J K L I O for the right hand of those who steer with WASD
+    const hit = (...k) => k.map(x => this.takeEdge(x)).includes(true);
+    c.gun = !!(on('KeyF') || on('KeyJ') || this.lmb || this.tGun);
+    if (hit('Space', 'KeyK')) c.msl = true;
+    if (hit('KeyE', 'KeyX', 'KeyL')) c.flare = true;
+    if (hit('KeyQ', 'KeyI') || this.wheelEdge) c.swap = true;
     this.wheelEdge = false;
   },
   // ---------- free look and helmet sight ----------
@@ -142,7 +160,7 @@ const Input = {
   // helmet button on a phone, it turns to the nearest enemy and follows it. The line of sight keeps pointing at the same
   // piece of sky while the aircraft manoeuvres, and goes along with a target that is being locked.
   updateLook(pl, dt) {
-    const S = this.look, D = this.drag, auto = !!this.keys.KeyR || this.tHms, alive = pl && pl.alive && !UI.paused;
+    const S = this.look, D = this.drag, auto = this.on('KeyR') || this.on('KeyO') || this.tHms, alive = pl && pl.alive && !UI.paused;
     if (!D.on && D.left > 0 && !(pl && pl.lock.hms && pl.lock.t && !pl.lock.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
     const on = alive && (this.rmb || auto || D.left > 0);
     if (!on) { S.on = S.auto = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) pl.hms = null; return; }
@@ -271,15 +289,18 @@ function turnTo(out, a, b, k) {
 }
 
 const CAM = {
-  mode: 0, pos: new V3(0, 300, 0), q: new Q(), shakeA: 0, upS: new V3(0, 1, 0), fov: 66, deadT: 0,
+  mode: 0, pos: new V3(0, 300, 0), q: new Q(), shakeA: 0, upS: new V3(0, 1, 0), fov: 66, deadT: 0, deadA: 0, low: 0,
+  intro: 0,   // 1 ... 0: just taken off, the camera comes in from further away
   // The usual view (nq, np) is worked out all the time; while the pilot looks around, a second one (fq: orientation, in the
   // cockpit relative to the airframe; fo: place of the camera seen from the aircraft, in the camera's own axes) takes over,
   // and mix runs from 1 back to 0 when they look ahead again. vd: direction of view; at: aircraft at the last frame
+  // kq: the picture while the keys steer; it follows a loop over the top and turns upright again gently (tilt: not there yet)
+  kq: new Q(), tilt: false, byKeys: false,
   nq: new Q(), np: new V3(), fq: new Q(), fo: new V3(), head: new Q(), mix: 0, wasFree: false, wasIn: false, vd: new V3(0, 0, -1), at: new V3(),
   toggle() { this.mode = (this.mode + 1) % 2; UI.toast(this.mode ? '座艙視角' : '追蹤視角'); },
   shake(a) { if (!UI.prefs.reduceMotion) this.shakeA = Math.min(1.5, this.shakeA + a); },
   // a new aircraft: fly straight on, not towards the last aim point of the old one
-  reset() { const pl = Game.view; if (!pl) return; Input.syncAim(); this.q.copy(pl.q); this.nq.copy(pl.q); this.upS.set(0, 1, 0); this.mix = 0; this.wasFree = Input.look.on = false; this.head.ident(); this.at.copy(pl.pos); this.place(pl, 1, 1 / 60); },
+  reset() { const pl = Game.view; if (!pl) return; Input.syncAim(); Keys.reset(); Keys.takeOver(pl); this.tilt = this.byKeys = false; this.q.copy(pl.q); this.nq.copy(pl.q); this.upS.set(0, 1, 0); this.mix = 0; this.intro = UI.prefs.reduceMotion || window.__DF_TEST__ && !window.__INTRO__ ? 0 : 1; this.wasFree = Input.look.on = false; this.head.ident(); this.at.copy(pl.pos); this.place(pl, 1, 1 / 60); },
   // points an orientation along v (unit) by the shortest way and lets it roll back upright. Nothing flips when v passes
   // straight overhead: the picture just turns round gently afterwards
   aim(q, v, dt) {
@@ -288,6 +309,11 @@ const CAM = {
     const c = Math.sqrt(Math.max(0, 1 - v.y * v.y)); if (c < 0.02) return;
     const u = _t2.set(0, 1, 0).rot(q), w = _t3.set(-v.x * v.y, 1 - v.y * v.y, -v.z * v.y).scale(1 / c), r = Math.atan2(_t1.crossV(u, w).dot(v), u.dot(w));
     const m = 220 * DEG * dt; q.premul(_tq.axisAngle(v.x, v.y, v.z, clamp(r * (1 - Math.exp(-dt * 8 * smooth(0.1, 0.6, c))), -m, m))).norm();
+  },
+  // which way is up for a camera that looks along d: the vertical, or while the picture is tilted (in a loop) what is up in the picture
+  upFor(d, dt) {
+    this.aim(this.kq, d, dt); const u = this.upS.set(0, 1, 0).rot(this.kq), c = Math.sqrt(Math.max(0, 1 - d.y * d.y)), i = c > 1e-3 ? u.y / c : 0; this.tilt = i < 0.9995;
+    return u.lerp(_d.set(0, 1, 0), smooth(0.97, 0.9995, i) * smooth(0.15, 0.4, c)).norm();
   },
   place(pl, k, dt) {
     const rad = pl.model.radius, D = rad * 1.9 + 9, H = rad * 0.42 + 2.2, own = pl.alive && pl === Game.me, free = own && Input.look.on, inside = this.mode === 1 && own, moved = inside !== this.wasIn;
@@ -298,7 +324,8 @@ const CAM = {
     if (inside) {
       // the pilot's head: pushed about by the G load, turning towards where the mouse points
       const e = EYE[pl.def.id] || EYE.f16, L = Cockpit.look, sw = Cockpit.sway, calm = UI.prefs.reduceMotion ? 0.3 : 1; let ty = 0, tp = -4 * DEG;
-      if (Input.locked) { const v = _a.copy(Input.aimDir).irot(pl.q); ty = clamp(Math.atan2(v.x, -v.z) * 0.5, -1, 1); tp += clamp(Math.asin(clamp(v.y, -1, 1)) * 0.5, -0.3, 0.7); }
+      if (Input.dev === 'keys') tp += 0.13 * Math.max(0, pl.ctrl.pitch);   // into the turn
+      else if (Input.locked) { const v = _a.copy(Input.aimDir).irot(pl.q); ty = clamp(Math.atan2(v.x, -v.z) * 0.5, -1, 1); tp += clamp(Math.asin(clamp(v.y, -1, 1)) * 0.5, -0.3, 0.7); }
       if (back) { ty = 2.75; tp = 0.12; } const kl = ease(back || Math.abs(L.y) > 1.2 ? 11 : 6); L.y += (ty - L.y) * kl; L.p += (tp - L.p) * kl;
       if (free) this.aim(this.fq, _a.copy(Input.look.dir).irot(pl.q), dt);
       this.head.copy(_q.axisAngle(0, 1, 0, -L.y).mul(_q2.axisAngle(1, 0, 0, L.p))); if (w > 0) this.head.slerp(this.fq, w);
@@ -306,19 +333,22 @@ const CAM = {
       this.q.copy(pl.q).mul(this.head);
       this.pos.set(e[0] + sw.x, e[1] + sw.y, e[2] + sw.z).rot(pl.q).add(pl.pos);
     } else {
-      if (Input.locked && own && !back) {
+      const keys = own && Input.dev === 'keys', easy = keys && UI.prefs.kmode === 'easy' && !back;
+      if (easy || (Input.locked && own && !keys && !back)) {
+        // it looks where the pilot wants to go: the mouse sets this direction; with the keys it is the nose, and a little of the turn to come
         const d = Input.aimDir;
-        const cp = Math.cos(Input.aimPitch);
-        d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp);
-        this.upS.set(0, 1, 0);
+        if (easy) { if (!this.byKeys) this.kq.lookDir(Keys.dir, _c.set(0, 1, 0)); Keys.look(pl, dt, this.kq); d.copy(Keys.dir); }
+        else { const cp = Math.cos(Input.aimPitch); d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp); }
+        if (easy || this.tilt) this.upFor(d, dt); else this.upS.set(0, 1, 0);
         np.lerp(_a.copy(pl.pos).addS(d, -D).addS(this.upS, H * 1.1), k);
         nq.lookDir(_b.copy(pl.pos).addS(d, 120).sub(np).norm(), this.upS);
       } else {
         _q2.copy(pl.q); if (back) _q2.mul(_q.axisAngle(0, 1, 0, Math.PI));
         nq.slerp(_q2, clamp(dt * 6.5, 0, 1));
-        np.set(0, H, D).rot(nq).add(pl.pos);
+        if (own && !back) np.lerp(_a.set(0, H, D).rot(nq).add(pl.pos), k); else np.set(0, H, D).rot(nq).add(pl.pos);
         if (back) nq.copy(_q2);
       }
+      this.byKeys = easy;
       if (free) { this.aim(this.fq, Input.look.dir, dt); this.fo.lerp(_c.set(0, H * 1.1, D), ease(9)); }   // round the aircraft, which stays below the middle of the picture
       const o = _a.copy(np).sub(pl.pos).irot(nq).lerp(this.fo, w);
       this.q.copy(nq).slerp(this.fq, w); this.pos.copy(o.rot(this.q)).add(pl.pos);
@@ -329,15 +359,15 @@ const CAM = {
     const G = Game, pl = G.view;
     if (!pl) return;
     if (G.me && !G.me.alive) {
-      this.deadT += dt;
-      const p = G.me.wreck && !G.me.wreck.done ? G.me.pos : G.me.pos;
-      const a = now * 0.00012, r = 60 + Math.min(this.deadT, 4) * 25;
-      const target = _a.set(p.x + Math.cos(a) * r, p.y + 25 + this.deadT * 6, p.z + Math.sin(a) * r);
-      this.pos.lerp(target, clamp(dt * 2, 0, 1));
-      this.q.lookDir(_b.copy(p).sub(this.pos).norm(), _c.set(0, 1, 0));
+      // shot down: from where it is, the camera draws back, slowly goes round the falling aircraft and keeps looking at it
+      const p = G.me.pos; if (!this.deadT) { if (this.wasIn) this.pos.copy(p).add(_a.set(0, 7, 26).rot(this.q)); this.deadA = Math.atan2(this.pos.z - p.z, this.pos.x - p.x); this.intro = 0; }
+      this.deadT += dt; const a = this.deadA + this.deadT * 0.17, r = 60 + Math.min(this.deadT, 4) * 25, e = 1 - Math.exp(-dt * 7);
+      this.pos.lerp(_a.set(p.x + Math.cos(a) * r, p.y + 25 + Math.min(this.deadT, 9) * 6, p.z + Math.sin(a) * r), 1 - Math.exp(-dt * 2.2));
+      this.q.slerp(_q.lookDir(_b.copy(p).sub(this.pos).norm(), _c.set(0, 1, 0)), e); this.low += (0.1 - this.low) * (1 - Math.exp(-dt * 2.5));   // (the panel to choose from covers the bottom of the picture)
     } else {
-      this.deadT = 0;
+      this.deadT = this.low = 0;
       this.place(pl, clamp(dt * 14, 0, 1), dt);
+      if (this.intro > 0) { this.intro = Math.max(0, this.intro - dt / 1.15); if (this.mode !== 1) { const e = this.intro * this.intro * (3 - 2 * this.intro); this.pos.sub(pl.pos).scale(1 + 1.7 * e).add(_a.set(0, 5 * e, 0)).add(pl.pos); } }
     }
     // ground clamp
     const g = WORLD.groundAt(this.pos.x, this.pos.z) + 3;
@@ -350,6 +380,6 @@ const CAM = {
     const sp = pl.alive ? clamp((pl.speed - pl.perf.vc) / (pl.perf.vab - pl.perf.vc), 0, 1) : 0;
     const wantFov = this.mode === 1 && pl.alive ? 58 : 64 + sp * 8 + (pl.alive && pl.abOn ? 3 : 0);
     this.fov += (wantFov - this.fov) * clamp(dt * 2, 0, 1);
-    const C = R.cam; C.pos.copy(this.pos); C.q.copy(this.q); C.fov = this.fov * DEG; C.near = this.mode === 1 ? 0.8 : 1.2; C.far = 70000; C.ox = 0; C.oy = 0;
+    const C = R.cam; C.pos.copy(this.pos); C.q.copy(this.q); C.fov = this.fov * DEG; C.near = this.mode === 1 ? 0.8 : 1.2; C.far = 70000; C.ox = 0; C.oy = -this.low * R.cssH;
   },
 };

@@ -77,11 +77,11 @@ const HD = {
   // the files cannot be read here (e.g. inside a Claude artifact): build the finer versions of the coded models instead
   fallback() {
     this.off = true; this.queue.length = 0; for (const k in AC_MODELS) delete AC_MODELS[k];
-    for (const p of Game.planes.concat(UI.hangarPlane || [])) { p.hd = null; p.siKey = ''; p.setAircraft(p.def); }
+    for (const p of Game.planes.concat(UI.hangarPlane || [])) p.setAircraft(p.def);
   },
   // the same for a single type whose file is late or missing
   own: {},
-  stand(id) { if (this.own[id] || !AC_BY_ID[id]) return; this.own[id] = true; delete AC_MODELS[id]; for (const p of Game.planes.concat(UI.hangarPlane || [])) if (p.def.id === id) { p.siKey = ''; p.setAircraft(p.def); } },
+  stand(id) { if (this.own[id] || !AC_BY_ID[id]) return; this.own[id] = true; delete AC_MODELS[id]; for (const p of Game.planes.concat(UI.hangarPlane || [])) if (p.def.id === id) p.setAircraft(p.def); },
   // Model files stay in a store of their own in the browser, under a name with the fingerprint of their content. (The web
   // server marks every file as new with each release of the game: without this, all 13 MB would come over the line again.)
   async file(id) {
@@ -183,7 +183,7 @@ const HD = {
         // wingtips (vortex trails) follow the swing-wing bone they belong to
         tips: M.tips.map(t => ({ p: [t[0], t[1], t[2]], bone: t[3] || 0 })),
         pylR: M.internal ? M.internal.rad : (M.launch && M.launch.rad.length ? M.launch.rad : st.pylR),
-        pylI: M.internal ? M.internal.ir : (M.launch && M.launch.ir.length ? M.launch.ir : st.pylI),
+        pylI: M.internal ? M.internal.ir : (M.launch && M.launch.ir.length ? M.launch.ir : st.pylI),   // one place for every missile the type carries (test/stores.py)
       },
     });
     m.bones.forEach(b => { if (b && b.kind === 'slide') (m.slides = m.slides || [])[b.bay] = b.move; });   // launchers that move out of their weapon bay

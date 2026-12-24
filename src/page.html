@@ -26,7 +26,7 @@ canvas#hud { z-index: 2; pointer-events: none; }
 #disp { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0.96; contain: strict; }
 #disp canvas { position: absolute; display: block; }
 #disp canvas[hidden] { display: none; }
-body.flying canvas#gl { cursor: none; }
+body.flying:not(.down) canvas#gl { cursor: none; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
@@ -186,7 +186,7 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .banner span { display: block; margin-top: 7px; font-family: var(--label); font-weight: 600; letter-spacing: 0.3em; color: var(--amber); font-size: 14px; text-shadow: 0 1px 5px rgba(0,0,0,0.8); }
 @keyframes bann { from { opacity: 0; transform: scale(1.12); letter-spacing: 0.3em; } }
 .overlay { position: fixed; inset: 0; z-index: 14; display: grid; place-items: center; padding: calc(var(--t) + 16px) 16px calc(var(--b) + 16px); overflow-y: auto; background: rgba(3, 7, 10, 0.55); }
-.overlay.clear { background: linear-gradient(transparent 45%, rgba(30, 4, 2, 0.55)); pointer-events: none; z-index: 8; align-items: end; padding-bottom: calc(var(--b) + 11vh); }
+.overlay.clear { background: linear-gradient(transparent 45%, rgba(30, 4, 2, 0.55)); pointer-events: none; z-index: 8; align-items: end; padding-bottom: calc(var(--b) + 26px); }
 .overlay.clear > * { pointer-events: auto; }
 #setOv, #helpOv { z-index: 20; }
 .sheet { width: 100%; max-width: 640px; background: var(--glass-2); padding: 22px 24px; display: flex; flex-direction: column; gap: 17px; box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
@@ -194,10 +194,30 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .sheet h2 { margin: 0; font-size: 21px; font-weight: 900; letter-spacing: 0.12em; display: flex; align-items: baseline; gap: 12px; }
 .sheet h2 small { font-family: var(--label); font-weight: 600; font-size: 12px; letter-spacing: 0.28em; color: var(--amber); }
 .sheet .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 15px 22px; }
-.death { max-width: 470px; text-align: center; align-items: center; background: linear-gradient(rgba(40, 6, 4, 0.72), rgba(9, 10, 13, 0.86)); border-color: rgba(255, 99, 83, 0.4); }
-.death .lab { color: var(--foe); font-size: 15px; letter-spacing: 0.42em; text-indent: 0.42em; font-weight: 700; }
-.death .big { font-size: 25px; font-weight: 900; letter-spacing: 0.06em; }
-.death .count { font-family: var(--mono); font-size: 15px; color: var(--amber); }
+/* shot down: what happened, the aircraft for the next take-off, and off again */
+.death { max-width: 1200px; padding: 16px 18px 12px; gap: 12px; animation: rise 0.38s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes rise { from { opacity: 0; transform: translateY(26px); } }
+.death-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) 268px; gap: 20px; align-items: center; }
+.death-why { border-left: 3px solid var(--foe); padding-left: 14px; min-width: 0; }
+.death .lab { color: var(--foe); font-size: 13px; letter-spacing: 0.34em; font-weight: 700; }
+.death .big { font-size: 21px; font-weight: 900; letter-spacing: 0.04em; line-height: 1.35; overflow-wrap: anywhere; }
+.death-next { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12.5px; color: var(--dim); line-height: 1.5; }
+.death-next b { font-size: 19px; font-weight: 900; color: var(--paper); letter-spacing: 0.03em; }
+.death-next span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.death-next em { font-style: normal; font-family: var(--mono); color: var(--amber); margin-right: 3px; }
+.death .rbf { overflow: hidden; padding-block: 13px 12px; }
+.death .rbf-main { font-size: 24px; }
+.death .rbf i { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: #ffe9c4; transform: scaleX(var(--p, 0)); transform-origin: 0 50%; }
+.death .chips { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); }
+.death .chip canvas { width: 46px; height: 46px; }
+.death .note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; }
+.death .note i { width: 20px; }
+.ended #deathOv { display: none; }   /* end of a round: the scoreboard has the aircraft to choose from */
+.ended #boardOv .sheet { max-width: 860px; }
+.swaprow { display: flex; align-items: center; gap: 12px; }
+.swaprow[hidden] { display: none; }
+.veil { position: fixed; inset: 0; z-index: 9; background: #05090d; opacity: 0; pointer-events: none; transition: opacity 0.5s ease-out; }
+.veil.on { opacity: 1; transition: opacity 0.15s ease-in; }
 .board { width: 100%; border-collapse: collapse; font-size: 14px; }
 .board th { text-align: left; font-family: var(--label); font-weight: 600; letter-spacing: 0.14em; color: var(--faint); font-size: 12px; padding: 4px 10px 7px; border-bottom: 1px solid var(--line-2); }
 .board td { padding: 8px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
@@ -256,6 +276,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
   .rbf-wrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; padding: 10px 14px calc(var(--b) + 12px); background: linear-gradient(transparent, rgba(3, 7, 10, 0.86) 40%); border: 0; }
   .form.pane { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--glass-2); }
   .sheet { padding: 18px 16px; }
+  .death-head { grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; } .death-next { grid-row: 2; grid-column: 1 / span 2; }
 }
 @media (min-width: 901px) and (max-width: 1180px) {
   .menu { grid-template-columns: minmax(280px, 300px) minmax(0, 1fr); gap: 12px; padding-inline: 14px; }
@@ -263,7 +284,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
   .lede { display: none; }
 }
 @media (min-width: 901px) and (max-height: 640px) { .chip canvas { display: none; } .lede { display: none; } .form-in { gap: 12px; padding-block: 12px; } }
-@media (max-height: 480px) and (min-width: 560px) { .overlay.clear { padding-bottom: 12px; } .death { padding: 12px 16px; gap: 9px; } .death .big { font-size: 19px; } }
+@media (max-height: 640px) { .overlay.clear { padding-bottom: 12px; } .death { padding: 10px 14px; gap: 8px; } .death .big { font-size: 18px; } .death .note { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 
@@ -340,15 +361,19 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
     <div class="tag" id="roomTag"><span class="dot" id="netDot"></span><b id="roomCode">練習</b><span class="dim" id="roundInfo"></span><span class="fps" id="fpsOut" hidden></span></div>
     <div class="tbtns"><button type="button" class="btn" id="inviteGame" hidden>邀請</button><button type="button" class="btn" id="boardBtn">計分</button><button type="button" class="btn" id="pauseBtn">選單</button></div>
   </div>
+  <div class="veil" id="veil" aria-hidden="true"></div>
   <div class="toast" id="toast" hidden></div>
   <div class="banner" id="banner" hidden><b id="bannerMain"></b><span id="bannerSub"></span></div>
 
   <div class="overlay clear" id="deathOv" hidden>
     <div class="sheet death pane">
-      <div class="lab" id="deathLab">SHOT DOWN</div>
-      <div class="big" id="deathMain">被擊落</div>
-      <div class="count" id="deathCount"></div>
-      <div class="sheet-actions" style="width:100%"><button type="button" class="btn" id="deathSwap">換一架戰機</button><button type="button" class="btn solid" id="deathGo">立即出擊</button></div>
+      <div class="death-head">
+        <div class="death-why"><div class="lab" id="deathLab">SHOT DOWN</div><div class="big" id="deathMain">被擊落</div></div>
+        <div class="death-next"><b id="nextName"></b><span id="nextArms"></span><span id="nextStat"></span></div>
+        <button type="button" class="rbf" id="deathGo"><span class="grommet" aria-hidden="true"></span><span class="rbf-main">出擊</span><span class="rbf-side" id="deathCount"></span><span class="rbf-sub" id="deathSub">REMOVE BEFORE FLIGHT</span><i id="deathBar"></i></button>
+      </div>
+      <div class="chips" id="deathChips" role="group" aria-label="選下一架戰機"></div>
+      <p class="note"><kbd>A</kbd> <kbd>D</kbd> 或點一下換飛機<i></i><kbd>空白鍵</kbd> 出擊<i></i>不選就會自動用原來的飛機出擊</p>
     </div>
   </div>
 
@@ -357,6 +382,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <h2><span id="boardTitle">計分板</span><small>SCORE</small></h2>
       <div class="teamsum" id="teamSum" hidden></div>
       <div class="board-wrap"><table class="board"><thead><tr><th>飛行員</th><th>戰機</th><th style="text-align:right">擊落</th><th style="text-align:right">陣亡</th><th style="text-align:right" id="pingHead" hidden>連線</th></tr></thead><tbody id="boardBody"></tbody></table></div>
+      <div class="field" id="boardSwap" hidden><span class="lab">Aircraft <small>下一回合的戰機，點一下就換</small></span><div class="chips" id="boardChips" role="group" aria-label="選下一回合的戰機"></div></div>
       <p class="note" id="boardNote"></p>
       <div class="sheet-actions" id="boardActions"><button type="button" class="btn" id="boardClose">關閉</button></div>
     </div>
@@ -366,7 +392,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
       <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 <!--VER--></i></h2>
       <p class="note" id="pauseNote"></p>
-      <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div></div>
+      <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
       <div class="field" id="hostField">
         <span class="lab">Room rules <small id="hostNote">房主可調整</small></span>
@@ -406,9 +432,12 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
       <label class="field"><span class="note">滑鼠靈敏度</span><input type="range" class="range" id="sensIn" min="0.3" max="2.5" step="0.1"></label>
-      <div class="field"><span class="note">操縱方式</span><div class="seg" id="schemeSeg"><button type="button" data-v="mouse">滑鼠瞄準</button><button type="button" data-v="keys">純鍵盤</button></div></div>
+      <div class="field"><span class="note">操縱方式</span><div class="seg" id="schemeSeg"><button type="button" data-v="mouse">滑鼠＋鍵盤</button><button type="button" data-v="keys">只用鍵盤</button></div></div>
+      <div class="field"><span class="note">鍵盤怎麼飛</span><div class="seg" id="kmodeSeg"><button type="button" data-v="easy">簡單</button><button type="button" data-v="stick">直接操縱桿</button><button type="button" data-v="old">舊版</button></div><p class="note" id="kmodeNote"></p></div>
       <div class="field"><span class="note">出擊時的視角</span><div class="seg" id="viewSeg"><button type="button" data-v="0">機外追蹤</button><button type="button" data-v="1">座艙</button></div></div>
-      <label class="toggle"><input type="checkbox" id="invIn">反轉上下</label>
+      <label class="toggle"><input type="checkbox" id="invIn">滑鼠上下反轉</label>
+      <label class="toggle"><input type="checkbox" id="kinvIn">鍵盤上下對調（W／↑ 變成抬頭）</label>
+      <label class="toggle"><input type="checkbox" id="kaidIn">鍵盤瞄準輔助（機頭快對準時自動跟住敵機）</label>
       <label class="toggle"><input type="checkbox" id="motionIn">減少畫面晃動</label>
       <label class="toggle"><input type="checkbox" id="blurIn">動態模糊（像電影鏡頭）</label>
       <label class="toggle"><input type="checkbox" id="dofIn">景深（遠景柔焦）</label>
@@ -424,20 +453,21 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
   <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <h2><span id="helpTitle">操作方式</span><small>CONTROLS</small></h2>
     <dl class="keys" id="keysList">
-      <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（起飛後滑鼠會自動鎖定；沒有的話點一下畫面。Esc 放開並開選單）</dd>
-      <dt><kbd>左鍵</kbd><kbd>F</kbd></dt><dd>機砲</dd>
-      <dt><kbd>空白鍵</kbd></dt><dd>發射飛彈：先把目標放進虛線圈，等目標四周的框角從黃色變成綠色（鎖定完成）再發射</dd>
+      <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（起飛後滑鼠會自動鎖定；沒有的話點一下畫面。Esc 放開並開選單）。滑鼠和鍵盤可以隨時輪流用，誰最後動就聽誰的</dd>
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或 <kbd>↑↓←→</kbd></dt><dd>只用鍵盤飛：A／D 左轉、右轉，S 抬頭、W 低頭。飛機會自己傾斜和拉桿，放開就自動改平、朝著原來的方向直飛；輕點一下是微調，按住 S 可以翻一整圈。想要更直接的操縱，或讓 W／S 變回油門，可以在設定的「鍵盤怎麼飛」改</dd>
+      <dt><kbd>左鍵</kbd><kbd>F</kbd><kbd>J</kbd></dt><dd>機砲</dd>
+      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：先把目標放進虛線圈，等目標四周的框角從黃色變成綠色（鎖定完成）再發射</dd>
       <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭，飛機照原方向飛。看向敵機、把它放進虛線圈就能鎖定，不用轉機頭；放開後鎖定會再保留 3 秒</dd>
-      <dt><kbd>R</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）</dd>
-      <dt><kbd>Q</kbd><kbd>滾輪</kbd></dt><dd>切換雷達彈（遠）和紅外線彈（近）</dd>
-      <dt><kbd>E</kbd></dt><dd>熱焰彈：按一次灑出一整排，有機會把飛彈騙走。飛彈在 3.5 公里內才有效，冷卻 1.5 秒</dd>
+      <dt><kbd>R</kbd><kbd>O</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）</dd>
+      <dt><kbd>Q</kbd><kbd>I</kbd><kbd>滾輪</kbd></dt><dd>切換雷達彈（遠）和紅外線彈（近）</dd>
+      <dt><kbd>E</kbd><kbd>L</kbd></dt><dd>熱焰彈：按一次灑出一整排，有機會把飛彈騙走。飛彈在 3.5 公里內才有效，冷卻 1.5 秒</dd>
       <dt><kbd>警告聲</kbd></dt><dd>慢慢交替的兩個音：有敵機正在瞄準你。「Lock, lock, lock」：已經被鎖定，隨時會發射。「Missile, missile, missile」：飛彈來了，警報越急代表越近。只想聽警報聲，可以在設定關掉語音</dd>
       <dt><kbd>三九機動</kbd></dt><dd>躲飛彈：轉彎讓飛彈落在你的正左或正右（9 點或 3 點鐘方向），維持一下子（約 0.4 秒）就會脫鎖。畫面上的紅箭頭是飛彈，讓它進入左右的綠色弧線。飛彈在 5 公里外時最好用，太近來不及轉就用熱焰彈</dd>
-      <dt><kbd>W</kbd><kbd>S</kbd><kbd>Shift</kbd></dt><dd>油門加減；按住 Shift 開後燃器（燃料用完要等回充）</dd>
-      <dt><kbd>↑↓←→</kbd><kbd>A</kbd><kbd>D</kbd></dt><dd>直接操縱：↓ 拉起、↑ 推頭、←→ 滾轉；A／D 方向舵</dd>
+      <dt><kbd>Shift</kbd><kbd>Z</kbd></dt><dd>按住 Shift 開後燃器加速（燃料用完要等回充），按住 Z 收油門減速。<kbd>-</kbd> <kbd>=</kbd> 調整平常的油門</dd>
       <dt><kbd>V</kbd><kbd>C</kbd></dt><dd>切換座艙視角／按住看後方</dd>
       <dt><kbd>左下雷達</kbd></dt><dd>大的是從上面往下看的戰場：中間是你的飛機、上面是機頭方向，圓圈是 4、8、12 公里（二戰機是 2、4 公里）。紅色是敵機、藍色是隊友，外形就是那架飛機的機型；▲▼ 後面的數字是比你高或低幾公里，邊緣的紅箭頭是 12 公里外的敵機。左上角的小方格是整個戰區。小的是雷達警告器：顯示哪個方向有什麼飛機在照你，黃色是正在瞄準你，紅色就是被鎖定</dd>
       <dt><kbd>敵機標示</kbd></dt><dd>飛機上面是機型、下面是距離，紅色是敵機、藍色是隊友。鎖定的目標旁邊還有接近速度（M/S）。附近沒有敵機時，淡紅色的小菱形或畫面邊緣的箭頭會指出最近的敵機在哪裡</dd>
+      <dt><kbd>換飛機</kbd></dt><dd>被擊落後滑鼠會自動出來，點下面的飛機（或按 A／D 選）就換，按空白鍵馬上出擊。飛行中想換：按 Esc，選好飛機後按「立刻換上」</dd>
       <dt><kbd>Tab</kbd><kbd>Esc</kbd><kbd>M</kbd></dt><dd>計分板／選單／靜音</dd>
     </dl>
     <div class="sheet-actions"><button type="button" class="btn solid" id="helpClose">關閉</button></div>

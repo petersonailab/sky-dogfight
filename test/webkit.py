@@ -1,10 +1,10 @@
 """The game in WebKit, the engine of Safari: loads twice (the second time without downloading a model), flies, looks into the cockpit.
-Linux:  apt-get install -y --no-install-recommends webkit2gtk-driver xvfb libgl1-mesa-dri
+Linux:  apt-get install -y --no-install-recommends webkit2gtk-driver xvfb libgl1-mesa-dri   (respawn.py webkit needs webkit2gtk-4.1's MiniBrowser)
 python3 test/webkit.py [address [aircraft]]      pictures: test/shots/wk_*.png"""
-import base64, json, os, subprocess, sys, time, urllib.error, urllib.request
+import asyncio, base64, json, os, subprocess, sys, time, urllib.error, urllib.request
 SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shots'); os.makedirs(SHOTS, exist_ok=True); PORT = 4455
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/test/game.html'; AC = sys.argv[2] if len(sys.argv) > 2 else 'f22'
-BIN = next((p for p in ('/usr/lib/x86_64-linux-gnu/webkitgtk-6.0/MiniBrowser', '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser') if os.path.exists(p)), None)
+BINS = [p for p in ('/usr/lib/x86_64-linux-gnu/webkitgtk-6.0/MiniBrowser', '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser') if os.path.exists(p)]   # (only the second one can be sent mouse and key events)
 
 
 def req(m, p, d=None, t=110):
@@ -14,11 +14,50 @@ def req(m, p, d=None, t=110):
     except urllib.error.HTTPError as e: raise RuntimeError(e.read().decode()[:500])
 
 
+def start(binary):
+    """opens the browser: address of the session (for req) and what closes everything again"""
+    env = dict(os.environ, DISPLAY=':97', LIBGL_ALWAYS_SOFTWARE='1', WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS='1', GDK_BACKEND='x11', NO_AT_BRIDGE='1', no_proxy='127.0.0.1,localhost', NO_PROXY='127.0.0.1,localhost'); no = subprocess.DEVNULL; s = []
+    x = subprocess.Popen(['Xvfb', ':97', '-screen', '0', '1140x780x24', '+extension', 'GLX'], stdout=no, stderr=no); time.sleep(1.2); d = subprocess.Popen(['WebKitWebDriver', f'--port={PORT}'], env=env, stdout=no, stderr=no); time.sleep(1.2)
+    def stop():
+        for f in (lambda: s and req('DELETE', s[0], None, 10), d.terminate, x.terminate):
+            try: f()
+            except Exception: pass
+    try: v = req('POST', '/session', {'capabilities': {'alwaysMatch': {'webkitgtk:browserOptions': {'binary': binary, 'args': ['--automation']}}}})
+    except Exception: stop(); raise
+    s.append('/session/' + v['sessionId']); print('WebKit', v['capabilities'].get('browserVersion')); req('POST', s[0] + '/timeouts', {'script': 100000, 'pageLoad': 100000}); return s[0], stop
+
+
+class Page:
+    """As much of Playwright's page as respawn.py needs, so that the same test runs in both browsers"""
+    KEYS = {'Space': ' ', 'Enter': '\ue007', 'Escape': '\ue00c', 'ArrowLeft': '\ue012', 'ArrowUp': '\ue013', 'ArrowRight': '\ue014', 'ArrowDown': '\ue015'}
+    def __init__(self): self.s, self.stop = start(BINS[-1]); self.mouse = self.keyboard = self
+    def act(self, kind, *a): req('POST', self.s + '/actions', {'actions': [dict({'type': kind, 'id': kind, 'actions': list(a)}, **({'parameters': {'pointerType': 'mouse'}} if kind == 'pointer' else {}))]})
+    async def goto(self, u): req('POST', self.s + '/url', {'url': u}); await self.evaluate("(window.__err = [], window.addEventListener('error', e => window.__err.push(String(e.message))), window.addEventListener('unhandledrejection', e => window.__err.push('rejected ' + e.reason)), 0)")
+    async def evaluate(self, js, arg=None): return req('POST', self.s + '/execute/sync', {'script': 'const f = (' + js + '); return typeof f === "function" ? f(arguments[0]) : f;', 'args': [arg]})
+    async def wait_for_timeout(self, ms): await asyncio.sleep(ms / 1000)
+    async def wait_for_function(self, js, timeout=30000):
+        t = time.time()
+        while not await self.evaluate(js):
+            if time.time() - t > timeout / 1000: raise TimeoutError(js)
+            await asyncio.sleep(0.05)
+    async def move(self, x, y): self.act('pointer', {'type': 'pointerMove', 'x': round(x), 'y': round(y), 'duration': 0})
+    async def down(self, key=None): self.act('key', {'type': 'keyDown', 'value': self.KEYS.get(key) or key[-1].lower()}) if key else self.act('pointer', {'type': 'pointerDown', 'button': 0})
+    async def up(self, key=None): self.act('key', {'type': 'keyUp', 'value': self.KEYS.get(key) or key[-1].lower()}) if key else self.act('pointer', {'type': 'pointerUp', 'button': 0})
+    async def press(self, key): await self.down(key); await self.up(key)
+    async def click(self, x, y): await self.move(x, y); await self.down(); await self.up()
+    def locator(self, q): return Spot(self, q)
+    async def screenshot(self, path): open(path, 'wb').write(base64.b64decode(req('GET', self.s + '/screenshot')))
+
+
+class Spot:
+    def __init__(self, page, q): self.page, self.q = page, q
+    async def bounding_box(self): return await self.page.evaluate('q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }', self.q)
+    async def click(self): r = await self.bounding_box(); await self.page.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2)
+
+
 def main():
-    env = dict(os.environ, DISPLAY=':97', LIBGL_ALWAYS_SOFTWARE='1', WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS='1', GDK_BACKEND='x11', NO_AT_BRIDGE='1', no_proxy='127.0.0.1,localhost', NO_PROXY='127.0.0.1,localhost'); no = subprocess.DEVNULL
-    x = subprocess.Popen(['Xvfb', ':97', '-screen', '0', '1140x780x24', '+extension', 'GLX'], stdout=no, stderr=no); time.sleep(1.2); d = subprocess.Popen(['WebKitWebDriver', f'--port={PORT}'], env=env, stdout=no, stderr=no); time.sleep(1.2); s = None; bad = []
+    s, stop = start(BINS[0]); bad = []
     try:
-        v = req('POST', '/session', {'capabilities': {'alwaysMatch': {'webkitgtk:browserOptions': {'binary': BIN, 'args': ['--automation']}}}}); s = '/session/' + v['sessionId']; print('WebKit', v['capabilities'].get('browserVersion')); req('POST', s + '/timeouts', {'script': 100000, 'pageLoad': 100000})
         js = lambda c: req('POST', s + '/execute/sync', {'script': c, 'args': []}); go = lambda u: req('POST', s + '/url', {'url': u}); shot = lambda n: open(os.path.join(SHOTS, n), 'wb').write(base64.b64decode(req('GET', s + '/screenshot')))
         def frames(n):
             f, t = js('return __df.R.frame'), time.time()
@@ -36,9 +75,7 @@ def main():
         if AC == 'f22': js("const me = __df.Game.me; me.mslCd = 0; me.wsel = 'rad'; __df.W.fire(me, performance.now());"); frames(4); shot('wk_bay.png'); bad += [] if js('return !!__df.HUD.bayR') else ['bay camera']; frames(20)   # the open weapon bay in its small picture
         js('__df.CAM.mode = 1;'); frames(8); shot('wk_cockpit.png')
         e = js('return __df.R.gl.getError()'), js('return window.__err'); print('WebGL error', e[0], 'script errors', e[1]); bad += ['errors'] if e[0] or e[1] else []
-    finally:
-        for f in (lambda: s and req('DELETE', s, None, 10), d.terminate, x.terminate):
-            try: f()
-            except Exception: pass
+    finally: stop()
     print('ALL PASS' if not bad else 'FAILED: ' + '; '.join(bad))
-main()
+
+if __name__ == '__main__': main()
