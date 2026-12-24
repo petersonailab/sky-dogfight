@@ -37,7 +37,7 @@ class Plane {
     this.accent = new Float32Array(3); this.look = { paint: null, accent: this.accent, firedR: 0, firedI: 0, bones: this.bones, hdBones: this.hdBones, bonesP: new Float32Array(IDENT_BONES), hdBonesP: new Float32Array(IDENT_BONES), flash: 0 };
     this.mslLook = { accent: ONE3, firedR: 0, firedI: 0, hdBones: null, flash: 0 }; this.si = null; this.siOf = null;
     this.trails = []; this.smoke = null; this.smokeT = 0; this.vapT = 0; this.hd = null; this.vm = null; this.sunK = 1; this.cl = { d: 400, sun: 1 };
-    this.abK = 0; this.flSeed = Math.random() * 60; // afterburner flame 0..1 (eased), flicker phase
+    this.abK = 0; this.abT = 9; this.flSeed = Math.random() * 60; // afterburner flame 0..1 (eased), seconds since it was lit, flicker phase
     this.nozC = 0.35; this.nozHeat = 0; this.look.nozK = new Float32Array([0.35, 0, 0.35, 0]); this.look.heat = 0; // exhaust nozzles: closed 0..1, turned; as they were in the last picture. How hot the metal inside is
     this.setAircraft(o.ac || AC_DEFS[0]);
   }
@@ -198,7 +198,7 @@ class Plane {
     this.flash = Math.max(0, this.flash - dt * 4); this.look.flash = this.flash;
     // the afterburner lights up over ~0.3 s and dies down a little faster (plume length and brightness follow)
     this.abK = this.alive && this.abOn ? Math.min(1, this.abK + dt / 0.3) : Math.max(0, this.abK - dt / 0.22);
-    this.nozzle(dt);
+    this.abT = this.abOn && this.alive ? this.abT + dt : 0; this.nozzle(dt);
     // sunlight at the aircraft (0 inside or in the shadow of a cloud), eased
     Env.at(this.pos, this.cl); this.sunK += (this.cl.sun - this.sunK) * Math.min(1, dt * 5);
     if (this.key !== 'hangar') this.wake(dt, st, m);
@@ -364,34 +364,23 @@ class Plane {
       for (const p of m.props) {
         _a.set(0, p.y, p.z - 0.02).rot(this.q).add(this.pos).sub(R.cam.pos);
         M4.fromQP(FLAME_M, this.q, _a);
-        R.sunVis = this.sunK; R.drawFlame(SHARED.disc, FLAME_M, p.r, p.r, 1, 0.9, 1, null, 0, 0, null, now * 0.0011); R.sunVis = 1;
+        R.sunVis = this.sunK; R.drawProp(FLAME_M, p.r, now * 0.0011); R.sunVis = 1;
       }
       return;
     }
-    // remote aircraft don't send their throttle; dry thrust is a faint heat glow that grows with it
-    const thr = this.local ? this.ctrl.thr : 0.85, dry = clamp((thr - 0.55) / 0.45, 0, 1), k = smooth(0, 1, this.abK);
-    const inten = lerp(0.4 * dry, 1, k);
-    if (inten <= 0.01) return;
-    const pal = FLAME_PAL[this.def.flame] || FLAME_PAL.us, t = now / 1000;
+    // Without afterburner there is nothing to see but the metal deep inside. It lights up with a burst, shoots out a little too far and settles; when it goes out the flame shrinks back
+    const k = this.abK; if (k < 0.01) return;
+    const F = FLAME, t = now / 1000, age = this.abT, nz = m.noz, pal = FLAME_PAL[this.def.flame] || FLAME_PAL.us, high = clamp(this.pos.y / 9000, 0, 1), g = k * k * (3 - 2 * k), c = this.nozC;
+    F.pal = pal; F.k = k; F.flash = this.abOn ? Math.min(1, age * 30) * Math.exp(-age * 8) : 0;
     for (let i = 0; i < m.flames.length; i++) {
-      const f = m.flames[i], sd = this.flSeed + i * 2.3;
-      _a.set(f.p[0], f.p[1], f.p[2]).rot(this.q).add(this.pos).sub(R.cam.pos);
-      M4.fromQP(FLAME_M, this.q, _a);
-      _b.copy(_a).scale(-1).irot(this.q);
-      // afterburner: long plume with shock diamonds ~1.2 nozzle diameters apart; dry: short; slow, small length flicker
-      const r = Math.max(f.r, 0.3), w = r * lerp(0.85, 1.02, k);
-      const L = r * lerp(2.2 + 2 * dry, 12.5, k) * (1 + 0.035 * Math.sin(t * 8.7 + sd) + 0.02 * Math.sin(t * 14.9 + sd * 1.9));
-      R.drawFlame(SHARED.flame, FLAME_M, w * (f.kx || 1), w * (f.ky || 1), L, inten, 0, pal, L / (r * 2.4), k, _b, (t * 14 - sd) % TAU);
-      // the glowing nozzle seen from behind (it would be hidden inside the nozzle when seen from the side)
-      const back = smooth(0.2, 0.5, _b.z / (_b.len() || 1));
-      if (back <= 0) continue;
-      _a.set(f.p[0], f.p[1], f.p[2] + 0.02).rot(this.q).add(this.pos).sub(R.cam.pos);
-      M4.fromQP(FLAME_M, this.q, _a);
-      R.drawFlame(SHARED.disc, FLAME_M, f.r * 0.98 * (f.kx || 1), f.r * 0.98 * (f.ky || 1), 1, lerp(0.15 + 0.35 * dry, 0.85, k) * back, 2, pal);
+      const f = m.flames[i], sd = this.flSeed + i * 2.3, kx = f.kx || 1, ky = f.ky || 1; F.r = Math.max(f.r, 0.3); F.rx = F.r * kx; F.ry = F.r * ky; F.sq = kx !== ky ? 1 : 0;
+      F.exit = nz ? lerp(nz.exit[0], nz.exit[1], c) / nz.exit[0] : 1; F.duct = nz ? (f.p[2] - nz.holder) / F.r : 2.4; F.ph = (t * 1.35 + sd) % 64; F.gain = 1 + 0.05 * Math.sin(t * 23 + sd) + 0.04 * Math.sin(t * 37.3 + sd * 1.7);
+      F.len = lerp(3, lerp(16, 20, high), g) * (1 + 0.2 * Math.exp(-age * 4) * Math.sin(age * 11) + 0.015 * Math.sin(t * 8.7 + sd) + 0.012 * Math.sin(t * 14.9 + sd * 1.9));
+      _a.set(f.p[0], f.p[1], f.p[2] + (nz ? nz.dz * c : 0)).rot(this.q).add(this.pos).sub(R.cam.pos); M4.fromQP(FLAME_M, this.q, _a); _b.copy(_a).scale(-1).irot(this.q); R.drawFlame(FLAME_M, F, _b);
     }
   }
 }
-const FLAME_M = M4.create(), STORE_M = M4.create(), IDENT_Q = new Q(), bayArm = t => smooth(0.4, 1, t);
+const FLAME = {}, FLAME_M = M4.create(), STORE_M = M4.create(), IDENT_Q = new Q(), bayArm = t => smooth(0.4, 1, t);
 
 // ---------- steering assistant (mouse aim and AI) ----------
 // writes pitch/roll/yaw into ctrl so the aircraft turns toward `target` (world point)

@@ -138,7 +138,7 @@ const Main = {
   abLight() {
     const pl = Game.view; if (!pl || !pl.alive || pl.abK < 0.05 || !pl.vm || !pl.vm.flames.length || CAM.mode === 1) return null;
     const F = pl.vm.flames, f = F[0], L = this.abl || (this.abl = {}), x = F.length > 1 ? 0 : f.p[0]; _a.set(x, f.p[1], f.p[2] + f.r * 2.5).rot(pl.q).add(pl.pos);
-    const c = (FLAME_PAL[pl.def.flame] || FLAME_PAL.us).c1; L.x = _a.x; L.y = _a.y; L.z = _a.z; L.p = 5 * pl.abK * (0.9 + 0.1 * Math.random()); L.t = 0; L.life = 1; L.soft = 3; L.r = c[0]; L.g = c[1]; L.b = c[2]; return L;
+    const c = (FLAME_PAL[pl.def.flame] || FLAME_PAL.us).c; L.x = _a.x; L.y = _a.y; L.z = _a.z; L.p = 0.9 * pl.abK * (0.9 + 0.1 * Math.random()); L.t = 0; L.life = 1; L.soft = 3; L.r = c[0]; L.g = c[1]; L.b = c[2]; return L;
   },
 };
 

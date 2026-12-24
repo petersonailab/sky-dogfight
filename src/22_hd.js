@@ -224,10 +224,10 @@ const MSL_HD = {
   micair: ['aim120c', 3.1], r77: ['p2_r77'], aim7: ['p2_aim7'], aim9m15: ['p2_aim9'],
 };
 
-// measures of the exhaust nozzles for the shaders (GLSL_NOZ) and the flames. exit: radius inside at the end, wide open and closed; liner: radius of the burner, holder: z of the flame holder
+// measures of the exhaust nozzles for the shaders (GLSL_NOZ) and the flames. exit: radius inside at the end, wide open and closed; holder: z of the flame holder; dz: how far the end moves aft when it closes
 function nozzleData(q) {
   const A = q.axes, L = A[0], R1 = A[A.length - 1];
-  return { u: new Float32Array([L[0], R1[0], R1[1], q.z[0], q.lean[0], q.lean[1], q.n, q.z[1], q.z[2], q.z[3], 0, 0, q.tip[0], q.tip[1], q.throat[0], q.throat[1]]), exit: q.exit, liner: q.liner, holder: q.holder, throat: q.z[3], tip: q.z[1] };
+  return { u: new Float32Array([L[0], R1[0], R1[1], q.z[0], q.lean[0], q.lean[1], q.n, q.z[1], q.z[2], q.z[3], 0, 0, q.tip[0], q.tip[1], q.throat[0], q.throat[1]]), exit: q.exit, holder: q.holder, dz: q.tip[1] };
 }
 
 function decodeImage(blob) {
