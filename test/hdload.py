@@ -27,14 +27,15 @@ async def new(b): return await b.new_context(viewport={'width': 1000, 'height': 
 
 
 async def slow(b):
-    ctx = await new(b); asked = []; pg = await visit(ctx, asked, 3); await pg.wait_for_timeout(1200); before = await pg.evaluate(ST); await pg.evaluate(PICK); t = time.time(); notes = []
+    ctx = await new(b); asked = []; pg = await visit(ctx, asked, 3); await pg.wait_for_timeout(1200); before = await pg.evaluate(ST); await pg.evaluate(PICK); t = time.time(); notes = []; there = n = 0
     while time.time() - t < 30:
         s = await pg.evaluate(ST)
         if s['note'] and s['note'] not in notes: notes.append(s['note']); await pg.screenshot(path=os.path.join(SHOTS, 'hdnote.png')) if len(notes) == 2 else None
+        if not there and (s['got'] >= 1 or s['f22'] == 'ready'): there = time.time() - t; n = len(set(asked))   # the file has arrived; making the model of it takes longer on a slow computer
         if s['f22'] == 'ready': break
         await pg.wait_for_timeout(120)
-    n = len(set(asked)); most = 1.5 + 1.8 * os.path.getsize(os.path.join(os.path.dirname(SHOTS), '..', 'models', 'f22.bin')) / 375000   # its file alone takes a little over half of that
-    check('slow line (3 Mbit/s): the chosen aircraft does not wait for the others', s['f22'] == 'ready' and time.time() - t < most and n < 9, {'seconds': round(time.time() - t, 1), 'at most': round(most, 1), 'files asked for until then': n, 'state before': before['f22']})
+    most = 1.5 + 2.3 * os.path.getsize(os.path.join(os.path.dirname(SHOTS), '..', 'models', 'f22.bin')) / 375000   # (it shares the line with the three files that were on their way when it was picked; all files together take over forty seconds)
+    check('slow line (3 Mbit/s): the chosen aircraft does not wait for the others', s['f22'] == 'ready' and 0 < there < most and n < 6, {'seconds': round(there, 1), 'at most': round(most, 1), 'model ready after': round(time.time() - t, 1), 'files asked for until then': n, 'state before': before['f22']})
     check('progress is shown, with the better stand-in', any('%' in x for x in notes) and s['fine'], notes[:6]); await ctx.close()
 
 

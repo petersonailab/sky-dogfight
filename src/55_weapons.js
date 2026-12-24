@@ -114,6 +114,15 @@ const W = {
     if (!P.radar || dist > P.radar) return false;
     return Math.acos(clamp(d.dot(pl.fwd(_w2)) / (dist || 1), -1, 1)) <= P.scan;
   },
+  // how fast the distance between two aircraft shrinks (m/s)
+  closing(a, b) { const x = b.pos.x - a.pos.x, y = b.pos.y - a.pos.y, z = b.pos.z - a.pos.z; return -((b.vel.x - a.vel.x) * x + (b.vel.y - a.vel.y) * y + (b.vel.z - a.vel.z) * z) / (Math.hypot(x, y, z) || 1); },
+  // The arena is large. As long as neither radar nor eyes have found an enemy, the ground station names the nearest one: only where and how
+  // far, and nobody within 5 km (whoever sneaks up that close stays a surprise). Looked up five times a second
+  vector(me, now) {
+    if (this.vecT && this.vecOf === me && now - this.vecT < 200 && now >= this.vecT) return this.vec && this.vec.alive ? this.vec : null; this.vecT = now; this.vecOf = me; this.vec = null; let bd = 1e12;
+    for (const t of Game.planes) { if (t === me || !t.alive || t.wreck || (me.team && t.team === me.team)) continue; if (this.detects(me, t)) { this.vec = null; break; } const d = t.pos.distSq(me.pos); if (d > 2.5e7 && d < bd) { bd = d; this.vec = t; } }
+    return this.vec;
+  },
   // angle between the target and the nose, or another direction seen from the aircraft
   offAngle(pl, t, dir) {
     const d = _w1.subV(t.pos, pl.pos), dist = d.len();

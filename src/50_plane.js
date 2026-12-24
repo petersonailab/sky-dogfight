@@ -350,7 +350,7 @@ class Plane {
     const st = this.st, m = this.vm || this.model;
     if (st.prop) {
       for (const p of m.props) {
-        _a.set(0, p.y, p.z - 0.02).rot(this.q).add(this.pos);
+        _a.set(0, p.y, p.z - 0.02).rot(this.q).add(this.pos).sub(R.cam.pos);
         M4.fromQP(FLAME_M, this.q, _a);
         R.sunVis = this.sunK; R.drawFlame(SHARED.disc, FLAME_M, p.r, p.r, 1, 0.9, 1, null, 0, 0, null, now * 0.0011); R.sunVis = 1;
       }
@@ -363,9 +363,9 @@ class Plane {
     const pal = FLAME_PAL[this.def.flame] || FLAME_PAL.us, t = now / 1000;
     for (let i = 0; i < m.flames.length; i++) {
       const f = m.flames[i], sd = this.flSeed + i * 2.3;
-      _a.set(f.p[0], f.p[1], f.p[2]).rot(this.q).add(this.pos);
+      _a.set(f.p[0], f.p[1], f.p[2]).rot(this.q).add(this.pos).sub(R.cam.pos);
       M4.fromQP(FLAME_M, this.q, _a);
-      _b.subV(R.cam.pos, _a).irot(this.q);
+      _b.copy(_a).scale(-1).irot(this.q);
       // afterburner: long plume with shock diamonds ~1.2 nozzle diameters apart; dry: short; slow, small length flicker
       const r = Math.max(f.r, 0.3), w = r * lerp(0.85, 1.02, k);
       const L = r * lerp(2.2 + 2 * dry, 12.5, k) * (1 + 0.035 * Math.sin(t * 8.7 + sd) + 0.02 * Math.sin(t * 14.9 + sd * 1.9));
@@ -373,7 +373,7 @@ class Plane {
       // the glowing nozzle seen from behind (it would be hidden inside the nozzle when seen from the side)
       const back = smooth(0.2, 0.5, _b.z / (_b.len() || 1));
       if (back <= 0) continue;
-      _a.set(f.p[0], f.p[1], f.p[2] + 0.02).rot(this.q).add(this.pos);
+      _a.set(f.p[0], f.p[1], f.p[2] + 0.02).rot(this.q).add(this.pos).sub(R.cam.pos);
       M4.fromQP(FLAME_M, this.q, _a);
       R.drawFlame(SHARED.disc, FLAME_M, f.r * 0.98 * (f.kx || 1), f.r * 0.98 * (f.ky || 1), 1, lerp(0.15 + 0.35 * dry, 0.85, k) * back, 2, pal);
     }

@@ -74,10 +74,10 @@ void main() {
 }`,
 };
 SH.puff = {
-  vs: `attribute vec3 aPos; attribute vec4 aCol; attribute vec2 aUV; uniform mat4 uVP; varying vec4 vC; varying vec2 vUV; varying vec3 vW; void main() { vC = aCol; vUV = aUV; vW = aPos; gl_Position = uVP * vec4(aPos, 1.0); }`,
+  vs: `attribute vec3 aPos; attribute vec4 aCol; attribute vec2 aUV; uniform mat4 uVR; varying vec4 vC; varying vec2 vUV; varying vec3 vW; void main() { vC = aCol; vUV = aUV; vW = aPos; gl_Position = uVR * vec4(aPos, 1.0); }`,
   fs: GLSL_ENV + `varying vec4 vC; varying vec2 vUV; varying vec3 vW; uniform sampler2D uNoise;
 void main() {
-  float r2 = dot(vUV, vUV); if (r2 > 1.0) discard; vec3 dv = vW - uCam; float s = length(dv); vec3 d = dv / s;
+  float r2 = dot(vUV, vUV); if (r2 > 1.0) discard; float s = length(vW); vec3 d = vW / s;
   float n = texture2D(uNoise, vUV * 0.23 + vC.a * 7.0).r * 0.65 + texture2D(uNoise, vUV * 0.61 + vC.a * 3.0).r * 0.35;
   float a = smoothstep(0.95, 0.35, sqrt(r2) + (0.5 - n) * 1.1) * 0.9;
   a *= smoothstep(40.0, 420.0, s) * smoothstep(30000.0, 15000.0, s);
@@ -133,7 +133,7 @@ const Clouds = {
     }
     const ord = this.ord.subarray(0, k).sort((a, b) => key[b] - key[a]); let q = 0;
     for (let j = 0; j < k; j++) {
-      const o = ord[j] * 6; let dx = L[o] - C.x, dz = L[o + 2] - C.z; dx -= Math.round(dx / S) * S; dz -= Math.round(dz / S) * S; const x = C.x + dx, y = L[o + 1], z = C.z + dz, r = L[o + 3] * 1.5;
+      const o = ord[j] * 6; let dx = L[o] - C.x, dz = L[o + 2] - C.z; dx -= Math.round(dx / S) * S; dz -= Math.round(dz / S) * S; const x = dx, y = L[o + 1] - C.y, z = dz, r = L[o + 3] * 1.5;
       const ax = m[0] * r, ay = m[4] * r, az = m[8] * r, bx = m[1] * r, by = m[5] * r, bz = m[9] * r, id = (ord[j] % 97) / 97;
       for (let v = 0; v < 6; v++) { const u = v === 0 || v === 3 || v === 5 ? -1 : 1, w = v === 0 || v === 1 || v === 3 ? -1 : 1; d[q++] = x + ax * u + bx * w; d[q++] = y + ay * u + by * w; d[q++] = z + az * u + bz * w; d[q++] = L[o + 4]; d[q++] = L[o + 5]; d[q++] = 0; d[q++] = id; d[q++] = u; d[q++] = w; }
     }

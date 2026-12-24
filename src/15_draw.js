@@ -353,8 +353,8 @@ void main() { vec4 p = vec4(uPC + aPos * uPH, 1.0), n = vec4(aNor, 0.0); if (aBo
 // The vertex shader works out the view ray (uEye = camera in nozzle radii) and hands it on divided by a per-draw
 // constant, so a mediump fragment shader only sees small numbers; no uniform is shared between the two shaders.
 SH.flame = {
-  vs: `attribute vec3 aPos; uniform mat4 uModel; uniform mat4 uVP; uniform vec3 uScl; uniform vec3 uEye; varying vec3 vL; varying vec4 vR;
-void main() { vL = aPos; gl_Position = uVP * (uModel * vec4(aPos * uScl, 1.0));
+  vs: `attribute vec3 aPos; uniform mat4 uModel; uniform mat4 uVR; uniform vec3 uScl; uniform vec3 uEye; varying vec3 vL; varying vec4 vR;
+void main() { vL = aPos; gl_Position = uVR * (uModel * vec4(aPos * uScl, 1.0));
   float Ln = uScl.z / uScl.x, s = length(uEye - vec3(0.0, 0.0, 0.5 * Ln)) + 1.0;
   vR = vec4((aPos * vec3(1.0, 1.0, Ln) - uEye) / s, s); }`,
   fs: GLSL_OUT + GLSL_VEIL + GLSL_REACT + `varying vec3 vL; varying vec4 vR; uniform float uInt; uniform float uMode; uniform float uLn; uniform float uSteps; uniform float uIn; uniform float uDist; uniform vec3 uLit;
@@ -538,7 +538,7 @@ Object.assign(R, {
     }
     return panes;
   },
-  // mode 0: plume, 1: prop disc, 2: nozzle glow (additive); pal = { c0, c1, c2, c3 }. Plume only: dia = shock diamonds
+  // mode 0: plume, 1: prop disc, 2: nozzle glow (additive); pal = { c0, c1, c2, c3 }; model: the place is relative to the camera. Plume only: dia = shock diamonds
   // per plume length, ab = afterburner 0..1, cam = camera position in the model frame (metres), ph = flicker phase.
   // Front faces only, so every pixel marches through the plume once; when the camera is inside the hull, or so close
   // that the near plane would cut it, a quad just past the near plane takes its place and the march starts at the eye.
@@ -549,7 +549,7 @@ Object.assign(R, {
     gl.depthMask(false); this.blend(mode === 2 ? 'add' : mode === 1 || this.direct ? 'over' : 'add');
     gl.uniformMatrix4fv(u.uModel, false, model);
     gl.uniform3f(u.uScl, sx, sy, sz); gl.uniform1f(u.uInt, intensity); gl.uniform1f(u.uMode, mode || 0); gl.uniform1f(u.uPh, ph || 0);
-    if (u.uDist) gl.uniform1f(u.uDist, Math.hypot(model[12] - this.cam.pos.x, model[13] - this.cam.pos.y, model[14] - this.cam.pos.z));
+    if (u.uDist) gl.uniform1f(u.uDist, Math.hypot(model[12], model[13], model[14]));
     if (u.uLit) gl.uniform3f(u.uLit, Env.sunCol[0] * this.sunVis * 0.3 + Env.ambU[0] * 2, Env.sunCol[1] * this.sunVis * 0.3 + Env.ambU[1] * 2, Env.sunCol[2] * this.sunVis * 0.3 + Env.ambU[2] * 2);
     const P = pal || FLAME_PAL.us;
     gl.uniform3fv(u.uC0, P.c0); gl.uniform3fv(u.uC1, P.c1); gl.uniform3fv(u.uC2, P.c2); gl.uniform3fv(u.uC3, P.c3);
@@ -570,11 +570,11 @@ Object.assign(R, {
   // two triangles just past the near plane that cover the screen, in the unit frame of a flame drawn with model / scale
   nearQuad(model, sx, sy, sz) {
     const nq = this.nq || (this.nq = { mesh: this.mesh(new Float32Array(18), 'p3', true), d: new Float32Array(18) });
-    const m = this.cam.ivp, c = this.cam.pos, d = nq.d, e = 1.02, C = [-e, -e, e, -e, e, e, -e, -e, e, e, -e, e];
+    const m = this.cam.ivp, d = nq.d, e = 1.02, C = [-e, -e, e, -e, e, e, -e, -e, e, e, -e, e];
     for (let i = 0; i < 6; i++) {
       const x = C[i * 2], y = C[i * 2 + 1], z = -0.9, w = m[3] * x + m[7] * y + m[11] * z + m[15];
-      const px = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w + c.x - model[12], py = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w + c.y - model[13],
-        pz = (m[2] * x + m[6] * y + m[10] * z + m[14]) / w + c.z - model[14];
+      const px = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w - model[12], py = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w - model[13],
+        pz = (m[2] * x + m[6] * y + m[10] * z + m[14]) / w - model[14];
       d[i * 3] = (px * model[0] + py * model[1] + pz * model[2]) / sx;
       d[i * 3 + 1] = (px * model[4] + py * model[5] + pz * model[6]) / sy;
       d[i * 3 + 2] = (px * model[8] + py * model[9] + pz * model[10]) / sz;
