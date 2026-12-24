@@ -1,7 +1,7 @@
 // ===================== audio =====================
 // Everything is generated: engine (rumble, roar, compressor whine, afterburner crackle / piston firing order), guns as a
 // continuous burst, seeker growl and radar tones, warning receiver, explosions that arrive late and dull from far away.
-// Only the words of the cockpit voice are recordings (46_voice.js).
+// The cockpit voice is switched off for now (its words are in tools/voice/voice.js; copied to src/46_voice.js the game speaks again).
 // The alarm of the warning receiver is the one of a recording the user sent, rebuilt from measurements: C sharp 5 and F sharp 4 in
 // turn, the strength of their overtones in dB, and four speeds: seconds of one round, seconds of the first note, loudness.
 const ALARM = { notes: [[554.365, [-11.8, -18.5, -29.8, -32.5, -39.4, -29.2]], [369.994, [-37.5, -22, -17.4, -27.8, -39.5, -33, -48.5, -42.4, -39.7, -56.3]]],
@@ -83,7 +83,7 @@ const AU = {
     });
   },
   buildVoice() {
-    this.words = {}; this.vo = { id: '', n: 0, next: 0, end: 0, had: [], last: {}, g: null, said: [] };
+    this.words = null; this.vo = { id: '', n: 0, next: 0, end: 0, had: [], last: {}, g: null, said: [] }; if (typeof VOICE === 'undefined') return; this.words = {};
     for (const id in VOICE) { const s = atob(VOICE[id]), b = this.ctx.createBuffer(1, s.length, 24000), d = b.getChannelData(0); for (let i = 0; i < s.length; i++) { const v = s.charCodeAt(i) - 128; d[i] = Math.sign(v) * (256 ** (Math.abs(v) / 127) - 1) / 255; } this.words[id] = b; }
   },
   // Once per picture while flying: how serious it is (see ALARM) and what else the voice has to say. Only the next moment is handed
@@ -95,7 +95,7 @@ const AU = {
     if (level !== A.want) { A.want = level; A.since = t; } const to = level > 2 || A.level > 2 || t - A.since >= (level > A.level ? 0.1 : 0.25) ? level : A.level;
     if (to !== A.level) { if (A.g) A.g.gain.setTargetAtTime(0, t, 0.006); A.g = null; A.level = to; A.next = 0; if (to) { A.g = c.createGain(); A.g.connect(A.duck); } }
     if (to) { if (A.next < t) A.next = t + 0.01; while (A.next < t + ahead) { const s = c.createBufferSource(); s.buffer = A.round[to]; s.connect(A.g); s.start(A.next); A.next += s.buffer.duration; } }
-    this.speak(this.say ? more.concat(to > 2 ? 'missile' : to === 2 ? 'lock' : []).sort((a, b) => SAY[b].rank - SAY[a].rank) : [], t, ahead);
+    if (this.words) this.speak(this.say ? more.concat(to > 2 ? 'missile' : to === 2 ? 'lock' : []).sort((a, b) => SAY[b].rank - SAY[a].rank) : [], t, ahead);
   },
   // The voice: goes on for as long as there is a reason to. When the reason is gone the word is finished, but not the phrase;
   // something urgent and new does not even wait for the end of the word

@@ -1,4 +1,4 @@
-"""Warning receiver and cockpit voice, heard with the game's own mixer (computed off-line, no pictures, no loudspeaker): aimed at = slow alarm,
+"""Warning receiver (and the cockpit voice, when its words are in the game: see tools/voice/make.py), heard with the game's own mixer (computed off-line, no pictures, no loudspeaker): aimed at = slow alarm,
 locked = "lock lock lock" without end, missile = "missile missile missile" at once and a faster alarm, and silence when there is no reason
 any more, in the menu and after being shot down.  python3 test/voice.py [webkit] [out.wav]      webkit: in the engine of Safari (setup: see test/webkit.py)
 python3 test/voice.py net      two players in one room: what one of them does to the other is heard over there"""
@@ -14,7 +14,7 @@ JS = r'''async () => { const d = window.__df, G = d.Game, AU = d.AU, H = d.HUD, 
     [21.5, () => { me.alive = true; aim(b, 0); fly(60); me.vel.y = -40; }], [23.5, () => shoot(60, -9000, 900)], [27, () => { gone(); fly(3000); }], [27.5, () => { AU.say = false; aim(b, 2); }]];
   const tick = () => { const t = o.currentTime; while (k < plan.length && plan[k][0] <= t) plan[k++][1](); if (M) M.pos.z += M.vel.z / 60; H.draw(now0 + t * 1000, 1 / 60); log.push([t, AU.al.level]); };
   tick(); for (let t = 1 / 60; t < secs - 0.02; t += 1 / 60) o.suspend(t).then(() => { tick(); go(); });
-  const said = AU.vo.said, all = []; const push = said.push.bind(said); said.push = q => { all.push(q); return push(q); }; const x = (await o.startRendering()).getChannelData(0), u = new Int16Array(x.length); for (let i = 0; i < x.length; i++) u[i] = Math.max(-1, Math.min(1, x[i])) * 32767; const by = new Uint8Array(u.buffer); let s = ''; for (let i = 0; i < by.length; i += 32768) s += String.fromCharCode(...by.subarray(i, i + 32768)); return { init, all, log, pcm: btoa(s) }; }'''
+  const said = AU.vo.said, all = []; const push = said.push.bind(said); said.push = q => { all.push(q); return push(q); }; const x = (await o.startRendering()).getChannelData(0), u = new Int16Array(x.length); for (let i = 0; i < x.length; i++) u[i] = Math.max(-1, Math.min(1, x[i])) * 32767; const by = new Uint8Array(u.buffer); let s = ''; for (let i = 0; i < by.length; i += 32768) s += String.fromCharCode(...by.subarray(i, i + 32768)); return { init, all, log, voice: !!AU.words, pcm: btoa(s) }; }'''
 
 
 URL = 'http://127.0.0.1:8765/test/game.html?lowpoly'
@@ -56,8 +56,8 @@ async def net():
         t = await A.evaluate("""async () => { const d = window.__df, G = d.Game, me = G.me, W = d.W, wait = f => new Promise((r, no) => { const t0 = Date.now(), q = () => (f() ? r(Date.now()) : Date.now() - t0 > 20000 ? no(new Error('timeout ' + f)) : setTimeout(q, 8)); q(); }); const T = G.planes.find(p => !p.local); me.wsel = 'rad'; me.mR = 4; me.mslCd = 0; let gap = 14000;
           me.physics = () => { me.invUntil = 1e15; me.pos.copy(T.pos); me.pos.z += gap; me.vel.set(0, 0, -230); me.speed = 230; me.q.set(0, 0, 0, 1); }; await new Promise(r => setTimeout(r, 1500)); gap = 9000; const aim = await wait(() => me.lock.t === T), lock = await wait(() => me.lock.locked); await new Promise(r => setTimeout(r, 3000)); const m = W.fire(me, performance.now()), fire = Date.now(); if (!m && !W.missiles.length) throw new Error('no missile'); const end = await wait(() => !W.missiles.length); return { aim, lock, fire, end }; }""")
         await B.wait_for_timeout(300); H = await B.evaluate('__heard'); st = await B.evaluate('__df.AU.ctx.state'); L, S = H['level'], H['word']; at = lambda n, t0: next(((x[1] - t0) / 1000 for x in L if x[0] == n and x[1] > t0 - 100), None); w = lambda n, a, z: [x[1] for x in S if x[0] == n and a <= x[1] < z]
-        q = at(1, t['aim']); ok('online: aimed at, the slow alarm', q is not None and q < 1, f'after {q} s'); q = at(2, t['lock']); k = w('lock', t['lock'], t['fire']); ok('online: locked, "lock" without end', q is not None and q < 1 and len(k) >= 3, f'after {q} s, {len(k)} words in 3 s')
-        q = at(3, t['fire']); k = w('missile', t['fire'], t['end']); ok('online: the other one fires, "missile"', q is not None and q < 0.6 and len(k) >= 3, f'after {q} s, {len(k)} words during the {(t["end"] - t["fire"]) / 1000:.1f} s of its flight'); k = [x[0] for x in L if t['fire'] - 100 < x[1] < t['end'] + 100]; ok('online: faster just before it arrives, without wavering', ''.join(map(str, k)).startswith('34') and k.count(4) == 1, k); print(json.dumps({'failed': res.count(False), 'audio': st, 'errors': errs[:5]})); await b.close()
+        q = at(1, t['aim']); ok('online: aimed at, the slow alarm', q is not None and q < 1, f'after {q} s'); q = at(2, t['lock']); k = w('lock', t['lock'], t['fire']); V = await B.evaluate('!!__df.AU.words'); ok('online: locked, ' + ('"lock" without end' if V else 'the faster alarm and no voice'), q is not None and q < 1 and (len(k) >= 3 if V else not S), f'after {q} s, {len(k)} words in 3 s')
+        q = at(3, t['fire']); k = w('missile', t['fire'], t['end']); ok('online: the other one fires, ' + ('"missile"' if V else 'the hectic alarm'), q is not None and q < 0.6 and (len(k) >= 3 if V else not S), f'after {q} s, {len(k)} words during the {(t["end"] - t["fire"]) / 1000:.1f} s of its flight'); k = [x[0] for x in L if t['fire'] - 100 < x[1] < t['end'] + 100]; ok('online: faster just before it arrives, without wavering', ''.join(map(str, k)).startswith('34') and k.count(4) == 1, k); print(json.dumps({'failed': res.count(False), 'audio': st, 'errors': errs[:5]})); await b.close()
 
 
 def main():
@@ -69,9 +69,15 @@ def main():
     x = np.frombuffer(base64.b64decode(r['pcm']), np.int16) / 32768; R = 48000; S = r['all']; L = r['log']
     if out: w = wave.open(out, 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes(base64.b64decode(r['pcm'])); w.close()
     db = lambda a, b: 20 * np.log10(np.sqrt(np.mean(x[int(a * R):int(b * R)] ** 2)) + 1e-9)
+    V = r['voice']; at = lambda n, a: next((t - a for t, l in L if t >= a and l == n), 9)
     says = lambda a, b: [q for q in S if a <= q[1] < b]; ids = lambda a, b: ''.join(q[0][0] for q in says(a, b)); lev = lambda a, b: sorted({l for t, l in L if a <= t < b})
     ok('quiet while nobody cares', db(0, 1) < -80 and not says(0, 2.5), f'{db(0, 1):.0f} dB')
     ok('aimed at: the slow alarm, no words', lev(1.2, 2.45) == [1] and db(1.2, 2.45) > -40 and not says(1, 2.5), f'{db(1.2, 2.45):.0f} dB')
+    if not V:
+        ok('no voice at all', not S, S[:3]); ok('locked: the faster alarm', at(2, 2.5) < 0.2 and lev(2.75, 7) == [2] and db(2.75, 7) > -36, f'after {at(2, 2.5):.2f} s, {db(2.75, 7):.0f} dB'); ok('missile: the hectic alarm at once', at(3, 7) < 0.1 and db(7.1, 9.9) > -32, f'after {at(3, 7) * 1000:.0f} ms, {db(7.1, 9.9):.0f} dB'); ok('missile: faster still as it comes closer', lev(7.05, 9.9) == [3, 4], lev(7.05, 9.9))
+        ok('missile shaken off, radar still on us: back to the slower one after the chime', 0.4 < at(2, 10) < 0.8 and lev(10.9, 13) == [2], f'after {at(2, 10):.2f} s'); ok('radar gone: silence', db(14, 14.5) < -80, f'{db(14, 14.5):.0f} dB'); ok('a lock of 0.03 s is not worth a sound', db(14.6, 16) < -80, f'{db(14.6, 16):.0f} dB')
+        ok('paused: silence', db(18.2, 19) < -80, f'{db(18.2, 19):.0f} dB'); ok('goes on after the pause', lev(19.3, 20) == [2] and db(19.3, 20) > -36, lev(19.3, 20)); ok('shot down: silence', db(20.8, 21.5) < -80, f'{db(20.8, 21.5):.0f} dB')
+        return rest(x, R, r, kind, errs, ok, res, db, lev)
     q = says(2.5, 7.02); gap = np.diff([w[1] for w in q]); ok('locked: "lock" without end', len(q) >= 7 and all(w[0] == 'lock' for w in q) and q[0][1] < 2.8 and gap.max() < 0.85, f'{len(q)} words in 4.5 s, the first after {q[0][1] - 2.5:.2f} s, at most {gap.max():.2f} s from one to the next' if len(q) > 1 else q)
     q = says(7, 10); ok('missile: at once, and nothing else', len(q) >= 4 and all(w[0] == 'missile' for w in q) and q[0][1] - 7 < 0.1, f'{len(q)} words, the first after {(q[0][1] - 7) * 1000:.0f} ms' if q else 'silent'); ok('missile: the alarm gets faster as it comes closer', lev(7.05, 9.9) == [3, 4], lev(7.05, 9.9))
     q = says(10, 13); k = [w[1] for w in q if w[0] == 'lock']; ok('missile shaken off, radar still on us: back to "lock" right after the chime', len(k) >= 3 and 0.4 < k[0] - 10 < 0.8 and all(w[0] == 'lock' for w in q if w[1] > 10.1), f'{ids(10, 13)}, after {k[0] - 10:.2f} s' if k else 'silent')
@@ -79,6 +85,10 @@ def main():
     ok('paused: silence', db(18.2, 19) < -80 and not says(17.7, 19), f'{db(18.2, 19):.0f} dB'); ok('goes on after the pause', 'l' in ids(19, 20), ids(19, 20)); ok('shot down: silence', db(20.8, 21.5) < -80 and not says(20.2, 21.5), f'{db(20.8, 21.5):.0f} dB')
     ok('close to the ground: "pull up"', ids(21.5, 23.5).startswith('pp'), ids(21.5, 23.5)); q = says(23.5, 27); m = [w[1] for w in q if w[0] == 'missile']; ok('missile and ground: in turn', 'mmmpp' in ids(23.5, 27) and m[0] - 23.5 < 0.65, f'{ids(23.5, 27)}, the missile after {m[0] - 23.5:.2f} s' if m else 'no word about the missile')
     ok('voice switched off: only the alarm', not says(27.6, 30) and lev(28, 29.9) == [2] and db(28, 29.9) > -36, f'{db(28, 29.9):.0f} dB')
+    rest(x, R, r, kind, errs, ok, res, db, lev)
+
+
+def rest(x, R, r, kind, errs, ok, res, db, lev):
     # the alarm is the one of the recording: C sharp 5 and F sharp 4 in turn, 0.2655 s a round
     z = x[int(28 * R):int(29.9 * R)]; F = np.abs(np.fft.rfft(z * np.hanning(len(z)))); f = np.fft.rfftfreq(len(z), 1 / R); peak = lambda c: f[(f > c - 40) & (f < c + 40)][np.argmax(F[(f > c - 40) & (f < c + 40)])]; p = [peak(c) for c in (554.4, 740, 1109.4)]
     n = int(0.012 * R); e = np.abs(np.convolve(z * np.exp(-2j * np.pi * 554.365 * np.arange(len(z)) / R), np.hanning(n), 'same')); e -= e.mean(); ac = np.correlate(e[::48], e[::48], 'full')[len(e[::48]) - 1:]; per = (150 + np.argmax(ac[150:400])) / 1000
