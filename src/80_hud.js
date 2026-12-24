@@ -171,12 +171,12 @@ const HUD = {
     else if (!Input.touch && Input.mouseIn && Input.scheme === 'mouse' && !UI.paused && !this.eyes) n.begin().arc(Input.mx, Input.my, 9).l(Input.mx - 3, Input.my, Input.mx + 3, Input.my).l(Input.mx, Input.my - 3, Input.mx, Input.my + 3).end('rgba(255,255,255,0.8)', 1.5, 0.3);
   },
   warnings(me, now, small) {
-    const W = this.W, H = this.H, u = this.u, n = this.pen, warns = [], ahead = me.pos.y + me.vel.y * 3.2, blink = Math.floor(now / 230) % 2 === 0, inc = this.incoming(me), rwr = this.lockedBy(me);
-    if (inc.n) { warns.push(['飛彈接近', 'MISSILE', this.foe]); AU.warn(clamp(1 - inc.d / 6000, 0.05, 1)); }
+    const W = this.W, H = this.H, u = this.u, n = this.pen, warns = [], more = [], ahead = me.pos.y + me.vel.y * 3.2, blink = Math.floor(now / 230) % 2 === 0, inc = this.incoming(me), rwr = this.lockedBy(me); let level = 0;
+    if (inc.n) { warns.push(['飛彈接近', 'MISSILE', this.foe]); level = inc.eta < 1.8 ? 4 : 3; }
     else if (now - me.evaded < 1600) warns.push(['飛彈脫鎖', 'EVADED', this.col]);
-    else if (rwr === 2) { warns.push(['被鎖定', 'LOCKED', this.foe]); AU.rwr(2); }
-    else if (rwr === 1) { warns.push(['被雷達瞄準', 'SPIKE', this.warn]); AU.rwr(1); }
-    const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); AU.voice('pull', now); }
+    else if (rwr) { warns.push(rwr === 2 ? ['被鎖定', 'LOCKED', this.foe] : ['被雷達瞄準', 'SPIKE', this.warn]); level = rwr; }
+    const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); more.push('pull'); }
+    if (me.g > 13) more.push('overg'); if (!UI.paused || Game.kind !== 'practice') AU.warn(level, more);
     if (me.speed < me.perf.vs * 1.05) warns.push(['失速', 'STALL', this.warn]);
     if (me.invUntil > now) warns.push([`重生保護 ${((me.invUntil - now) / 1000).toFixed(1)}`, 'SHIELD', this.col]);
     if (me.outT > 0) warns.push([`返回戰區 ${Math.ceil(6 - me.outT)}`, 'BOUNDARY', this.warn]);
@@ -270,12 +270,13 @@ const HUD = {
     return s;
   },
   incoming(me) {
-    const out = { n: 0, d: 1e9, list: [] };
+    const out = { n: 0, d: 1e9, eta: 99, list: [] };   // eta: seconds until the first one is here
     for (const m of W.missiles) {
       if (!m.alive || m.broke || m.t < 0) continue;
       const tk = m.local ? (m.target && !m.target.flare ? m.target.key : '') : m.targetKey;
       if (tk !== me.key) continue;
       const d = m.pos.dist(me.pos); if (d > 12500) continue;
+      const p = m.pos, q = me.pos, v = m.vel, w = me.vel, k = ((q.x - p.x) * (v.x - w.x) + (q.y - p.y) * (v.y - w.y) + (q.z - p.z) * (v.z - w.z)) / (d || 1); out.eta = Math.min(out.eta, d / Math.max(150, k));
       out.n++; out.d = Math.min(out.d, d); out.list.push(m);
     }
     return out;
