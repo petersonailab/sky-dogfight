@@ -22,7 +22,7 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, Outline, Shadow, BEAM, BAY, Light, Mat, SH };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, AC_TAG, Shape, Shadow, BEAM, BAY, Light, Mat, SH };
   },
   // phones and tablets: a note with the address, nothing else is loaded
   noPhones() {
@@ -34,7 +34,7 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     const now = performance.now();
     const raw = (now - this.last) / 1000, dt = clamp(raw, 0, 0.1); this.last = now;
-    R.time = now / 1000; R.dt = clamp(raw, 0.003, 0.2); HD.pulse(); UI.count(now);
+    R.time = now / 1000; R.dt = clamp(raw, 0.003, 0.2); HD.pulse(); Shape.step(Game.active ? 2.5 : 9); UI.count(now);
     GFX.tick(document.hidden || !this.ready ? 0 : raw);
     R.resize(GFX.current()); HUD.resize();
     if (!this.ready) { // the picture is shown as soon as the sky exists; the clouds form a moment later

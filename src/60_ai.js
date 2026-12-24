@@ -11,7 +11,7 @@ class Brain {
     this.pl = pl; this.s = AI_SKILL[clamp(skill | 0, 0, 2)]; pl.gScale = this.s.g;
     this.target = null; this.think = rnd(0, 0.3); this.aimErr = new V3(); this.errT = 0;
     this.mslT = rnd(3, 8); this.evading = false; this.evadeSide = 1; this.goal = new V3(); this.mode = 'wander';
-    this.wp = new V3(rnd(-0.5, 0.5) * WORLD.B, rnd(1500, 2600), rnd(-0.5, 0.5) * WORLD.B); this.flareT = 0;
+    this.wp = new V3(1e9, 0, 0); this.flareT = 0;
     this.v1 = new V3(); this.v2 = new V3(); this.abRoll = 0;
   }
   setSkill(k) { this.s = AI_SKILL[clamp(k | 0, 0, 2)]; this.pl.gScale = this.s.g; }
@@ -33,7 +33,7 @@ class Brain {
     let goal = null, thr = 1, ab = false, aggr = s.aggr;
     if (pos.y - g0 < 280 || danger) {
       goal = _c.set(pos.x + fwd.x * 800, Math.max(pos.y, gA) + 900, pos.z + fwd.z * 800); ab = true; aggr = 1;
-    } else if (Math.abs(pos.x) > WORLD.B - 500 || Math.abs(pos.z) > WORLD.B - 500) {
+    } else if (Math.abs(pos.x + pl.vel.x * 4) > WORLD.B - 300 || Math.abs(pos.z + pl.vel.z * 4) > WORLD.B - 300) { // the edge of the arena is four seconds ahead
       goal = _c.set(0, clamp(pos.y, 1400, 3000), 0); aggr = 1;
     } else if (pos.y > 4200 && !(this.target && this.target.alive && this.target.pos.y > pos.y + 300)) {
       goal = _c.set(pos.x + fwd.x * 1200, 2400, pos.z + fwd.z * 1200);
@@ -80,7 +80,7 @@ class Brain {
       if ((dist > 700 && closeRate < 70) || dist > 1800 || pl.speed < pl.perf.vc * 0.9) ab = this.abRoll < s.ab + 0.2;
     }
     if (!goal) {
-      if (pos.dist(this.wp) < 500) this.wp.set(rnd(-0.6, 0.6) * WORLD.B, rnd(1400, 2800), rnd(-0.6, 0.6) * WORLD.B);
+      const D = pos.dist(this.wp), L = WORLD.B - 4000; if (D < 500 || D > 12000) this.wp.set(clamp(pos.x + rnd(-7000, 7000), -L, L), rnd(1400, 2800), clamp(pos.z + rnd(-7000, 7000), -L, L));   // nobody left: cruise around here
       goal = _c.copy(this.wp); thr = 0.85;
     }
     // avoid ramming

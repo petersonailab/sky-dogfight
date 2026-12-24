@@ -6,7 +6,7 @@ const RELOAD_RAD = 7, RELOAD_IR = 7; // seconds to get one missile of each type 
 const Game = {
   active: false, kind: '', planes: [], byKey: new Map(), me: null, view: null, brains: new Map(), bots: [],
   rules: { mode: 'ffa', lim: 10, era: 'jet', bots: 3, diff: 1 },
-  round: 1, rstate: 'live', nextAt: 0, winner: '', feed: [], outT: 0, botT: 0, startedAt: 0,
+  round: 1, rstate: 'live', nextAt: 0, winner: '', feed: [], outT: 0, botT: 0, startedAt: 0, roundAt: 0, met: true,
   pendingAc: null,
   clear() {
     for (const pl of this.planes) pl.alive = false;
@@ -20,7 +20,7 @@ const Game = {
     this.round = 1; this.rstate = 'live'; this.winner = '';
     if (kind === 'practice') this.rules = { mode: o.mode || 'ffa', lim: o.lim || 10, era: o.era || 'jet', bots: o.bots ?? 3, diff: o.diff ?? 1 };
     else this.rules = { mode: 'ffa', lim: 10, era: o.era || 'jet', bots: o.bots ?? 0, diff: 1 };
-    WORLD.setEra(this.rules.era); Env.load(0);
+    WORLD.setEra(this.rules.era); WORLD.round(1); this.roundAt = now; this.met = kind !== 'online'; Env.load(0);
     const peer = kind === 'online' ? Net.myPeer : 'local';
     const me = new Plane({ key: peer + '.0', owner: peer, idx: 0, local: true, isMe: true, name: UI.prefs.name, color: UI.prefs.color, team: 0, ac: UI.selectedFor(this.rules.era) });
     this.me = me; this.view = me; this.addPlane(me);
@@ -63,15 +63,21 @@ const Game = {
   },
   teamScores() { const t = [0, 0, 0]; for (const p of this.planes) t[p.team] += p.kills; return t; },
   spawnLocal(pl, now) {
-    const foes = this.planes.filter(p => p !== pl && p.alive && (!pl.team || p.team !== pl.team));
+    const others = this.planes.filter(p => p !== pl && p.alive && !p.wreck), foes = others.filter(p => !pl.team || p.team !== pl.team);
     if (pl === this.me) {
       const want = this.pendingAc || UI.selectedFor(this.rules.era);
       if (want && want !== pl.def) pl.setAircraft(want);
       this.pendingAc = null;
     } else if (pl.bot && pl.def.era !== this.rules.era) pl.setAircraft(randomAc(this.rules.era));
-    const s = WORLD.spawn(this.rules.mode === 'tdm' ? pl.team : 0, foes);
+    const s = WORLD.spawn(this.rules.mode === 'tdm' ? pl.team : 0, foes, now - this.roundAt < 4000 ? [] : others);
     pl.spawn(s.pos, s.q, now);
     if (pl === this.me) { CAM.reset(); this.outT = 0; UI.spawned(); }
+  },
+  // online: the fight may have gone anywhere since the round began. Whoever joins starts again near the others as soon as it hears where they are
+  meet(now) {
+    if (now - this.startedAt > 12000) { this.met = true; return; } if (Net.isHost(now)) return;
+    const me = this.me, o = this.planes.filter(p => !p.local && p.alive && !p.wreck); if (!o.length || !me || !me.alive) return;
+    this.met = true; if (Math.min(...o.map(p => p.pos.dist(me.pos))) > 17000) { this.roundAt = -1e9; this.spawnLocal(me, now); }
   },
   // ---------- bots (practice, or the online host) ----------
   syncBots(now, force) {
@@ -124,7 +130,8 @@ const Game = {
     UI.refreshPause();
   },
   beginRound(n, now) {
-    this.round = n; this.rstate = 'live'; this.winner = ''; Env.load(n - 1);   // every round has its own time of day, the same for all players
+    this.round = n; this.rstate = 'live'; this.winner = ''; this.roundAt = now; Env.load(n - 1); WORLD.round(n);   // every round has its own time of day and its own place, the same for all players
+    for (const p of this.localPlanes()) p.alive = false;   // (they leave their old places all at once)
     for (const p of this.localPlanes()) { p.kills = 0; p.deaths = 0; this.spawnLocal(p, now); }
     for (const m of W.missiles) if (m.local) m.alive = false;
     this.feed = [];
@@ -218,7 +225,7 @@ const Game = {
     W.updateBullets(dt, now); W.updateMissiles(dt, now); W.updateFlares(dt);
     this.roundLogic(now);
     if (this.kind === 'practice' || this.kind === 'online') this.syncBots(now, false);
-    if (this.kind === 'online') Net.tick(now);
+    if (this.kind === 'online') { if (!this.met) this.meet(now); Net.tick(now); }
   },
   stepLocal(pl, dt, now) {
     const d = pl.def;

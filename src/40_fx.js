@@ -2,6 +2,7 @@
 // Particles live on the CPU and are drawn as instanced quads, far to near, in one premultiplied pass: smoke covers what is
 // behind it, fire and glow add light (HDR), so everything mixes in the right order.
 // kinds: 0 smoke (lit by the sun), 1 glow (soft light), 2 fireball (burns out into smoke), 3 spark (streak along its path)
+// Everything goes to the graphics card relative to the camera: a float is too coarse for places tens of kilometres from the middle of the arena.
 const GLSL_SOFT = `
 #ifdef HDR
 uniform sampler2D uAOt; uniform float uSoft;
@@ -13,14 +14,14 @@ float soft(float z, float w) { return 1.0; }
 `;
 SH.part = {
   vs: `attribute vec2 aPos; attribute vec4 aP; attribute vec4 aCol; attribute vec4 aI; attribute vec3 aVel;
-uniform mat4 uVP; uniform vec3 uCamV; uniform vec3 uRt; uniform vec3 uUp; uniform float uPx;
+uniform mat4 uVR; uniform vec3 uRt; uniform vec3 uUp; uniform float uPx;
 varying vec2 vUV; varying vec4 vC; varying vec4 vI; varying float vS; varying vec3 vP;
 void main() {
-  vec3 c = aP.xyz; float s = length(c - uCamV), k = aI.x; vec2 q = aPos; float sz = aP.w * 0.5; vec3 w;
+  vec3 c = aP.xyz; float s = length(c), k = aI.x; vec2 q = aPos; float sz = aP.w * 0.5; vec3 w;
   if (k > 2.5) { // streak: a thin quad from the particle back along its velocity, never thinner than a pixel
-    vec3 v = aVel * 0.03, sd = cross(v, c - uCamV); sd = normalize(sd + vec3(1e-5)) * max(sz, s / uPx * 0.9); w = c + sd * q.x - v * (0.5 - 0.5 * q.y); }
+    vec3 v = aVel * 0.03, sd = cross(v, c); sd = normalize(sd + vec3(1e-5)) * max(sz, s / uPx * 0.9); w = c + sd * q.x - v * (0.5 - 0.5 * q.y); }
   else { float a = aI.y * 6.2832, cs = cos(a), sn = sin(a); vec2 r = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs); sz = max(sz, s / uPx * 0.7); w = c + (uRt * r.x + uUp * r.y) * sz; }
-  vUV = q; vC = aCol; vI = aI; vS = s; vP = c; gl_Position = uVP * vec4(w, 1.0);
+  vUV = q; vC = aCol; vI = aI; vS = s; vP = c; gl_Position = uVR * vec4(w, 1.0);
   if (k > 0.5 && k < 1.5) vC.a *= smoothstep(0.1, 1.5, s / aP.w);   // the glow around a light does not fill the whole picture when the camera is in the middle of it
 }`,
   fs: GLSL_ENV + GLSL_VEIL + GLSL_REACT + GLSL_SOFT + `
@@ -33,7 +34,7 @@ void main() {
   vec2 q = vUV * 0.19 + vec2(vI.y * 5.3, vI.y * 9.1); vec4 n0 = texture2D(uNoise, q + age * 0.02), n1 = texture2D(uNoise, q * 2.6 - age * 0.05);
   float n = n0.r * 0.62 + n1.r * 0.38, d = smoothstep(1.0, 0.25, r + (0.52 - n) * (1.5 + 0.7 * age)) * smoothstep(1.0, 0.72, r);
   vec2 g2 = vUV + (vec2(texture2D(uNoise, q + vec2(0.012, 0.0)).r, texture2D(uNoise, q + vec2(0.0, 0.012)).r) - n0.r) * -7.0;
-  vec3 dv = (vP - uCam) / vS, N = normalize(uRt2 * g2.x + uUp2 * g2.y - dv * (0.45 + sqrt(max(1.0 - r2, 0.0))));
+  vec3 dv = vP / vS, N = normalize(uRt2 * g2.x + uUp2 * g2.y - dv * (0.45 + sqrt(max(1.0 - r2, 0.0))));
   float nl = dot(N, uSunDir), wrap = clamp(nl * 0.55 + 0.45, 0.0, 1.0), thru = pow(max(dot(dv, uSunDir), 0.0), 5.0) * (1.0 - d * 0.7);
   vec3 alb = pow(vC.rgb, vec3(2.2)), c = alb * (uSunCol * uSunVis * (0.055 + 0.3 * wrap * wrap + 0.3 * thru) + mix(uAmbD + uAmbS * 0.4, uAmbU * 1.6 + uAmbS * 0.5, 0.5 + 0.5 * N.y));
   float a = vC.a * d * soft(vS * dot(dv, cross(uUp2, uRt2)), k > 1.5 ? 3.0 : 1.2);
@@ -46,13 +47,13 @@ void main() {
 };
 // ribbons that follow missiles, wing tips, burning aircraft
 SH.trail = {
-  vs: `attribute vec3 aPos; attribute vec3 aDir; attribute vec4 aInfo; attribute vec4 aCol; uniform mat4 uVP; uniform vec3 uCamV; uniform float uPx;
+  vs: `attribute vec3 aPos; attribute vec3 aDir; attribute vec4 aInfo; attribute vec4 aCol; uniform mat4 uVR; uniform float uPx;
 varying vec4 vC; varying vec4 vI; varying vec3 vSd; varying vec3 vP;
-void main() { vec3 v = aPos - uCamV; float s = length(v); vec3 sd = normalize(cross(aDir, v) + vec3(1e-6)); float w = max(aInfo.y, s / uPx * 0.75);
-  vC = aCol; vC.a *= min(1.0, aInfo.y / w * 1.3); vI = aInfo; vSd = sd; vP = aPos + sd * (w * aInfo.x); gl_Position = uVP * vec4(vP, 1.0); }`,
+void main() { float s = length(aPos); vec3 sd = normalize(cross(aDir, aPos) + vec3(1e-6)); float w = max(aInfo.y, s / uPx * 0.75);
+  vC = aCol; vC.a *= min(1.0, aInfo.y / w * 1.3); vI = aInfo; vSd = sd; vP = aPos + sd * (w * aInfo.x); gl_Position = uVR * vec4(vP, 1.0); }`,
   fs: GLSL_ENV + GLSL_VEIL + GLSL_REACT + `varying vec4 vC; varying vec4 vI; varying vec3 vSd; varying vec3 vP; uniform sampler2D uNoise; uniform float uSunVis;
 void main() {
-  vec3 dv = vP - uCam; float s = length(dv); dv /= s; float v = vI.x, age = vI.z, u = vI.w;
+  float s = length(vP); vec3 dv = vP / s; float v = vI.x, age = vI.z, u = vI.w;
   float n = texture2D(uNoise, vec2(u * 0.011, v * 0.13 + u * 0.0007)).r * 0.6 + texture2D(uNoise, vec2(u * 0.037, v * 0.31 + 0.4)).r * 0.4;
   float e = abs(v) + (0.5 - n) * (0.5 + 1.3 * age), d = smoothstep(1.0, 0.12, e) * mix(1.0, smoothstep(0.32, 0.62, n), age * 0.8);
   vec3 up = normalize(cross(vSd, dv)), N = normalize(vSd * v - dv * sqrt(max(1.0 - v * v, 0.02)) + (n - 0.5) * 0.9 * up);
@@ -62,8 +63,8 @@ void main() {
 }`,
 };
 SH.fx = {
-  vs: `attribute vec3 aPos; attribute vec4 aCol; attribute vec2 aUV; uniform mat4 uVP; uniform vec3 uCamV;
-varying vec4 vC; varying vec2 vUV; varying float vS; void main() { vC = aCol; vUV = aUV; vS = length(aPos - uCamV); gl_Position = uVP * vec4(aPos, 1.0); }`,
+  vs: `attribute vec3 aPos; attribute vec4 aCol; attribute vec2 aUV; uniform mat4 uVR;
+varying vec4 vC; varying vec2 vUV; varying float vS; void main() { vC = aCol; vUV = aUV; vS = length(aPos); gl_Position = uVR * vec4(aPos, 1.0); }`,
   fs: GLSL_OUT + GLSL_VEIL + GLSL_REACT + `varying vec4 vC; varying vec2 vUV; varying float vS;
 void main() { float cap = max(vUV.x - 0.9, 0.0) * 10.0, e = max(1.0 - sqrt(vUV.y * vUV.y + cap * cap), 0.0), a = vC.a * (e * e * 0.6 + pow(e, 7.0) * 2.4) * mix(0.12, 1.0, vUV.x * vUV.x) * smoothstep(0.0, 0.35, vUV.x); vec3 c = mix(vC.rgb, vec3(1.0, 0.93, 0.8), pow(e, 5.0) * 0.6);
 #ifdef HDR
@@ -83,7 +84,7 @@ const FX = {
   },
   clear() { this.n = 0; this.light.length = 0; Trails.clear(); },
   // a light source seen this frame only (burning flares, rocket motors, lamps): kind 1 without any simulation
-  glow(x, y, z, size, r, g, b, a) { const G = this.once || (this.once = new Float32Array(8 * 800)); if (this.ng >= 800) return; const o = (this.ng++) * 8; G[o] = x; G[o + 1] = y; G[o + 2] = z; G[o + 3] = size; G[o + 4] = r; G[o + 5] = g; G[o + 6] = b; G[o + 7] = a; }, ng: 0,
+  glow(x, y, z, size, r, g, b, a) { const G = this.once || (this.once = new Float64Array(8 * 800)); if (this.ng >= 800) return; const o = (this.ng++) * 8; G[o] = x; G[o + 1] = y; G[o + 2] = z; G[o + 3] = size; G[o + 4] = r; G[o + 5] = g; G[o + 6] = b; G[o + 7] = a; }, ng: 0,
   // p: position, v: velocity, life seconds, s0->s1 size (m), rgb, alpha, drag (1/s), grav (m/s^2, negative rises), kind (see top), heat (fire brightness)
   emit(px, py, pz, vx, vy, vz, life, s0, s1, r, g, b, a, drag, grav, kind, heat) {
     if (this.n >= this.MAX) return;
@@ -127,11 +128,11 @@ const FX = {
     for (let k = 0; k < n; k++) {
       const i = S[k], o = i * ST, q = k * 15, kind = P[o + 16], t = 1 - P[o + 6] / P[o + 7], grow = kind === 0 || kind === 2 ? 1 - (1 - t) * (1 - t) : t;
       const fade = kind === 0 ? Math.min(1, t * 7) * Math.min(1, P[o + 6] / (P[o + 7] * 0.65 + 0.001)) : kind === 2 ? Math.min(1, t * 12 + 0.4) * Math.min(1, P[o + 6] / (P[o + 7] * 0.5 + 0.001)) : Math.min(1, P[o + 6] / (P[o + 7] * 0.6 + 0.001));
-      d[q] = P[o]; d[q + 1] = P[o + 1]; d[q + 2] = P[o + 2]; d[q + 3] = P[o + 8] + (P[o + 9] - P[o + 8]) * grow;
+      d[q] = P[o] - cam.x; d[q + 1] = P[o + 1] - cam.y; d[q + 2] = P[o + 2] - cam.z; d[q + 3] = P[o + 8] + (P[o + 9] - P[o + 8]) * grow;
       d[q + 4] = P[o + 10]; d[q + 5] = P[o + 11]; d[q + 6] = P[o + 12]; d[q + 7] = P[o + 13] * fade;
       d[q + 8] = kind; d[q + 9] = (P[o + 7] * 7.13 + P[o + 9] * 0.37) % 1; d[q + 10] = t; d[q + 11] = P[o + 17]; d[q + 12] = P[o + 3]; d[q + 13] = P[o + 4]; d[q + 14] = P[o + 5];
     }
-    for (let i = 0; i < ng && n < this.MAX; i++) { const o = i * 8, q = (n++) * 15; for (let k = 0; k < 8; k++) d[q + k] = G[o + k]; d[q + 8] = 1; d[q + 9] = d[q + 10] = d[q + 11] = d[q + 12] = d[q + 13] = d[q + 14] = 0; }
+    for (let i = 0; i < ng && n < this.MAX; i++) { const o = i * 8, q = (n++) * 15; d[q] = G[o] - cam.x; d[q + 1] = G[o + 1] - cam.y; d[q + 2] = G[o + 2] - cam.z; for (let k = 3; k < 8; k++) d[q + k] = G[o + k]; d[q + 8] = 1; d[q + 9] = d[q + 10] = d[q + 11] = d[q + 12] = d[q + 13] = d[q + 14] = 0; }
     const p = R.use(R.P.part), a = p.a; gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.subarray(0, n * 15));
     const used = [], at = (name, size, off, div) => { const l = a[name]; if (l === undefined || l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, div ? 60 : 8, off); if (div) R.divisor(l, 1); used.push(l); };
     at('aP', 4, 0, 1); at('aCol', 4, 16, 1); at('aI', 4, 32, 1); at('aVel', 3, 48, 1); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad.buf); at('aPos', 2, 0, 0); R.attribs(used);
@@ -213,7 +214,7 @@ const Trails = {
         let b = j + 1 < m ? P[j + 1] : j + 1 < n ? hd : q; if (q.u < ut && b.u > ut) { const f = (ut - q.u) / (b.u - q.u); for (const c of 'xyzutas') mid[c] = q[c] + (b[c] - q[c]) * f; mid.u = ut; b = mid; } else j++;   // one more point where the tip begins
         let dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; const l = 1 / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1); dx *= l; dy *= l; dz *= l;
         const ki = Math.min(256, q.t * il) | 0, w = (t.w0 + dw * KW[ki]) * q.s, al = t.a * q.a * KA[ki] * (q.u > ut ? (ue - q.u) / tip : 1), k = ki / 256; if (!i && o) { d.copyWithin(o, o - 14, o); o += 14; }
-        for (let e = !i && o ? -1 : 0; e < 2; e++) { d[o] = q.x; d[o + 1] = q.y; d[o + 2] = q.z; d[o + 3] = dx; d[o + 4] = dy; d[o + 5] = dz; d[o + 6] = e > 0 ? 1 : -1; d[o + 7] = w; d[o + 8] = k; d[o + 9] = q.u; d[o + 10] = r; d[o + 11] = g; d[o + 12] = bl; d[o + 13] = al; o += 14; }
+        for (let e = !i && o ? -1 : 0; e < 2; e++) { d[o] = q.x - cam.x; d[o + 1] = q.y - cam.y; d[o + 2] = q.z - cam.z; d[o + 3] = dx; d[o + 4] = dy; d[o + 5] = dz; d[o + 6] = e > 0 ? 1 : -1; d[o + 7] = w; d[o + 8] = k; d[o + 9] = q.u; d[o + 10] = r; d[o + 11] = g; d[o + 12] = bl; d[o + 13] = al; o += 14; }
         a = q; q = b;
       }
     }
@@ -222,15 +223,15 @@ const Trails = {
   },
 };
 
-// camera-facing streak quads (tracers, missile flames)
+// camera-facing streak quads (tracers, missile flames), relative to the camera of this picture
 const FXQ = {
   MAX: 1400, d: null, n: 0, mesh: null,
   init() { this.d = new Float32Array(this.MAX * 6 * 9); this.mesh = R.mesh(this.d, 'fx', true); this.mesh.n = 0; },
   begin() { this.n = 0; },
   quad(ax, ay, az, bx, by, bz, w, r, g, b, a) {
     if (this.n >= this.MAX) return;
-    const c = R.cam.pos, dx = bx - ax, dy = by - ay, dz = bz - az;
-    const vx = c.x - (ax + bx) * 0.5, vy = c.y - (ay + by) * 0.5, vz = c.z - (az + bz) * 0.5;
+    const c = R.cam.pos; ax -= c.x; ay -= c.y; az -= c.z; bx -= c.x; by -= c.y; bz -= c.z;
+    const dx = bx - ax, dy = by - ay, dz = bz - az, vx = (ax + bx) * -0.5, vy = (ay + by) * -0.5, vz = (az + bz) * -0.5;
     let sx = dy * vz - dz * vy, sy = dz * vx - dx * vz, sz = dx * vy - dy * vx;
     const sl = Math.hypot(sx, sy, sz) || 1; const h = w / 2 / sl; sx *= h; sy *= h; sz *= h;
     const d = this.d; let o = this.n * 54;

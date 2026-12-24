@@ -776,6 +776,7 @@ function acModel(def) {
   m = buildAircraftModel(def, own);
   m.mesh = R.mesh(m.data, 'plane'); m.mesh.glass = m.nOpaque;
   m.paint = paintUniforms(def, m.shift); if (own && typeof Skins !== 'undefined') m.paint.skin = Skins.make(def, m);
+  if (typeof Shape !== 'undefined') Shape.coded(def, m);
   m.data = null; if (own && typeof AO !== 'undefined') AO.plane(m.mesh, m.radius);
   AC_MODELS[def.id] = m;
   return m;

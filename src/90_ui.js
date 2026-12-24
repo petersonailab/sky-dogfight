@@ -152,7 +152,7 @@ const UI = {
     host.textContent = '';
     const cur = this.selectedFor(era);
     for (const d of this.list(era)) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; { const o = Outline.get(d), cv = document.createElement('canvas'), nm = document.createElement('span'); cv.width = cv.height = 80; cv.getContext('2d').drawImage(o.cv, 0, 0, 80, 80); nm.textContent = d.name.replace(/戰鬥機$/, '').replace(/^F-CK-1 /, ''); if (!R.direct) b.append(cv); b.append(nm); b.title = d.name; } b.setAttribute('aria-pressed', String(d === cur));
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; { const cv = document.createElement('canvas'), nm = document.createElement('span'); cv.width = cv.height = 96; Shape.show(cv, d, s => { const c = cv.getContext('2d'); c.clearRect(0, 0, 96, 96); Shape.draw(c, s, 48, 48, 92, 0, { body: 'rgba(214,230,238,0.3)', art: '#ffffff', line: '#ffffff', w: 1.5 }); }); nm.textContent = d.name.replace(/戰鬥機$/, '').replace(/^F-CK-1 /, ''); b.append(cv, nm); b.title = d.name; } b.setAttribute('aria-pressed', String(d === cur));
       b.addEventListener('click', () => {
         if (era === 'prop') this.prefs.acProp = d.id; else this.prefs.acJet = d.id;
         host.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
@@ -195,7 +195,7 @@ const UI = {
     const fig = E('figure'), cv = E('canvas', 'em'), cap = E('figcaption'); cv.width = 640; cv.height = 256; cap.append(E('span', '', '轉向速率（°/秒）與空速（km/h）'), E('span', '', '虛線：過載 G')); fig.append(cv, cap); this.drawEM(cv, d, L);
     el.append(lab, E('h2', '', d.name), E('div', 'en', d.en), tags, M, fig);
     if (d.wR || d.wI) {
-      const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; this.drawStations(lc, d); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}・極速 M${+w.m.mach.toFixed(1)}・轉向 ${w.m.turn}°/秒`)); arms.append(q); } box.append(lc, arms); el.append(box);
+      const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; Shape.show(lc, d, () => this.drawStations(lc, d)); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}・極速 M${+w.m.mach.toFixed(1)}・轉向 ${w.m.turn}°/秒`)); arms.append(q); } box.append(lc, arms); el.append(box);
     }
     const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
     if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '離機頭 ' + [d.wI, d.wR].filter(Boolean).map(w => `${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}°（${w.m.type === 'ir' ? '紅外線' : '雷達'}彈）`).join('、') + '內可鎖定'], ['熱焰彈', `一次灑一整排，持續 ${st.flareDur} 秒，冷卻 ${st.flareCd} 秒`]);
@@ -214,8 +214,8 @@ const UI = {
   },
   // the outline from above with the missiles at their stations (amber = infrared, white = radar)
   drawStations(cv, d) {
-    const c = cv.getContext('2d'), n = cv.width, o = Outline.get(d), m = acModel(d), k = n / 2 / o.r * 0.96, r = n / 2; c.clearRect(0, 0, n, n); c.save(); c.globalAlpha = 0.2; c.drawImage(o.cv, n * 0.02, n * 0.02, n * 0.96, n * 0.96); c.globalAlpha = 0.9; c.filter = 'grayscale(1) brightness(1.4)'; c.drawImage(o.line, n * 0.02, n * 0.02, n * 0.96, n * 0.96); c.restore();
-    for (const [w, arr, col] of [[d.wR, m.pylR, '#f3f8fa'], [d.wI, m.pylI, '#ffb43c']]) if (w) arr.slice(0, w.n).forEach(p => { const x = r + p[0] * k * (d.bays ? 2.4 : 1), y = r + p[2] * k, l = 13; c.fillStyle = col; c.beginPath(); c.moveTo(x, y - l); c.lineTo(x + 2.6, y - l + 6); c.lineTo(x + 2.6, y + l - 5); c.lineTo(x + 6, y + l); c.lineTo(x - 6, y + l); c.lineTo(x - 2.6, y + l - 5); c.lineTo(x - 2.6, y - l + 6); c.closePath(); c.fill(); });
+    const c = cv.getContext('2d'), n = cv.width, o = Shape.of(d), m = acModel(d), k = n / 2 / (o ? o.r : m.radius) * 0.96, r = n / 2; c.clearRect(0, 0, n, n); if (o) Shape.draw(c, o, r, r, n * 0.96, 0, { art: 'rgba(196,216,226,0.8)', line: '#c4d8e2', w: 1.4 });
+    const at = MFD.stations(m, k, 13); for (const [w, arr, col] of [[d.wR, m.pylR, '#f3f8fa'], [d.wI, m.pylI, '#ffb43c']]) if (w) arr.slice(0, w.n).forEach(p => { const x = r + at.get(p)[0], y = r + at.get(p)[1], l = 13; c.fillStyle = col; c.beginPath(); c.moveTo(x, y - l); c.lineTo(x + 2.6, y - l + 6); c.lineTo(x + 2.6, y + l - 5); c.lineTo(x + 6, y + l); c.lineTo(x - 6, y + l); c.lineTo(x - 2.6, y + l - 5); c.lineTo(x - 2.6, y - l + 6); c.closePath(); c.fill(); });
   },
   renderHangar(now, dt) {
     const p = this.hangarPlane; if (!p) return;
