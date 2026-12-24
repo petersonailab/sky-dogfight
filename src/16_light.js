@@ -50,7 +50,7 @@ float march(vec3 P, vec3 D, float l, float n, float r, float bias, float th, out
   return 2.0;
 }
 void lit(ivec2 q, vec4 n0, float kind) {
-  vec4 b0 = texelFetch(uGB, q, 0); float metal = texelFetch(uGV, q, 0).b, z = viewZ(texelFetch(uGD, q, 0).r); vec2 uv = scrUV(); vec3 P = rayOf(uv) * z; float s = length(P); vec3 d = P / s, V = -d, N = octDec(n0.rg);
+  vec4 b0 = texelFetch(uGB, q, 0); float metal = max(texelFetch(uGV, q, 0).b, 0.0), z = viewZ(texelFetch(uGD, q, 0).r); vec2 uv = scrUV(); vec3 P = rayOf(uv) * z; float s = length(P); vec3 d = P / s, V = -d, N = octDec(n0.rg);
   float nv = dot(N, V); if (nv < 0.05) { N = normalize(N + V * (0.05 - nv)); nv = max(dot(N, V), 0.02); }
   vec3 base = b0.rgb * b0.rgb, f0 = mix(vec3(0.04), base, metal), dif = base * (1.0 - metal); float rough = n0.b, a = max(rough * rough, 0.0045), a2 = a * a, r0 = ign(gl_FragCoord.xy + 5.588238 * uFrm), nl = dot(N, uSunDir); bool pit = kind > 1.5; vec2 hit;
   vec2 ab = textureLod(uLut, vec2(nv, rough), 0.0).rg; float Ess = ab.x + ab.y;
