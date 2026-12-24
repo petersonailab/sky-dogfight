@@ -13,7 +13,7 @@ from PIL import Image
 from glb import image_bytes, material_info
 from parts import to_game
 from stores import comp_table
-import twin
+import twin, nozzles
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get('HD_OUT') or os.path.join(HERE, '..', '..', 'models')
@@ -648,3 +648,4 @@ if __name__ == '__main__':
         R = build(n)
         write_model(n, R)
         if n in twin.PLAN: twin.run(n, os.path.join(OUT, n + '.bin'))   # a second pair of missiles that belong to the model
+        if n in nozzles.PLAN: nozzles.run(n, os.path.join(OUT, n + '.bin'))   # the exhaust nozzles (made by nozzle/make.py)

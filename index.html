@@ -401,7 +401,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 2671d</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 3fff9</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -438,7 +438,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 2671d</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 3fff9</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -2390,24 +2390,46 @@ void main() {
   put(1.0, s, base * (1.0 - uFlash), ao, N, rough, metal, vec3(0.5, 0.35, 0.2) * uFlash);
 }`,
 };
+// Exhaust nozzles (made by tools/hd/nozzle, fitted by tools/hd/nozzles.py). In the file the petals stand wide open; here they close by k.x (0..1).
+// b: bone byte of the corner, 100 + part + 8 for the right engine; the petals 1, their seals 2, the flaps inside 3 and their seals 4 keep their width and
+// go inwards along their own middle, the folded ring 5 goes in all around; 6 and 7: upper and lower flap of a flat nozzle, which also turn the jet by k.y.
+// uNoz: [0] left x, right x, y and z of the hinges; [1] how the axis leans outwards and upwards per metre, number of petals, z of the tips;
+// [2] z of the hinges inside and of the throat; [3] way of the tips and of the throat when they close: outwards, aft
+const GLSL_NOZ = `uniform vec4 uNoz[4]; uniform vec4 uNozK;
+vec3 petals(vec3 p, float b, vec2 k, inout vec4 n) {
+  float s = step(107.5, b), c = b - 100.0 - 8.0 * s, zh = uNoz[0].w, zt = uNoz[2].y, l = uNoz[1].w - zh, u = clamp((p.z - zh) / l, 0.0, 1.05), g; vec2 d; if (c < 0.5) return p;
+  if (c > 5.5) { g = (uNoz[3].x * (c > 6.5 ? -1.0 : 1.0) * k.x + k.y) * step(0.001, u); n.z -= g / l * n.y; return p + vec3(0.0, g * u, 0.0); }
+  vec2 q = p.xy - vec2(mix(uNoz[0].x, uNoz[0].y, s), uNoz[0].z) - vec2((s * 2.0 - 1.0) * uNoz[1].x, uNoz[1].y) * (p.z - zh); float w = 6.2831853 / uNoz[1].z, t = atan(q.x, q.y) / w;
+  t = c < 1.5 || (c > 2.5 && c < 3.5) ? floor(t) + 0.5 : c < 4.5 ? floor(t + 0.5) : t; vec2 e = vec2(sin(t * w), cos(t * w));
+  if (c < 2.5) { d = uNoz[3].xy * u; g = uNoz[3].x / l; }
+  else if (p.z < zt) { float m = zt - uNoz[2].x; d = uNoz[3].zw * clamp((p.z - uNoz[2].x) / m, 0.0, 1.0); g = uNoz[3].z / m; }
+  else { float m = uNoz[1].w - zt; d = mix(uNoz[3].zw, uNoz[3].xy, min((p.z - zt) / m, 1.05)); g = (uNoz[3].x - uNoz[3].z) / m; }
+  n.z -= g * k.x * dot(n.xy, e); return p + vec3(e * d.x, d.y) * k.x;
+}
+`;
+// metal in the fire of the afterburner, from dark red to a yellowish orange. vG: how close it is to the fire (part of the model), uHeat: how hot the engine is
+const GLSL_EMBER = `varying float vG; uniform float uHeat;
+vec3 ember() { float x = vG * uHeat; return vec3(1.0, 0.07 + 0.38 * x, 0.012 + 0.11 * x * x) * (x * x * 2.6); }
+`;
 // hi-detail textured aircraft (quantised vertices: int16 position, int16 missile slot, int8 normal, uint8 bone, uint16 uv)
-// bone 0 = rigid airframe; 1.. = control surfaces, swing wings, bay doors, moved by uBones like the procedural models
-const HD_VS = GLSL_REL + `attribute vec3 aPos; attribute float aSlot; attribute vec3 aNor; attribute float aBone; attribute vec2 aUV; attribute float aAO;
+// bone 0 = rigid airframe; 1.. = control surfaces, swing wings, bay doors, moved by uBones like the procedural models; from 100: exhaust nozzles.
+// slot from 1000: no missile but how much this corner glows in the afterburner (0..255)
+const HD_VS = GLSL_REL + GLSL_NOZ + `attribute vec3 aPos; attribute float aSlot; attribute vec3 aNor; attribute float aBone; attribute vec2 aUV; attribute float aAO;
 uniform mat4 uModel; uniform mat4 uBones[${BONES}]; uniform vec3 uPC; uniform vec3 uPH; uniform vec2 uUVO; uniform vec2 uUVS; uniform vec2 uFired; uniform float uPropBone;
-varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO;
+varying vec3 vW; varying vec3 vN; varying vec2 vUV; varying vec4 vO; varying float vG;
 void main() {
-  float sl = aSlot;
+  float sl = aSlot; vG = max(sl - 1000.0, 0.0) / 255.0;
 #ifdef REL
   vPrev = vec4(0.0, 0.0, 0.0, 1.0);
 #endif
   if ((sl > 0.5 && sl < 20.5 && sl < uFired.x + 0.5) || (sl > 20.5 && sl - 20.0 < uFired.y + 0.5)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vW = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vUV = vec2(0.0); vO = vec4(-99.0, 0.0, 0.0, 1.0); return; }
   vec3 lp = uPC + aPos * uPH; vO = vec4(abs(aBone - uPropBone) < 0.5 ? -99.0 : lp.y, lp.x, lp.z, aAO); // propeller blades never get the fin-tip colour
   vec4 p = vec4(lp, 1.0); vec4 n = vec4(aNor, 0.0);
-  vec4 p0 = p; if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; }
+  vec4 p0 = p; if (aBone > 99.5) { vec4 o = n; p0.xyz = petals(lp, aBone, uNozK.zw, o); p.xyz = petals(lp, aBone, uNozK.xy, n); } else if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; }
   vec4 w = uModel * p; vW = w.xyz; vN = (uModel * n).xyz; vUV = uUVO + aUV * uUVS;
   gl_Position = uVP * w;
 #ifdef REL
-  vPrev = uMot * (aBone > 0.5 ? uModel * (uBonesP[int(aBone + 0.5)] * p0) : w);
+  vPrev = uMot * (aBone > 99.5 ? uModel * p0 : aBone > 0.5 ? uModel * (uBonesP[int(aBone + 0.5)] * p0) : w);
 #endif
 }`;
 // uMat: metal, smoothness, how deep the relief of the material map is, brightness of the paint
@@ -2422,7 +2444,7 @@ uniform vec4 uCutS;
 `;
 SH.hdG = {
   hdr: true, def: '#define REL 1\n', vs: HD_VS,
-  fs: GLSL_GBUF + HD_FS + `uniform sampler2D uMatT;
+  fs: GLSL_GBUF + HD_FS + GLSL_EMBER + `uniform sampler2D uMatT;
 void main() {
   vec3 px = dFdx(vW), py = dFdy(vW), q = vec3(vO.y, vO.x, vO.z), dx = dFdx(q), dy = dFdy(q); vec2 ux = dFdx(vUV), uy = dFdy(vUV);
 #ifdef CUT
@@ -2439,7 +2461,7 @@ void main() {
   // very dark parts (tyres, intakes, insides of nozzles) stay matt
   float hole = smoothstep(0.03, 0.004, lum(base.rgb)); vec3 gd; vec2 g = grain(q, dx, dy, 1.1, gd);
   N = dent(N, px, py, dx, dy, gd * (0.1 * near * (1.0 - hole))); rough += (g.x - 0.5) * 0.34 + 0.2 * hole; metal *= 1.0 - hole * 0.7; base.rgb *= 1.0 + (g.y - 0.5) * 0.14;
-  put(1.0, s, base.rgb * (1.0 - uFlash), ao, N, clamp(rough, 0.06, 1.0), metal, vec3(0.5, 0.35, 0.2) * uFlash);
+  put(1.0, s, base.rgb * (1.0 - uFlash), ao, N, clamp(rough, 0.06, 1.0), metal, vec3(0.5, 0.35, 0.2) * uFlash + ember());
 }`,
 };
 // ---------- glass ----------
@@ -2531,7 +2553,7 @@ void main() {
 };
 SH.hd = {
   ldr: true, vs: HD_VS,
-  fs: GLSL_ENV + GLSL_LIGHT + GLSL_OVER + GLSL_NOISE + GLSL_BUMP + HD_FS + `
+  fs: GLSL_ENV + GLSL_LIGHT + GLSL_OVER + GLSL_NOISE + GLSL_BUMP + HD_FS + GLSL_EMBER + `
 void main() {
 #ifdef CUT
   if (distance(vW, uCutS.xyz) < uCutS.w) discard;
@@ -2555,7 +2577,7 @@ void main() {
   }
   // flat military paint, a little uneven; very dark parts (tyres, intakes, nozzle insides) stay matt, bright bare metal shines
   float n = fb(vec2(vO.z * 1.7, vO.y * 1.9 + vO.x * 2.3) + 9.0); rough = clamp(rough + (n - 0.5) * 0.16 + (0.35 - l0) * 0.1, 0.1, 0.95);
-  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.8);
+  vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.8) + ember();
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
 }`,
@@ -2571,7 +2593,7 @@ const AO_TAIL = `vec3 b = normalize(n.xyz); float w = max(dot(b, uDir), 0.0); ve
 SH.planeA = { hdr: true, vs: `precision highp sampler2DShadow; attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uLVP; uniform vec3 uDir; uniform sampler2DShadow uShadow; uniform int uW; uniform int uRows; varying vec2 vV;
 void main() { vec4 p = vec4(aPos, 1.0), n = vec4(aNor, 0.0); ` + AO_TAIL, fs: AO_FS };
 SH.hdA = { hdr: true, vs: `precision highp sampler2DShadow; attribute vec3 aPos; attribute vec3 aNor; attribute float aBone; uniform mat4 uBones[${BONES}]; uniform mat4 uLVP; uniform vec3 uDir; uniform sampler2DShadow uShadow; uniform int uW; uniform int uRows; uniform vec3 uPC; uniform vec3 uPH; varying vec2 vV;
-void main() { vec4 p = vec4(uPC + aPos * uPH, 1.0), n = vec4(aNor, 0.0); if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; } ` + AO_TAIL, fs: AO_FS };
+void main() { vec4 p = vec4(uPC + aPos * uPH, 1.0), n = vec4(aNor, 0.0); if (aBone > 0.5 && aBone < 99.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; } ` + AO_TAIL, fs: AO_FS };
 
 // afterburner plume, prop blur disc (mode 1) and glowing nozzle disc (mode 2).
 // The plume mesh is only a hull a little wider than the flame (unit length along +z, unit nozzle radius): each pixel
@@ -2733,6 +2755,7 @@ Object.assign(R, {
     const gl = this.gl, u = p.u;
     this.place(u, model, look); gl.uniformMatrix4fv(u.uBones, false, look.hdBones || IDENT_BONES); if (u.uBonesP) gl.uniformMatrix4fv(u.uBonesP, false, look.hdBonesP || look.hdBones || IDENT_BONES);
     if (u.uPropBone) gl.uniform1f(u.uPropBone, m.propBone === undefined ? -1 : m.propBone);
+    if (u.uNoz && m.noz) { gl.uniform4fv(u.uNoz, m.noz.u); gl.uniform4fv(u.uNozK, look.nozK || NOZ_REST); } if (u.uHeat) gl.uniform1f(u.uHeat, look.heat || 0);
     gl.uniform3fv(u.uPC, m.pc); gl.uniform3fv(u.uPH, m.ph);
     if (u.uUVO) { gl.uniform2fv(u.uUVO, m.uvo); gl.uniform2fv(u.uUVS, m.uvs); }
     gl.uniform2f(u.uFired, look.firedR || 0, look.firedI || 0);
@@ -2812,7 +2835,8 @@ Object.assign(R, {
     return nq.mesh;
   },
 });
-const NO_SKIN = new Float32Array(4), RELM = M4.create(), LOOKS = ['bones', 'hdBones', 'bonesP', 'hdBonesP', 'firedR', 'firedI', 'flash', 'paint', 'accent', 'cut'];
+const NOZ_REST = new Float32Array([0.35, 0, 0.35, 0]);   // nozzle: closed, turned; the same in the last picture
+const NO_SKIN = new Float32Array(4), RELM = M4.create(), LOOKS = ['bones', 'hdBones', 'bonesP', 'hdBonesP', 'firedR', 'firedI', 'flash', 'paint', 'accent', 'cut', 'nozK', 'heat'];
 
 // ---------- sun shadows on nearby aircraft ----------
 // one depth map split into four tiles; the aircraft that are largest on screen get one each, fitted to their size. GLSL_TILES reads them
@@ -4131,10 +4155,12 @@ const HD_CREDIT = {
 // what each type is painted with: metal, smoothness, depth of the relief, brightness of the paint. Parts with a name of their own in the file are of another material (HD_PART)
 const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.85, 1], f14: [0.04, 0.4, 0.85, 1], f15: [0.04, 0.4, 0.85, 1], f22: [0.3, 0.46, 0.5, 1], su27: [0.04, 0.4, 0.55, 0.84], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
 const HD_PART = [[/plume|engine|exhaust/i, [0.85, 0.5, 1, 1]], [/gold/i, [0.95, 0.68, 0, 1]], [/screen/i, [0, 0.88, 0, 1]], [/dark|black/i, [0.02, 0.28, 0.5, 1]], [/pil(ot)?$/i, [0, 0.2, 0.5, 1]]];
-// corrections to the nozzle data stored in the files: centre and radius (Su-27), flat two-dimensional nozzles (F-22)
-const HD_FLAME = { su27: f => ({ p: [f.p[0], 0.06, f.p[2]], r: 0.38 }), f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
+// the exhaust nozzles (tools/hd/nozzles.py): bare metal outside, scorched and sooty inside
+const HD_NOZ = { noz_out: [0.86, 0.56, 1, 1], noz_in: [0.3, 0.3, 1, 1] };
+// corrections to the nozzle data stored in the files: flat two-dimensional nozzles (F-22)
+const HD_FLAME = { f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 // fingerprint and size of each file in models/, filled in by build.py
-const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["1844c2ba",1745516],"f15":["dda25b88",1580112],"f16":["3eaac006",313496],"f22":["f59c0449",1438064],"idf":["2b393907",1158776],"m2000":["b239268e",2070372],"mig21":["3a5b25aa",1870476],"missiles":["ac758aaa",644044],"p51":["1c8b2f5c",346288],"rafale":["682fb936",1049512],"spit":["c6c0684e",1299060],"su27":["e24e19f6",256460],"su30":["f1f62102",705080],"typhoon":["77c2df59",582068]};
+const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["76c2c8cf",2123728],"f15":["8fe48857",2011432],"f16":["358129a9",574408],"f22":["f59c0449",1438064],"idf":["8ee198f2",1411756],"m2000":["d4a4c676",2180560],"mig21":["54326200",2088624],"missiles":["ac758aaa",644044],"p51":["1c8b2f5c",346288],"rafale":["3923fd9e",1350420],"spit":["c6c0684e",1299060],"su27":["8e574f83",759724],"su30":["6ec8419c",1153864],"typhoon":["e66fc37b",921828]};
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -4276,7 +4302,7 @@ const HD = {
       id, vb, ib, tex, maps, idx32: !!H.idx32, credit: H.credit, tris: H.ni / 3, nv: H.nv,
       pc: new Float32Array(H.pc), ph: new Float32Array(H.ph), uvo: new Float32Array(H.uvmin), uvs: new Float32Array(H.uvrange),
       groups: H.groups.map(g => ({ start: g.start, count: g.count, tex: g.tex, color: new Float32Array(g.color), mode: g.mode, double: !!g.double, cutoff: g.cutoff,
-        mat: new Float32Array(g.mode === 2 ? [0, 0.95, 0, 1] : ((g.tex < 0 || H.tex[g.tex].w < 512) && HD_PART.find(q => q[0].test(g.name || '')) || [0, mats])[1]), name: g.name })),
+        mat: new Float32Array(g.mode === 2 ? [0, 0.95, 0, 1] : HD_NOZ[g.name] || ((g.tex < 0 || H.tex[g.tex].w < 512) && HD_PART.find(q => q[0].test(g.name || '')) || [0, mats])[1]), name: g.name })),
       radius: M.radius || 3, accY: M.accY !== undefined ? M.accY : 99, top: [0, 1, 2].map(k => H.pc[k] + H.ph[k] * V[top + k] / 32767),
     };
     if (id === 'missiles') { m.missiles = M.missiles; this.msl = m; this.models[id] = m; return; }
@@ -4286,6 +4312,7 @@ const HD = {
       // hinged parts: [null, { kind: stab|canard|elevon|ail|rud|swing|prop|door|slide, side, pivot, axis, rest? }, ...] (index = bone byte)
       bones: (M.bones || [null]).slice(0, BONES),
       propBone: (M.bones || []).findIndex(b => b && b.kind === 'prop'),
+      noz: M.noz ? nozzleData(M.noz) : null,
       vm: {
         flames: (M.flames || []).map(HD_FLAME[id] || (f => ({ p: f.p, r: f.r }))),
         props: (M.props || []).map(p => ({ z: p.z, y: p.y, r: p.r })),
@@ -4329,6 +4356,12 @@ const MSL_HD = {
   r27r: ['r27r'], r73: ['r73'], s530d: ['s530d'], magic: ['aim9l', 2.75], r3r: ['aim9l', 3.1, [0.74, 0.76, 0.77]], r60: ['r73', 2.09],
   micair: ['aim120c', 3.1], r77: ['p2_r77'], aim7: ['p2_aim7'], aim9m15: ['p2_aim9'],
 };
+
+// measures of the exhaust nozzles for the shaders (GLSL_NOZ) and the flames. exit: radius inside at the end, wide open and closed; liner: radius of the burner, holder: z of the flame holder
+function nozzleData(q) {
+  const A = q.axes, L = A[0], R1 = A[A.length - 1];
+  return { u: new Float32Array([L[0], R1[0], R1[1], q.z[0], q.lean[0], q.lean[1], q.n, q.z[1], q.z[2], q.z[3], 0, 0, q.tip[0], q.tip[1], q.throat[0], q.throat[1]]), exit: q.exit, liner: q.liner, holder: q.holder, throat: q.z[3], tip: q.z[1] };
+}
 
 function decodeImage(blob) {
   if (typeof createImageBitmap === 'function') return createImageBitmap(blob);
@@ -4536,7 +4569,7 @@ const Shape = {
     this.add(id, true, this.work(id, 640, H.nv, () => {
       const V = new Float32Array(H.nv * 6); for (let i = 0; i < H.nv; i++) for (let k = 0; k < 3; k++) { V[i * 6 + k] = H.pc[k] + H.ph[k] * S[i * 8 + k] / 32767; V[i * 6 + 3 + k] = B[i * 16 + 8 + k]; }
       for (const g of H.groups) if (g.mode === 2) for (let i = g.start; i < g.start + g.count; i++) glass[I[i]] = 1; return V;
-    }, I, H.ni, M.bones || [null], i => B[i * 16 + 11], i => (S[i * 8 + 3] ? 0 : glass[i] ? 2 : 1), (M.props || [])[0], true));
+    }, I, H.ni, M.bones || [null], i => B[i * 16 + 11], i => (S[i * 8 + 3] && S[i * 8 + 3] < 1000 ? 0 : glass[i] ? 2 : 1), (M.props || [])[0], true));
   },
   // N corners from get(), count: how many of them the triangles use; bones: the hinges, bone(i): the one a corner hangs on; solid(i): 0 leave out (missiles), 1 solid, 2 glass
   *work(id, n, N, get, I, count, bones, bone, solid, prop, hd) {
@@ -5034,6 +5067,7 @@ class Plane {
     this.mslLook = { accent: ONE3, firedR: 0, firedI: 0, hdBones: null, flash: 0 }; this.si = null; this.siOf = null;
     this.trails = []; this.smoke = null; this.smokeT = 0; this.vapT = 0; this.hd = null; this.vm = null; this.sunK = 1; this.cl = { d: 400, sun: 1 };
     this.abK = 0; this.flSeed = Math.random() * 60; // afterburner flame 0..1 (eased), flicker phase
+    this.nozC = 0.35; this.nozHeat = 0; this.look.nozK = new Float32Array([0.35, 0, 0.35, 0]); this.look.heat = 0; // exhaust nozzles: closed 0..1, turned; as they were in the last picture. How hot the metal inside is
     this.setAircraft(o.ac || AC_DEFS[0]);
   }
   setAircraft(def) {
@@ -5193,9 +5227,17 @@ class Plane {
     this.flash = Math.max(0, this.flash - dt * 4); this.look.flash = this.flash;
     // the afterburner lights up over ~0.3 s and dies down a little faster (plume length and brightness follow)
     this.abK = this.alive && this.abOn ? Math.min(1, this.abK + dt / 0.3) : Math.max(0, this.abK - dt / 0.22);
+    this.nozzle(dt);
     // sunlight at the aircraft (0 inside or in the shadow of a cloud), eased
     Env.at(this.pos, this.cl); this.sunK += (this.cl.sun - this.sunK) * Math.min(1, dt * 5);
     if (this.key !== 'hangar') this.wake(dt, st, m);
+  }
+  // Exhaust nozzles: half open with the engine idling, narrow at full thrust, wide open in the afterburner, as soon as it lights up. The metal inside takes a
+  // second to glow and longer to cool down. Remote aircraft don't send their throttle
+  nozzle(dt) {
+    const K = this.look.nozK, thr = this.local ? this.ctrl.thr : 0.85, want = !this.alive ? 0.5 : this.abOn ? 0 : lerp(0.3, 1, smooth(0.25, 0.85, thr)), d = (want - this.nozC) * (1 - Math.exp(-dt * 5)), v = dt * 1.9;
+    K[2] = K[0]; K[3] = K[1]; this.nozC += clamp(d, -v, v); K[0] = this.nozC; K[1] = this.def.id === 'f22' ? this.cs.x * -0.16 : 0;
+    this.nozHeat += ((this.alive && this.abOn ? 1 : 0) - this.nozHeat) * (1 - Math.exp(-dt / (this.abOn ? 0.9 : 2.2))); this.look.heat = this.nozHeat;
   }
   // what the aircraft leaves in the air: wing-tip vortices, condensation over the wings, contrails, smoke when damaged
   wake(dt, st, m) {

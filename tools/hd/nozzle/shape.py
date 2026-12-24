@@ -1,0 +1,119 @@
+"""Exhaust nozzles of the jets, built by program. All round ones are made of the same parts, seen from behind: a ring that joins the aircraft, the
+outer petals with their seals underneath, then inside the divergent flaps (seals on top of them), the throat, the convergent flaps, the
+corrugated liner of the afterburner, the flame holder (rings and arms) and the last turbine stage with its cone.
+
+Frame while building: metres, z aft, 0 = where the outer petals are hinged, the axis of the engine at x = y = 0. Built wide open
+(afterburner); `close` moves the petals as the shaders of the game do (GLSL_NOZ in src/15_draw.js, keep the two alike)."""
+import numpy as np
+from kit import geom as G, bits as B
+from kit.geom import Patch, PATCHES, add, lerp, smooth
+
+# one entry per type of aircraft. n: petals; band: length of the ring in front of the petals; r0: its radius at the front; rh, l: radius of the hinge and length
+# of the petals; ro, rc: radius of the exit outside, wide open and closed; rt, tc: throat, open and closed; zt: where it is (part of the petal length);
+# rl: liner; deep: from the hinge to the flame holder; gap: part of the pitch that stays free between two petals at the hinge; bow: how far the petals bulge out
+# at: the hinge in the frame of the game (x: right engine), lean: how much the axis drifts per metre (x, y); look: what the petals look like
+# (see paint.py); ribs: profile across a petal [(place -1..1, height in mm)]; hood: how far the ring reaches back over the petals
+RIB = {'spine': [(-1, -9), (-1, 0), (-.80, 1.5), (-.16, 2), (-.09, 9), (.09, 9), (.16, 2), (.80, 1.5), (1, 0), (1, -9)],
+       'flat': [(-1, -8), (-1, 0), (-.86, 2), (0, 3), (.86, 2), (1, 0), (1, -8)],
+       'edge': [(-1, -8), (-1, 3), (-.84, 4), (-.76, 0), (0, 1), (.76, 0), (.84, 4), (1, 3), (1, -8)],
+       'thin': [(-1, -6), (-1, 0), (-.5, 1.5), (.5, 1.5), (1, 0), (1, -6)]}
+T = {
+    'f15': dict(n=12, band=.47, r0=.602, rh=.594, l=.83, ro=.520, rc=.352, rt=.415, tc=.300, zt=.36, rl=.475, deep=1.10, gap=.09, bow=.016, look='f110', rib='spine', at=(.70, -.105, 6.81), lean=(0, 0)),
+    'f16': dict(n=12, band=.37, r0=.648, rh=.612, l=.95, ro=.508, rc=.352, rt=.415, tc=.300, zt=.40, rl=.510, deep=1.05, gap=.09, bow=.022, look='f110', rib='spine', at=(0, .098, 5.67), lean=(0, -.0185)),
+    'f14': dict(n=18, band=.13, r0=.618, rh=.604, l=.66, ro=.492, rc=.350, rt=.420, tc=.305, zt=.30, rl=.515, deep=1.15, gap=.10, bow=.026, look='tf30', rib='flat', at=(1.488, -.570, 8.07), lean=(0, .006)),
+    'su27': dict(n=16, band=.47, r0=.594, rh=.552, l=.80, ro=.472, rc=.322, rt=.392, tc=.285, zt=.38, rl=.470, deep=1.05, gap=.10, bow=.014, look='al31', rib='edge', at=(1.17, .060, 7.71), lean=(0, -.006)),
+    'su30': dict(n=16, band=.49, r0=.612, rh=.580, l=.80, ro=.500, rc=.342, rt=.412, tc=.300, zt=.38, rl=.490, deep=1.05, gap=.10, bow=.014, look='al31', rib='edge', at=(1.2795, -.581, 8.52), lean=(0, 0)),
+    'typhoon': dict(n=12, band=.06, r0=.443, rh=.440, l=.60, ro=.378, rc=.268, rt=.312, tc=.232, zt=.36, rl=.372, deep=.90, gap=.08, bow=.012, look='ej200', rib='flat', at=(.494, .007, 5.98), lean=(0, 0)),
+    'rafale': dict(n=10, band=.08, r0=.468, rh=.452, l=.50, ro=.368, rc=.258, rt=.302, tc=.224, zt=.34, rl=.375, deep=.85, gap=.07, bow=.012, look='m88', rib='flat', at=(.500, -.143, 5.79), lean=(0, 0)),
+    'm2000': dict(n=16, band=.10, r0=.586, rh=.572, l=.55, ro=.530, rc=.415, rt=.420, tc=.345, zt=.34, rl=.475, deep=1.10, gap=.08, bow=.006, look='m53', rib='edge', at=(0, -.004, 6.34), lean=(0, .033)),
+    'idf': dict(n=14, band=.09, r0=.408, rh=.404, l=.56, ro=.366, rc=.262, rt=.290, tc=.218, zt=.36, rl=.325, deep=.72, gap=.08, bow=.012, look='f125', rib='flat', at=(.4226, -.0362, 6.26), lean=(-.037, -.064)),
+    'mig21': dict(n=18, band=.10, r0=.392, rh=.386, l=.52, ro=.362, rc=.285, rt=.318, tc=.250, zt=.34, rl=.345, deep=.85, gap=.10, bow=.004, look='r25', rib='thin', at=(0, .117, 4.98), lean=(0, 0)),
+}
+TAU = 2 * np.pi
+EDGE = .017          # from the outside of the petals to the inside of the flaps at the exit
+
+
+def fit(t):
+    """numbers the game needs to move the petals: hinge, tip, hinge of the convergent flaps, throat (z); way of the tip and of the throat when closing (outwards, aft)"""
+    zc, zt = -.10 * t['l'] / .8, t['zt'] * t['l']; a = lambda l, r0, r1: l - np.sqrt(max(l * l - (r1 - r0) ** 2, 0)); L = np.hypot(t['l'], t['rh'] - t['ro']); C = np.hypot(zt - zc, t['rl'] - t['rt'])
+    return dict(z=[0., t['l'], zc, zt], tip=[t['rc'] - t['ro'], np.sqrt(L * L - (t['rh'] - t['rc']) ** 2) - t['l']], throat=[t['tc'] - t['rt'], np.sqrt(C * C - (t['rl'] - t['tc']) ** 2) - (zt - zc)])
+
+
+MOVE = {'Petal': 1, 'Seal': 2, 'Flap': 3, 'Fseal': 4, 'Conv': 5}      # objects that move, with their number in the shaders
+
+
+def close(t, obj, P, k):
+    """place of points of the object obj when the nozzle is closed by k (0..1)"""
+    c = MOVE.get(obj, 0)
+    if not c or not k: return P
+    f = fit(t); w = TAU / t['n']; a = np.arctan2(P[..., 0], P[..., 1]); a = (np.floor(a / w) + .5) * w if c in (1, 3) else np.floor(a / w + .5) * w if c in (2, 4) else a; zh, ze, zc, zt = f['z']; B, Q = np.array(f['tip']), np.array(f['throat']); z = P[..., 2]
+    if c < 3: d = np.clip((z - zh) / (ze - zh), 0, 1.05)[..., None] * B
+    else: d = np.where((z < zt)[..., None], np.clip((z - zc) / (zt - zc), 0, 1)[..., None] * Q, Q + (B - Q) * np.clip((z - zt) / (ze - zt), 0, 1.05)[..., None])
+    return P + np.stack([np.sin(a) * d[..., 0], np.cos(a) * d[..., 0], d[..., 1]], -1) * k
+
+
+def ring(name, chart, zr, m, obj='Body', flip=False):
+    """surface of revolution through the points (z, r), m columns, outside in front if the points run aft; chart: along the profile, around at the largest radius.
+    Four quarters share one piece of the texture, every other one mirrored, so that it goes on without a joint"""
+    q = np.array(zr, float); s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); k = m // 4; b = np.linspace(0, TAU / 4, k + 1)
+    for i in range(4): a = b + i * TAU / 4; add(Patch(f'{name}{i}', np.stack([q[:, 1:] * np.sin(a), q[:, 1:] * np.cos(a), np.repeat(q[:, :1], k + 1, 1)], -1), np.stack([np.repeat(s[:, None], k + 1, 1), np.repeat((b if i % 2 == 0 else b[::-1])[None] * q[:, 1].max(), len(q), 0)], -1), chart, obj, flip=flip))
+
+
+def plate(name, chart, obj, a, z, r, w, prof, bend, flip=False):
+    """one petal: centre line (z, r) with half widths w per row, profile across [(-1..1, height)], bent to the radius `bend` across; chart: along, across (metres)"""
+    z, r, w = (np.asarray(x, float) for x in (z, r, w)); u, h = np.array([p[0] for p in prof], float), np.array([p[1] for p in prof], float) / 1000; t = w[:, None] * u; q = r[:, None] + h - (bend - np.sqrt(np.maximum(bend ** 2 - t ** 2, 0)))
+    P = np.stack([q * np.sin(a) + t * np.cos(a), q * np.cos(a) - t * np.sin(a), np.repeat(z[:, None], len(u), 1)], -1); s = np.concatenate([[0], np.cumsum(np.hypot(np.diff(z), np.diff(r)))]); return add(Patch(name, P, np.stack([np.repeat(s[:, None], len(u), 1), t + np.sign(u) * np.maximum(-h, 0) * .5], -1), chart, obj, flip=flip))
+
+
+def petals(t):
+    """outer petals, the seals under the gaps between them and the rim that joins them to the flaps inside"""
+    n, l, rh, ro = t['n'], t['l'], t['rh'], t['ro']; pit = TAU / n; s = np.array([-.03, .03, .18, .36, .54, .72, .88, .955, .988, 1.0]); c = np.array([1, 1, 1, 1, 1, 1, 1, .985, .94, .87])
+    r = lerp(rh, ro, s) + t['bow'] * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1)); wh = rh * pit / 2 * (1 - t['gap']); we = min(t['rc'] * pit / 2 * .985, wh); w = lerp(wh, we, np.clip(s, 0, 1)) * c; prof = RIB[t['rib']]; z = s * l
+    # the rim: a rounded edge, then forward to the flaps inside
+    zz = np.concatenate([z, [l + .0015, l - .001]]); rr = np.concatenate([r, [ro - .006, ro - EDGE - .001]]); ww = np.concatenate([w, [w[-1], w[-1] * .97]])
+    for i in range(n):
+        q = plate(f'petal{i}', f'pet_{i % 4}', 'Petal', (i + .5) * pit, zz, rr, ww, prof, rh); k = len(prof); q.P[-2:, 0] = q.P[-2:, 1]; q.P[-2:, k - 1] = q.P[-2:, k - 2]
+    s = np.array([-.02, .2, .45, .7, .9, .965, .985]); r = lerp(rh, ro, s) + t['bow'] * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1)) - .0085; w = lerp(rh, ro, s) * pit / 2 - lerp(wh, we, np.clip(s, 0, 1)) + .013 + .012 * smooth(.6, .95, s)
+    for i in range(n): plate(f'seal{i}', f'sea_{i % 2}', 'Seal', i * pit, np.append(s * l, l - .0012), np.append(r, ro - EDGE - .0045), np.append(w, w[-1]), [(-1, 0), (-.35, 0), (-.2, 3), (.2, 3), (.35, 0), (1, 0)], rh)
+
+
+def flaps(t):
+    """inside: divergent flaps, their seals (towards the fire), the convergent flaps"""
+    n, l = t['n'], t['l']; f = fit(t); zc, zt = f['z'][2:]; pit = TAU / n; re = t['ro'] - EDGE; s = np.array([-.03, .12, .4, .7, .95, 1.0]); z = lerp(zt, l - .0015, s); r = lerp(t['rt'], re, s) + .010 * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1))
+    w = lerp(t['tc'], t['rc'] - EDGE, np.clip(s, 0, 1)) * pit / 2 * .985
+    for i in range(n): plate(f'flap{i}', f'flp_{i % 3}', 'Flap', (i + .5) * pit, z, r, w, [(-1, 7), (-1, 0), (-.5, 0), (0, 0), (.5, 0), (1, 0), (1, 7)], re, True)
+    v = r * pit / 2 - w + .014
+    for i in range(n): plate(f'fseal{i}', f'fse_{i % 2}', 'Fseal', i * pit, z, r - .0065, v, [(-1, 6), (-.9, 0), (-.22, 0), (-.12, -4), (.12, -4), (.22, 0), (.9, 0), (1, 6)], re, True)
+    # one ring with folds: flaps and seals in turn
+    b = np.array([-.12, .12, .16, .84, .88]) * pit; h = np.array([-.005, -.005, 0, 0, -.005]); s = np.array([0, .25, .55, .85, 1.0]); z = lerp(zc, zt + .004, s); r = lerp(t['rl'], t['rt'], s) - .012 * 4 * s * (1 - s); q = r[:, None] + h * (s[:, None] > 0); g = s * np.hypot(zt - zc, t['rl'] - t['rt'])
+    for i in range(n): a = b + i * pit; add(Patch(f'conv{i}', np.stack([q * np.sin(a), q * np.cos(a), np.repeat(z[:, None], 5, 1)], -1), np.stack([np.repeat(g[:, None], 5, 1), np.repeat(b[None] * t['rl'], 5, 0)], -1), f'con_{i % 3}', 'Conv', flip=True))
+
+
+def burner(t):
+    """afterburner: liner, flame holder, turbine"""
+    n, rl, d = t['n'], t['rl'], t['deep']; zc = fit(t)['z'][2]; zh = -d; zb = zh - .34 * rl / .5; k = rl / .5
+    ring('liner', 'liner', [(zc + .006, rl - .001), (zc - .012, rl + .008), (zc - .03, rl + .008), (zc - .05, rl), (lerp(zc, zh, .5), rl + .006), (zh, rl), (zb, rl * .97)], 4 * (n if n > 11 else 12), 'Hot')
+    ring('turbine', 'turb', [(zb, rl * .97), (zb - .01, rl * .62), (zb, .30 * rl), (zb + .03 * k, .29 * rl), (zb + .16 * k, .23 * rl), (zb + .27 * k, .13 * rl), (zb + .31 * k, .04 * rl), (zb + .315 * k, .002)], 36, 'Hot')
+    for p in PATCHES[-4:]: p.UV = p.P[..., :2] * 1.0
+    for j, (r, h) in enumerate(((.74 * rl, .019 * k), (.45 * rl, .016 * k))):       # gutters, open towards the fire
+        ring(f'gutter{j}', 'holder', [(zh + .030 * k, r - h), (zh + .010 * k, r - h * 1.05), (zh - .045 * k, r), (zh + .010 * k, r + h * 1.05), (zh + .030 * k, r + h), (zh + .008 * k, r), (zh + .030 * k, r - h)], 36, 'Hot')
+    m = {'al31': 11, 'tf30': 12, 'm53': 16, 'r25': 12}.get(t['look'], 16)
+    for i in range(m):
+        a = (i + .5) * TAU / m; e, s = np.array([np.sin(a), np.cos(a), 0]), np.array([np.cos(a), -np.sin(a), 0]); R = []
+        for r in ((.27 * rl if i % 2 == 0 else .45 * rl), .985 * rl): R.append([e * r + s * (u * .0125 * k) + np.array([0, 0, zh + z * k]) for u, z in ((-1, .026), (-1, .008), (0, -.04), (1, .008), (1, .026), (0, .010), (-1, .026))])
+        P = np.array(R); add(Patch(f'arm{i}', P, np.stack([np.repeat(np.array([[0.], [.7 * rl]]), 7, 1), np.repeat(np.array([[0, .02, .06, .10, .12, .14, .16]]), 2, 0) + .2], -1), 'holder', 'Hot'))
+
+
+def band(t):
+    """ring in front of the petals; it starts inside the end of the fuselage"""
+    r0, rh, b = t['r0'], t['rh'], t['band']; m = 4 * (t['n'] if t['n'] > 11 else 12)
+    if b > .3:
+        q = [(-b - .05, r0 - .010), (-b, r0 - .008), (-b + .004, r0), (-b * .62, lerp(r0, rh, .30) + .004), (-b * .60, lerp(r0, rh, .32) + .009), (-b * .53, lerp(r0, rh, .40) + .009), (-b * .515, lerp(r0, rh, .42) + .002), (-.135, lerp(r0, rh, .85) + .004), (-.130, rh - .006), (-.112, rh - .006), (-.106, rh + .011), (-.06, rh + .013), (.014, rh + .011), (.021, rh + .006), (.021, rh - .014)]
+    else: q = [(-b - .05, r0 - .008), (-b, r0 - .006), (-b + .004, r0), (-b * .5, lerp(r0, rh, .5) + .006), (.008, rh + .008), (.014, rh + .004), (.014, rh - .014)]
+    ring('band', 'band', q, m)
+
+
+def build(name, k=0.0):
+    PATCHES.clear(); t = T[name]; band(t); petals(t); flaps(t); burner(t)
+    for p in PATCHES: p.P = close(t, p.obj, p.P, k)
+    return PATCHES

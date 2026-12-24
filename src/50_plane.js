@@ -38,6 +38,7 @@ class Plane {
     this.mslLook = { accent: ONE3, firedR: 0, firedI: 0, hdBones: null, flash: 0 }; this.si = null; this.siOf = null;
     this.trails = []; this.smoke = null; this.smokeT = 0; this.vapT = 0; this.hd = null; this.vm = null; this.sunK = 1; this.cl = { d: 400, sun: 1 };
     this.abK = 0; this.flSeed = Math.random() * 60; // afterburner flame 0..1 (eased), flicker phase
+    this.nozC = 0.35; this.nozHeat = 0; this.look.nozK = new Float32Array([0.35, 0, 0.35, 0]); this.look.heat = 0; // exhaust nozzles: closed 0..1, turned; as they were in the last picture. How hot the metal inside is
     this.setAircraft(o.ac || AC_DEFS[0]);
   }
   setAircraft(def) {
@@ -197,9 +198,17 @@ class Plane {
     this.flash = Math.max(0, this.flash - dt * 4); this.look.flash = this.flash;
     // the afterburner lights up over ~0.3 s and dies down a little faster (plume length and brightness follow)
     this.abK = this.alive && this.abOn ? Math.min(1, this.abK + dt / 0.3) : Math.max(0, this.abK - dt / 0.22);
+    this.nozzle(dt);
     // sunlight at the aircraft (0 inside or in the shadow of a cloud), eased
     Env.at(this.pos, this.cl); this.sunK += (this.cl.sun - this.sunK) * Math.min(1, dt * 5);
     if (this.key !== 'hangar') this.wake(dt, st, m);
+  }
+  // Exhaust nozzles: half open with the engine idling, narrow at full thrust, wide open in the afterburner, as soon as it lights up. The metal inside takes a
+  // second to glow and longer to cool down. Remote aircraft don't send their throttle
+  nozzle(dt) {
+    const K = this.look.nozK, thr = this.local ? this.ctrl.thr : 0.85, want = !this.alive ? 0.5 : this.abOn ? 0 : lerp(0.3, 1, smooth(0.25, 0.85, thr)), d = (want - this.nozC) * (1 - Math.exp(-dt * 5)), v = dt * 1.9;
+    K[2] = K[0]; K[3] = K[1]; this.nozC += clamp(d, -v, v); K[0] = this.nozC; K[1] = this.def.id === 'f22' ? this.cs.x * -0.16 : 0;
+    this.nozHeat += ((this.alive && this.abOn ? 1 : 0) - this.nozHeat) * (1 - Math.exp(-dt / (this.abOn ? 0.9 : 2.2))); this.look.heat = this.nozHeat;
   }
   // what the aircraft leaves in the air: wing-tip vortices, condensation over the wings, contrails, smoke when damaged
   wake(dt, st, m) {

@@ -277,21 +277,8 @@ def ventral(ch):
     base(ch); y, z = ch.pos[..., 1], ch.pos[..., 2]; F = lambda *q: np.array(q, float); detail(ch, [F((14.20, -1.6), (14.20, -1.0)), F((13.95, -1.50), (17.2, -1.0))], [F((15.0, -1.45), (15.0, -1.05)), F((15.9, -1.3), (15.9, -1.0)), F((16.6, -1.15), (16.6, -.95))], (), (), [(14.6, -1.3), (15.5, -1.2)], []); wear(ch, (), 1.2); ch.mix(smooth(-1.12, -1.02, y) * .35, rgb('3a3632'))
 
 
-def nozzle(ch):
-    """burnt metal: petals with bluish and brown bands"""
-    z, u = ch.pos[..., 2], (ch.pos[..., 2] - 17.78) / .66; a = ch.noise(.018, 14, 51); b = ch.noise(.10, 1.2, 52); base_ = blend(np.broadcast_to(rgb('5a5651'), ch.col.shape).copy(), rgb('857a6c'), smooth(.0, .45, u + b * .10)); base_ = blend(base_, rgb('5e6272'), smooth(.45, .62, u + b * .1) * (1 - smooth(.72, .88, u + b * .1)) * .55); ch.col[:] = blend(base_, rgb('9b9184'), smooth(.80, 1., u) * .5); ch.mul((1 + .13 * a + .05 * b).astype(np.float32))
-    n = 18; w = 2 * np.pi * .6 / n; lo, hi = ch.lo[0], ch.hi[0]; g = np.arange(n + 1) * w; D = []
-    for p in g: ch.mix(ch.poly([np.array(rect(.10, hi, p - .07 * w, p + .07 * w)[:4])]), BLACK, .72); D += [np.array([(.12, p + q * w), (hi - .02, p + q * w)]) for q in (.10, .90)] + [np.array([(.14, p + .5 * w), (hi - .12, p + .5 * w)])]
-    ch.mix(ch.lines(D, .004), BLACK, .45); ch.mix(ch.lines([ring(q, -.1, 3.9) for q in (.10, .30, .52)], .005), BLACK, .55); ch.mix(smooth(.10, .085, chart_u(ch)), rgb('2c2b2b'), .92); ch.mix(smooth(hi - .03, hi - .01, chart_u(ch)), rgb('a29a8e'), .55); ch.mix(np.clip(ch.noise(.05, 10, 53) - .2, 0, 1) * .4, rgb('2a2725'))
-
-
 def chart_u(ch): return ((np.arange(ch.cov.shape[1]) + .5 - 3.5 * coat.SS) / ch.s + ch.lo[0])[None].repeat(ch.cov.shape[0], 0)
 def chart_v(ch): return ((np.arange(ch.cov.shape[0]) + .5 - 3.5 * coat.SS) / ch.s + ch.lo[1])[:, None].repeat(ch.cov.shape[1], 1)
-
-
-def nozin(ch):
-    u = chart_u(ch); a = ch.noise(.02, 20, 61); c = blend(np.broadcast_to(rgb('9a8f80'), ch.col.shape).copy(), rgb('4a433c'), smooth(.10, .55, u)); c = blend(c, rgb('2a2623'), smooth(.55, 1.1, u)); ch.col[:] = blend(c, rgb('0f0e0e'), smooth(1.1, 2.0, u)); ch.mul((1 + .16 * a).astype(np.float32)); n = 18; per = np.arange(n + 1) * 2 * np.pi * .6 / n
-    ch.mix(ch.lines([np.array([(-.1, p), (.64, p)]) for p in per] + [np.array([(-.1, p + .022), (.64, p + .022)]) for p in per], .006), BLACK, .6); ch.mix(ch.lines([ring(q, -.1, 3.9) for q in (.16, .36, .64, .95, 1.4)], .008), BLACK, .45); ch.mix(np.clip(np.sin(chart_v(ch) * 60), 0, 1) * smooth(.66, .72, u) * .16, BLACK)
 
 
 def ductin(ch):
@@ -300,10 +287,6 @@ def ductin(ch):
 
 def fan(ch):
     p = ch.pos; x, y = np.abs(p[..., 0]) - 1.39, p[..., 1] + .34; r, t = np.hypot(x, y), np.arctan2(y, x); b = .5 + .5 * np.cos(t * 28 + r * 12); ch.col[:] = blend(np.broadcast_to(rgb('1a1b1d'), ch.col.shape).copy(), rgb('777a7c'), (b ** 2 * smooth(.10, .13, r)).astype(np.float32)); ch.mix(smooth(.11, .10, r), rgb('4a4c4e'), .9); ch.mix(smooth(.43, .47, r), BLACK, .8)
-
-
-def holder(ch):
-    p = ch.pos; r = np.hypot(np.abs(p[..., 0]) - 1.488, p[..., 1] + .36); ch.col[:] = rgb('141211'); ch.mix((np.abs(np.sin(r * 44)) > .86) * smooth(.04, .08, r), rgb('4a3c30'), .8)
 
 
 def panel(ch, rear):
@@ -333,13 +316,12 @@ def paint(ch):
     elif n == 'top': top(ch, side)
     elif n == 'back': back(ch, side)
     elif n == 'nac': nac(ch, side)
-    elif n in ('under', 'inner', 'tail', 'nozin', 'ductin', 'fan', 'holder', 'chin'): globals()[n](ch)
+    elif n in ('under', 'inner', 'tail', 'ductin', 'fan', 'chin'): globals()[n](ch)
     elif n in ('wingU', 'wingL'): wing(ch, n[-1] == 'U', side)
     elif n in ('stabU', 'stabL'): stab(ch, n[-1] == 'U', side)
     elif n in ('finO', 'finI'): fin(ch, n[-1] == 'O', side)
     elif n in ('venO', 'venI'): ventral(ch)
     elif n == 'pod': pod(ch)
-    elif n == 'noz': nozzle(ch)
     elif n in ('panelF', 'panelR'): panel(ch, n[-1] == 'R')
     elif n == 'sw': swatches(ch)
     elif n == 'pylon': simple(ch, LOW, 1.2, (8.9, 9.6, 10.3))
@@ -350,5 +332,5 @@ def paint(ch):
     else: ch.col[:] = SIDE
 
 
-coat.setup(atlas={'body': ('front', 'top', 'back'), 'rear': ('nac', 'inner', 'under', 'finO', 'finI', 'stabU', 'tail', 'noz'), 'wing': None}, dens={'ductin': .34, 'fan': .7, 'nozin': .45, 'holder': .4, 'panelF': 2., 'panelR': 2., 'sw': 1.6, 'ceil': .5, 'wedge': .5, 'step': .5},
+coat.setup(atlas={'body': ('front', 'top', 'back'), 'rear': ('nac', 'inner', 'under', 'finO', 'finI', 'stabU', 'tail'), 'wing': None}, dens={'ductin': .34, 'fan': .7, 'panelF': 2., 'panelR': 2., 'sw': 1.6, 'ceil': .5, 'wedge': .5, 'step': .5},
            paint=paint, outline=S.outline, colours=COLOURS, store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'f14_sections.pkl'), mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())

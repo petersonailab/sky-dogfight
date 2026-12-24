@@ -186,20 +186,5 @@ def fin():
     P = np.array([np.stack([x0 + (yt - yb) * .16 + s * t * .65, yb, zz], 1) for s in (-1, 1)]); both('ven_b', P, P[..., [2, 0]] * .3, 'skin', split=False)
 
 
-# ---------------------------------------------------------------- nozzles
-def nozzle():
-    n = 18; c0 = np.array([float(_n['x'](ZN)), float(_n['y'](ZN))]); c1 = np.array([1.49, -.355]); cen = lambda z: c0 + (c1 - c0) * np.clip((z - ZN) / (18.44 - ZN), 0, 1); an, lv = [], []
-    for k in range(n):
-        for u, l in ((0, 0), (.10, 1), (.90, 1)): an.append((k + u) * 360 / n); lv.append(l)
-    an.append(360); lv.append(0); an = np.radians(np.array(an)); lv = np.array(lv)
-    zs = np.array([ZN - .02, 17.77, 17.80, 17.802, 17.83, 17.86, 17.96, 18.10, 18.24, 18.36, 18.425, 18.44]); R = np.array([.624, .624, .622, .604, .606, .606, .594, .568, .530, .490, .465, .457]); dep = np.array([0, 0, 0, 0, .004, .014, .015, .015, .014, .013, .012, .011]); P = []
-    for z, r, d in zip(zs, R, dep): c = cen(z); q = r - d + d * lv; P.append(np.stack([c[0] + q * np.cos(an), c[1] + q * np.sin(an), np.full(len(an), z)], 1))
-    P = np.array(P); per = an * .6; both('noz', P, np.stack([np.concatenate([[0], np.cumsum(np.hypot(np.diff(zs), np.diff(R)))])[:, None].repeat(len(an), 1), np.repeat(per[None], len(zs), 0)], -1), 'noz', split=False, flip=True)
-    zi = np.array([18.44, 18.437, 18.42, 18.30, 18.12, 17.95, 17.8, 17.55, 17.1, 16.6, 16.35]); Ri = np.array([.457, .446, .444, .468, .502, .530, .545, .555, .555, .55, .545]); I = []
-    for k, (z, r) in enumerate(zip(zi, Ri)): c = cen(z); e = (lv - 1) * (.010 if k == 0 else .007 if k < 6 else 0); I.append(np.stack([c[0] + (r + e) * np.cos(an), c[1] + (r + e) * np.sin(an), np.full(len(an), z)], 1))
-    I = np.array(I); s = np.concatenate([[0], np.cumsum(np.hypot(np.diff(zi), np.diff(Ri)))]); both('noz_in', I, np.stack([np.repeat(s[:, None], len(an), 1), np.repeat(per[None], len(zi), 0)], -1), 'nozin', split=False, flip=True)
-    a = an[::3]; c = cen(ZN); F = np.array([np.stack([c[0] + r * np.cos(a), c[1] + r * np.sin(a), np.full(len(a), z)], 1) for r, z in ((.545, 16.35), (.40, 16.39), (.26, 16.45), (.10, 16.66), (0, 16.74))]); both('holder', F, F[..., :2] - c, 'holder', split=False, flip=True)
-
-
 def build():
-    PATCHES.clear(); body(); intake(); wing(); stab(); fin(); nozzle(); return PATCHES
+    PATCHES.clear(); body(); intake(); wing(); stab(); fin(); return PATCHES

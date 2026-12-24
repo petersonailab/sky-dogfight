@@ -12,7 +12,8 @@ BIG = int(os.environ.get('HD_SCALE', 1)); SS = 1 if BIG > 1 or os.environ.get('H
 # set by the aircraft: atlas {texture: beginnings of the names of its charts, None = all others}, dens {beginning of a chart's name: relative
 # resolution}, paint(chart), outline(z) of the body (see geom.loft), chart_v(z, features, t, upper), store: file for sections worked out before
 # (not in the repository) and mark, which tells whether it still fits, colours {name: hex} of the plain colours in bits.SW
-JOB = dict(atlas={}, dens={}, paint=None, outline=None, chart_v=None, store=None, mark='', colours={})
+# size: side of the textures in pixels, dmax: most pixels per metre
+JOB = dict(atlas={}, dens={}, paint=None, outline=None, chart_v=None, store=None, mark='', colours={}, size=2048, dmax=260)
 
 
 def setup(**k): JOB.update(k)
@@ -295,9 +296,9 @@ def pack(sizes, W, H):
     return out
 
 
-def layout(patches, size=2048 * BIG, dmax=260 * BIG):
+def layout(patches):
     """charts of both textures with their places; the resolution is as high as fits"""
-    by = {}
+    by = {}; size, dmax = JOB['size'] * BIG, JOB['dmax'] * BIG
     for p in patches:
         if p.mat == 'glass': continue
         if p.chart in ('dark', 'skin'): q = p.UV; p.UV = .02 + .06 * (q - q.reshape(-1, 2).min(0)) / np.maximum(np.ptp(q.reshape(-1, 2), axis=0), 1e-6)
@@ -317,9 +318,9 @@ def layout(patches, size=2048 * BIG, dmax=260 * BIG):
     return out
 
 
-def uv(ch, q, D, size=2048 * BIG):
+def uv(ch, q, D):
     """chart coordinates -> texture coordinates (0..1, v downwards)"""
-    p = (np.asarray(q, float) - ch.lo) * D * ch.k + 3.5; x, y, t = ch.at; p = p[..., ::-1] if t else p; return (p + [x, y]) / size
+    p = (np.asarray(q, float) - ch.lo) * D * ch.k + 3.5; x, y, t = ch.at; p = p[..., ::-1] if t else p; return (p + [x, y]) / (JOB['size'] * BIG)
 
 
 def one_chart(job):
@@ -327,15 +328,15 @@ def one_chart(job):
     return a / np.maximum(m, 1e-3)[..., None], (m > .2).astype(np.uint8), {q: v for q, v in _body.items() if q not in n}
 
 
-def textures(L, size=2048 * BIG):
+def textures(L):
     """all textures; the charts are painted side by side by several processes"""
     recall(); jobs = sorted(((c, D) for D, ch in L.values() for c in ch), key=lambda j: -float(np.prod(j[0].hi - j[0].lo)))
     with get_context('fork').Pool(min(4, os.cpu_count() or 1)) as p: R = p.map(one_chart, jobs, chunksize=1)
     for _, _, d in R: _body.update(d)
-    keep(); done = {c.name: r for (c, _), r in zip(jobs, R)}; return {n: texture([(c, *done[c.name][:2]) for c in ch], size) for n, (D, ch) in L.items()}
+    keep(); done = {c.name: r for (c, _), r in zip(jobs, R)}; return {n: texture([(c, *done[c.name][:2]) for c in ch], JOB['size'] * BIG) for n, (D, ch) in L.items()}
 
 
-def texture(charts, size=2048 * BIG):
+def texture(charts, size):
     im = np.zeros((size, size, 3), np.float32); cov = np.zeros((size, size), np.uint8)
     for c, a, m in charts:
         if c.at[2]: a, m = a.transpose(1, 0, 2), m.T

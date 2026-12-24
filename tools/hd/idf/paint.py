@@ -239,29 +239,12 @@ def spine(ch, side):
     P, top = None, np.interp(z, [8.45, 9.2, 10, 11, 12, 13], [.50, .50, .49, .47, .43, .38]); ch.mix(smooth(.05, -.02, y - top) * .5, BLACK); weather(ch)
 
 
-def nozzle(ch):
-    """burnt metal: petals with bluish and brown bands"""
-    z, u = ch.pos[..., 2], (ch.pos[..., 2] - 12.94) / .66; a = ch.noise(.018, 14, 51); b = ch.noise(.10, 1.2, 52); base = blend(np.broadcast_to(rgb('4c4a48'), ch.col.shape).copy(), rgb('6d655c'), smooth(.1, .8, u + b * .12)); base = blend(base, rgb('54586a'), smooth(.45, .62, u + b * .1) * (1 - smooth(.7, .85, u + b * .1)) * .5); ch.col[:] = base; ch.mul((1 + .13 * a + .05 * b).astype(np.float32))
-    n = 14; per = np.radians(np.arange(n + 1) * 360 / n) * .4; L = []
-    for p in per: ch.mix(ch.poly([np.array(rect(13.0, 13.62, p, p + .10 / n * 2 * np.pi * .4))]), BLACK, .72); L += [np.array([(13.03, p + .13 / n * 2.513), (13.6, p + .13 / n * 2.513)]), np.array([(13.03, p + .87 / n * 2.513), (13.6, p + .87 / n * 2.513)]), np.array([(13.05, p + .5 / n * 2.513), (13.5, p + .5 / n * 2.513)])]
-    ch.mix(ch.lines(L, .004), BLACK, .45); ch.mix(ch.lines([ring(q, 0, 2.6) for q in (13.03, 13.20, 13.42)], .005), BLACK, .55); ch.mix(smooth(13.565, 13.59, z), rgb('a29a8e'), .55); ch.mix(smooth(13.03, 12.99, z), BLACK, .55); ch.mix(ch.dots(rivet_rows([ring(q, 0, 2.52) for q in (13.05, 13.18, 13.44)], .03, .008), .003), BLACK, .4)
-
-
-def nozin(ch):
-    v = (np.arange(ch.cov.shape[0]) + .5) / ch.s; u = (np.arange(ch.cov.shape[1]) / ch.s)[None].repeat(ch.cov.shape[0], 0); a = ch.noise(.02, 20, 61); c = blend(np.broadcast_to(rgb('7d7469'), ch.col.shape).copy(), rgb('2a2725'), smooth(.12, .62, u)); c = blend(c, rgb('0c0c0d'), smooth(.55, 1.15, u)); ch.col[:] = c; ch.mul((1 + .16 * a).astype(np.float32)); per = np.arange(15) * 2 * np.pi * .4 / 14
-    ch.mix(ch.lines([np.array([(-.1, p), (.62, p)]) for p in per] + [np.array([(-.1, p + .02), (.62, p + .02)]) for p in per], .005), BLACK, .55); ch.mix(ch.lines([ring(q, 0, 2.6) for q in (.17, .36)], .006), BLACK, .4)
-
-
 def ductin(ch):
     u = (np.arange(ch.cov.shape[1]) / ch.s)[None].repeat(ch.cov.shape[0], 0); c = blend(np.broadcast_to(rgb('b4b7b6'), ch.col.shape).copy(), rgb('8a8e8e'), smooth(.0, .3, u)); c = blend(c, rgb('3a3c3e'), smooth(.15, .85, u)); ch.col[:] = blend(c, rgb('121314'), smooth(.75, 1.6, u)); ch.mix(ch.lines([ring(q, 0, 2) for q in (.25, .75)], .006), BLACK, .5); weather(ch, 1.4)
 
 
 def fan(ch):
     p = ch.pos; x, y = np.abs(p[..., 0]) - .70, p[..., 1] + .17; r, t = np.hypot(x, y), np.arctan2(y, x); b = .5 + .5 * np.cos(t * 26 + r * 14); ch.col[:] = blend(np.broadcast_to(rgb('1a1b1d'), ch.col.shape).copy(), rgb('6a6c6e'), (b ** 2 * smooth(.09, .12, r)).astype(np.float32)); ch.mix(smooth(.10, .09, r), rgb('3e4042'), .9); ch.mix(smooth(.24, .262, r), BLACK, .7)
-
-
-def holder(ch):
-    p = ch.pos; r = np.hypot(np.abs(p[..., 0]) - .4148, p[..., 1] - .051); ch.col[:] = rgb('141211'); ch.mix((np.abs(np.sin(r * 52)) > .86) * smooth(.03, .06, r), rgb('4a3c30'), .8)
 
 
 def panel(ch):
@@ -289,11 +272,8 @@ def paint(ch):
     elif n in ('stabU', 'stabL'): stab(ch, n[-1] == 'U', side)
     elif n == 'fin': fin(ch, side)
     elif n == 'spine': spine(ch, side)
-    elif n == 'noz': nozzle(ch)
-    elif n == 'nozin': nozin(ch)
     elif n == 'ductin': ductin(ch)
     elif n == 'fan': fan(ch)
-    elif n == 'holder': holder(ch)
     elif n == 'panel': panel(ch)
     elif n == 'sw': swatches(ch)
     elif n == 'rail': simple(ch, rgb('4c525a'), 1.2, (7.22, 7.9, 8.7, 9.5))
@@ -306,6 +286,6 @@ def paint(ch):
     else: ch.col[:] = LIGHT2
 
 
-coat.setup(atlas={'body': ('front', 'rear', 'duct_', 'spine'), 'wing': None}, dens={'ductin': .40, 'fan': .8, 'noz': 1.15, 'nozin': .55, 'holder': .45, 'panel': 2.2, 'sw': 1.6, 'metal': .5, 'pivot': 1.0, 'shelf': 1.0, 'pylon2': .8, 'rail': 1.0},
+coat.setup(atlas={'body': ('front', 'rear', 'duct_', 'spine'), 'wing': None}, dens={'ductin': .40, 'fan': .8, 'panel': 2.2, 'sw': 1.6, 'metal': .5, 'pivot': 1.0, 'shelf': 1.0, 'pylon2': .8, 'rail': 1.0},
            paint=paint, outline=S.outline, chart_v=S.chart_v, colours=COLOURS, store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'idf_sections.pkl'),
            mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())
