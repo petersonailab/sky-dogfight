@@ -93,7 +93,7 @@ const AC_DEFS = [
     id: 'f22', era: 'jet', name: 'F-22A 猛禽', en: 'F-22A RAPTOR', country: '美國', first: 1997, len: 18.92, span: 13.56,
     gun: 'M61A2 20 mm 機砲', note: '匿蹤戰機，飛彈全部收在機身裡：機腹左右兩間主彈艙放 6 枚中程彈，進氣道兩側的側彈艙各放 1 枚響尾蛇，發射時艙門才打開。不開後燃器也能飛到 1,361 km/h（超音速巡航）。',
     // the two greys of the detailed model (c3 has the largest share)
-    paint: { pattern: 1, top: '#74787b', bot: '#807e7a', c2: '#5c6064', c3: '#878b8d', scale: 0.3, glass: '#8a6a2c', metal: 0.12, gloss: 0.3 },
+    paint: { pattern: 1, top: '#74787b', bot: '#807e7a', c2: '#5c6064', c3: '#878b8d', scale: 0.3, glass: '#8a6a2c', metal: 0.12, gloss: 0.3, lines: 0.35 },
     st: { hp: 297, vab: 1510, vmax: 1361, vtab: 742, vt: 498, vc: 810, vr: 144, vs: 288, vcl: 603, aab: 47, acc: 28, wb: 40, wh: 16, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 480 },
     loadout: [['aim120', 6], ['aim9m', 2]], bays: true,   // missiles inside (see BAY in 50_plane.js)
@@ -127,7 +127,7 @@ const AC_DEFS = [
     id: 'f15', era: 'jet', name: 'F-15EX 鷹 II', en: 'F-15EX EAGLE II', country: '美國', first: 2021, len: 19.43, span: 13.05,
     gun: 'M61A1 20 mm 機砲（加特林）', note: '鷹式戰機家族最新的一型：雙座、雙發，機身兩側貼著適形油箱。極速 1,552 km/h 全場最快、生命值 296；加特林機砲要先轉 0.8 秒才全速，射速每秒 60 發。',
     // two greys in large patches, like the detailed model
-    paint: { pattern: 1, top: '#80868a', bot: '#83898c', c2: '#5a6671', c3: '#7d8387', scale: 0.24, rad: '#69717a', radZ: 1.55, glass: '#6e5a36', metal: 0.06, gloss: 0.32 },
+    paint: { pattern: 1, top: '#80868a', bot: '#83898c', c2: '#5a6671', c3: '#7d8387', scale: 0.24, rad: '#69717a', radZ: 1.55, glass: '#6e5a36', metal: 0.06, gloss: 0.32, lines: 0.4 },
     // M61A1: 60 rounds/s, 511 damage/s, spins up in 0.8 s; overheats after 5.98 s of fire, cools 16 %/s, 6.25 s to recover
     st: { hp: 296, vab: 1552, vmax: 987, vtab: 797, vt: 513, vc: 882, vr: 216, vs: 288, vcl: 620, aab: 49, acc: 30, wb: 36, wh: 15, roll: 190, resp: 6,
       abFuel: 18.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
@@ -180,7 +180,7 @@ const AC_DEFS = [
   {
     id: 'f14', era: 'jet', name: 'F-14A 雄貓', en: 'F-14A TOMCAT', country: '美國', first: 1970, len: 19.1, span: 19.55,
     gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大。',
-    paint: { pattern: 0, top: '#a3a7a9', bot: '#b2b6b8', c2: '#a3a7a9', c3: '#a3a7a9', scale: 0.3, rad: '#a9adaf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
+    paint: { pattern: 0, top: '#a3a7a9', bot: '#b2b6b8', c2: '#a3a7a9', c3: '#a3a7a9', scale: 0.3, rad: '#a9adaf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42, lines: 0.5 },
     st: { hp: 251, vab: 1240, vmax: 739, vtab: 580, vt: 431, vc: 666, vr: 180, vs: 288, vcl: 496, aab: 41, acc: 25, wb: 36, wh: 14, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
     loadout: [['aim54', 4], ['aim9m', 4]],
@@ -216,7 +216,7 @@ const AC_DEFS = [
     id: 'f4', era: 'jet', name: 'F-4E 幽靈 II', en: 'F-4E PHANTOM II', country: '美國', first: 1958, len: 19.2, span: 11.71, cg: 9.5,
     gun: 'M61A1 20 mm 機砲（加特林）', note: '越戰時期美軍的主力：雙座、雙發，機頭下方有一門每秒 100 發的加特林機砲。爬升全場最快、後燃器燒得最久、火力很重，但是轉彎吃虧，適合衝進去打了就走。',
     // the camouflage of the detailed model: dark green, medium green and tan over light grey
-    paint: { pattern: 1, top: '#3a4638', bot: '#b9bab1', c2: '#596446', c3: '#8d6f55', scale: 0.4, rad: '#1c1d1f', radZ: 1.38, glass: '#3d4a4c', metal: 0.04, gloss: 0.2, vivid: 1, marks: [{ wing: [4.92, 12.3, 0.34] }, { side: [11.85, 0.1, 0.27] }] },
+    paint: { pattern: 1, top: '#3a4638', bot: '#b9bab1', c2: '#596446', c3: '#8d6f55', scale: 0.4, rad: '#1c1d1f', radZ: 1.38, glass: '#3d4a4c', metal: 0.04, gloss: 0.2, vivid: 1, lines: 0.5, marks: [{ wing: [4.92, 12.3, 0.34] }, { side: [11.85, 0.1, 0.27] }] },
     // M61A1: 100 rounds/s, 372 damage/s, spins up in 0.3 s; overheats after 6.53 s of fire, cools 20 %/s, 5 s to recover
     st: { hp: 285, vab: 1500, vmax: 940, vtab: 531, vt: 382, vc: 666, vr: 216, vs: 254, vcl: 756, aab: 52, acc: 28, wb: 34, wh: 15, roll: 180, resp: 6,
       abFuel: 20, abRegen: 16, flareCd: 1.5, flareDur: 1.5, detect: 3.0, radar: 12, scan: 30,
@@ -454,7 +454,7 @@ const AC_DEFS = [
     id: 'idf', era: 'jet', name: 'F-CK-1 經國號', en: 'F-CK-1 CHING-KUO', country: '中華民國', first: 1989, len: 14.21, span: 9.46,
     gun: 'M61A1 20 mm 機砲', note: '臺灣自製的雙發防禦戰機，兩側進氣口加翼端飛彈。轉向和 F-16 一樣利落，機體更耐打、加速更快。',
     // ROC Air Force air-superiority grey as on the AIDC three-view: darker grey on top, light grey sides and belly
-    paint: { pattern: 0, top: '#9ba1a6', bot: '#d3d6d7', c2: '#9ba1a6', c3: '#9ba1a6', scale: 0.25, rad: '#575c60', radZ: 1.3, glass: '#3b5566', metal: 0.06, gloss: 0.36,
+    paint: { pattern: 0, top: '#9ba1a6', bot: '#d3d6d7', c2: '#9ba1a6', c3: '#9ba1a6', scale: 0.25, rad: '#575c60', radZ: 1.3, glass: '#3b5566', metal: 0.06, gloss: 0.36, lines: 0.3,
       marks: [{ wing: [3.2, 8.78, 0.32] }], markStyle: 'roc', markCol: '#22388c', markCol2: '#f2f2ee' },
     st: { hp: 200, vab: 1400, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 38, wb: 41, wh: 15, roll: 240, resp: 8,
       abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 500 },

@@ -5,7 +5,7 @@ import numpy as np, cv2
 import shape as S, airframe as A
 from shape import smooth, lerp, ZD, ZH, ZN, XR
 from kit import geom, coat
-from kit.coat import BLACK, WHITE, T8, blend, bmap, decal, detail, path, picture, rect, rgb, ring, rivet_rows, streaks, swatches, text, weather
+from kit.coat import BLACK, WHITE, T8, blend, bmap, decal, detail, gap, path, picture, rect, rgb, ring, rivet_rows, streaks, swatches, text, weather
 
 GREY, RADOME, RING, FRAME = rgb('868a8b'), rgb('8d8b85'), rgb('8e8f97'), rgb('8b8a87')
 CODE_INK = rgb('565e68')
@@ -71,7 +71,6 @@ def wear(ch, joints=(), amount=1.):
 
 def label(ch, t, z, y, w, s, col=INK, axis=1, rot=0, a=.78, h=40): im, r = text(t, col, h=h); decal(ch, im, z, y, w, w / r, s, axis, rot, a * PRINT)
 def bolts(ch, L, step=.05, r=.0032, a=.45, off=.012): ch.mix(ch.dots(rivet_rows([np.asarray(q) for q in L], step, off), r), BLACK, a * BOLTS)
-def gap(ch, L, w=.0052, a=.32): ch.mix(ch.lines(L, w), BLACK, a)          # edge of something that opens: a thin dark line
 def studs(ch, L, r=.0055, a=.62): ch.mix(ch.dots(L, r), PAPER, a)          # light heads of quick-release fasteners
 
 

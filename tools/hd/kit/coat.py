@@ -183,10 +183,10 @@ def rivet_rows(L, step=.042, off=.016):
 
 
 # ---------------------------------------------------------------- finishing: lines, rivets, wear
-def detail(ch, major=(), minor=(), riv=(), slots=(), holes=(), panels=(), w=.0042):
+def detail(ch, major=(), minor=(), riv=(), slots=(), holes=(), panels=(), w=.0042, k=None):
     """panel lines (dark, with a faint light edge), fine lines, rivets, slots (dark areas), round holes, slightly different panels.
-    JOB['joints']: how strongly joints and rivets show. 1: every joint is a dark line; much less for a smooth skin whose joints are filled and painted over"""
-    k = JOB['joints']
+    k: how strongly joints and rivets show (left out: JOB['joints']). 1: every joint is a dark line; much less for a smooth skin whose joints are filled and painted over"""
+    k = JOB['joints'] if k is None else k
     if len(panels):
         g = np.random.default_rng(hash_(ch.name)); f = np.ones(ch.cov.shape, np.float32)
         for q in panels: f += (ch.poly([q], .002).astype(np.float32) / 255) * float(g.uniform(-.045, .035))
@@ -198,6 +198,11 @@ def detail(ch, major=(), minor=(), riv=(), slots=(), holes=(), panels=(), w=.004
         ch.mix(cv2.GaussianBlur(m, (0, 0), .010 * ch.s), BLACK, .22 * k)       # dirt that gathers along the joints
     if len(slots): ch.mix(ch.poly(slots), BLACK, .93)
     if len(holes): ch.mix(ch.dots(holes, .007 + .003 * k), BLACK, .85 * (1 + k) / 2)
+
+
+def gap(ch, L, w=.0052, a=.32):
+    """edge of something that opens (door, canopy, flap): a thin dark line, clearer than a closed joint"""
+    ch.mix(ch.lines(L, w), BLACK, a)
 
 
 def grille(ch, Q, n=5):
