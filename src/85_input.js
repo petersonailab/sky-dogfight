@@ -297,6 +297,9 @@ const CAM = {
   // kq: the picture while the keys steer; it follows a loop over the top and turns upright again gently (tilt: not there yet)
   kq: new Q(), tilt: false, byKeys: false,
   nq: new Q(), np: new V3(), fq: new Q(), fo: new V3(), head: new Q(), mix: 0, wasFree: false, wasIn: false, vd: new V3(0, 0, -1), at: new V3(),
+  // how far behind the aircraft the camera flies and how high above it: [a, b, c, d] = a radii of the model + b metres, c radii + d metres.
+  // UI.prefs.dist: 0 near, 1 in between, 2 far (what it came to at usual speeds until 2026-12-25). far: distance at the moment; pull: part added by speed and thrust
+  SEAT: [[1.45, 6, 0.36, 2.4], [1.65, 12.5, 0.41, 2.4], [1.9, 20, 0.46, 2.4]], far: 20, pull: 0,
   toggle() { this.mode = (this.mode + 1) % 2; UI.toast(this.mode ? '座艙視角' : '追蹤視角'); },
   shake(a) { if (!UI.prefs.reduceMotion) this.shakeA = Math.min(1.5, this.shakeA + a); },
   // a new aircraft: fly straight on, not towards the last aim point of the old one
@@ -316,8 +319,11 @@ const CAM = {
     return u.lerp(_d.set(0, 1, 0), smooth(0.97, 0.9995, i) * smooth(0.15, 0.4, c)).norm();
   },
   place(pl, k, dt) {
-    const rad = pl.model.radius, D = rad * 1.9 + 9, H = rad * 0.42 + 2.2, own = pl.alive && pl === Game.me, free = own && Input.look.on, inside = this.mode === 1 && own, moved = inside !== this.wasIn;
+    const own = pl.alive && pl === Game.me, free = own && Input.look.on, inside = this.mode === 1 && own, moved = inside !== this.wasIn; if (moved) k = 1;
     const back = Input.keys.KeyC && !free, ease = r => 1 - Math.exp(-dt * r);
+    // the distance is the same at every speed and frame rate; with speed and afterburner the aircraft only draws ahead a little
+    const rad = pl.model.radius, S = this.SEAT[UI.prefs.dist] || this.SEAT[0], fast = pl.alive ? 0.08 * clamp((pl.speed - pl.perf.vc) / (pl.perf.vab - pl.perf.vc), 0, 1) + (pl.abOn ? 0.07 : 0) : 0; this.pull += (fast - this.pull) * (k === 1 ? 1 : ease(1.6));
+    const D = this.far = (rad * S[0] + S[1] + Math.max(0, pl.def.span - 1.35 * rad) * 0.6) * (1 + this.pull), H = rad * S[2] + S[3];
     this.back = !!back; this.mix = free ? 1 : moved ? 0 : Math.max(0, this.mix - dt / 0.5); const w = smooth(0, 1, this.mix);
     if (free && (moved || !this.wasFree)) { this.fo.copy(this.pos).sub(this.at).irot(this.q); if (!inside) this.fq.copy(this.q); else if (moved) this.fq.ident(); else this.fq.copy(this.head); }   // starts from the picture on the screen
     this.wasFree = free; this.wasIn = inside; const nq = this.nq, np = this.np;
@@ -340,16 +346,18 @@ const CAM = {
         if (easy) { if (!this.byKeys) this.kq.lookDir(Keys.dir, _c.set(0, 1, 0)); Keys.look(pl, dt, this.kq); d.copy(Keys.dir); }
         else { const cp = Math.cos(Input.aimPitch); d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp); }
         if (easy || this.tilt) this.upFor(d, dt); else this.upS.set(0, 1, 0);
-        np.lerp(_a.copy(pl.pos).addS(d, -D).addS(this.upS, H * 1.1), k);
+        // banked, one wing points up: the camera rises until it no longer covers the middle of the picture. In a turn the aircraft moves aside, to where it is flying
+        const wing = Math.abs(pl.right(_c).dot(this.upS)) * pl.def.span / 2, lift = clamp(wing * (D + 120) / 120 + 0.4, H, H * 1.4), aside = _b.copy(pl.vel).addS(d, -pl.vel.dot(d)).scale(-0.028), a = aside.len(); if (a > D * 0.28) aside.scale(D * 0.28 / a);
+        np.sub(this.at).lerp(_a.copy(d).scale(-D).addS(this.upS, lift).add(aside), k).add(pl.pos);
         nq.lookDir(_b.copy(pl.pos).addS(d, 120).sub(np).norm(), this.upS);
       } else {
         _q2.copy(pl.q); if (back) _q2.mul(_q.axisAngle(0, 1, 0, Math.PI));
-        nq.slerp(_q2, clamp(dt * 6.5, 0, 1));
-        if (own && !back) np.lerp(_a.set(0, H, D).rot(nq).add(pl.pos), k); else np.set(0, H, D).rot(nq).add(pl.pos);
+        nq.slerp(_q2, moved ? 1 : clamp(dt * 6.5, 0, 1));
+        if (own && !back) np.sub(this.at).lerp(_a.set(0, H, D).rot(nq), k).add(pl.pos); else np.set(0, H, D).rot(nq).add(pl.pos);
         if (back) nq.copy(_q2);
       }
       this.byKeys = easy;
-      if (free) { this.aim(this.fq, Input.look.dir, dt); this.fo.lerp(_c.set(0, H * 1.1, D), ease(9)); }   // round the aircraft, which stays below the middle of the picture
+      if (free) { this.aim(this.fq, Input.look.dir, dt); this.fo.lerp(_c.set(0, H, D), ease(9)); }   // round the aircraft, which stays below the middle of the picture
       const o = _a.copy(np).sub(pl.pos).irot(nq).lerp(this.fo, w);
       this.q.copy(nq).slerp(this.fq, w); this.pos.copy(o.rot(this.q)).add(pl.pos);
     }
@@ -366,14 +374,14 @@ const CAM = {
       this.q.slerp(_q.lookDir(_b.copy(p).sub(this.pos).norm(), _c.set(0, 1, 0)), e); this.low += (0.1 - this.low) * (1 - Math.exp(-dt * 2.5));   // (the panel to choose from covers the bottom of the picture)
     } else {
       this.deadT = this.low = 0;
-      this.place(pl, clamp(dt * 14, 0, 1), dt);
-      if (this.intro > 0) { this.intro = Math.max(0, this.intro - dt / 1.15); if (this.mode !== 1) { const e = this.intro * this.intro * (3 - 2 * this.intro); this.pos.sub(pl.pos).scale(1 + 1.7 * e).add(_a.set(0, 5 * e, 0)).add(pl.pos); } }
+      this.place(pl, 1 - Math.exp(-dt * 14), dt);
+      if (this.intro > 0) { this.intro = Math.max(0, this.intro - dt / 1.15); if (this.mode !== 1) { const e = this.intro * this.intro * (3 - 2 * this.intro); this.pos.sub(pl.pos).scale(1 + 70 * e / this.far).add(_a.set(0, 5 * e, 0)).add(pl.pos); } }
     }
     // ground clamp
     const g = WORLD.groundAt(this.pos.x, this.pos.z) + 3;
     if (this.pos.y < g) this.pos.y = g;
     if (this.shakeA > 0.001) {
-      const s = this.shakeA * 0.6;
+      const s = this.shakeA * (this.mode === 1 || !pl.alive ? 0.6 : 0.015 * this.far);
       this.pos.x += rnd(-s, s); this.pos.y += rnd(-s, s); this.pos.z += rnd(-s, s);
       this.shakeA *= Math.exp(-dt * 5);
     }

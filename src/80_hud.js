@@ -244,11 +244,13 @@ const HUD = {
   // compact line: hull, gun, missiles, flares
   status(me, small, u) {
     const n = this.pen, c = this.c, W = this.W, H = this.H, cx = W / 2, y = H - (small ? 20 : 26), d = me.def, g = this.col, hp = clamp(me.hp / me.st.hp, 0, 1), bw = (small ? 130 : 190) * u, hc = hp > 0.5 ? g : hp > 0.25 ? this.warn : this.foe, by = y - 19 * u;
-    c.fillStyle = 'rgba(0,10,6,0.42)'; c.fillRect(cx - bw / 2 - 2, by - 5 * u, bw + 4, 8 * u); c.fillStyle = hc; for (let i = 0; i < 20; i++) if (i / 20 < hp) c.fillRect(cx - bw / 2 + i * bw / 20 + 1, by - 3 * u, bw / 20 - 2, 4 * u);
     const dim = this.prop ? 'rgba(255,196,107,0.55)' : 'rgba(92,255,149,0.5)', segs = [me.st.heat ? (me.gunLock > 0 ? ['GUN HOT ' + me.gunLock.toFixed(1), this.foe] : ['GUN ' + Math.round(me.heat * 100) + '%', me.heat > 0.7 ? this.warn : g]) : ['GUN ' + Math.floor(me.ammo), g]];
     const clean = s => s.replace(/[^A-Za-z0-9.\- ]/g, ''); if (d.wR) segs.push([(me.wsel === 'rad' ? '>' : '') + clean(d.wR.m.short) + ' ' + me.mR, me.wsel === 'rad' ? '#ffffff' : dim]); if (d.wI) segs.push([(me.wsel === 'ir' ? '>' : '') + clean(d.wI.m.short) + ' ' + me.mI, me.wsel === 'ir' ? '#ffffff' : dim]);
     if (me.perf.flareCd > 0) segs.push(me.flareCdT > 0 ? ['FLR ' + me.flareCdT.toFixed(1), this.warn] : ['FLR RDY', g]); if (small || this.prop) segs.push([(me.st.prop ? 'WEP ' : 'A/B ') + me.abFuel.toFixed(0) + 'S', me.abLock ? this.foe : me.abOn ? '#ffb347' : dim]);
-    const h = (small ? 10 : 10.5) * u, gap = 18 * u; let x = cx - (segs.reduce((s, a) => s + n.width(a[0], h), 0) + gap * (segs.length - 1)) / 2; for (const [s, col] of segs) { n.begin().t(s, x, y, h).end(col, 1.35 * u, 0.4); x += n.width(s, h) + gap; }
+    // a dark plate behind it all: smoke, flares and the aircraft's own flames pass right behind these letters
+    const h = (small ? 10 : 10.5) * u, gap = 18 * u, w = segs.reduce((s, a) => s + n.width(a[0], h), 0) + gap * (segs.length - 1), pw = Math.max(w, bw) + 26 * u, pt = by - 24 * u; let x = cx - w / 2; c.fillStyle = 'rgba(3,12,14,0.44)'; c.beginPath(); if (c.roundRect) c.roundRect(cx - pw / 2, pt, pw, y + 11 * u - pt, 5 * u); else c.rect(cx - pw / 2, pt, pw, y + 11 * u - pt); c.fill();
+    c.fillStyle = 'rgba(0,10,6,0.42)'; c.fillRect(cx - bw / 2 - 2, by - 5 * u, bw + 4, 8 * u); c.fillStyle = hc; for (let i = 0; i < 20; i++) if (i / 20 < hp) c.fillRect(cx - bw / 2 + i * bw / 20 + 1, by - 3 * u, bw / 20 - 2, 4 * u);
+    for (const [s, col] of segs) { n.begin().t(s, x, y, h).end(col, 1.35 * u, 0.4); x += n.width(s, h) + gap; }
     n.begin().t(Math.max(0, Math.round(me.hp)) + '/' + me.st.hp, cx, by - 14 * u, h * 0.86, 'center').end(hc, 1.2 * u, 0.4);
   },
   gunTarget(me) {

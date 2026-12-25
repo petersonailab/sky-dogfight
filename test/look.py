@@ -3,11 +3,12 @@
 python3 test/look.py [-s 1280x720] [-d pixel ratio] [-q 2] [-u query] <shot> [<shot> ...]   -> test/shots/look_<name>.png
 shot = name:mode:aircraft[:options[:javascript]]
   mode     orbit    aircraft alone, camera around it          options yaw=30,pitch=14,dist=24,fov=40; tx,ty,tz = the point of the aircraft it turns around, noz=1 the nozzle (yaw 0 = from behind)
-           fly      normal view with HUD, three AI aircraft ahead
+           fly      normal view with HUD, three AI aircraft ahead; yaw=80,pitch=20 the mouse points that far to the right and up, the aircraft turns there
            cockpit  the same from the cockpit
            menu     main menu
-  options  also: sky=day|gold|noon|dawn, n=<frames to wait>, ab=1 (afterburner), pull=1 (stick back), gun=1
+  options  also: sky=day|gold|noon|dawn, n=<frames to wait>, t=<seconds that pass before, not drawn, so they take no time>, ab=1 (afterburner), pull=1 (stick back), gun=1
   js       runs before the picture with df (test hooks) and me (own aircraft)
+           (a tight turn as the player sees it: 1:fly:f15:yaw=80,t=0.4 2:fly:f15:yaw=80,t=0.9 3:fly:f15:yaw=80,t=2)
 example: python3 test/look.py a:orbit:idf:yaw=150,dist=15 b:cockpit:su27 c:fly:rafale:pull=1,ab=1,n=60 d:menu:f22"""
 import sys, os, asyncio, json, time
 from playwright.async_api import async_playwright
@@ -31,9 +32,11 @@ SHOT = """async ([mode, ac, o, js]) => { const df = window.__df, D = Math.PI / 1
   df.UI.prefs.pBots = mode === 'orbit' ? 0 : 3; df.UI.prefs.pMode = 'ffa'; document.getElementById('tabPractice').click(); document.getElementById('goBtn').click(); await wait(() => df.Game.active); await sky(o.sky || 'day');   // (the start of a round chooses a sky of its own)
   const G = df.Game, me = G.me; G.brains.clear(); G.damageLocal = () => {}; me.invUntil = 0; me.pos.set(500, 2300, 800); me.q.ident(); me.vel.set(0, 0, -me.speed); me.trails.length = 0; if (o.ab) { me.abK = 1; me.abOn = true; me.abT = 9; me.nozC = 0; me.nozHeat = 1; } document.getElementById('ingame').style.display = mode === 'orbit' ? 'none' : '';
   G.bots.forEach((b, i) => { b.pos.set(500 + (i - 1) * 420, 2350 + i * 160, -900 - i * 900); b.q.ident(); b.vel.set(0, 0, -200); b.invUntil = 0; });
-  df.Input.apply = pl => { const c = pl.ctrl; c.pitch = o.pull ? 1 : 0; c.roll = 0; c.yaw = 0; c.ab = !!o.ab; c.gun = !!o.gun; }; df.CAM.mode = mode === 'cockpit' ? 1 : 0;
+  const I = df.Input, real = window.__apply || (window.__apply = I.apply), aim = mode !== 'orbit' && (o.yaw !== undefined || o.pitch !== undefined); I.locked = aim; if (aim) { I.dev = 'mouse'; I.aimYaw = -(o.yaw || 0) * D; I.aimPitch = (o.pitch || 0) * D; }
+  I.apply = aim ? (pl, ...a) => { I.locked = true; real.call(I, pl, ...a); pl.ctrl.ab = !!o.ab; pl.ctrl.gun = !!o.gun; } : pl => { const c = pl.ctrl; c.pitch = o.pull ? 1 : 0; c.roll = 0; c.yaw = 0; c.ab = !!o.ab; c.gun = !!o.gun; }; df.CAM.mode = mode === 'cockpit' ? 1 : 0;
   if (mode === 'orbit') { df.HUD.draw = () => df.HUD.clear(); df.CAM.update = () => { const C = df.R.cam, y = (o.yaw || 30) * D, p = (o.pitch === undefined ? 14 : o.pitch) * D, r = o.dist || 24; F = o.noz ? me.vm.flames[0].p : [0, 0, 0], at = new df.V3(F[0] + (o.tx || 0), F[1] + (o.ty || 0), F[2] + (o.tz || 0)).rot(me.q).add(me.pos); C.pos.set(at.x + Math.sin(y) * Math.cos(p) * r, at.y + Math.sin(p) * r, at.z + Math.cos(y) * Math.cos(p) * r); C.fov = (o.fov || 40) * D; C.near = 0.3; C.far = 70000; C.ox = C.oy = 0; C.q.lookDir(new df.V3().subV(at, C.pos).norm(), new df.V3(0, 1, 0)); }; }
-  if (js) await (new (Object.getPrototypeOf(async function () {}).constructor)('df', 'me', js))(df, me); document.getElementById('toast').hidden = true; window.__clock(true); }"""
+  if (js) await (new (Object.getPrototypeOf(async function () {}).constructor)('df', 'me', js))(df, me); if (o.t) { const M = df.Main, draw = M.renderWorld; let k = Math.round(o.t * 60); M.renderWorld = function () { if (k-- > 0) return; M.renderWorld = draw; return draw.apply(M, arguments); }; }
+  document.getElementById('toast').hidden = true; window.__clock(true); }"""
 
 
 async def main():

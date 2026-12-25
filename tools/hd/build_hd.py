@@ -144,6 +144,14 @@ CFG = {
                      + [dict(kind='ail', side=s, node='^Ail' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=s, node='^Rud' + 'L R'[s + 1], mid=True) for s in (-1, 1)]
                      + [dict(kind='brake', side=0, node='^Brake', pivot=(0.0, 0.79, -0.96))]),
 
+    # built for the game with Blender (tools/hd/f4/make.py writes src/f4.glb); game = drawing - (0, 0.45, 9.50)
+    'f4': dict(yaw=0, tex=2048, q=92, band=0.295, credit=dict(title='F-4E Phantom II', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+               # four AIM-7 half sunk into the belly, two AIM-9 on the shoulders of each inner pylon
+               stores=[S('rad', -0.50, -3.57, y=-0.600), S('rad', 0.50, -3.57, y=-0.600), S('rad', -1.055, 1.84, y=-0.645), S('rad', 1.055, 1.84, y=-0.645),
+                       S('ir', -2.402, -0.70, y=-0.822), S('ir', 2.402, -0.70, y=-0.822), S('ir', -1.858, -0.70, y=-0.822), S('ir', 1.858, -0.70, y=-0.822)],
+               flames=[dict(p=[s * 0.66, -0.24, 5.10], r=0.41) for s in (-1, 1)],
+               bones=[dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='ail', side=s, node='^Ail' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=0, node='^Rudder', mid=True)]),
+
     # built for the game with Blender (tools/hd/idf/make.py writes src/idf.glb): x and z as measured on the drawings
     'idf': dict(yaw=0, tex=2048, q=93, credit=dict(title='F-CK-1 Ching-Kuo', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
                 # two under the wings, two in line in the trough under the belly (the front one goes first), two on the wingtip rails

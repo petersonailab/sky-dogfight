@@ -66,3 +66,4 @@ async def main():
         await b.close()
     print('ALL PASS' if not fails else 'FAILED: ' + '; '.join(fails))
 asyncio.run(net() if sys.argv[1:] == ['net'] else main())
+raise SystemExit(1 if fails else 0)

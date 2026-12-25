@@ -126,3 +126,4 @@ async def main():
     if a[:1] == ['shots']: return await shots(*a[1:])
     await (net() if a == ['net'] else cam() if a == ['cam'] else rules()); print('ALL PASS' if not fails else 'FAILED: ' + '; '.join(fails))
 asyncio.run(main())
+raise SystemExit(1 if fails else 0)

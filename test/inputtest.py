@@ -114,3 +114,4 @@ async def main():
     print('ALL PASS' if not fails else 'FAILED: ' + '; '.join(fails))
 
 asyncio.run(main())
+raise SystemExit(1 if fails else 0)

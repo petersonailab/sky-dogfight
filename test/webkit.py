@@ -67,15 +67,15 @@ def main():
             go(URL + f'?visit{visit}'); t = time.time(); js("window.__err = []; window.addEventListener('error', e => window.__err.push(String(e.message))); window.addEventListener('unhandledrejection', e => window.__err.push('rejected ' + e.reason)); const c = console.error; console.error = (...a) => { window.__err.push(a.join(' ').slice(0, 300)); c(...a); };")
             while not js('return !!(window.__df && __df.Main.ready)'): time.sleep(0.2)
             js("const g = __df.GFX; g.dynamic = false; g.setLevel = () => {}; window.__k = g.most; g.most = () => 0.12;")   # tiny pictures while the models arrive
-            while js('return Object.keys(__df.HD.models).length') < 15 and time.time() - t < 50: time.sleep(0.4)
+            while js('return Object.keys(__df.HD.models).length') < 16 and time.time() - t < 50: time.sleep(0.4)
             n, k = js('return Object.keys(__df.HD.models).length'), js("return performance.getEntriesByType('resource').filter(e => /models\\//.test(e.name)).length"); print(f'visit {visit}: {n} of 15 models after {time.time() - t:.0f} s, {k} asked for on the network')
-            if n < 15 or (visit == 2 and k): bad.append(f'visit {visit}')
+            if n < 16 or (visit == 2 and k): bad.append(f'visit {visit}')
         js("__df.GFX.most = window.__k;"); frames(3); shot('wk_menu.png'); js("document.getElementById('goBtn').click();"); frames(2)
         js("const G = __df.Game; G.brains.clear(); G.damageLocal = () => {}; __df.Input.apply = () => {}; G.me.pos.set(500, 2300, 800); G.bots.forEach((b, i) => { b.pos.set(300 + i * 260, 2350 + i * 40, -900 - i * 500); b.vel.set(0, 0, -200); }); __df.W.dropFlares(G.me, 0);"); frames(5); shot('wk_fly.png')
         if AC == 'f22': js("const me = __df.Game.me; me.mslCd = 0; me.wsel = 'rad'; __df.W.fire(me, performance.now());"); frames(4); shot('wk_bay.png'); bad += [] if js('return !!__df.HUD.bayR') else ['bay camera']; frames(20)   # the open weapon bay in its small picture
         js('__df.CAM.mode = 1;'); frames(8); shot('wk_cockpit.png')
         e = js('return __df.R.gl.getError()'), js('return window.__err'); print('WebGL error', e[0], 'script errors', e[1]); bad += ['errors'] if e[0] or e[1] else []
     finally: stop()
-    print('ALL PASS' if not bad else 'FAILED: ' + '; '.join(bad))
+    print('ALL PASS' if not bad else 'FAILED: ' + '; '.join(bad)); sys.exit(1 if bad else 0)
 
 if __name__ == '__main__': main()

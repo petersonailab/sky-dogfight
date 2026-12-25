@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__)); bad = 0
-VERT = np.dtype([('p', '<i2', 3), ('slot', '<i2'), ('n', 'i1', 3), ('bone', 'u1'), ('uv', '<u2', 2)]); JETS = 'f15 f16 f14 f22 su27 su30 typhoon rafale m2000 idf mig21'.split()
+VERT = np.dtype([('p', '<i2', 3), ('slot', '<i2'), ('n', 'i1', 3), ('bone', 'u1'), ('uv', '<u2', 2)]); JETS = 'f15 f16 f14 f4 f22 su27 su30 typhoon rafale m2000 idf mig21'.split()
 
 
 def check(ok, name, what, more=''):
