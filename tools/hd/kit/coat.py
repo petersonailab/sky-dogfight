@@ -12,8 +12,8 @@ BIG = int(os.environ.get('HD_SCALE', 1)); SS = 1 if BIG > 1 or os.environ.get('H
 # set by the aircraft: atlas {texture: beginnings of the names of its charts, None = all others}, dens {beginning of a chart's name: relative
 # resolution}, paint(chart), outline(z) of the body (see geom.loft), chart_v(z, features, t, upper), store: file for sections worked out before
 # (not in the repository) and mark, which tells whether it still fits, colours {name: hex} of the plain colours in bits.SW
-# size: side of the textures in pixels, dmax: most pixels per metre
-JOB = dict(atlas={}, dens={}, paint=None, outline=None, chart_v=None, store=None, mark='', colours={}, size=2048, dmax=260)
+# size: side of the textures in pixels, dmax: most pixels per metre, joints: how strongly the panel joints show (see detail)
+JOB = dict(atlas={}, dens={}, paint=None, outline=None, chart_v=None, store=None, mark='', colours={}, size=2048, dmax=260, joints=1.0)
 
 
 def setup(**k): JOB.update(k)
@@ -184,18 +184,20 @@ def rivet_rows(L, step=.042, off=.016):
 
 # ---------------------------------------------------------------- finishing: lines, rivets, wear
 def detail(ch, major=(), minor=(), riv=(), slots=(), holes=(), panels=(), w=.0042):
-    """panel lines (dark, with a faint light edge), fine lines, rivets, slots (dark areas), round holes, slightly different panels"""
+    """panel lines (dark, with a faint light edge), fine lines, rivets, slots (dark areas), round holes, slightly different panels.
+    JOB['joints']: how strongly joints and rivets show. 1: every joint is a dark line; much less for a smooth skin whose joints are filled and painted over"""
+    k = JOB['joints']
     if len(panels):
         g = np.random.default_rng(hash_(ch.name)); f = np.ones(ch.cov.shape, np.float32)
         for q in panels: f += (ch.poly([q], .002).astype(np.float32) / 255) * float(g.uniform(-.045, .035))
         ch.mul(f)
-    r = rivet_rows(list(riv) if len(riv) else list(major)); m = ch.dots(r, .0027) if len(r) else ch.zero(); ch.mix(m, BLACK, .30)
-    if len(minor): ch.mix(ch.lines(minor, w * .72), BLACK, .36)
+    r = rivet_rows(list(riv) if len(riv) else list(major)); m = ch.dots(r, .0027) if len(r) else ch.zero(); ch.mix(m, BLACK, .30 * k)
+    if len(minor): ch.mix(ch.lines(minor, w * .72), BLACK, .36 * k)
     if len(major):
-        m = ch.lines(major, w); hl = cv2.warpAffine(m, np.float32([[1, 0, SS * .9], [0, 1, SS * .9]]), m.shape[::-1]); ch.mix(np.clip(hl.astype(np.int16) - m, 0, 255).astype(np.uint8), WHITE, .13); lum = np.clip((ch.col.mean(2) - .5) / .25, 0, 1); ch.mix(m.astype(np.float32) / 255 * (.60 - .16 * lum), BLACK)
-        ch.mix(cv2.GaussianBlur(m, (0, 0), .010 * ch.s), BLACK, .22)       # dirt that gathers along the joints
+        m = ch.lines(major, w); hl = cv2.warpAffine(m, np.float32([[1, 0, SS * .9], [0, 1, SS * .9]]), m.shape[::-1]); ch.mix(np.clip(hl.astype(np.int16) - m, 0, 255).astype(np.uint8), WHITE, .13 * k); lum = np.clip((ch.col.mean(2) - .5) / .25, 0, 1); ch.mix(m.astype(np.float32) / 255 * (.60 - .16 * lum) * k, BLACK)
+        ch.mix(cv2.GaussianBlur(m, (0, 0), .010 * ch.s), BLACK, .22 * k)       # dirt that gathers along the joints
     if len(slots): ch.mix(ch.poly(slots), BLACK, .93)
-    if len(holes): ch.mix(ch.dots(holes, .010), BLACK, .85)
+    if len(holes): ch.mix(ch.dots(holes, .007 + .003 * k), BLACK, .85 * (1 + k) / 2)
 
 
 def grille(ch, Q, n=5):
