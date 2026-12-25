@@ -257,7 +257,7 @@ const UI = {
     Shadow.begin(); if (Shadow.on) p.castShadow(); Shadow.end();
     Env.bind(); Env.updateProbe(); FX.lights(lamp); Clouds.render();
     R.begin(); if (R.direct) R.drawSky(); p.drawBody(true); Light.run(); Clouds.drawPuffs(); p.drawFlames(now);
-    Post.focus.d = dist; Post.focus.far = 6; Post.focus.near = Post.focus.air = 0; Post.haze([p]); Post.run(); R.keep();
+    Post.focus.d = dist; Post.focus.far = 6; Post.focus.near = Post.focus.air = 0; Post.run(); R.keep();
   },
   // ---------- go / leave ----------
   updateGo() {

@@ -114,7 +114,7 @@ const Main = {
     FXQ.begin(); W.drawTracers(); W.drawMissileGlow(); FXQ.end();
     FX.draw(); FXQ.draw();
     if (inside) Cockpit.drawGlass(me);
-    const bay = me && HUD.bayR && this.bayView(me, HUD.bayR, now); this.lens(me, inside); Post.haze(list);
+    const bay = me && HUD.bayR && this.bayView(me, HUD.bayR, now); this.lens(me, inside);
     Post.run(); if (bay) Post.inset(this.bv.G, bay[0], bay[1], bay[2]); R.keep();
   },
   // what is in focus: the aircraft in view, always sharp like all others; towards the horizon the air makes sea and clouds a touch softer. After a crash
