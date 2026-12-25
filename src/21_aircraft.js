@@ -381,8 +381,8 @@ const AC_DEFS = [
   {
     id: 'rafale', era: 'jet', name: '陣風 F3-R', en: 'RAFALE F3-R', country: '法國', first: 1986, len: 15.27, span: 10.9,
     gun: 'GIAT 30M791 30 mm 機砲', note: '法國的鴨翼三角翼雙發戰機。全掛 8 枚 MICA IR 紅外線飛彈：中程也能鎖定（11.5 公里），轉向靈活，也不容易被熱焰彈騙走。',
-    // the grey of the detailed model, French roundels
-    paint: { pattern: 0, top: '#80858a', bot: '#7c8083', c2: '#80858a', c3: '#80858a', scale: 0.3, rad: '#87857f', radZ: 1.45, glass: '#3f4a4e', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [4.5, 11.05, 0.285] }, { side: [6.98, -0.02, 0.2] }] },
+    // the grey of the detailed model with its faint panel lines, French roundels
+    paint: { pattern: 0, top: '#80858a', bot: '#7c8083', c2: '#80858a', c3: '#80858a', scale: 0.3, rad: '#87857f', radZ: 1.45, glass: '#3f4a4e', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [4.5, 11.05, 0.285] }, { side: [6.98, -0.02, 0.2] }] },
     // GIAT 30: 24 rounds/s, 365 damage/s; overheats after 2.55 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 204, vab: 1389, vmax: 1230, vtab: 680, vt: 422, vc: 792, vr: 144, vs: 198, vcl: 486, aab: 46, acc: 29, wb: 40, wh: 15, roll: 230, resp: 7,
       abFuel: 15.6, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,

@@ -401,7 +401,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 21059</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 4f0fc</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -438,7 +438,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 21059</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 4f0fc</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -3676,8 +3676,8 @@ const AC_DEFS = [
   {
     id: 'rafale', era: 'jet', name: '陣風 F3-R', en: 'RAFALE F3-R', country: '法國', first: 1986, len: 15.27, span: 10.9,
     gun: 'GIAT 30M791 30 mm 機砲', note: '法國的鴨翼三角翼雙發戰機。全掛 8 枚 MICA IR 紅外線飛彈：中程也能鎖定（11.5 公里），轉向靈活，也不容易被熱焰彈騙走。',
-    // the grey of the detailed model, French roundels
-    paint: { pattern: 0, top: '#80858a', bot: '#7c8083', c2: '#80858a', c3: '#80858a', scale: 0.3, rad: '#87857f', radZ: 1.45, glass: '#3f4a4e', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [4.5, 11.05, 0.285] }, { side: [6.98, -0.02, 0.2] }] },
+    // the grey of the detailed model with its faint panel lines, French roundels
+    paint: { pattern: 0, top: '#80858a', bot: '#7c8083', c2: '#80858a', c3: '#80858a', scale: 0.3, rad: '#87857f', radZ: 1.45, glass: '#3f4a4e', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [4.5, 11.05, 0.285] }, { side: [6.98, -0.02, 0.2] }] },
     // GIAT 30: 24 rounds/s, 365 damage/s; overheats after 2.55 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 204, vab: 1389, vmax: 1230, vtab: 680, vt: 422, vc: 792, vr: 144, vs: 198, vcl: 486, aab: 46, acc: 29, wb: 40, wh: 15, roll: 230, resp: 7,
       abFuel: 15.6, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
@@ -4158,14 +4158,14 @@ const HD_CREDIT = {
   bf109: ['BF 109 F-2 Messerschmitt', 'GRIP420', 'CC BY 4.0'],
 };
 // what each type is painted with: metal, smoothness, depth of the relief, brightness of the paint. Parts with a name of their own in the file are of another material (HD_PART)
-const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.85, 1], f14: [0.04, 0.4, 0.85, 1], f15: [0.04, 0.4, 0.85, 1], f4: [0.04, 0.3, 0.8, 1], rafale: [0.04, 0.4, 0.85, 1], f22: [0.3, 0.46, 0.5, 1], su27: [0.04, 0.4, 0.55, 0.84], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
+const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.85, 1], f14: [0.04, 0.4, 0.85, 1], f15: [0.04, 0.4, 0.85, 1], f4: [0.04, 0.3, 0.8, 1], rafale: [0.04, 0.4, 0.45, 1], f22: [0.3, 0.46, 0.5, 1], su27: [0.04, 0.4, 0.55, 0.84], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
 const HD_PART = [[/plume|engine|exhaust/i, [0.85, 0.5, 1, 1]], [/gold/i, [0.95, 0.68, 0, 1]], [/screen/i, [0, 0.88, 0, 1]], [/dark|black/i, [0.02, 0.28, 0.5, 1]], [/pil(ot)?$/i, [0, 0.2, 0.5, 1]]];
 // the exhaust nozzles (tools/hd/nozzles.py): bare metal outside, scorched and sooty inside
 const HD_NOZ = { noz_out: [0.86, 0.56, 1, 1], noz_in: [0.3, 0.3, 1, 1] };
 // corrections to the nozzle data stored in the files: flat two-dimensional nozzles (F-22)
 const HD_FLAME = { f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 // fingerprint and size of each file in models/, filled in by build.py
-const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["95bd4839",2123216],"f15":["650c86d0",2008948],"f16":["83befcab",574196],"f22":["bd6f75c4",1437036],"f4":["5ac803fb",2185184],"idf":["5f0612fd",1411432],"m2000":["c62d9946",2177228],"mig21":["9b13b517",2088468],"missiles":["4113f24f",688172],"p51":["1c8b2f5c",346288],"rafale":["f3543f45",1690188],"spit":["c6c0684e",1299060],"su27":["1fad6160",759228],"su30":["8dcd20a5",1153296],"typhoon":["4567ca84",915964]};
+const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["95bd4839",2123216],"f15":["650c86d0",2008948],"f16":["83befcab",574196],"f22":["bd6f75c4",1437036],"f4":["5ac803fb",2185184],"idf":["5f0612fd",1411432],"m2000":["c62d9946",2177228],"mig21":["9b13b517",2088468],"missiles":["4113f24f",688172],"p51":["1c8b2f5c",346288],"rafale":["1b0fd4f7",1562064],"spit":["c6c0684e",1299060],"su27":["1fad6160",759228],"su30":["8dcd20a5",1153296],"typhoon":["4567ca84",915964]};
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -4385,12 +4385,13 @@ const Skins = {
     const lite = typeof GFX !== 'undefined' && GFX.q === 1, N = lite ? 1024 : 2048, sh = m.shift, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); if (!c) return null;
     const d = m.data; let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, hs = 0; for (let i = 0; i < d.length; i += 9) { if (d[i + 6] === MAT.PROP) continue; z0 = Math.min(z0, d[i + 2]); z1 = Math.max(z1, d[i + 2]); y0 = Math.min(y0, d[i + 1]); y1 = Math.max(y1, d[i + 1]); hs = Math.max(hs, Math.abs(d[i])); }
     const L = z1 - z0, hy = y1 - y0, tot = 2 * hs + 2 * hy, a = hs / tot, b = hy / tot, rng = mulberry(def.id.charCodeAt(0) * 131 + def.id.charCodeAt(1)), prop = def.era === 'prop', P = def.paint;
-    const kx = N / L, ka = a * N / hs, kb = b * N / hy, INK = prop ? 'rgba(20,18,12,' : 'rgba(18,22,26,';
+    const kx = N / L, ka = a * N / hs, kb = b * N / hy, INK = prop ? 'rgba(20,18,12,' : 'rgba(18,22,26,', thin = P.lines === undefined ? 1 : P.lines;
     // sheets in metres, builder coordinates (z from the nose): 0 top, 1 bottom, 2 right side, 3 left side
     const sheet = i => { if (i < 2) c.setTransform(kx, 0, 0, ka, (-sh - z0) * kx, i * a * N); else c.setTransform(kx, 0, 0, kb, (-sh - z0) * kx, (2 * a + (i - 2) * b) * N - y0 * kb); };
-    const line = (pts, w, al) => { c.strokeStyle = INK + al + ')'; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); };
-    const rivets = (x0, y0_, x1, y1_) => { if (lite) return; const l = Math.hypot(x1 - x0, y1_ - y0_), n = Math.floor(l / 0.062); c.fillStyle = INK + '0.3)'; for (let i = 0; i <= n; i++) { const t = i / n; c.fillRect(x0 + (x1 - x0) * t - 0.0045, y0_ + (y1_ - y0_) * t - 0.0045, 0.009, 0.009); } };
-    const door = (x, y, w, h, tone) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, Math.min(w, h) * 0.18); else c.rect(x, y, w, h); if (tone) { c.fillStyle = tone > 0 ? `rgba(255,255,255,${tone})` : `rgba(0,0,0,${-tone})`; c.fill(); } c.strokeStyle = INK + '0.5)'; c.lineWidth = 0.011; c.stroke(); };
+    // how strongly the joints show (paint.lines, 1 = dark lines); the gaps of flaps and rudders (above 0.6) stay clearer than the rest
+    const line = (pts, w, al) => { c.strokeStyle = INK + al * (al > 0.6 ? 0.4 + 0.6 * thin : thin) + ')'; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); };
+    const rivets = (x0, y0_, x1, y1_) => { if (lite) return; const l = Math.hypot(x1 - x0, y1_ - y0_), n = Math.floor(l / 0.062); c.fillStyle = INK + 0.3 * thin + ')'; for (let i = 0; i <= n; i++) { const t = i / n; c.fillRect(x0 + (x1 - x0) * t - 0.0045, y0_ + (y1_ - y0_) * t - 0.0045, 0.009, 0.009); } };
+    const door = (x, y, w, h, tone) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, Math.min(w, h) * 0.18); else c.rect(x, y, w, h); if (tone) { c.fillStyle = tone > 0 ? `rgba(255,255,255,${tone})` : `rgba(0,0,0,${-tone})`; c.fill(); } c.strokeStyle = INK + 0.5 * thin + ')'; c.lineWidth = 0.011; c.stroke(); };
     // fuselage outline at a station, from the widest body part
     const bodyAt = z => { let w = 0, t = -9, bt = 9; for (const { st, x } of m.bodies) { if (z < st[0].z || z > st[st.length - 1].z) continue; let i = 0; while (i < st.length - 2 && st[i + 1].z < z) i++; const A = st[i], B = st[i + 1], u = clamp((z - A.z) / (B.z - A.z || 1), 0, 1), g = (k, df) => lerp(A[k] === undefined ? df(A) : A[k], B[k] === undefined ? df(B) : B[k], u), Y = g('y', () => 0), W2 = g('w', () => 0); void x; if (W2 > w) w = W2; t = Math.max(t, Y + g('h', () => 0)); bt = Math.min(bt, Y - g('hb', s => s.h)); } return { w, t, b: bt }; };
     const zs = m.bodies.map(q => q.st), zA = Math.min(...zs.map(s => s[0].z)), zB = Math.max(...zs.map(s => s[s.length - 1].z)), len = zB - zA;
