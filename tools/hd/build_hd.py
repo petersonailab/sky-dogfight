@@ -90,26 +90,12 @@ CFG = {
                   stores=[S('rad', -2.5, 1.0, rail=True), S('rad', 2.5, 1.0, rail=True), S('ir', -1.6, 1.2, pylon=True), S('ir', 1.6, 1.2, pylon=True)],
                   bones=[dict(kind='stab', side=s, cbox=dict(x=(0.4, 1.9), z=(3.8, 6.7), y=(0.05, 0.35), sx=1.0, mintris=50), xsign=s) for s in (-1, 1)]
                        + [dict(kind='ail', side=s, cbox=dict(x=(1.85, 3.1), z=(2.0, 2.8), y=(-0.15, 0.15), sx=0.9, mintris=50), xsign=s) for s in (-1, 1)]),
-    'rafale': dict(yaw=-90, tex=2048, credit=dict(title='Dassault Rafale', author='andertan', license='CC BY 4.0',
-                                                  url='https://sketchfab.com/3d-models/dassault-rafale-fabb8472bc2e413282c80406b13ff1a7'),
-                   # the elevons and the rudder are not separate parts: their hinge lines (the panel lines of the texture)
-                   # are cut through the wing and fin skins, then the triangles behind them are picked by centroid
-                   cuts=[dict(p=(0, 0, 4.0), n=(0, 0, 1), x=(1.0, 4.75), y=(-0.7, 0.1), z=(-3.0, 5.3)),      # elevon hinge
-                         dict(p=(1.25, 0, 0), n=(1, 0, 0), x=(1.0, 1.7), y=(-0.7, 0.1), z=(4.0, 5.3)),       # inboard end
-                         dict(p=(2.62, 0, 0), n=(1, 0, 0), x=(2.0, 3.3), y=(-0.7, 0.1), z=(4.0, 5.3)),       # inboard | outboard
-                         dict(p=(4.55, 0, 0), n=(1, 0, 0), x=(4.0, 4.75), y=(-0.7, 0.1), z=(4.0, 5.3)),      # outboard end
-                         dict(p=(0, 1.0, 5.43), n=(0, -0.6, 1), x=(0, 0.25), y=(0.5, 2.8), z=(4.6, 7.4)),    # rudder hinge
-                         dict(p=(0, 0.62, 0), n=(0, 1, 0), x=(0, 0.25), y=(0.3, 1.5), z=(5.0, 7.4)),         # rudder root
-                         dict(p=(0, 2.6, 0), n=(0, 1, 0), x=(0, 0.25), y=(1.8, 3.0), z=(5.0, 7.4))],         # under the fin-tip pod
-                   # 8 MICA IR, fired from the fuselage outward: rear fuselage, mid and outer wing pylons, wingtip rails
-                   stores=[S('ir', -0.65, 2.2), S('ir', 0.65, 2.2), S('ir', -2.75, 2.3, pylon=True), S('ir', 2.75, 2.3, pylon=True),
-                           S('ir', -3.75, 3.2, pylon=True), S('ir', 3.75, 3.2, pylon=True), S('ir', -4.805, 3.3, rail=True), S('ir', 4.695, 3.3, rail=True)],
-                   flames=[dict(p=[-0.508, -0.143, 6.22], r=0.3), dict(p=[0.492, -0.143, 6.22], r=0.3)],
-                   bones=[dict(kind='canard', side=s, tbox=dict(x=(1.2, 2.3), y=(0.04, 0.3), z=(-3.2, -0.9)), xsign=s) for s in (-1, 1)]
-                        + [dict(kind='elevon', side=s, tbox=dict(x=(1.25, 2.62), y=(-0.7, 0.1), z=(4.0, 5.3)), xsign=s) for s in (-1, 1)]
-                        + [dict(kind='elevon', side=s, tbox=dict(x=(2.62, 4.55), y=(-0.7, 0.1), z=(4.0, 5.3)), xsign=s) for s in (-1, 1)]
-                        + [dict(kind='rud', side=0, tbox=dict(x=(0, 0.25), y=(0.62, 2.6), z=(4.6, 7.4), half=((0, 1.0, 5.43), (0, -0.6, 1))),
-                                pivot=(-0.008, 0.62, 5.202), axis=(0, 1, 0.6))]),     # the hinge line on the fin mid-plane (x -0.008)
+    # built for the game with Blender (tools/hd/rafale/make.py writes src/rafale.glb); game = drawing - (0, 0.45, 7.94)
+    'rafale': dict(yaw=0, tex=2048, q=92, band=0.355, credit=dict(title='Rafale C F3-R', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+                   # 8 MICA IR, fired from the fuselage outward: rear corners of the fuselage, mid and outer wing pylons, wingtip rails
+                   stores=[S('ir', s * x, z, y=y) for x, y, z in ((0.98, -1.010, 2.96), (2.95, -0.880, 2.01), (4.27, -0.913, 2.91), (5.548, -0.550, 3.11)) for s in (-1, 1)],
+                   flames=[dict(p=[s * 0.735, -0.170, 6.26], r=0.377) for s in (-1, 1)],
+                   bones=[dict(kind='canard', side=s, node='^Canard' + 'L R'[s + 1], z=-1.99) for s in (-1, 1)] + [dict(kind='elevon', side=s, node='^Elevon' + k + 'L R'[s + 1]) for k in 'IO' for s in (-1, 1)] + [dict(kind='rud', side=0, node='^Rudder', mid=True)]),
 
     'su30': dict(yaw=90, tex=2048, credit=dict(title='Sukhoi Su-30 flanker c', author='andertan', license='CC BY 4.0',
                                                url='https://sketchfab.com/3d-models/sukhoi-su-30-flanker-c-92ca062c90fd45ffb6ce8144dc46004a'),
@@ -369,7 +355,7 @@ def build(name):
         if kind in ('stab', 'canard'):
             root = P[ax_ <= x_in + 0.2 * span]
             zf, zb = root[:, 2].min(), root[:, 2].max()
-            pivot = [float(np.sign(P[:, 0].mean()) * x_in), float(root[:, 1].mean()), float(zf + 0.35 * (zb - zf))]
+            pivot = [float(np.sign(P[:, 0].mean()) * x_in), float(root[:, 1].mean()), float(bc.get('z', zf + 0.35 * (zb - zf)))]      # z: where the shaft is, if known
             axis = [1.0, 0.0, 0.0]
         elif kind == 'prop':
             # spins about the fore-aft axis through the hub; also gives the blur disc (blade plane, radius).

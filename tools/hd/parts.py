@@ -7,12 +7,12 @@ from frame import LEN, rot_y, rot_x, best_yaw
 from preview import tri_colors
 
 YAW = {'f16': 0, 'f22': 0, 'f14': 0, 'su27': 90, 'typhoon': 90, 'mig21': 180, 'm2000': 180, 'p51': 180, 'spit': 180, 'bf109': 90,
-       'rafale': -90, 'su30': 90, 'f15': 0, 'idf': 0, 'f4': 0}
+       'rafale': 0, 'su30': 90, 'f15': 0, 'idf': 0, 'f4': 0}
 # skinned models: joint poses to apply (Bf 109: its own 'FakeFly' animation pose = level attitude, gear folded)
 POSE = {'bf109': {'Gear_L_05': {'rotation': [0.7431, 0, 0, 0.6691]}, 'Gear_R_07': {'rotation': [-0.7431, 0, 0, 0.6691]},
                   'Body_01': {'rotation': [0, 0.6996, 0, 0.7145]}}}
 # models built to scale whose origin is given instead of worked out from their outline: (height, distance behind the nose) of the game's origin
-ORIGIN = {'f15': (0.50, 10.28), 'f4': (0.45, 9.50)}
+ORIGIN = {'f15': (0.50, 10.28), 'f4': (0.45, 9.50), 'rafale': (0.45, 7.94)}
 
 
 def to_game(name, path=None, yaw=None, pitch=0.0):

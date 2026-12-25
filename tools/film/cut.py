@@ -120,7 +120,7 @@ def end(im, f):   # the name of the game and where to find it
     q = ease((u - 76) / 16) * k; t = 'petersonailab.github.io/sky-dogfight'; w = width(t, 'latin2', 33, 0.05) / 2 + 40; box = bar(W / 2 - w, 744, 2 * w, 62); rim = box - bar(W / 2 - w + 2, 746, 2 * w - 4, 58); im = lay(im, box, (0.02, 0.03, 0.05), q * 0.55); im = lay(im, rim, AMBER, q * 0.9); im = lay(im, word(t, 'latin2', 33, 0.05, W / 2, 775), a=q)
     q = ease((u - 92) / 16) * k; im = lay(im, word('15 款戰機　多人連線　免費免安裝', 'sans', 25, 0.24, W / 2, 858), a=q * 0.92, shade=0.6, spread=12)
     q = ease((u - 104) / 16) * k; im = lay(im, word('全片畫面皆由遊戲引擎繪製　配樂與音效自製', 'sans', 17, 0.14, W / 2, 990), a=q * 0.62)
-    im = lay(im, word('3D models (CC BY 4.0, Sketchfab):  Su-30, Rafale — andertan   F-16 — Carlos.Maciel   Mirage 2000, AIM-120 — Jeyhun1985   Spitfire — KojfDiscord   AIM-9, AIM-54 — Civorsky   R-73 — Rhine_Lab_Muelsyse', 'latin2', 14, 0.02, W / 2, 1024), a=q * 0.5); return im
+    im = lay(im, word('3D models (CC BY 4.0, Sketchfab):  Su-30 — andertan   F-16 — Carlos.Maciel   Mirage 2000, AIM-120 — Jeyhun1985   Spitfire — KojfDiscord   AIM-9, AIM-54 — Civorsky   R-73 — Rhine_Lab_Muelsyse', 'latin2', 14, 0.02, W / 2, 1024), a=q * 0.5); return im
 
 
 def titles(im, f):

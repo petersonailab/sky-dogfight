@@ -96,7 +96,9 @@ const Skins = {
         row(up, -0.11, 12); row(lo, 0.1, 11); c.fillStyle = W; c.strokeStyle = K; c.lineWidth = 0.012; c.beginPath(); c.ellipse(1.8, 0.44 + Y, 0.155, 0.065, 0, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#a3231d'; c.beginPath(); c.arc(1.8, 0.44 + Y, 0.052, 0, TAU); c.fill(); c.fillStyle = K; c.beginPath(); c.arc(1.8, 0.44 + Y, 0.03, 0, TAU); c.fill();
         c.fillStyle = 'rgba(160,42,34,0.9)'; c.fillRect(11.72, 0.4, 0.035, 0.95);
       }
-    } else if (def.era === 'jet') { const n = { f16: '87-0310', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
+    } else if (def.id === 'rafale') { // code of the squadron and formation lights
+      both('30-VE', 4.3, -0.5, 0.29, INK + '0.8)', { w: 600 }); both('152', 13.92, 0.91, 0.13, INK + '0.8)'); for (const i of [2, 3]) { sheet(i); c.fillStyle = 'rgba(222,186,62,0.95)'; c.fillRect(2.77, -0.11, 0.41, 0.07); c.fillStyle = 'rgba(216,152,47,0.95)'; c.fillRect(12.75, -0.02, 0.33, 0.076); }
+    } else if (def.era === 'jet') { const n = { f16: '87-0310', su27: '36', su30: '71', typhoon: 'ZK 344', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
   },
   emblem(c, k, r, P) {
     const star = (R2, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R2 * 0.382 : R2; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }, disc = (R2, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.fill(); };

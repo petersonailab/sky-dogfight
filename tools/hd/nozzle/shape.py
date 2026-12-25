@@ -14,11 +14,13 @@ from kit.geom import Patch, PATCHES, add, lerp, smooth
 # at: the hinge in the frame of the game (x: right engine), lean: how much the axis drifts per metre (x, y); look: what the petals look like
 # (see paint.py); ribs: profile across a petal [(place -1..1, height in mm)]; tip: how much narrower the petals are at the exit than they could be, so that
 # more of the seals shows; tilt: how far the exit is tipped (aft per metre upwards); clips: blocks at the corners of the petals
+# cover: a riveted plate on every petal (from, to: parts of its length, part of its width); latch: number of latches round the front of the ring
 RIB = {'spine': [(-1, -9), (-1, 0), (-.80, 1.5), (-.16, 2), (-.09, 9), (.09, 9), (.16, 2), (.80, 1.5), (1, 0), (1, -9)],
        'flat': [(-1, -8), (-1, 0), (-.86, 2), (0, 3), (.86, 2), (1, 0), (1, -8)],
        'edge': [(-1, -8), (-1, 3), (-.84, 4), (-.76, 0), (0, 1), (.76, 0), (.84, 4), (1, 3), (1, -8)],
        'thin': [(-1, -6), (-1, 0), (-.5, 1.5), (.5, 1.5), (1, 0), (1, -6)],
-       'pads': [(-1, -8), (-1, 0), (-.94, 2.5), (-.84, 1), (0, 2), (.84, 1), (.94, 2.5), (1, 0), (1, -8)]}
+       'pads': [(-1, -8), (-1, 0), (-.94, 2.5), (-.84, 1), (0, 2), (.84, 1), (.94, 2.5), (1, 0), (1, -8)],
+       'plain': [(-1, -8), (-1, 0), (-.5, 0), (0, 0), (.5, 0), (1, 0), (1, -8)]}
 T = {
     'f15': dict(n=12, band=.47, r0=.602, rh=.594, l=.83, ro=.520, rc=.352, rt=.415, tc=.300, zt=.36, rl=.475, deep=1.10, gap=.09, bow=.016, look='f110', rib='spine', at=(.70, -.105, 6.81), lean=(0, 0)),
     'f16': dict(n=12, band=.37, r0=.648, rh=.612, l=.95, ro=.508, rc=.352, rt=.415, tc=.300, zt=.40, rl=.510, deep=1.05, gap=.09, bow=.022, look='f110', rib='spine', at=(0, .098, 5.67), lean=(0, -.0185)),
@@ -26,7 +28,7 @@ T = {
     'su27': dict(n=16, band=.47, r0=.594, rh=.552, l=.80, ro=.472, rc=.322, rt=.392, tc=.285, zt=.38, rl=.470, deep=1.05, gap=.10, bow=.014, look='al31', rib='edge', at=(1.17, .060, 7.71), lean=(0, -.006)),
     'su30': dict(n=16, band=.49, r0=.612, rh=.580, l=.80, ro=.500, rc=.342, rt=.412, tc=.300, zt=.38, rl=.490, deep=1.05, gap=.10, bow=.014, look='al31', rib='edge', at=(1.2795, -.581, 8.52), lean=(0, 0)),
     'typhoon': dict(n=12, band=.06, r0=.443, rh=.440, l=.60, ro=.378, rc=.268, rt=.312, tc=.232, zt=.36, rl=.372, deep=.90, gap=.08, bow=.012, look='ej200', rib='flat', at=(.494, .007, 5.98), lean=(0, 0)),
-    'rafale': dict(n=10, band=.08, r0=.468, rh=.452, l=.50, ro=.368, rc=.258, rt=.302, tc=.224, zt=.34, rl=.375, deep=.85, gap=.07, bow=.012, look='m88', rib='flat', at=(.500, -.143, 5.79), lean=(0, 0)),
+    'rafale': dict(n=10, band=.11, r0=.434, rh=.429, l=.46, ro=.394, rc=.292, rt=.322, tc=.240, zt=.34, rl=.372, deep=.85, gap=.035, bow=.008, look='m88', rib='plain', at=(.735, -.170, 5.80), lean=(0, 0), cover=(.10, .915, .74), latch=8),
     'm2000': dict(n=16, band=.10, r0=.586, rh=.572, l=.55, ro=.530, rc=.415, rt=.420, tc=.345, zt=.34, rl=.475, deep=1.10, gap=.08, bow=.006, look='m53', rib='edge', at=(0, -.004, 6.34), lean=(0, .033)),
     'idf': dict(n=14, band=.09, r0=.408, rh=.404, l=.56, ro=.366, rc=.262, rt=.290, tc=.218, zt=.36, rl=.325, deep=.72, gap=.08, bow=.012, look='f125', rib='flat', at=(.4226, -.0362, 6.26), lean=(-.037, -.064)),
     'f4': dict(n=16, band=.10, r0=.472, rh=.466, l=.56, ro=.432, rc=.318, rt=.345, tc=.258, zt=.34, rl=.402, deep=1.05, gap=.05, bow=.010, look='j79', rib='pads', at=(.66, -.196, 4.535), lean=(0, -.0787), tilt=.0787, tip=.74, clips=True),
@@ -79,6 +81,9 @@ def petals(t):
     if t.get('clips'):
         for i in range(n):          # a dark block over each corner of the exit, half on the petal and half on the seal
             for sg in (1, -1): a = (i + .5) * pit + sg * we / ro; plate(f'clip{i}{sg}', 'cli', 'Petal', a, [l - .052, l - .050, l + .004, l + .006], [ro + .001, ro + .0075, ro + .0065, ro - .012], [.017, .0175, .0175, .016], [(-1, -7), (-1, 0), (1, 0), (1, -7)], rh)
+    if t.get('cover'):
+        a0, a1, f = t['cover']; q = np.array([a0 - .006, a0, lerp(a0, a1, .33), lerp(a0, a1, .67), a1, a1 + .008]); h = np.array([-.001, .0036, .0036, .0036, .0036, -.001]); e = lerp(rh, ro, q) + t['bow'] * 4 * q * (1 - q) + h
+        for i in range(n): plate(f'cover{i}', f'cov_{i % 4}', 'Petal', (i + .5) * pit, q * l, e, np.interp(q, np.clip(s, 0, 1), w) * f, [(-1, -4.5), (-1, 0), (-.5, 0), (0, 0), (.5, 0), (1, 0), (1, -4.5)], rh)
     s = np.array([-.02, .2, .45, .7, .9, .965, .985]); r = lerp(rh, ro, s) + t['bow'] * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1)) - .0085; w = lerp(rh, ro, s) * pit / 2 - lerp(wh, we, np.clip(s, 0, 1)) + .013 + .012 * smooth(.6, .95, s)
     for i in range(n): plate(f'seal{i}', f'sea_{i % 2}', 'Seal', i * pit, np.append(s * l, l - .0012), np.append(r, ro - EDGE - .0045), np.append(w, w[-1]), [(-1, 0), (-.35, 0), (-.2, 3), (.2, 3), (.35, 0), (1, 0)], rh)
 
@@ -99,7 +104,7 @@ def burner(t):
     """afterburner: liner, flame holder, turbine"""
     n, rl, d = t['n'], t['rl'], t['deep']; zc = fit(t)['z'][2]; zh = -d; zb = zh - .34 * rl / .5; k = rl / .5
     ring('liner', 'liner', [(zc + .006, rl - .001), (zc - .012, rl + .008), (zc - .03, rl + .008), (zc - .05, rl), (lerp(zc, zh, .5), rl + .006), (zh, rl), (zb, rl * .97)], 4 * (n if n > 11 else 12), 'Hot')
-    ring('turbine', 'turb', [(zb, rl * .97), (zb - .01, rl * .62), (zb, .30 * rl), (zb + .03 * k, .29 * rl), (zb + .16 * k, .23 * rl), (zb + .27 * k, .13 * rl), (zb + .31 * k, .04 * rl), (zb + .315 * k, .002)], 36, 'Hot')
+    ring('turbine', 'turb', [(zb, rl * .985), (zb - .01, rl * .62), (zb, .30 * rl), (zb + .03 * k, .29 * rl), (zb + .16 * k, .23 * rl), (zb + .27 * k, .13 * rl), (zb + .31 * k, .04 * rl), (zb + .315 * k, .002)], 36, 'Hot')
     for p in PATCHES[-4:]: p.UV = p.P[..., :2] * 1.0
     for j, (r, h) in enumerate(((.74 * rl, .019 * k), (.45 * rl, .016 * k))):       # gutters, open towards the fire
         ring(f'gutter{j}', 'holder', [(zh + .030 * k, r - h), (zh + .010 * k, r - h * 1.05), (zh - .045 * k, r), (zh + .010 * k, r + h * 1.05), (zh + .030 * k, r + h), (zh + .008 * k, r), (zh + .030 * k, r - h)], 36, 'Hot')
@@ -117,6 +122,7 @@ def band(t):
         q = [(-b - .05, r0 - .010), (-b, r0 - .008), (-b + .004, r0), (-b * .62, lerp(r0, rh, .30) + .004), (-b * .60, lerp(r0, rh, .32) + .009), (-b * .53, lerp(r0, rh, .40) + .009), (-b * .515, lerp(r0, rh, .42) + .002), (-.135, lerp(r0, rh, .85) + .004), (-.130, rh - .006), (-.112, rh - .006), (-.106, rh + .011), (-.06, rh + .013), (.014, rh + .011), (.021, rh + .006), (.021, rh - .014)]
     else: q = [(-b - .05, r0 - .008), (-b, r0 - .006), (-b + .004, r0), (-b * .5, lerp(r0, rh, .5) + .006), (.008, rh + .008), (.014, rh + .004), (.014, rh - .014)]
     ring('band', 'band', q, m)
+    for i in range(t.get('latch', 0)): plate(f'latch{i}', 'lat', 'Body', (i + .62) * TAU / t['latch'], [-b - .020, -b - .018, -b + .016, -b + .018], [r0 - .010, r0 + .009, r0 + .009, r0 - .004], [.030, .031, .031, .030], [(-1, -9), (-1, 0), (1, 0), (1, -9)], r0)
 
 
 def build(name, k=0.0):
