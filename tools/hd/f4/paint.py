@@ -7,11 +7,15 @@ import shape as S, airframe as A
 from shape import smooth, lerp, _t, ZD, ZN, ZE, XF
 from kit import geom, coat
 from kit.geom import at
-from kit.coat import BLACK, WHITE, T8, View, blend, bmap, decal, detail, path, picture, rect, rgb, ring, rivet_rows, spline, streaks, swatches, text, weather
+from kit.coat import BLACK, WHITE, T8, View, blend, bmap, decal, detail, gap, path, picture, rect, rgb, ring, rivet_rows, spline, streaks, swatches, text, weather
 
 TAN, MED, DARK, UNDER = rgb('8d6f55'), rgb('596446'), rgb('3a4638'), rgb('b9bab1')
 INK, PAPER, RED, STEEL, SOOT = rgb('16171a'), rgb('dcdbd3'), rgb('9c1f1c'), rgb('8a8377'), rgb('1b1917')
 RADOME, INSIDE = rgb('1c1d1f'), rgb('c6c8c1')
+# Measured on photographs of the war: the joints under the paint are next to invisible (0-3 % darker than the paint beside them), the gap of the rudder is 22 %, and the bare metal
+# round the engines shows its rows of screws. JOINTS: see coat.detail (an old aircraft: clearer than the others), METAL: the same for the bare sheets, BOLTS, SCREWS: rows of screws in
+# paint and in bare metal, PRINT: stencils
+JOINTS, METAL, BOLTS, SCREWS, PRINT = .40, .65, .40, .70, .9
 
 # ---------------------------------------------------------------- places on the charts
 CH = None                     # the chart that is being painted
@@ -136,7 +140,7 @@ def wear(ch, joints=(), amount=1., patch=1.):
         c = ch.lo + g.random(2) * (ch.hi - ch.lo); a, b = g.uniform(.05, .26), g.uniform(.03, .12); q = np.array([c + [x * a, y * b] for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]) + g.uniform(-.02, .02, (4, 2)); f += ch.poly([q], .010).astype(np.float32) / 255 * float(g.choice([-.08, -.05, .05, .07]))
     k = int(.07 * ch.s) * 2 + 1; e = cv2.copyMakeBorder((ch.cov > 0).astype(np.uint8) * 255, 1, 1, 1, 1, cv2.BORDER_CONSTANT); e = cv2.blur(cv2.erode(e, np.ones((k, k), np.uint8), borderType=cv2.BORDER_CONSTANT, borderValue=0), (k // 2 | 1, k // 2 | 1))[1:-1, 1:-1]; f = 1 + (f - 1) * (e / 255.)
     ch.mul(f + .040 * ch.noise(.26, 1.6, 72) + .020 * ch.noise(.07, 2., 73)); fade = np.clip(ch.noise(.60, 1.8, 74) * .5 + .3, 0, 1); ch.mix(fade * .07 * amount, rgb('b9b3a4'))          # sun-bleached
-    if len(joints): m = cv2.GaussianBlur(ch.lines(joints, .030), (0, 0), .012 * ch.s).astype(np.float32) / 255 * np.clip(.35 + ch.noise(.2, 2, 31), 0, 1); ch.mix(m * .26 * amount, rgb('201e1b'))
+    if len(joints): m = cv2.GaussianBlur(ch.lines(joints, .030), (0, 0), .012 * ch.s).astype(np.float32) / 255 * np.clip(.35 + ch.noise(.2, 2, 31), 0, 1); ch.mix(m * .13 * amount, rgb('201e1b'))
     d = np.clip(ch.noise(.055, 8, 32) * .75 + ch.noise(.022, 4, 34) * .30 - .55, 0, 1.4) * np.clip(ch.noise(.85, 1.6, 33) + .25, 0, 1.2); ch.mix(np.clip(d, 0, 1) * .22 * amount, rgb('211e1a')); weather(ch, amount, .7 * amount)
 
 
@@ -145,9 +149,8 @@ def chips(ch, m, c='a9a79f', a=.55, seed=0):
     n = ch.noise(.012, 1.6, 90 + seed) * .7 + ch.noise(.045, 1.4, 91 + seed) * .6; ch.mix(np.clip(m * (n + .15) * 2.2, 0, 1) * a, rgb(c))
 
 
-def label(ch, t, z, y, w, s, col=INK, axis=1, rot=0, a=.85, h=40): im, r = text(t, col, h=h); decal(ch, im, z, y, w, w / r, s, axis, rot, a)
-def panel_(ch, q, k=.05, w=.004): q = closed(q); ch.mix(ch.poly([q]), BLACK if k > 0 else WHITE, abs(k)); ch.mix(ch.lines([q], w), BLACK, .5)
-def bolts(ch, q, step=.05, r=.0034, a=.5): ch.mix(ch.dots(rivet_rows(q, step, .012), r * .9), BLACK, a * .72)
+def label(ch, t, z, y, w, s, col=INK, axis=1, rot=0, a=.85, h=40): im, r = text(t, col, h=h); decal(ch, im, z, y, w, w / r, s, axis, rot, a * PRINT)
+def bolts(ch, q, step=.05, r=.0034, a=.5, k=None): ch.mix(ch.dots(rivet_rows(q, step, .012), r * .9), BLACK, a * (k or BOLTS))
 NONE = [np.zeros((2, 2))]          # no rivets along the panel lines, where rows of bolts follow
 def oval(z, y, rz, ry, n=24): return np.array([(z + rz * np.cos(t), y + ry * np.sin(t)) for t in np.linspace(0, 2 * np.pi, n + 1)])
 def lum(ch): return np.clip((ch.col.mean(2) - .16) / .25, 0, 1)
@@ -155,7 +158,7 @@ def lum(ch): return np.clip((ch.col.mean(2) - .16) / .25, 0, 1)
 
 def lines_(ch, maj, mnr, riv=(), holes=(), panels=()):
     """panel lines on dark paint: the joints are dark, their edges a little worn"""
-    detail(ch, maj, mnr, riv, (), holes, panels, .0048); m = ch.lines(maj, .0045); hl = cv2.warpAffine(m, np.float32([[1, 0, 0], [0, 1, coat.SS * 1.2]]), m.shape[::-1]); ch.mix(np.clip(hl.astype(np.int16) - m, 0, 255).astype(np.uint8), WHITE, .10)
+    detail(ch, maj, mnr, riv, (), holes, panels, .0048); m = ch.lines(maj, .0045); hl = cv2.warpAffine(m, np.float32([[1, 0, 0], [0, 1, coat.SS * 1.2]]), m.shape[::-1]); ch.mix(np.clip(hl.astype(np.int16) - m, 0, 255).astype(np.uint8), WHITE, .10 * JOINTS)
 
 
 # ---------------------------------------------------------------- pictures
@@ -249,8 +252,8 @@ def front(ch, side):
     nd = P((1.50, .18), (1.50, .46), (2.34, .52), (2.34, .18), (1.50, .18)); av = P((3.30, -.08), (3.30, .40), (4.54, .52), (4.54, -.06), (3.30, -.08)); scp = P((2.68, .22), (2.68, .52), (3.22, .56), (3.22, .25), (2.68, .22)); step = P((4.02, .56), (4.02, .84), (4.30, .88), (4.30, .60), (4.02, .56)); gear = [B((3.85, .0), (3.85, .21), (5.65, .21), (5.65, .0)), B((4.62, .0), (4.62, .21))]
     maj = [np.array([(1.360 + np.clip((.59 - w) / .92, 0, 1) * .070, v_side(1.40, w)) for w in np.linspace(.56, -.28, 9)]), top(1.40, 3.04, .20), P((1.42, .10), (2.55, .13), (3.28, .16)), vert(2.52, .70, -.20), vert(3.24, .84, -.18), P((3.24, .66), (4.10, .94)), sill, sill2, hump, av, vert(4.62, .98, -.14), vert(5.12, 1.10, .1)]
     mnr = [nd, scp, vert(2.95, .54, .24), step, vert(1.92, .46, .18), P((3.30, .18), (4.54, .24)), vert(3.72, .44, -.08), vert(4.13, .48, -.07), vert(1.96, -.02, -.24), P((1.45, -.16), (2.50, -.14)), P((2.0, .10), (2.0, -.02), (2.40, -.01)), vert(3.05, .10, -.16), P((4.62, .62), (5.6, .78)), P((4.66, .25), (5.5, .30)), vert(5.6, .9, 0), P((6.1, 1.42), (6.1, 1.26)), P((6.45, 1.50), (6.45, 1.28))]; holes = [(q, v_side(q, w)) for q, w in ((1.62, .06), (2.10, .28), (2.44, .02), (3.12, .36), (3.95, .30), (4.42, .0), (4.72, .84), (3.45, -.02))]
-    lines_(ch, maj, mnr + gear, [*maj[1:6], nd, av, scp, step], holes, [nd, av, scp, step, P((3.72, -.06), (3.72, .44), (4.13, .48), (4.13, -.05)), P((2.54, -.12), (2.54, .10), (3.22, .13), (3.22, -.12))]); ch.mix(ch.lines([maj[0]], .010), BLACK, .7); ch.mix(ch.dots(rivet_rows([maj[0] + [.022, 0]], .045, .0), .0042), rgb('8b8d88'), .5)
-    f = lambda q: feat(q); gl = np.array([(q, f(q)['E'] - f(q)['G'] if q <= ZD else A.V0 + f(q)['H'] - f(q)['G']) for q in np.arange(3.24, 6.60, .03)]); ch.mix(ch.lines([gl + [0, -.010]], .026), rgb('191a1b'), .85)          # seal along the glass
+    lines_(ch, maj, mnr + gear[1:], [*maj[1:6], nd, av, scp, step], holes, [nd, av, scp, step, P((3.72, -.06), (3.72, .44), (4.13, .48), (4.13, -.05)), P((2.54, -.12), (2.54, .10), (3.22, .13), (3.22, -.12))]); gap(ch, [maj[0]], .008, .44); gap(ch, [gear[0]], .006, .36); ch.mix(ch.dots(rivet_rows([maj[0] + [.022, 0]], .045, .0), .0042), rgb('8b8d88'), .32)
+    f = lambda q: feat(q); gl = np.array([(q, f(q)['E'] - f(q)['G'] if q <= ZD else A.V0 + f(q)['H'] - f(q)['G']) for q in np.arange(3.24, 6.60, .03)]); ch.mix(ch.lines([gl + [0, -.010]], .024), rgb('191a1b'), .74)          # seal along the glass
     # shark's mouth and eye, then what the squadron painted beside the cockpit
     teeth(ch, s); decal(ch, eye()[:, ::s], 1.80, .440, .31, .155, s, a=1., rot=-14 * s)
     im = warning(); decal(ch, im, 3.98, .905, .150, .150, s, a=.9); decal(ch, im, 5.60, 1.205, .125, .125, s, a=.9); im = seat_mark(); [decal(ch, im, a, b, .120, .120, s, a=.95) for a, b in ((4.60, .975), (6.12, 1.300))]; decal(ch, rescue(s), 3.62, .700, .30, .12, s, a=.95, rot=-8 * s)
@@ -266,7 +269,7 @@ def spine(ch, side):
     s = 1 if side == 'L' else -1; camo(ch, side, False); x, y, z = np.abs(ch.pos[..., 0]), ch.pos[..., 1], u_of(ch)[None]; T = lambda *p: path(v_top0, p); Y = lambda *p: path(v_topy, p); poly = lambda *p: path(v_top0, closed(p)); cross = lambda q, a=.0: np.array([(q, -.05 if a == 0 else a), (q, feat(q)['H'] + .03)])
     maj = [cross(q) for q in (8.02, 9.14, 10.28, 11.42, 12.56, 13.42, 14.62, 15.56, 16.42, 17.22, 17.86)] + [T((7.60, .36), (13.42, .36)), Y((13.42, 1.42), (14.6, 1.42), (16.4, 1.46))]; edge = [T((7.60, .33), (13.42, .33))]; rec = poly((8.52, .0), (8.52, .175), (9.02, .175), (9.02, .0)); mnr = [T((9.05, .18), (9.13, .18)), *[cross(q, .36) for q in (8.6, 9.7, 10.85, 12.0, 13.0)], Y((7.7, 1.45), (13.4, 1.44)), poly((11.62, .08), (11.62, .27), (11.96, .27), (11.96, .08)), poly((10.02, .10), (10.02, .26), (10.22, .26), (10.22, .10)), Y((15.6, 1.58), (16.4, 1.56)), Y((16.45, 1.50), (17.8, 1.42))]
     pan = [T((a + .02, .02), (a + .02, .34), (b - .02, .34), (b - .02, .02)) for a, b in ((8.02, 9.14), (9.14, 10.28), (10.28, 11.42), (11.42, 12.56), (12.56, 13.42))]; lines_(ch, maj, mnr, [*maj[:7], maj[-2], *edge], [(q, v_top(q, w)) for q, w in ((8.3, .25), (9.9, .22), (11.1, .15), (12.3, .28), (7.8, .5), (13.2, .2))], pan); bolts(ch, [q + [d, 0] for q in maj[:6] for d in (-.028, .028)], .034, .0036, .5); bolts(ch, edge, .040, .0034, .5)
-    ch.mix(ch.poly([rec]), DARK, .5); ch.mix(ch.lines([rec], .012), BLACK, .75); ch.mix(ch.lines([rec + np.where(rec[:, :1] < 8.7, -1, 1) * [.022, 0]], .010), PAPER, .55); ch.mix(ch.dots([(8.90, 0.)], .055), rgb('17181a'), .9); ch.mix(ch.lines([T((8.56, .10), (8.86, .035))], .012), PAPER, .5); label(ch, 'AIR REFUELING RECEPTACLE', 8.77, -s * .235, .42, 1, PAPER, 0, 0, .6)
+    ch.mix(ch.poly([rec]), DARK, .5); gap(ch, [rec], .010, .54); ch.mix(ch.lines([rec + np.where(rec[:, :1] < 8.7, -1, 1) * [.022, 0]], .010), PAPER, .55); ch.mix(ch.dots([(8.90, 0.)], .055), rgb('17181a'), .9); ch.mix(ch.lines([T((8.56, .10), (8.86, .035))], .012), PAPER, .5); label(ch, 'AIR REFUELING RECEPTACLE', 8.77, -s * .235, .42, 1, PAPER, 0, 0, .6)
     ch.mix(ch.lines([np.array([(11.68 + max(q, 0) ** 1.3 * .10, q) for q in np.linspace(-.05, 1.02, 24)])], .034), rgb('a02a22'), .88)          # plane of the turbine discs
     for q, w, l in ((8.40, .44, .18), (10.6, .44, .18), (12.2, .44, .18)): label(ch, 'NO STEP', q, -s * w, l, 1, PAPER, 0, 0, .55)
     for q, w, u in ((9.42, 1.60, 'FUEL CELL 2'), (10.86, 1.60, 'FUEL CELL 4'), (12.94, 1.50, 'JP-4')): label(ch, u, q, w, .15, s, PAPER, a=.55)
@@ -288,7 +291,7 @@ def side_(ch, side):
     cone = [np.array([(q, v_duct(q, w)) for w in np.linspace(1.36, b, 9)]) for q, b in ((14.62, .92), (15.56, 1.0), (16.42, 1.02), (17.22, 1.06), (17.86, 1.16))]; crease = np.array([(q, v_duct(q, float(np.interp(q, [14.3, 15.4, 16.2, 17.2, 18.2], [1.02, 1.14, 1.27, 1.32, 1.33])))) for q in np.arange(14.3, 18.2, .1)]); maj += cone[:4]; mnr += [cone[4], crease]
     lines_(ch, maj, mnr, [*maj[:10], *cone, dr_], [(q, v_duct(q, w)) for q, w in ((6.4, .5), (7.4, .9), (8.6, .5), (9.2, .95), (10.9, .52), (11.6, .45), (12.4, .92), (13.1, .6), (13.6, .9), (15.0, 1.15))], [dr_, *mnr[1:4], D((8.94, .44), (8.94, .72), (10.08, .72), (10.08, .44)), D((10.16, .32), (10.16, .72), (11.26, .72), (11.26, .32)), D((12.66, .24), (12.66, .72), (13.30, .72), (13.30, .24))]); bolts(ch, [q + [d, 0] for q in (maj[4], maj[5], maj[6]) for d in (-.026, .026)], .036, .0036, .5)
     # tail cone below: bare metal with many screws, painted above
-    e = lv(z[0])[None] - t; lim = np.interp(z[0], [ZN, 14.2, 14.8, 15.6, 16.4, 17.3, 18.0, 18.42], [.10, .11, .13, .16, .20, .26, .20, .16])[None] + .012 * ch.noise(.4, 1.5, 55); a = smooth(ZN + .002, ZN + .012, z) * smooth(lim + .006, lim - .006, e); a = np.maximum(a, smooth(13.70, 13.712, z) * (z <= ZN) * smooth(1.12, 1.10, y)); bare(ch, a); bolts(ch, [np.array([(q, np.interp(q, [ZN, 14.2, 14.8, 15.6, 16.4, 17.3, 18.0], [.10, .11, .13, .16, .20, .26, .20]) - .02) for q in np.arange(13.96, 18.0, .1)]), *[c[-5:] for c in cone]], .034, .0040, .6); ch.mix(ch.lines([np.array([(13.706, v_duct(13.706, w)) for w in np.linspace(1.10, -.2, 14)])], .006), BLACK, .6)
+    e = lv(z[0])[None] - t; lim = np.interp(z[0], [ZN, 14.2, 14.8, 15.6, 16.4, 17.3, 18.0, 18.42], [.10, .11, .13, .16, .20, .26, .20, .16])[None] + .012 * ch.noise(.4, 1.5, 55); a = smooth(ZN + .002, ZN + .012, z) * smooth(lim + .006, lim - .006, e); a = np.maximum(a, smooth(13.70, 13.712, z) * (z <= ZN) * smooth(1.12, 1.10, y)); bare(ch, a); bolts(ch, [np.array([(q, np.interp(q, [ZN, 14.2, 14.8, 15.6, 16.4, 17.3, 18.0], [.10, .11, .13, .16, .20, .26, .20]) - .02) for q in np.arange(13.96, 18.0, .1)]), *[c[-5:] for c in cone]], .034, .0040, .6, SCREWS); ch.mix(ch.lines([np.array([(13.706, v_duct(13.706, w)) for w in np.linspace(1.10, -.2, 14)])], .006), BLACK, .44)
     q = [D((a, .775), (a + .035, .895)) for a in (13.970, 14.015, 14.060, 14.105)]; ch.mix(ch.lines(q, .017), rgb('0f1011'), .95)          # louvres above the nozzle
     ch.mix(ch.lines([np.concatenate([[(11.78, lv(11.78) - np.interp(11.78, *K['H']) + .04)], [(11.79 + (1.2 - w) * .10, v_duct(11.80, w)) for w in np.linspace(1.18, .84, 9)]])], .034), rgb('a02a22'), .88); label(ch, 'TURBINE DISC', 11.58, .93, .20, s, rgb('a02a22'), a=.85, rot=0)
     # intake lip, warnings, insignia
@@ -303,7 +306,7 @@ def plate(ch, side):
     """splitter plate and ramp in front of the intake; rows of small holes in the ramp draw off the boundary layer"""
     s = 1 if side == 'L' else -1; y, z = ch.pos[..., 1], ch.pos[..., 2]; r = []
     for L_, k in ((MED_L if side == 'L' else MED_R, 'm'), (TAN_L if side == 'L' else TAN_R, 't')): h = np.linspace(-.2, 1.2, 60); t = np.interp(y, h, [lay(6.02, q, False) for q in h]); r.append(look_up(drawn(L_, False, (k, side, False)), np.maximum(z, 4.7).astype(np.float32), t.astype(np.float32)))
-    three(ch, *r); w = z - A.slant(y); hinge = np.array([(5.226 + A.slant(q), q) for q in np.linspace(-.12, .98, 12)]); edge = np.array([(4.735 + A.slant(q), q) for q in np.linspace(-.1, .9, 12)]); lines_(ch, [hinge], [edge, np.array([(5.50 + A.slant(q), q) for q in np.linspace(-.1, .98, 12)]), F((4.95, .46), (5.24, .46)), F((5.02, .10), (5.30, .10))], [hinge, edge]); ch.mix(ch.lines([hinge], .012), BLACK, .6)
+    three(ch, *r); w = z - A.slant(y); hinge = np.array([(5.226 + A.slant(q), q) for q in np.linspace(-.12, .98, 12)]); edge = np.array([(4.735 + A.slant(q), q) for q in np.linspace(-.1, .9, 12)]); lines_(ch, [hinge], [edge, np.array([(5.50 + A.slant(q), q) for q in np.linspace(-.1, .98, 12)]), F((4.95, .46), (5.24, .46)), F((5.02, .10), (5.30, .10))], [hinge, edge]); gap(ch, [hinge], .009, .44)
     P = [(5.262 + .021 * i + (.0105 if j % 2 else 0) + float(A.slant(q)), q) for i in range(11) for j, q in enumerate(np.arange(-.05, .93, .021))]; ch.mix(ch.dots(P, .0046), rgb('0f1011'), .85); ch.mix(smooth(4.735, 4.725, w), rgb('a7a69e'), .7); label(ch, 'DANGER', 4.99, .74, .20, s, rgb('b0302a'), a=.9); label(ch, 'JET INTAKE', 5.00, .67, .22, s, rgb('b0302a'), a=.9); label(ch, 'NO HAND HOLD', 5.03, .93, .16, s, PAPER, a=.6)
     wear(ch, [hinge]); chips(ch, smooth(.055, .0, w - 4.71), 'b5b3ab', .35); ch.mix(smooth(5.40, 5.62, w) * .35, SOOT)
 
@@ -317,7 +320,7 @@ def grime(ch, z, a=1.):
 def belly(ch):
     x, y, z = np.abs(ch.pos[..., 0]), ch.pos[..., 1], u_of(ch)[None]; ch.col[:] = UNDER; B = lambda *p: path(v_bel0, p); poly = lambda *p: path(v_bel0, closed(p)); keel = [B((9.62, .13), (13.2, .13)), B((9.62, .0), (9.62, .13))]
     maj = [B((q, .0), (q, w)) for q, w in ((7.84, .92), (9.38, .88), (10.70, .90), (12.10, .90), (12.93, 1.0), (13.34, 1.0))] + [B((6.0, .72), (7.84, .72)), *keel, B((9.40, .52), (13.34, .52))]; aux = poly((10.86, .58), (10.86, .84), (11.62, .84), (11.62, .58)); mnr = [aux, poly((12.20, .22), (12.20, .46), (12.82, .46), (12.82, .22)), poly((9.55, .20), (9.55, .46), (10.55, .46), (10.55, .20)), poly((11.0, .20), (11.0, .46), (11.9, .46), (11.9, .20)), B((8.6, .0), (8.6, .9)), poly((6.3, .78), (6.3, 1.05), (7.2, 1.05), (7.2, .78)), B((11.4, .0), (11.4, .13)), B((13.0, .3), (13.34, .3)), poly((8.0, .15), (8.0, .5), (8.5, .5), (8.5, .15))]
-    detail(ch, maj, mnr, maj, (), [(q, v_bel(q, w)) for q, w in ((8.2, .7), (9.0, .4), (10.1, .7), (11.7, .7), (12.5, .66), (13.1, .7), (8.8, .15), (12.4, .08))], [aux, mnr[1], mnr[2], mnr[3], mnr[5]]); bolts(ch, [*maj[2:6], *mnr[1:4]], .04, .0034, .4); ch.mix(ch.lines([aux], .010), BLACK, .55)
+    detail(ch, maj, mnr, maj, (), [(q, v_bel(q, w)) for q, w in ((8.2, .7), (9.0, .4), (10.1, .7), (11.7, .7), (12.5, .66), (13.1, .7), (8.8, .15), (12.4, .08))], [aux, mnr[1], mnr[2], mnr[3], mnr[5]]); bolts(ch, [*maj[2:6], *mnr[1:4]], .04, .0034, .4); gap(ch, [aux], .008, .40)
     for q in (4.85, 6.30, 7.25): ch.mix(ch.lines([B((q, .36), (q, .30)), B((q, .64), (q, .70))], .020), rgb('17181a'), .9)          # slots for the fins of the missiles
     for q in (10.2, 11.9, 12.8): ch.mix(ch.lines([B((q, .90), (q, .84))], .020), rgb('17181a'), .9)
     for i, (sx, sy, a, b, r) in enumerate(S.SLOTS): ch.mix(smooth(r * 1.05, r * .96, np.hypot(ch.pos[..., 0].__abs__() - sx, y - sy)) * (z > a) * (z < b) * .16, rgb('5a5b56'))          # shade in the recesses
@@ -330,7 +333,7 @@ def heat(ch):
     z = u_of(ch)[None]; bare(ch, np.ones(ch.cov.shape, np.float32), 9); rows = [14.30, 14.62, 14.98, 15.34, 15.72, 16.10, 16.46, 16.75]; g = np.random.default_rng(4); f = np.ones(ch.cov.shape, np.float32)
     for a, b in zip([13.9] + rows, rows + [18.45]):
         for c, d in ((-.1, .24), (.24, .50), (.50, .80), (.80, 1.9)): f += ch.poly([np.array(rect(a, b, c, d))[:4]]).astype(np.float32) / 255 * float(g.uniform(-.14, .12))          # the sheets differ a little
-    ch.mul(f); L_ = [ring(q, -.1, 3.) for q in rows] + [np.array([(13.9, c), (18.45, c)]) for c in (.24, .50, .80, 1.10)]; detail(ch, L_[:8], L_[8:], NONE); bolts(ch, L_, .036, .0040, .6); ch.mix(smooth(14.0, 14.7, z) * smooth(16.8, 15.2, z) * np.clip(.35 + ch.noise(.10, 4, 81) * .6, 0, 1) * .60, rgb('3b332c')); ch.mix(np.clip(ch.noise(.05, 9, 82) - .1, 0, 1) * .5, SOOT); ch.mix(smooth(14.1, 13.92, z) * .8, SOOT); t = np.clip(1 - np.abs(z - 15.0) / .9, 0, 1) * np.clip(ch.noise(.3, 1.6, 83) * .8 + .2, 0, 1); ch.mix(t * .28, rgb('55597a'))
+    ch.mul(f); L_ = [ring(q, -.1, 3.) for q in rows] + [np.array([(13.9, c), (18.45, c)]) for c in (.24, .50, .80, 1.10)]; detail(ch, L_[:8], L_[8:], NONE, k=METAL); bolts(ch, L_, .036, .0040, .6, SCREWS); ch.mix(smooth(14.0, 14.7, z) * smooth(16.8, 15.2, z) * np.clip(.35 + ch.noise(.10, 4, 81) * .6, 0, 1) * .60, rgb('3b332c')); ch.mix(np.clip(ch.noise(.05, 9, 82) - .1, 0, 1) * .5, SOOT); ch.mix(smooth(14.1, 13.92, z) * .8, SOOT); t = np.clip(1 - np.abs(z - 15.0) / .9, 0, 1) * np.clip(ch.noise(.3, 1.6, 83) * .8 + .2, 0, 1); ch.mix(t * .28, rgb('55597a'))
     # so far everything was measured from the upper edge of the hollow downwards; the chart begins at the lower edge of the keel, which has a step that would bend all lines and streaks
     k = tables(); d = np.interp(z[0], k['B'][0], k['B'][1] - k['L'][1]); row = (d[None] - v_of(ch) - ch.lo[1]) * ch.s + 3.5 * coat.SS - .5; col = np.broadcast_to(np.arange(row.shape[1], dtype=np.float32)[None], row.shape); ch.col[:] = cv2.remap(ch.col, col.astype(np.float32), row.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
@@ -353,9 +356,10 @@ def wing(ch, up, side):
     if up: sp = C((11.65, 2.66), (12.06, 2.58), (12.47, 3.90), (12.15, 3.90)); mnr += [sp, W((11.85, 3.12), (12.17, 2.98)), el(9.72, 2.12, .10, .14), el(10.70, 2.70, .10, .14), el(11.55, 4.62, .08, .11)]; maj += [W((11.62, 1.29), (11.62, 1.9))]
     else: door = C((9.98, 1.84), (10.80, 2.84), (11.28, 2.88), (11.34, 2.5), (10.86, 1.32), (9.98, 1.32)); brake = C((11.40, 2.74), (12.04, 2.60), (11.74, 1.40), (10.92, 1.32)); mnr += [door, brake, W((10.0, 2.05), (11.2, 2.02)), el(9.35, 2.60, .08, .11), el(11.3, 3.4, .08, .11)]
     lines_(ch, maj, mnr, [*maj[:4], *spar, fold], [(a, b) for a, b in ((9.2, 1.9), (10.4, 3.2), (11.3, 2.2), (12.6, 4.6), (12.9, 5.3), (12.4, 1.8), (12.9, 3.3))], [C((8.9, 1.40), (10.0, 1.40), (10.4, 2.36), (9.6, 2.36)), C((10.2, 2.44), (11.7, 2.44), (11.86, 2.92), (10.75, 2.92)), C((12.1, 4.56), (13.2, 4.56), (13.35, 5.02), (12.5, 5.02))])
-    if up: ch.mix(ch.lines([sp], .008), BLACK, .55)
-    else: ch.mix(ch.lines([door, brake], .009), BLACK, .6); ch.mix(ch.dots([(a, b) for a in (11.2, 11.45, 11.7) for b in (1.7, 1.95, 2.2, 2.45)], .022), rgb('77786f'), .45)
-    bolts(ch, [fold + [0, d] for d in (-.05, .05, .09)], .040, .0038, .5); k = [((float(S.wing_le(XF, True)) + .20 + i * .26), XF + .012) for i in range(12)]; ch.mix(ch.lines([F((a, b - .055), (a, b + .055)) for a, b in k], .009), BLACK, .5)          # hinge of the fold
+    gap(ch, [fold], .006, .34)
+    if up: gap(ch, [sp], .007, .38)
+    else: gap(ch, [door, brake], .0075, .42); ch.mix(ch.dots([(a, b) for a in (11.2, 11.45, 11.7) for b in (1.7, 1.95, 2.2, 2.45)], .022), rgb('77786f'), .45)
+    bolts(ch, [fold + [0, d] for d in (-.05, .05, .09)], .040, .0038, .5); k = [((float(S.wing_le(XF, True)) + .20 + i * .26), XF + .012) for i in range(12)]; ch.mix(ch.lines([F((a, b - .055), (a, b + .055)) for a, b in k], .008), BLACK, .34)          # hinge of the fold
     if up:
         ch.mix(ch.lines([W(le(1.55, .98), le(3.95, .92)), W((11.02, 1.32), (11.02, 1.32))], .016), rgb('9c2f27'), .75); ch.mix(ch.lines([W((11.52, 1.30), (11.93, 2.55))], .012), rgb('9c2f27'), .6)          # limits of the walkway
         for a, b in ((8.62, 1.84), (9.72, 2.76), (12.72, 1.95), (12.98, 3.25), (12.3, 4.9)): label(ch, 'NO STEP', a, -s * b, .20, 1, PAPER, 0, a=.62)
@@ -383,7 +387,7 @@ def stab(ch, up):
 def fin(ch, side):
     s = 1 if side == 'L' else -1; y, z = ch.pos[..., 1], ch.pos[..., 2]; flat(ch, FIN_LM if side == 'L' else None, FIN_LT if side == 'L' else FIN_RT, 1, 'fin' + side); fl, ft = A.fin_le, A.fin_te; Q = lambda *p: F(*p)
     maj = [Q((18.45, 3.162), (16.55, 3.162)), Q((17.18, 1.70), (17.18, 1.55)), Q((15.72, 1.78), (17.36, 2.95)), Q((16.62, 1.74), (17.56, 2.98)), Q((fl(2.02) + .02, 2.02), (17.40, 2.02)), Q((fl(2.62) + .02, 2.62), (17.66, 2.62)), Q((14.0, 1.80), (17.28, 1.72))]; mnr = [Q((13.62, 1.80), (13.96, 2.0), (13.96, 1.80)), Q((14.66, 1.80), (14.66, 2.24)), Q((15.2, 1.80), (15.2, 2.46)), Q((17.0, 1.74), (17.0, 2.02)), Q((16.9, 3.16), (16.9, 2.8)), Q((fl(2.32) + .02, 2.32), (17.52, 2.32)), Q((17.42, 1.98), (18.28, 1.98)), Q((17.62, 2.42), (18.30, 2.42)), Q((17.80, 1.72), (17.92, 2.77)), Q((17.86, 3.0), (18.33, 3.0))]
-    lines_(ch, maj, mnr, [*maj[:6]], [(15.0, 1.95), (16.0, 2.3), (17.0, 2.45), (16.8, 1.85)], [Q((15.24, 1.82), (16.0, 1.80), (16.2, 2.0), (15.24, 2.0)), Q((16.9, 2.04), (17.38, 2.04), (17.62, 2.60), (17.3, 2.60)), Q((16.2, 2.64), (17.3, 2.64), (17.5, 2.92), (16.6, 2.92))]); ch.mix(ch.lines([maj[0]], .010), BLACK, .5)
+    lines_(ch, maj, mnr, [*maj[:6]], [(15.0, 1.95), (16.0, 2.3), (17.0, 2.45), (16.8, 1.85)], [Q((15.24, 1.82), (16.0, 1.80), (16.2, 2.0), (15.24, 2.0)), Q((16.9, 2.04), (17.38, 2.04), (17.62, 2.60), (17.3, 2.60)), Q((16.2, 2.64), (17.3, 2.64), (17.5, 2.92), (16.6, 2.92))]); gap(ch, [maj[0]], .008, .30)
     ch.mix(ch.poly([Q((13.62, 1.812), (13.955, 2.0), (13.955, 1.812))]), rgb('0d0e0f'), .95)          # inlet of the cooling air
     k = 17.02; im = block('JV'); put(ch, im, k, 2.735, .60, s); c = 16.90 if s > 0 else 16.46; put(ch, block('301', stroke=.19), c, 2.035, .37, s); a = c - s * .70; put(ch, block('AF', stroke=.20), a, 2.035 + .100, .140, s); put(ch, block('67', stroke=.20), a, 2.035 - .100, .140, s)
     for u, a, b, w in (('NO STEP', 14.9, 1.86, .15), ('FUEL VENT', 17.72, 1.84, .16), ('RUDDER  NO PUSH', 18.02, 2.55, .24), ('VHF  UHF', 17.4, 3.10, .14)): label(ch, u, a, b, w, s, PAPER, a=.6)
@@ -445,5 +449,5 @@ def paint(ch):
     else: ch.col[:] = DARK
 
 
-coat.setup(atlas={'body': ('front', 'spine', 'side'), 'rear': ('belly', 'heat', 'fin', 'plate', 'pod'), 'wing': None}, dens=dict(ductin=.30, fan=.6, sw=1.6, panelF=2., panelR=2., dark=.2, belly=.9, stabL=.8, wingL=.85, heat=.9), paint=paint, outline=S.outline, colours=COLOURS,
+coat.setup(atlas={'body': ('front', 'spine', 'side'), 'rear': ('belly', 'heat', 'fin', 'plate', 'pod'), 'wing': None}, dens=dict(ductin=.30, fan=.6, sw=1.6, panelF=2., panelR=2., dark=.2, belly=.9, stabL=.8, wingL=.85, heat=.9), paint=paint, outline=S.outline, colours=COLOURS, joints=JOINTS,
            store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'f4_sections.pkl'), mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())

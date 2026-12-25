@@ -6,11 +6,14 @@ import shape as S
 import airframe as A
 from shape import smooth
 from kit import geom, coat
-from kit.coat import (BLACK, WHITE, T8, View, blend, bmap, cross, decal, detail, grille, number, path, picture, rect, rgb, ring, rivet_rows, simple, spline,
+from kit.coat import (BLACK, WHITE, T8, View, blend, bmap, cross, decal, detail, gap, grille, number, path, picture, rect, rgb, ring, rivet_rows, simple, spline,
                       streaks, swatches, text, weather)
 
 LIGHT, LIGHT2, MID, DARK, RADOME = rgb('c6c5bd'), rgb('abafae'), rgb('78858f'), rgb('5f6c78'), rgb('484d54')
 RED, YELLOW, NAVY, STRIPC = rgb('8e2530'), rgb('c89a2c'), rgb('27375f'), rgb('b9b89a')
+# Measured on photographs of 1488 and 1607: a closed joint is 0.5-3 % darker than the paint beside it, the gap at the flaperon 5-7 %, the edge of the nose gear door 12 %.
+# Every thin dark line also becomes a groove in the game (SH.height in src/16_light.js), so a little goes a long way. JOINTS: see coat.detail, PRINT: stencils
+JOINTS, PRINT = .20, .5
 
 
 # ---------------------------------------------------------------- camouflage, drawn in the plan and side view
@@ -83,7 +86,7 @@ def roundel(disc, sun, n=256):
 # ---------------------------------------------------------------- the single charts
 def body(ch, side):
     s = 1 if side == 'L' else -1; front = ch.name.startswith('front'); camo(ch, 'body'); z0, z1 = (0, S.ZCR) if front else (S.ZCR, S.ZEND); x = ch.pos[..., 0]; y = ch.pos[..., 1]; z = ch.pos[..., 2]
-    maj, mnr, slot, hole, pan = [], [], [], [], []
+    maj, mnr, slot, hole, pan, door = [], [], [], [], [], []
     def clip(L): return [q for q in L if q[:, 0].min() >= z0 - .02 and q[:, 0].max() <= z1 + .02]
     V = lambda z: (float(S.chart_v(z, bmap(z)[2], bmap(z)[2]['S'] if z < S.ZCR else 0., True)), float(S.chart_v(z, bmap(z)[2], bmap(z)[2]['B'], False)))
     Vu = lambda z: (V(z)[0], float(S.chart_v(z, bmap(z)[2], bmap(z)[2].get('E', bmap(z)[2]['V']), True)))
@@ -92,7 +95,7 @@ def body(ch, side):
         maj += [ring(zz, *V(zz)) for zz in (1.34, 2.08, 2.66)] + [ring(3.24, v_side(3.24, .10), V(3.24)[1])]; maj += [ring(zz, *Vl(zz)) for zz in (4.2, 4.86)]; mnr += [ring(4.36, *Vu(4.36))]
         maj += [path(v_side, [(2.08, .035), (2.66, .115), (3.24, .172), (3.84, .218)]), path(v_side, [(2.08, -.36), (5.40, -.36)])]; mnr += [path(v_side, [(4.2, -.14), (4.86, -.14)]), path(v_side, [(4.86, -.05), (5.42, -.05)]), path(v_side, [(1.38, -.40), (2.08, -.40)])]
         mnr += [path(v_shoulder, [(4.0, .30), (4.42, .33), (5.0, .46), (5.42, .52)])]
-        gear = path(v_low, [(2.05, .205), (3.46, .205)]); maj += [gear, ring(2.05, gear[0, 1], V(2.05)[1]), ring(3.46, gear[-1, 1], V(3.46)[1]), path(v_low, [(2.05, .004), (3.46, .004)])]; pan += [np.array([(2.05, gear[0, 1]), (3.46, gear[-1, 1]), (3.46, V(3.46)[1]), (2.05, V(2.05)[1])])]
+        gear = path(v_low, [(2.05, .205), (3.46, .205)]); door += [gear, ring(2.05, gear[0, 1], V(2.05)[1]), ring(3.46, gear[-1, 1], V(3.46)[1]), path(v_low, [(2.05, .004), (3.46, .004)])]; pan += [np.array([(2.05, gear[0, 1]), (3.46, gear[-1, 1]), (3.46, V(3.46)[1]), (2.05, V(2.05)[1])])]
         for a, b, c, d in ((2.2, 2.58, -.30, -.14), (2.76, 3.16, -.33, -.13), (3.32, 3.72, -.32, -.20), (3.9, 4.14, -.33, -.05), (4.28, 4.78, -.33, -.18), (4.95, 5.35, -.32, -.09), (1.42, 1.62, -.16, -.04)): q = np.array([(p, v_side(p, r)) for p, r in rect(a, b, c, d)]); mnr.append(q); pan.append(q)
         slot += [np.array([(p, v_low(p, r)) for p, r in rect(4.40, 4.58, .27, .325)])]; hole += [(1.44, v_side(1.44, -.271)), (4.02, v_side(4.02, -.02)), (3.05, v_side(3.05, -.20)), (4.6, v_side(4.6, -.08))]
         for a, b in ((1.36, 2.06), (2.10, 2.64), (2.68, 3.22), (3.26, 4.18), (4.22, 4.84), (4.88, 5.42)): zz = (a + b) / 2; pan.append(np.array([(a, v_side(a, -.05)), (b, v_side(b, -.05)), (b, v_side(b, -.36)), (a, v_side(a, -.36))]))
@@ -106,7 +109,7 @@ def body(ch, side):
         P += [lw(6.30, 6.58, .14, .40), lw(6.68, 7.16, .14, .40), lw(7.30, 7.66, .14, .36), lw(7.74, 8.0, .14, .36), lw(8.10, 8.40, .14, .40), lw(8.48, 8.88, .14, .40), lw(9.02, 9.30, .16, .52), lw(9.38, 9.70, .16, .52), lw(9.82, 10.20, .34, .72), lw(10.58, 10.82, .16, .5), lw(10.94, 11.36, .30, .66), lw(11.5, 12.16, .30, .62)]
         mnr += P; pan += P; maj += [path(v_up, [(5.62, .30), (6.24, .235)])]
         # main undercarriage doors on the underside and flank of the ducts
-        a = path(v_low, [(7.23, .50), (8.94, .47)]); b = path(v_side, [(7.23, -.12), (8.94, -.10)]); maj += [a, b]; pan += [np.concatenate([a, b[::-1]])]; mnr += [path(v_side, [(7.05, -.03), (9.7, -.02)]), path(v_side, [(9.8, -.20), (12.2, -.10)])]
+        a = path(v_low, [(7.23, .50), (8.94, .47)]); b = path(v_side, [(7.23, -.12), (8.94, -.10)]); door += [a, b, np.array([a[0], b[0]]), np.array([a[-1], b[-1]])]; pan += [np.concatenate([a, b[::-1]])]; mnr += [path(v_side, [(7.05, -.03), (9.7, -.02)]), path(v_side, [(9.8, -.20), (12.2, -.10)])]
         q = path(v_shoulder, [(10.45, .092), (10.97, .078)]); ch.mix(ch.lines([q], .085), rgb('8b9298'), 1); ch.mix(ch.lines([q], .060), STRIPC, .95)              # formation light on the shelf
         slot += [lw(9.32, 9.345, .22, .40), lw(9.31, 9.335, .70, .86), lw(7.50, 7.62, .16, .20)] + ([up(6.70, 6.775, .54, .81)] if side == 'R' else [])
         four = lambda fn, a, b, c, d: np.array([(a, fn(a, c)), (b, fn(b, c)), (b, fn(b, d)), (a, fn(a, d))]); bars = [(four(v_low, 10.28, 10.48, .16, .28), 6), (four(v_side, 10.28, 10.40, -.26, -.18), 4), (four(v_side, 10.62, 10.73, -.13, -.05), 4)] + ([(four(v_up, 6.50, 6.72, .56, .72), 6)] if side == 'L' else [])
@@ -114,11 +117,11 @@ def body(ch, side):
         g = up(11.62, 11.72, .27, .36); ch.mix(ch.poly([g]), STRIPC, .9)
     maj, mnr, pan = clip(maj), clip(mnr), clip(pan)
     if front: gunpaint(ch, side)
-    detail(ch, maj, mnr, (), slot, hole, pan)
+    detail(ch, maj, mnr, maj + door[:4 if front else 2], slot, hole, pan); gap(ch, door)
     if not front: [grille(ch, *q) for q in bars]
     if front:
-        m = smooth(1.346, 1.340, z); ch.mix(m, RADOME); ch.mix(smooth(1.24, 1.336, z) * m, BLACK, .16); ch.mix(np.exp(-((z - 1.343) / .004) ** 2) * (ch.cov > 0), BLACK, .55)
-        for a in (.16, .5, .85): ch.mix(ch.lines([path(v_side, [(q, float(np.interp(q, sorted(S.BELLY), [S.BELLY[k] for k in sorted(S.BELLY)]) * (1 - a) + np.interp(q, sorted(S.NOSE_TOP), [S.NOSE_TOP[k] for k in sorted(S.NOSE_TOP)]) * a)) for q in np.linspace(.14, 1.33, 24)], 1)], .007), rgb('8d9297'), .30)     # lightning strips on the radome
+        m = smooth(1.346, 1.340, z); ch.mix(m, RADOME); ch.mix(smooth(1.24, 1.336, z) * m, BLACK, .16); ch.mix(np.exp(-((z - 1.343) / .004) ** 2) * (ch.cov > 0), BLACK, .28)
+        for a in (.16, .5, .85): ch.mix(ch.lines([path(v_side, [(q, float(np.interp(q, sorted(S.BELLY), [S.BELLY[k] for k in sorted(S.BELLY)]) * (1 - a) + np.interp(q, sorted(S.NOSE_TOP), [S.NOSE_TOP[k] for k in sorted(S.NOSE_TOP)]) * a)) for q in np.linspace(.14, 1.33, 24)], 1)], .007), rgb('8d9297'), .20)     # lightning strips on the radome
         ch.mix(np.exp(-(z / .10) ** 2), rgb('9a9a94'), .7); marks_front(ch, side, s)
     else:
         q = 11.72; ch.mix(ch.lines([ring(q, Vu(q)[0], v_shoulder(q, .16))], .016), RED, .75)
@@ -157,7 +160,7 @@ def marks_front(ch, side, s):
     decal(ch, im, 1.725, -.280, .33, .33 / r, s, a=.75)
     badge = picture(200, 200, emblem); decal(ch, badge, 2.365, -.168, .245, .245, s, a=.75)
     for t, z, y, w in (('NO STEP', 4.55, .10, 0), ('STATIC PORT', 1.60, -.02, .10), ('GROUND HERE', 3.05, -.235, .13), ('AOA', 1.97, -.115, .05), ('JACKING POINT', 4.32, -.40, .12)):
-        if w: im, r = text(t, rgb('3c4147'), h=40); decal(ch, im, z, y, w, w / r, s, a=.7)
+        if w: im, r = text(t, rgb('3c4147'), h=40); decal(ch, im, z, y, w, w / r, s, a=PRINT)
 
 
 def emblem(d, k):
@@ -192,13 +195,13 @@ def wing(ch, up, side):
     circ = lambda x, z, r: np.array([(z + r * np.sin(t), x + r * np.cos(t)) for t in np.linspace(0, 2 * np.pi, 25)]); mnr += [circ(1.95, 8.57, .13), circ(2.72, 8.72, .10), circ(1.6, 7.95, .05), circ(1.52, 8.6, .045), circ(1.52, 8.95, .045)]
     slot = [] if up else [np.array(rect(8.24, 8.40, 1.62, 1.72)), np.array(rect(8.20, 8.29, 3.0, 3.10))]; hole = [(8.72, 1.71), (8.89, 1.71), (8.43, 2.72), (8.98, 2.29), (7.97, 1.62), (9.1, 3.3), (8.9, 3.9)] if not up else [(8.1, 2.0), (8.9, 3.6), (9.05, 2.05)]
     detail(ch, maj, mnr, maj + mnr[:6], [q for q in slot], hole, pan); u, v = ch.pos[..., 2], np.abs(ch.pos[..., 0])
-    hz = ch.lines([F((XF0_, 9.362), (3.742, 9.362))], .012); ch.mix(hz, BLACK, .5); a = [F((XF0_, 9.36), (XF0_, 10.23)), F((3.742, 9.36), (3.742, 9.73))]; ch.mix(ch.lines(a, .010), BLACK, .5)
+    gap(ch, [F((XF0_, 9.362), (3.742, 9.362))], .0085, .34); gap(ch, [F((XF0_, 9.36), (XF0_, 10.23)), F((3.742, 9.36), (3.742, 9.73))], .0080, .38)          # flaperon
     if up: decal(ch, roundel(NAVY, WHITE), 8.90, -s * 3.30, .46, .46, 1, 0)
     else: decal(ch, roundel(rgb('232a3a'), WHITE), 8.80, -s * 2.86, .31, .31, 1, 0)
     le_ = smooth(.055, .0, u - S.wing_le(v)); ch.mix(le_ * np.clip(.6 + ch.noise(.03, 1, 41) * .7, 0, 1), rgb('a3a7a8'), .45)
     if up:
-        dash = [F((1.48, 7.60), (3.9, 8.61), 60)]; m = ch.lines([dash[0][i:i + 2] for i in range(0, 60, 2)], .007); ch.mix(m, rgb('3f464e'), .5)
-        for q in (2.0, 3.2): im, r = text('NO STEP', rgb('3f464e'), h=40); decal(ch, im, 7.56 + (q - 1.41) * .424, -s * q, .16, .16 / r, 1, 0, rot=0, a=.7)
+        dash = [F((1.48, 7.60), (3.9, 8.61), 60)]; m = ch.lines([dash[0][i:i + 2] for i in range(0, 60, 2)], .007); ch.mix(m, rgb('3f464e'), .30)
+        for q in (2.0, 3.2): im, r = text('NO STEP', rgb('3f464e'), h=40); decal(ch, im, 7.56 + (q - 1.41) * .424, -s * q, .16, .16 / r, 1, 0, rot=0, a=PRINT)
     else:
         for q in (2.10, 3.05): ch.mix(ch.lines([F((q, 7.9), (q, 9.1))], .05), rgb('8f9598'), .35)
     weather(ch); streaks(ch, 9.36, .5)
@@ -220,7 +223,7 @@ def fin(ch, side):
     maj = [F((10.49, .74), (12.33, 2.64), (12.42, 2.79)), F((12.0, .69), (A.fin_hinge(2.58) - .055, 2.58)), F((12.41, 2.795), (13.59, 2.80)), F((13.0, 2.862), (13.62, 2.868)), F((10.2, .80), (12.9, .775)), F((13.06, 2.588), (13.50, 2.588))]
     mnr = [F((10.9, 1.16), (12.23, 1.16)), F((11.34, 1.62), (12.49, 1.62)), F((11.80, 2.10), (12.76, 2.10)), F((12.14, 2.45), (12.96, 2.45)), F((11.2, .78), (12.0, 1.62), (12.62, 2.45)), F((12.62, 1.30), (13.05, 1.30)), F((12.86, 1.75), (13.18, 1.75)), F((13.0, 2.15), (13.33, 2.15))]
     detail(ch, maj, mnr, maj[:3] + mnr[:4], (), [(11.03, 1.409), (11.79, 1.653), (12.6, 2.3)], [])
-    y, z = ch.pos[..., 1], ch.pos[..., 2]; L = F((A.fin_hinge(.74) + .004, .74), (A.fin_hinge(2.58) + .004, 2.58)); ch.mix(ch.lines([L], .010), BLACK, .55)
+    y, z = ch.pos[..., 1], ch.pos[..., 2]; gap(ch, [F((A.fin_hinge(.74) + .004, .74), (A.fin_hinge(2.58) + .004, 2.58))], .0080, .36)
     for a, b in ((12.99, 2.341), (12.71, 1.847), (12.43, 1.36), (12.14, .875)): ch.mix(ch.lines([F((a - .022, b - .042), (a + .026, b + .046))], .032), BLACK, .9)
     ch.mix(ch.lines([F((12.07, 1.63), (12.28, 1.965))], .078), rgb('7c858c'), .8); ch.mix(ch.lines([F((12.075, 1.64), (12.275, 1.955))], .054), rgb('aeb09a'), .95)           # formation light
     im, r = number('1488', WHITE); h = .245; decal(ch, im, 11.605, 1.295, h * r, h, s); im, r = number('88-8119', WHITE, .16); h = .158; decal(ch, im, 11.615, 1.010, h * r, h, s)
@@ -236,7 +239,7 @@ def shield_(d, k):
 
 def spine(ch, side):
     camo(ch, 'up'); ch.col[:] = blend(ch.col, MID, np.full(ch.cov.shape, .6, np.float32)); maj = [ring(z, 0, ch.lo[1]) for z in (9.02, 10.34, 12.5)]; mnr = [ring(z, 0, ch.lo[1]) for z in (9.7, 11.0, 11.7)] + [np.array([(8.9, -.15), (12.95, -.15)])]; detail(ch, maj, mnr, (), (), [(9.4, -.08), (10.8, -.1), (12.8, -.1)], []); z, y, x = ch.pos[..., 2], ch.pos[..., 1], np.abs(ch.pos[..., 0]); ch.mix(smooth(13.05, 13.2, z), LIGHT2, .7)
-    P, top = None, np.interp(z, [8.45, 9.2, 10, 11, 12, 13], [.50, .50, .49, .47, .43, .38]); ch.mix(smooth(.05, -.02, y - top) * .5, BLACK); weather(ch)
+    P, top = None, np.interp(z, [8.45, 9.2, 10, 11, 12, 13], [.50, .50, .49, .47, .43, .38]); ch.mix(smooth(.05, -.02, y - top) * .22, BLACK); weather(ch)
 
 
 def ductin(ch):
@@ -287,5 +290,5 @@ def paint(ch):
 
 
 coat.setup(atlas={'body': ('front', 'rear', 'duct_', 'spine'), 'wing': None}, dens={'ductin': .40, 'fan': .8, 'panel': 2.2, 'sw': 1.6, 'metal': .5, 'pivot': 1.0, 'shelf': 1.0, 'pylon2': .8, 'rail': 1.0},
-           paint=paint, outline=S.outline, chart_v=S.chart_v, colours=COLOURS, store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'idf_sections.pkl'),
+           paint=paint, outline=S.outline, chart_v=S.chart_v, colours=COLOURS, joints=JOINTS, store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'idf_sections.pkl'),
            mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())
