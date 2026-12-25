@@ -34,5 +34,6 @@ async def main():
         b = await pw.chromium.launch(); pg = await (await b.new_context(viewport={'width': 400, 'height': 300})).new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)[:300])); await pg.goto('http://127.0.0.1:8765/test/game.html'); await pg.wait_for_timeout(900)
         r = await pg.evaluate(JS); [print(*x) for x in r]; print(json.dumps({'failed': sum(x[0] != 'ok' for x in r), 'errors': errs[:5]})); await b.close()
+        if errs or any(x[0] != 'ok' for x in r): raise SystemExit(1)
 
 asyncio.run(main())

@@ -18,7 +18,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false,
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, blur: S.blur !== false, dof: S.dof !== false,
+      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, blur: S.blur !== false, dof: S.dof !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -94,7 +94,7 @@ const UI = {
     const sayIn = $('sayIn'); sayIn.parentNode.hidden = typeof VOICE === 'undefined'; sayIn.checked = P.say; AU.say = P.say; sayIn.addEventListener('change', () => { P.say = AU.say = sayIn.checked; this.save(); });
     const bayIn = $('bayIn'); bayIn.checked = P.bayCam; bayIn.addEventListener('change', () => { P.bayCam = bayIn.checked; this.save(); });
     for (const [id, k, on] of [['blurIn', 'blur', 'blurOn'], ['dofIn', 'dof', 'dofOn']]) { const b = $(id); b.checked = Post[on] = P[k]; b.parentNode.hidden = R.direct; b.addEventListener('change', () => { P[k] = Post[on] = b.checked; this.save(); }); }
-    this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
+    this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; }); this.seg('distSeg', String(P.dist), v => { P.dist = +v; this.save(); });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; Input.dev = v; this.save(); });
     const kNote = () => { $('kmodeNote').textContent = { easy: 'WASD 或方向鍵：左右是轉彎，飛機自己傾斜和拉桿，放開就改平。', stick: 'WASD 或方向鍵就是操縱桿：左右滾轉、上下推拉，畫面跟著飛機傾斜。', old: '方向鍵是操縱桿，W／S 油門，A／D 方向舵。' }[P.kmode]; $('kaidIn').parentNode.hidden = P.kmode !== 'easy'; }; kNote();
     this.seg('kmodeSeg', P.kmode, v => { P.kmode = v; kNote(); this.save(); });

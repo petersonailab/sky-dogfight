@@ -213,6 +213,49 @@ const AC_DEFS = [
     },
   },
   {
+    id: 'f4', era: 'jet', name: 'F-4E 幽靈 II', en: 'F-4E PHANTOM II', country: '美國', first: 1958, len: 19.2, span: 11.71, cg: 9.5,
+    gun: 'M61A1 20 mm 機砲（加特林）', note: '越戰時期美軍的主力：雙座、雙發，機頭下方有一門每秒 100 發的加特林機砲。爬升全場最快、後燃器燒得最久、火力很重，但是轉彎吃虧，適合衝進去打了就走。',
+    // the camouflage of the detailed model: dark green, medium green and tan over light grey
+    paint: { pattern: 1, top: '#3a4638', bot: '#b9bab1', c2: '#596446', c3: '#8d6f55', scale: 0.4, rad: '#1c1d1f', radZ: 1.38, glass: '#3d4a4c', metal: 0.04, gloss: 0.2, vivid: 1, marks: [{ wing: [4.92, 12.3, 0.34] }, { side: [11.85, 0.1, 0.27] }] },
+    // M61A1: 100 rounds/s, 372 damage/s, spins up in 0.3 s; overheats after 6.53 s of fire, cools 20 %/s, 5 s to recover
+    st: { hp: 285, vab: 1500, vmax: 940, vtab: 531, vt: 382, vc: 666, vr: 216, vs: 254, vcl: 756, aab: 52, acc: 28, wb: 34, wh: 15, roll: 180, resp: 6,
+      abFuel: 20, abRegen: 16, flareCd: 1.5, flareDur: 1.5, detect: 3.0, radar: 12, scan: 30,
+      gunRate: 100, gunDmg: 372 / 100 / 1.35, bullet: 1550, spread: 0.46, spin: 0.3, heat: { t: 6.53, cool: 0.2, lock: 5 } },
+    loadout: [['aim7', 4], ['aim9m', 4]],
+    build(a) {
+      // after the hi-detail model (same origin: cg): long drooped nose with the gun underneath, two canopies in one line with the spine, box intakes
+      // behind splitter plates, engines that end well before the tail, a thin tail cone above them, cranked wing, drooping stabilators
+      a.mat(MAT.GRAY); a.b.cyl([0, -0.45, -0.68], [0, -0.45, 0.05], 0.012, 0.026, { seg: 6 }); a.mat(MAT.PAINT);
+      a.body([
+        { z: 0, w: 0.03, h: 0.03, y: -0.45 }, { z: 0.3, w: 0.19, h: 0.18, hb: 0.2, y: -0.43 }, { z: 0.7, w: 0.33, h: 0.33, y: -0.4 }, { z: 1.2, w: 0.44, h: 0.44, y: -0.34 }, { z: 1.8, w: 0.49, h: 0.51, y: -0.26 }, { z: 2.4, w: 0.52, h: 0.55, y: -0.19 },
+        { z: 3.0, w: 0.55, h: 0.55, y: -0.11 }, { z: 3.6, w: 0.59, h: 0.54, hb: 0.62, y: -0.04 }, { z: 4.2, w: 0.62, h: 0.58, hb: 0.68, y: 0.03 }, { z: 5.0, w: 0.68, h: 0.69, hb: 0.76, y: 0.11 }, { z: 5.9, w: 0.71, h: 0.84, hb: 0.8, y: 0.16 },
+        { z: 6.7, w: 0.71, h: 0.95, hb: 0.84, y: 0.2 }, { z: 7.1, w: 0.71, h: 1.15, hb: 0.85, y: 0.21 }, { z: 8.0, w: 0.71, h: 1.07, hb: 0.89, y: 0.24, n: 2.2 }, { z: 10.5, w: 0.71, h: 1.08, hb: 0.85, y: 0.23, n: 2.2 }, { z: 13.0, w: 0.71, h: 1.12, hb: 0.88, y: 0.19, n: 2.2 }, { z: 13.95, w: 0.7, h: 1.06, hb: 0.5, y: 0.25 },
+      ]);
+      a.loft([{ z: 13.6, w: 0.71, h: 0.95, hb: 0.1, y: 0.36 }, { z: 14.2, w: 0.82, h: 0.94, hb: 0.08, y: 0.36 }, { z: 15.0, w: 0.62, h: 0.83, hb: 0.06, y: 0.47 }, { z: 16.0, w: 0.43, h: 0.8, hb: 0.06, y: 0.48 }, { z: 17.0, w: 0.34, h: 0.41, hb: 0.3, y: 0.82 }, { z: 18.0, w: 0.21, h: 0.25, hb: 0.22, y: 0.86 }, { z: 18.42, w: 0.08, h: 0.09, hb: 0.1, y: 0.92 }], { seg: 18 });
+      a.loft([{ z: 13.7, w: 0.17, h: 0.55, hb: 0.5, y: -0.05 }, { z: 15.0, w: 0.12, h: 0.5, hb: 0.45, y: 0 }, { z: 16.2, w: 0.07, h: 0.3, hb: 0.2, y: 0.25 }], { seg: 12 });
+      a.loft([{ z: 0.36, w: 0.07, h: 0.07, y: -0.88 }, { z: 0.7, w: 0.15, h: 0.18, y: -0.86 }, { z: 1.3, w: 0.18, h: 0.3, hb: 0.17, y: -0.9 }, { z: 2.2, w: 0.17, h: 0.32, hb: 0.13, y: -0.88 }, { z: 2.9, w: 0.12, h: 0.25, hb: 0.06, y: -0.8 }, { z: 3.4, w: 0.04, h: 0.15, hb: 0.02, y: -0.7 }], { seg: 12 });
+      for (const s of [1, -1]) {
+        a.loft([{ z: 5.78, x: 0.96 * s, w: 0.44, h: 0.62, hb: 0.62, y: 0.1, n: 4 }, { z: 7.0, x: 0.9 * s, w: 0.43, h: 0.69, hb: 0.68, y: 0.1, n: 4 }, { z: 8.0, x: 0.85 * s, w: 0.38, h: 0.72, hb: 0.7, y: 0.1, n: 4 }, { z: 10.5, x: 0.83 * s, w: 0.36, h: 0.71, hb: 0.66, y: 0.1, n: 4 },
+          { z: 13.0, x: 0.82 * s, w: 0.36, h: 0.68, hb: 0.74, y: 0.1, n: 4 }, { z: 13.95, x: 0.8 * s, w: 0.36, h: 0.56, hb: 0.72, y: 0.09, n: 3 }], { cap0: false, seg: 16 });
+        a.face([1.0 * s, 0.1, 5.86], 0.36, 0.56, 4); a.b.box([0.82 * s, 0.0, 5.2], 0.04, 1.04, 0.92);
+        a.nozzle(0.66 * s, -0.22, 14.0, 0.465, 0.43, 0.56);
+        // pylons: the inner ones carry a pair of Sidewinders each
+        a.b.box([2.13 * s, -0.72, 9.3], 0.1, 0.44, 3.4); a.b.box([2.13 * s, -0.78, 8.9], 0.42, 0.06, 1.6); a.b.box([3.36 * s, -0.62, 11.1], 0.09, 0.28, 2.3);
+      }
+      a.wing([[1.1, 6.68, 12.79, 0.27], [4.03, 10.41, 13.51, 0.15]], { y: -0.42 });
+      a.wing([[4.02, 10.07, 13.51, 0.15], [5.5, 12.13, 13.82, 0.07], [5.8, 12.85, 13.89, 0.05]], { y: -0.39, dih: 12 });
+      const sR = a.bone('stab', [0.21, 0.724, 16.61], [1, 0, 0], 1), sL = a.bone('stab', [-0.21, 0.724, 16.61], [1, 0, 0], -1);
+      a.wing([[0.24, 15.5, 18.08, 0.11], [2.46, 17.78, 18.34, 0.05]], { y: 0.84, dih: -23, bones: [sR, sL] });
+      a.fin([[-0.32, 13.2, 18.2, 0.15], [0, 13.5, 18.28, 0.16], [1.385, 16.5, 18.35, 0.09], [1.65, 17.1, 18.4, 0.06]], { y: 1.315, accentFrom: 1.397 });
+      a.canopy(5.1, 0.7, 0.41, 0.57, 2.02);
+      a.gun(0, -0.91, 0.3);
+      // same launch points as the hi-detail model: Sparrows half sunk into the belly, Sidewinders on the shoulders of the inner pylons
+      a.missile(-0.5, -0.6, 4.105, 'rad'); a.missile(0.5, -0.6, 4.105, 'rad'); a.missile(-1.055, -0.645, 9.515, 'rad'); a.missile(1.055, -0.645, 9.515, 'rad');
+      a.missile(-2.402, -0.822, 7.35, 'ir'); a.missile(2.402, -0.822, 7.35, 'ir'); a.missile(-1.858, -0.822, 7.35, 'ir'); a.missile(1.858, -0.822, 7.35, 'ir');
+      a.tip(5.85, -0.09, 13.7); a.tip(-5.85, -0.09, 13.7);
+    },
+  },
+  {
     id: 'su27', era: 'jet', name: 'Su-27 側衛', en: 'SU-27 FLANKER', country: '蘇聯／俄羅斯', first: 1977, len: 21.9, span: 14.7, flame: 'ru',
     gun: 'GSh-30-1 30 mm 機砲', note: '大型雙發重戰機，發動機艙分開、尾部有長尾錐。生命值 297 和 F-22 並列最高。',
     paint: { pattern: 2, top: '#9fb3c4', bot: '#c2d0da', c2: '#7f9db7', c3: '#b6c6d1', scale: 0.36, rad: '#d3d8cf', radZ: 1.9, glass: '#2c3a48', metal: 0.05, gloss: 0.3, },

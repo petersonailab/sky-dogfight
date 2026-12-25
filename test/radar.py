@@ -40,5 +40,6 @@ async def main():
         b = await pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); pg = await (await b.new_context(viewport={'width': 1280, 'height': 720})).new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)[:300])); await pg.goto('http://127.0.0.1:8765/test/game.html?lowpoly'); await pg.wait_for_function('window.__df && __df.Game', timeout=30000); await pg.wait_for_timeout(700)
         r = await pg.evaluate(JS); [print(*x) for x in r]; print(json.dumps({'failed': sum(x[0] != 'ok' for x in r), 'errors': errs[:5]})); await b.close()
+        if errs or any(x[0] != 'ok' for x in r): raise SystemExit(1)
 
 asyncio.run(main())

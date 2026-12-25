@@ -2,7 +2,7 @@
 // Aircraft without a textured model file get their surface detail from a canvas: panel joints, rivets, hinge gaps,
 // access doors, stencils, insignia, numbers, exhaust stains. The sheet is projected onto the model from above / below
 // (one half each, mirrored) and from both sides; everything is placed from the model's own dimensions.
-const EMBLEM = { f16: 'us', f22: 'us', f15: 'us', f14: 'us', p51: 'us', su27: 'ru', su30: 'ru', mig21: 'ru', typhoon: 'raf', spit: 'raf2', rafale: 'fr', m2000: 'fr', idf: 'roc', zero: 'jp', bf109: 'de' };
+const EMBLEM = { f16: 'us', f22: 'us', f15: 'us', f14: 'us', f4: 'us', p51: 'us', su27: 'ru', su30: 'ru', mig21: 'ru', typhoon: 'raf', spit: 'raf2', rafale: 'fr', m2000: 'fr', idf: 'roc', zero: 'jp', bf109: 'de' };
 const Skins = {
   make(def, m) {
     const lite = typeof GFX !== 'undefined' && GFX.q === 1, N = lite ? 1024 : 2048, sh = m.shift, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); if (!c) return null;
@@ -86,6 +86,16 @@ const Skins = {
     } else if (def.id === 'f15') { // chequered band below the coloured fin caps, tail code and serial of the test squadron
       both('OT', 16.95, 1.98, 0.56, INK + '0.88)'); both('004', 16.72, 1.12, 0.38, INK + '0.85)');
       for (const i of [2, 3]) { const s = i === 2 ? 1 : -1; T.write('AF', 16.72 + s * 0.66, 1.21, 0.15, INK + '0.85)', i); T.write('20', 16.72 + s * 0.66, 1.02, 0.15, INK + '0.85)', i); sheet(i); for (let k = 0; k < 24; k++) for (let j = 0; j < 3; j++) { c.fillStyle = (k + j) % 2 ? '#dadbd6' : '#17181a'; c.fillRect(16.86 + k * 0.062, 2.735 + j * 0.062, 0.063, 0.063); } }
+    } else if (def.id === 'f4') { // tail code and serial of a wing in Thailand about 1970, the shark's mouth, red line at the turbines
+      const W = 'rgba(220,219,211,0.95)', Y = -0.45, up = [[1.33, -0.262], [1.46, -0.165], [1.66, -0.09], [1.95, -0.052], [2.25, -0.07], [2.52, -0.12], [2.84, -0.212]], lo = [[2.66, -0.33], [2.44, -0.445], [2.2, -0.535], [1.95, -0.59], [1.66, -0.625], [1.345, -0.64]], K = '#16171a';
+      both('JV', 17.02, 2.285, 0.6, W); both('301', 16.7, 1.585, 0.38, W);
+      for (const i of [2, 3]) {
+        const s = i === 2 ? 1 : -1; T.write('AF', 16.7 + s * 0.68, 1.685, 0.14, W, i); T.write('67', 16.7 + s * 0.68, 1.485, 0.14, W, i); sheet(i); c.lineJoin = 'round';
+        c.beginPath(); up.concat(lo).forEach(p => c.lineTo(p[0], p[1] + Y)); c.closePath(); c.strokeStyle = K; c.lineWidth = 0.05; c.stroke(); c.fillStyle = '#7a1d1a'; c.fill();
+        const row = (P, d, n) => { c.fillStyle = W; for (let q = 0; q < n; q++) { const at = u => { const t = u * (P.length - 1), j = Math.min(P.length - 2, t | 0), f = t - j; return [lerp(P[j][0], P[j + 1][0], f), lerp(P[j][1], P[j + 1][1], f) + Y]; }, a = at(q / n), b = at((q + 1) / n), m = at((q + 0.5) / n); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(m[0], m[1] + d); c.lineTo(b[0], b[1]); c.fill(); } };
+        row(up, -0.11, 12); row(lo, 0.1, 11); c.fillStyle = W; c.strokeStyle = K; c.lineWidth = 0.012; c.beginPath(); c.ellipse(1.8, 0.44 + Y, 0.155, 0.065, 0, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#a3231d'; c.beginPath(); c.arc(1.8, 0.44 + Y, 0.052, 0, TAU); c.fill(); c.fillStyle = K; c.beginPath(); c.arc(1.8, 0.44 + Y, 0.03, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(160,42,34,0.9)'; c.fillRect(11.72, 0.4, 0.035, 0.95);
+      }
     } else if (def.era === 'jet') { const n = { f16: '87-0310', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
   },
   emblem(c, k, r, P) {
@@ -96,6 +106,6 @@ const Skins = {
     if (k === 'raf' || k === 'raf2') { disc(r, '#1d2f63'); if (k === 'raf2') disc(r * 0.6, '#e8e6df'); disc(r * 0.4, '#a5241f'); return; }
     if (k === 'fr') { disc(r, '#a5241f'); disc(r * 0.68, '#eceae4'); disc(r * 0.34, '#1f3a7a'); return; }
     if (k === 'de') { c.fillStyle = '#e9e7e0'; c.fillRect(-r, -r * 0.38, r * 2, r * 0.76); c.fillRect(-r * 0.38, -r, r * 0.76, r * 2); c.fillStyle = '#17181a'; c.fillRect(-r, -r * 0.2, r * 2, r * 0.4); c.fillRect(-r * 0.2, -r, r * 0.4, r * 2); return; }
-    const low = P.pattern !== 3, col = low ? 'rgba(52,58,64,0.62)' : '#1c2c55'; c.fillStyle = col; c.fillRect(-r * 2, -r * 0.28, r * 4, r * 0.56); disc(r, col); star(r * 0.96, low ? 'rgba(176,182,188,0.9)' : '#eeece6'); if (!low) { c.fillStyle = '#eeece6'; c.fillRect(-r * 1.92, -r * 0.2, r * 0.9, r * 0.4); c.fillRect(r * 1.02, -r * 0.2, r * 0.9, r * 0.4); }
+    const low = P.pattern !== 3 && !P.vivid, col = low ? 'rgba(52,58,64,0.62)' : '#1c2c55'; c.fillStyle = col; c.fillRect(-r * 2, -r * 0.28, r * 4, r * 0.56); disc(r, col); star(r * 0.96, low ? 'rgba(176,182,188,0.9)' : '#eeece6'); if (!low) { c.fillStyle = '#eeece6'; c.fillRect(-r * 1.92, -r * 0.2, r * 0.9, r * 0.4); c.fillRect(r * 1.02, -r * 0.2, r * 0.9, r * 0.4); }
   },
 };

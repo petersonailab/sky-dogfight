@@ -12,11 +12,13 @@ from kit.geom import Patch, PATCHES, add, lerp, smooth
 # of the petals; ro, rc: radius of the exit outside, wide open and closed; rt, tc: throat, open and closed; zt: where it is (part of the petal length);
 # rl: liner; deep: from the hinge to the flame holder; gap: part of the pitch that stays free between two petals at the hinge; bow: how far the petals bulge out
 # at: the hinge in the frame of the game (x: right engine), lean: how much the axis drifts per metre (x, y); look: what the petals look like
-# (see paint.py); ribs: profile across a petal [(place -1..1, height in mm)]; hood: how far the ring reaches back over the petals
+# (see paint.py); ribs: profile across a petal [(place -1..1, height in mm)]; tip: how much narrower the petals are at the exit than they could be, so that
+# more of the seals shows; tilt: how far the exit is tipped (aft per metre upwards); clips: blocks at the corners of the petals
 RIB = {'spine': [(-1, -9), (-1, 0), (-.80, 1.5), (-.16, 2), (-.09, 9), (.09, 9), (.16, 2), (.80, 1.5), (1, 0), (1, -9)],
        'flat': [(-1, -8), (-1, 0), (-.86, 2), (0, 3), (.86, 2), (1, 0), (1, -8)],
        'edge': [(-1, -8), (-1, 3), (-.84, 4), (-.76, 0), (0, 1), (.76, 0), (.84, 4), (1, 3), (1, -8)],
-       'thin': [(-1, -6), (-1, 0), (-.5, 1.5), (.5, 1.5), (1, 0), (1, -6)]}
+       'thin': [(-1, -6), (-1, 0), (-.5, 1.5), (.5, 1.5), (1, 0), (1, -6)],
+       'pads': [(-1, -8), (-1, 0), (-.94, 2.5), (-.84, 1), (0, 2), (.84, 1), (.94, 2.5), (1, 0), (1, -8)]}
 T = {
     'f15': dict(n=12, band=.47, r0=.602, rh=.594, l=.83, ro=.520, rc=.352, rt=.415, tc=.300, zt=.36, rl=.475, deep=1.10, gap=.09, bow=.016, look='f110', rib='spine', at=(.70, -.105, 6.81), lean=(0, 0)),
     'f16': dict(n=12, band=.37, r0=.648, rh=.612, l=.95, ro=.508, rc=.352, rt=.415, tc=.300, zt=.40, rl=.510, deep=1.05, gap=.09, bow=.022, look='f110', rib='spine', at=(0, .098, 5.67), lean=(0, -.0185)),
@@ -27,6 +29,7 @@ T = {
     'rafale': dict(n=10, band=.08, r0=.468, rh=.452, l=.50, ro=.368, rc=.258, rt=.302, tc=.224, zt=.34, rl=.375, deep=.85, gap=.07, bow=.012, look='m88', rib='flat', at=(.500, -.143, 5.79), lean=(0, 0)),
     'm2000': dict(n=16, band=.10, r0=.586, rh=.572, l=.55, ro=.530, rc=.415, rt=.420, tc=.345, zt=.34, rl=.475, deep=1.10, gap=.08, bow=.006, look='m53', rib='edge', at=(0, -.004, 6.34), lean=(0, .033)),
     'idf': dict(n=14, band=.09, r0=.408, rh=.404, l=.56, ro=.366, rc=.262, rt=.290, tc=.218, zt=.36, rl=.325, deep=.72, gap=.08, bow=.012, look='f125', rib='flat', at=(.4226, -.0362, 6.26), lean=(-.037, -.064)),
+    'f4': dict(n=16, band=.10, r0=.472, rh=.466, l=.56, ro=.432, rc=.318, rt=.345, tc=.258, zt=.34, rl=.402, deep=1.05, gap=.05, bow=.010, look='j79', rib='pads', at=(.66, -.196, 4.535), lean=(0, -.0787), tilt=.0787, tip=.74, clips=True),
     'mig21': dict(n=18, band=.10, r0=.392, rh=.386, l=.52, ro=.362, rc=.285, rt=.318, tc=.250, zt=.34, rl=.345, deep=.85, gap=.10, bow=.004, look='r25', rib='thin', at=(0, .117, 4.98), lean=(0, 0)),
 }
 TAU = 2 * np.pi
@@ -68,11 +71,14 @@ def plate(name, chart, obj, a, z, r, w, prof, bend, flip=False):
 def petals(t):
     """outer petals, the seals under the gaps between them and the rim that joins them to the flaps inside"""
     n, l, rh, ro = t['n'], t['l'], t['rh'], t['ro']; pit = TAU / n; s = np.array([-.03, .03, .18, .36, .54, .72, .88, .955, .988, 1.0]); c = np.array([1, 1, 1, 1, 1, 1, 1, .985, .94, .87])
-    r = lerp(rh, ro, s) + t['bow'] * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1)); wh = rh * pit / 2 * (1 - t['gap']); we = min(t['rc'] * pit / 2 * .985, wh); w = lerp(wh, we, np.clip(s, 0, 1)) * c; prof = RIB[t['rib']]; z = s * l
+    r = lerp(rh, ro, s) + t['bow'] * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1)); wh = rh * pit / 2 * (1 - t['gap']); we = min(t['rc'] * pit / 2 * .985, wh) * t.get('tip', 1); w = lerp(wh, we, np.clip(s, 0, 1)) * (c if not t.get('clips') else 1); prof = RIB[t['rib']]; z = s * l
     # the rim: a rounded edge, then forward to the flaps inside
     zz = np.concatenate([z, [l + .0015, l - .001]]); rr = np.concatenate([r, [ro - .006, ro - EDGE - .001]]); ww = np.concatenate([w, [w[-1], w[-1] * .97]])
     for i in range(n):
         q = plate(f'petal{i}', f'pet_{i % 4}', 'Petal', (i + .5) * pit, zz, rr, ww, prof, rh); k = len(prof); q.P[-2:, 0] = q.P[-2:, 1]; q.P[-2:, k - 1] = q.P[-2:, k - 2]
+    if t.get('clips'):
+        for i in range(n):          # a dark block over each corner of the exit, half on the petal and half on the seal
+            for sg in (1, -1): a = (i + .5) * pit + sg * we / ro; plate(f'clip{i}{sg}', 'cli', 'Petal', a, [l - .052, l - .050, l + .004, l + .006], [ro + .001, ro + .0075, ro + .0065, ro - .012], [.017, .0175, .0175, .016], [(-1, -7), (-1, 0), (1, 0), (1, -7)], rh)
     s = np.array([-.02, .2, .45, .7, .9, .965, .985]); r = lerp(rh, ro, s) + t['bow'] * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1)) - .0085; w = lerp(rh, ro, s) * pit / 2 - lerp(wh, we, np.clip(s, 0, 1)) + .013 + .012 * smooth(.6, .95, s)
     for i in range(n): plate(f'seal{i}', f'sea_{i % 2}', 'Seal', i * pit, np.append(s * l, l - .0012), np.append(r, ro - EDGE - .0045), np.append(w, w[-1]), [(-1, 0), (-.35, 0), (-.2, 3), (.2, 3), (.35, 0), (1, 0)], rh)
 
@@ -97,7 +103,7 @@ def burner(t):
     for p in PATCHES[-4:]: p.UV = p.P[..., :2] * 1.0
     for j, (r, h) in enumerate(((.74 * rl, .019 * k), (.45 * rl, .016 * k))):       # gutters, open towards the fire
         ring(f'gutter{j}', 'holder', [(zh + .030 * k, r - h), (zh + .010 * k, r - h * 1.05), (zh - .045 * k, r), (zh + .010 * k, r + h * 1.05), (zh + .030 * k, r + h), (zh + .008 * k, r), (zh + .030 * k, r - h)], 36, 'Hot')
-    m = {'al31': 11, 'tf30': 12, 'm53': 16, 'r25': 12}.get(t['look'], 16)
+    m = {'al31': 11, 'tf30': 12, 'm53': 16, 'r25': 12, 'j79': 12}.get(t['look'], 16)
     for i in range(m):
         a = (i + .5) * TAU / m; e, s = np.array([np.sin(a), np.cos(a), 0]), np.array([np.cos(a), -np.sin(a), 0]); R = []
         for r in ((.27 * rl if i % 2 == 0 else .45 * rl), .985 * rl): R.append([e * r + s * (u * .0125 * k) + np.array([0, 0, zh + z * k]) for u, z in ((-1, .026), (-1, .008), (0, -.04), (1, .008), (1, .026), (0, .010), (-1, .026))])

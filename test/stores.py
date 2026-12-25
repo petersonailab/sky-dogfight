@@ -46,7 +46,7 @@ JS = r'''async coded => { const d = window.__df, G = d.Game, UI = d.UI, W = d.W,
 
 def geometry():
     """The model files themselves: between each missile and the aircraft there may be nothing, a rail or a pylon."""
-    for name, (nr, ni) in dict(f16=(4, 2), f22=(6, 2), f15=(6, 4), f14=(4, 4), su27=(4, 4), su30=(6, 4), typhoon=(4, 4), rafale=(0, 8), m2000=(4, 4), idf=(4, 2), mig21=(2, 2)).items():
+    for name, (nr, ni) in dict(f16=(4, 2), f22=(6, 2), f15=(6, 4), f14=(4, 4), f4=(4, 4), su27=(4, 4), su30=(6, 4), typhoon=(4, 4), rafale=(0, 8), m2000=(4, 4), idf=(4, 2), mig21=(2, 2)).items():
         b = open(os.path.join(HERE, '..', 'models', name + '.bin'), 'rb').read(); n = struct.unpack('<I', b[4:8])[0]; H = json.loads(b[8:8 + n]); B = b[8 + n:]; M = H['meta']
         V = np.frombuffer(B, VERT, H['nv']); I = np.frombuffer(B, '<u4' if H['idx32'] else '<u2', H['ni'], H['ioff']).reshape(-1, 3); P = np.array(H['pc']) + np.array(H['ph']) * V['p'] / 32767
         body = P[I[(V['slot'][I] == 0).all(1)]]; w = np.array([(i / 6, j / 6, 1 - (i + j) / 6) for i in range(7) for j in range(7 - i)])

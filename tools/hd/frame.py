@@ -4,7 +4,7 @@ from glb import load_scene
 
 # lengths of the models from the tip of the nose probe to the tail, metres (F-14: with the fuel dump pipe; else AC_DEFS[].len)
 LEN = {'f16': 15.06, 'f22': 18.92, 'f14': 19.57, 'su27': 21.9, 'typhoon': 15.96, 'm2000': 14.36, 'mig21': 14.5, 'p51': 9.83, 'spit': 9.47, 'bf109': 8.6,
-       'rafale': 15.27, 'su30': 21.935, 'f15': 19.43, 'idf': 14.21}
+       'rafale': 15.27, 'su30': 21.935, 'f15': 19.43, 'idf': 14.21, 'f4': 19.24}
 
 
 def rot_y(deg):

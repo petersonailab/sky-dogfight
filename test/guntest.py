@@ -1,4 +1,4 @@
-"""Guns with overheating (Rafale, Su-30, F-15EX) and the range-dependent MICA lock time, stepped in game time:
+"""Guns with overheating (Rafale, Su-30, F-15EX, F-4E) and the range-dependent MICA lock time, stepped in game time:
 hold the trigger until the gun overheats, count the rounds and the damage per second, time the lock-out, then let a
 half-hot barrel cool. An ammunition gun (F-16) is checked for comparison."""
 import asyncio, json
@@ -41,7 +41,7 @@ async def main():
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('http://127.0.0.1:8765/test/game.html?lowpoly'); await pg.wait_for_timeout(1500)
-        r = await pg.evaluate(JS, ['rafale', 'su30', 'f15', 'f16'])
+        r = await pg.evaluate(JS, ['rafale', 'su30', 'f15', 'f4', 'f16'])
         for k, v in r.items():
             print(k, json.dumps(v, ensure_ascii=False))
         print(errs[:3])

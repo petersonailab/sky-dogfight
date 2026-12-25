@@ -34,7 +34,7 @@ class Pen {
 
 // what a type is called next to its marker, on the displays (capitals and figures only) and on the radar warning receiver
 const AC_TAG = {
-  f16: ['F-16V', 'F-16V', '16'], f22: ['F-22A', 'F-22A', '22'], f15: ['F-15EX', 'F-15EX', '15'], f14: ['F-14A', 'F-14A', '14'], su27: ['Su-27', 'SU-27', '27'], su30: ['Su-30', 'SU-30', '30'], typhoon: ['颱風', 'TYPHOON', 'EF'], rafale: ['陣風', 'RAFALE', 'RF'],
+  f16: ['F-16V', 'F-16V', '16'], f22: ['F-22A', 'F-22A', '22'], f15: ['F-15EX', 'F-15EX', '15'], f14: ['F-14A', 'F-14A', '14'], f4: ['F-4E', 'F-4E', '4'], su27: ['Su-27', 'SU-27', '27'], su30: ['Su-30', 'SU-30', '30'], typhoon: ['颱風', 'TYPHOON', 'EF'], rafale: ['陣風', 'RAFALE', 'RF'],
   m2000: ['幻象 2000', 'M2000', 'M2'], idf: ['經國號', 'F-CK-1', 'CK'], mig21: ['MiG-21', 'MIG-21', '21'], p51: ['P-51D', 'P-51D', ''], spit: ['噴火', 'SPITFIRE', ''], zero: ['零戰', 'A6M2', ''], bf109: ['Bf 109', 'BF109', ''],
 };
 const MFD = {

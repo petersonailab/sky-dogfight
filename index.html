@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="蒼穹纏鬥 Sky Dogfight：瀏覽器裡的多人空戰遊戲。F-16、F-22、F-15EX、F-14、Su-27、Su-30、颱風、陣風、幻象 2000、經國號與二戰螺旋槳機，複製邀請連結就能和同學連機。">
+<meta name="description" content="蒼穹纏鬥 Sky Dogfight：瀏覽器裡的多人空戰遊戲。F-16、F-22、F-15EX、F-14、F-4E、Su-27、Su-30、颱風、陣風、幻象 2000、經國號與二戰螺旋槳機，複製邀請連結就能和同學連機。">
 <meta name="theme-color" content="#1b1f22">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231b1f22'/%3E%3Cpath d='M32 6l5 20 21 10v6l-21-5-2 13 7 5v4l-10-3-10 3v-4l7-5-2-13-21 5v-6l21-10z' fill='%23f1b434'/%3E%3C/svg%3E">
 <style>body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
@@ -401,7 +401,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 73344</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 52ac4</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -438,7 +438,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 73344</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 52ac4</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -446,6 +446,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <div class="field"><span class="note">操縱方式</span><div class="seg" id="schemeSeg"><button type="button" data-v="mouse">滑鼠＋鍵盤</button><button type="button" data-v="keys">只用鍵盤</button></div></div>
       <div class="field"><span class="note">鍵盤怎麼飛</span><div class="seg" id="kmodeSeg"><button type="button" data-v="easy">簡單</button><button type="button" data-v="stick">直接操縱桿</button><button type="button" data-v="old">舊版</button></div><p class="note" id="kmodeNote"></p></div>
       <div class="field"><span class="note">出擊時的視角</span><div class="seg" id="viewSeg"><button type="button" data-v="0">機外追蹤</button><button type="button" data-v="1">座艙</button></div></div>
+      <div class="field"><span class="note">機外鏡頭離飛機多遠</span><div class="seg" id="distSeg"><button type="button" data-v="0">近</button><button type="button" data-v="1">中</button><button type="button" data-v="2">遠</button></div></div>
       <label class="toggle"><input type="checkbox" id="invIn">滑鼠上下反轉</label>
       <label class="toggle"><input type="checkbox" id="kinvIn">鍵盤上下對調（W／↑ 變成抬頭）</label>
       <label class="toggle"><input type="checkbox" id="kaidIn">鍵盤瞄準輔助（機頭快對準時自動跟住敵機）</label>
@@ -3522,6 +3523,49 @@ const AC_DEFS = [
     },
   },
   {
+    id: 'f4', era: 'jet', name: 'F-4E 幽靈 II', en: 'F-4E PHANTOM II', country: '美國', first: 1958, len: 19.2, span: 11.71, cg: 9.5,
+    gun: 'M61A1 20 mm 機砲（加特林）', note: '越戰時期美軍的主力：雙座、雙發，機頭下方有一門每秒 100 發的加特林機砲。爬升全場最快、後燃器燒得最久、火力很重，但是轉彎吃虧，適合衝進去打了就走。',
+    // the camouflage of the detailed model: dark green, medium green and tan over light grey
+    paint: { pattern: 1, top: '#3a4638', bot: '#b9bab1', c2: '#596446', c3: '#8d6f55', scale: 0.4, rad: '#1c1d1f', radZ: 1.38, glass: '#3d4a4c', metal: 0.04, gloss: 0.2, vivid: 1, marks: [{ wing: [4.92, 12.3, 0.34] }, { side: [11.85, 0.1, 0.27] }] },
+    // M61A1: 100 rounds/s, 372 damage/s, spins up in 0.3 s; overheats after 6.53 s of fire, cools 20 %/s, 5 s to recover
+    st: { hp: 285, vab: 1500, vmax: 940, vtab: 531, vt: 382, vc: 666, vr: 216, vs: 254, vcl: 756, aab: 52, acc: 28, wb: 34, wh: 15, roll: 180, resp: 6,
+      abFuel: 20, abRegen: 16, flareCd: 1.5, flareDur: 1.5, detect: 3.0, radar: 12, scan: 30,
+      gunRate: 100, gunDmg: 372 / 100 / 1.35, bullet: 1550, spread: 0.46, spin: 0.3, heat: { t: 6.53, cool: 0.2, lock: 5 } },
+    loadout: [['aim7', 4], ['aim9m', 4]],
+    build(a) {
+      // after the hi-detail model (same origin: cg): long drooped nose with the gun underneath, two canopies in one line with the spine, box intakes
+      // behind splitter plates, engines that end well before the tail, a thin tail cone above them, cranked wing, drooping stabilators
+      a.mat(MAT.GRAY); a.b.cyl([0, -0.45, -0.68], [0, -0.45, 0.05], 0.012, 0.026, { seg: 6 }); a.mat(MAT.PAINT);
+      a.body([
+        { z: 0, w: 0.03, h: 0.03, y: -0.45 }, { z: 0.3, w: 0.19, h: 0.18, hb: 0.2, y: -0.43 }, { z: 0.7, w: 0.33, h: 0.33, y: -0.4 }, { z: 1.2, w: 0.44, h: 0.44, y: -0.34 }, { z: 1.8, w: 0.49, h: 0.51, y: -0.26 }, { z: 2.4, w: 0.52, h: 0.55, y: -0.19 },
+        { z: 3.0, w: 0.55, h: 0.55, y: -0.11 }, { z: 3.6, w: 0.59, h: 0.54, hb: 0.62, y: -0.04 }, { z: 4.2, w: 0.62, h: 0.58, hb: 0.68, y: 0.03 }, { z: 5.0, w: 0.68, h: 0.69, hb: 0.76, y: 0.11 }, { z: 5.9, w: 0.71, h: 0.84, hb: 0.8, y: 0.16 },
+        { z: 6.7, w: 0.71, h: 0.95, hb: 0.84, y: 0.2 }, { z: 7.1, w: 0.71, h: 1.15, hb: 0.85, y: 0.21 }, { z: 8.0, w: 0.71, h: 1.07, hb: 0.89, y: 0.24, n: 2.2 }, { z: 10.5, w: 0.71, h: 1.08, hb: 0.85, y: 0.23, n: 2.2 }, { z: 13.0, w: 0.71, h: 1.12, hb: 0.88, y: 0.19, n: 2.2 }, { z: 13.95, w: 0.7, h: 1.06, hb: 0.5, y: 0.25 },
+      ]);
+      a.loft([{ z: 13.6, w: 0.71, h: 0.95, hb: 0.1, y: 0.36 }, { z: 14.2, w: 0.82, h: 0.94, hb: 0.08, y: 0.36 }, { z: 15.0, w: 0.62, h: 0.83, hb: 0.06, y: 0.47 }, { z: 16.0, w: 0.43, h: 0.8, hb: 0.06, y: 0.48 }, { z: 17.0, w: 0.34, h: 0.41, hb: 0.3, y: 0.82 }, { z: 18.0, w: 0.21, h: 0.25, hb: 0.22, y: 0.86 }, { z: 18.42, w: 0.08, h: 0.09, hb: 0.1, y: 0.92 }], { seg: 18 });
+      a.loft([{ z: 13.7, w: 0.17, h: 0.55, hb: 0.5, y: -0.05 }, { z: 15.0, w: 0.12, h: 0.5, hb: 0.45, y: 0 }, { z: 16.2, w: 0.07, h: 0.3, hb: 0.2, y: 0.25 }], { seg: 12 });
+      a.loft([{ z: 0.36, w: 0.07, h: 0.07, y: -0.88 }, { z: 0.7, w: 0.15, h: 0.18, y: -0.86 }, { z: 1.3, w: 0.18, h: 0.3, hb: 0.17, y: -0.9 }, { z: 2.2, w: 0.17, h: 0.32, hb: 0.13, y: -0.88 }, { z: 2.9, w: 0.12, h: 0.25, hb: 0.06, y: -0.8 }, { z: 3.4, w: 0.04, h: 0.15, hb: 0.02, y: -0.7 }], { seg: 12 });
+      for (const s of [1, -1]) {
+        a.loft([{ z: 5.78, x: 0.96 * s, w: 0.44, h: 0.62, hb: 0.62, y: 0.1, n: 4 }, { z: 7.0, x: 0.9 * s, w: 0.43, h: 0.69, hb: 0.68, y: 0.1, n: 4 }, { z: 8.0, x: 0.85 * s, w: 0.38, h: 0.72, hb: 0.7, y: 0.1, n: 4 }, { z: 10.5, x: 0.83 * s, w: 0.36, h: 0.71, hb: 0.66, y: 0.1, n: 4 },
+          { z: 13.0, x: 0.82 * s, w: 0.36, h: 0.68, hb: 0.74, y: 0.1, n: 4 }, { z: 13.95, x: 0.8 * s, w: 0.36, h: 0.56, hb: 0.72, y: 0.09, n: 3 }], { cap0: false, seg: 16 });
+        a.face([1.0 * s, 0.1, 5.86], 0.36, 0.56, 4); a.b.box([0.82 * s, 0.0, 5.2], 0.04, 1.04, 0.92);
+        a.nozzle(0.66 * s, -0.22, 14.0, 0.465, 0.43, 0.56);
+        // pylons: the inner ones carry a pair of Sidewinders each
+        a.b.box([2.13 * s, -0.72, 9.3], 0.1, 0.44, 3.4); a.b.box([2.13 * s, -0.78, 8.9], 0.42, 0.06, 1.6); a.b.box([3.36 * s, -0.62, 11.1], 0.09, 0.28, 2.3);
+      }
+      a.wing([[1.1, 6.68, 12.79, 0.27], [4.03, 10.41, 13.51, 0.15]], { y: -0.42 });
+      a.wing([[4.02, 10.07, 13.51, 0.15], [5.5, 12.13, 13.82, 0.07], [5.8, 12.85, 13.89, 0.05]], { y: -0.39, dih: 12 });
+      const sR = a.bone('stab', [0.21, 0.724, 16.61], [1, 0, 0], 1), sL = a.bone('stab', [-0.21, 0.724, 16.61], [1, 0, 0], -1);
+      a.wing([[0.24, 15.5, 18.08, 0.11], [2.46, 17.78, 18.34, 0.05]], { y: 0.84, dih: -23, bones: [sR, sL] });
+      a.fin([[-0.32, 13.2, 18.2, 0.15], [0, 13.5, 18.28, 0.16], [1.385, 16.5, 18.35, 0.09], [1.65, 17.1, 18.4, 0.06]], { y: 1.315, accentFrom: 1.397 });
+      a.canopy(5.1, 0.7, 0.41, 0.57, 2.02);
+      a.gun(0, -0.91, 0.3);
+      // same launch points as the hi-detail model: Sparrows half sunk into the belly, Sidewinders on the shoulders of the inner pylons
+      a.missile(-0.5, -0.6, 4.105, 'rad'); a.missile(0.5, -0.6, 4.105, 'rad'); a.missile(-1.055, -0.645, 9.515, 'rad'); a.missile(1.055, -0.645, 9.515, 'rad');
+      a.missile(-2.402, -0.822, 7.35, 'ir'); a.missile(2.402, -0.822, 7.35, 'ir'); a.missile(-1.858, -0.822, 7.35, 'ir'); a.missile(1.858, -0.822, 7.35, 'ir');
+      a.tip(5.85, -0.09, 13.7); a.tip(-5.85, -0.09, 13.7);
+    },
+  },
+  {
     id: 'su27', era: 'jet', name: 'Su-27 側衛', en: 'SU-27 FLANKER', country: '蘇聯／俄羅斯', first: 1977, len: 21.9, span: 14.7, flame: 'ru',
     gun: 'GSh-30-1 30 mm 機砲', note: '大型雙發重戰機，發動機艙分開、尾部有長尾錐。生命值 297 和 F-22 並列最高。',
     paint: { pattern: 2, top: '#9fb3c4', bot: '#c2d0da', c2: '#7f9db7', c3: '#b6c6d1', scale: 0.36, rad: '#d3d8cf', radZ: 1.9, glass: '#2c3a48', metal: 0.05, gloss: 0.3, },
@@ -4115,12 +4159,13 @@ for (const d of AC_DEFS) {
 // Textured models converted from third-party GLB files (credits in each file's header and the README).
 // They are optional: they stream in after the game starts, and until one has arrived (or if the files are
 // missing, e.g. inside the Claude artifact) the procedural model is drawn instead.
-const HD_IDS = ['f16', 'f22', 'f15', 'f14', 'su27', 'su30', 'typhoon', 'rafale', 'm2000', 'idf', 'mig21', 'p51', 'spit', 'bf109', 'missiles'];
+const HD_IDS = ['f16', 'f22', 'f15', 'f14', 'f4', 'su27', 'su30', 'typhoon', 'rafale', 'm2000', 'idf', 'mig21', 'p51', 'spit', 'bf109', 'missiles'];
 const HD_CREDIT = {
   f16: ['F16-C Falcon', 'Carlos.Maciel', 'CC BY 4.0'],
   f22: ['F-22A 猛禽'],            // made for this game (tools/hd/f22)
   f15: ['F-15EX 鷹 II'],          // made for this game (tools/hd/f15)
   f14: ['F-14A 雄貓'],            // made for this game (tools/hd/f14)
+  f4: ['F-4E 幽靈 II'],           // made for this game (tools/hd/f4)
   su27: ['Sukhoi Su-27M (USSR)', '42manako', 'CC BY-NC 4.0'],
   su30: ['Sukhoi Su-30 flanker c', 'andertan', 'CC BY 4.0'],
   typhoon: ['Eurofighter Typhoon - Fighter Jet - Free', 'bohmerang', 'CC BY-NC-SA 4.0'],
@@ -4133,14 +4178,14 @@ const HD_CREDIT = {
   bf109: ['BF 109 F-2 Messerschmitt', 'GRIP420', 'CC BY 4.0'],
 };
 // what each type is painted with: metal, smoothness, depth of the relief, brightness of the paint. Parts with a name of their own in the file are of another material (HD_PART)
-const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.85, 1], f14: [0.04, 0.4, 0.85, 1], f15: [0.04, 0.4, 0.85, 1], f22: [0.3, 0.46, 0.5, 1], su27: [0.04, 0.4, 0.55, 0.84], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
+const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.85, 1], f14: [0.04, 0.4, 0.85, 1], f15: [0.04, 0.4, 0.85, 1], f4: [0.04, 0.3, 0.8, 1], f22: [0.3, 0.46, 0.5, 1], su27: [0.04, 0.4, 0.55, 0.84], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
 const HD_PART = [[/plume|engine|exhaust/i, [0.85, 0.5, 1, 1]], [/gold/i, [0.95, 0.68, 0, 1]], [/screen/i, [0, 0.88, 0, 1]], [/dark|black/i, [0.02, 0.28, 0.5, 1]], [/pil(ot)?$/i, [0, 0.2, 0.5, 1]]];
 // the exhaust nozzles (tools/hd/nozzles.py): bare metal outside, scorched and sooty inside
 const HD_NOZ = { noz_out: [0.86, 0.56, 1, 1], noz_in: [0.3, 0.3, 1, 1] };
 // corrections to the nozzle data stored in the files: flat two-dimensional nozzles (F-22)
 const HD_FLAME = { f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 // fingerprint and size of each file in models/, filled in by build.py
-const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["95bd4839",2123216],"f15":["650c86d0",2008948],"f16":["83befcab",574196],"f22":["bd6f75c4",1437036],"idf":["5f0612fd",1411432],"m2000":["c62d9946",2177228],"mig21":["9b13b517",2088468],"missiles":["ac758aaa",644044],"p51":["1c8b2f5c",346288],"rafale":["120ee762",1349944],"spit":["c6c0684e",1299060],"su27":["1fad6160",759228],"su30":["8dcd20a5",1153296],"typhoon":["4567ca84",915964]};
+const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["95bd4839",2123216],"f15":["650c86d0",2008948],"f16":["83befcab",574196],"f22":["bd6f75c4",1437036],"f4":["5ac803fb",2185184],"idf":["5f0612fd",1411432],"m2000":["c62d9946",2177228],"mig21":["9b13b517",2088468],"missiles":["ac758aaa",644044],"p51":["1c8b2f5c",346288],"rafale":["120ee762",1349944],"spit":["c6c0684e",1299060],"su27":["1fad6160",759228],"su30":["8dcd20a5",1153296],"typhoon":["4567ca84",915964]};
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -4354,7 +4399,7 @@ function decodeImage(blob) {
 // Aircraft without a textured model file get their surface detail from a canvas: panel joints, rivets, hinge gaps,
 // access doors, stencils, insignia, numbers, exhaust stains. The sheet is projected onto the model from above / below
 // (one half each, mirrored) and from both sides; everything is placed from the model's own dimensions.
-const EMBLEM = { f16: 'us', f22: 'us', f15: 'us', f14: 'us', p51: 'us', su27: 'ru', su30: 'ru', mig21: 'ru', typhoon: 'raf', spit: 'raf2', rafale: 'fr', m2000: 'fr', idf: 'roc', zero: 'jp', bf109: 'de' };
+const EMBLEM = { f16: 'us', f22: 'us', f15: 'us', f14: 'us', f4: 'us', p51: 'us', su27: 'ru', su30: 'ru', mig21: 'ru', typhoon: 'raf', spit: 'raf2', rafale: 'fr', m2000: 'fr', idf: 'roc', zero: 'jp', bf109: 'de' };
 const Skins = {
   make(def, m) {
     const lite = typeof GFX !== 'undefined' && GFX.q === 1, N = lite ? 1024 : 2048, sh = m.shift, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); if (!c) return null;
@@ -4438,6 +4483,16 @@ const Skins = {
     } else if (def.id === 'f15') { // chequered band below the coloured fin caps, tail code and serial of the test squadron
       both('OT', 16.95, 1.98, 0.56, INK + '0.88)'); both('004', 16.72, 1.12, 0.38, INK + '0.85)');
       for (const i of [2, 3]) { const s = i === 2 ? 1 : -1; T.write('AF', 16.72 + s * 0.66, 1.21, 0.15, INK + '0.85)', i); T.write('20', 16.72 + s * 0.66, 1.02, 0.15, INK + '0.85)', i); sheet(i); for (let k = 0; k < 24; k++) for (let j = 0; j < 3; j++) { c.fillStyle = (k + j) % 2 ? '#dadbd6' : '#17181a'; c.fillRect(16.86 + k * 0.062, 2.735 + j * 0.062, 0.063, 0.063); } }
+    } else if (def.id === 'f4') { // tail code and serial of a wing in Thailand about 1970, the shark's mouth, red line at the turbines
+      const W = 'rgba(220,219,211,0.95)', Y = -0.45, up = [[1.33, -0.262], [1.46, -0.165], [1.66, -0.09], [1.95, -0.052], [2.25, -0.07], [2.52, -0.12], [2.84, -0.212]], lo = [[2.66, -0.33], [2.44, -0.445], [2.2, -0.535], [1.95, -0.59], [1.66, -0.625], [1.345, -0.64]], K = '#16171a';
+      both('JV', 17.02, 2.285, 0.6, W); both('301', 16.7, 1.585, 0.38, W);
+      for (const i of [2, 3]) {
+        const s = i === 2 ? 1 : -1; T.write('AF', 16.7 + s * 0.68, 1.685, 0.14, W, i); T.write('67', 16.7 + s * 0.68, 1.485, 0.14, W, i); sheet(i); c.lineJoin = 'round';
+        c.beginPath(); up.concat(lo).forEach(p => c.lineTo(p[0], p[1] + Y)); c.closePath(); c.strokeStyle = K; c.lineWidth = 0.05; c.stroke(); c.fillStyle = '#7a1d1a'; c.fill();
+        const row = (P, d, n) => { c.fillStyle = W; for (let q = 0; q < n; q++) { const at = u => { const t = u * (P.length - 1), j = Math.min(P.length - 2, t | 0), f = t - j; return [lerp(P[j][0], P[j + 1][0], f), lerp(P[j][1], P[j + 1][1], f) + Y]; }, a = at(q / n), b = at((q + 1) / n), m = at((q + 0.5) / n); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(m[0], m[1] + d); c.lineTo(b[0], b[1]); c.fill(); } };
+        row(up, -0.11, 12); row(lo, 0.1, 11); c.fillStyle = W; c.strokeStyle = K; c.lineWidth = 0.012; c.beginPath(); c.ellipse(1.8, 0.44 + Y, 0.155, 0.065, 0, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#a3231d'; c.beginPath(); c.arc(1.8, 0.44 + Y, 0.052, 0, TAU); c.fill(); c.fillStyle = K; c.beginPath(); c.arc(1.8, 0.44 + Y, 0.03, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(160,42,34,0.9)'; c.fillRect(11.72, 0.4, 0.035, 0.95);
+      }
     } else if (def.era === 'jet') { const n = { f16: '87-0310', su27: '36', su30: '71', typhoon: 'ZK 344', rafale: '104', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
   },
   emblem(c, k, r, P) {
@@ -4448,7 +4503,7 @@ const Skins = {
     if (k === 'raf' || k === 'raf2') { disc(r, '#1d2f63'); if (k === 'raf2') disc(r * 0.6, '#e8e6df'); disc(r * 0.4, '#a5241f'); return; }
     if (k === 'fr') { disc(r, '#a5241f'); disc(r * 0.68, '#eceae4'); disc(r * 0.34, '#1f3a7a'); return; }
     if (k === 'de') { c.fillStyle = '#e9e7e0'; c.fillRect(-r, -r * 0.38, r * 2, r * 0.76); c.fillRect(-r * 0.38, -r, r * 0.76, r * 2); c.fillStyle = '#17181a'; c.fillRect(-r, -r * 0.2, r * 2, r * 0.4); c.fillRect(-r * 0.2, -r, r * 0.4, r * 2); return; }
-    const low = P.pattern !== 3, col = low ? 'rgba(52,58,64,0.62)' : '#1c2c55'; c.fillStyle = col; c.fillRect(-r * 2, -r * 0.28, r * 4, r * 0.56); disc(r, col); star(r * 0.96, low ? 'rgba(176,182,188,0.9)' : '#eeece6'); if (!low) { c.fillStyle = '#eeece6'; c.fillRect(-r * 1.92, -r * 0.2, r * 0.9, r * 0.4); c.fillRect(r * 1.02, -r * 0.2, r * 0.9, r * 0.4); }
+    const low = P.pattern !== 3 && !P.vivid, col = low ? 'rgba(52,58,64,0.62)' : '#1c2c55'; c.fillStyle = col; c.fillRect(-r * 2, -r * 0.28, r * 4, r * 0.56); disc(r, col); star(r * 0.96, low ? 'rgba(176,182,188,0.9)' : '#eeece6'); if (!low) { c.fillStyle = '#eeece6'; c.fillRect(-r * 1.92, -r * 0.2, r * 0.9, r * 0.4); c.fillRect(r * 1.02, -r * 0.2, r * 0.9, r * 0.4); }
   },
 };
 
@@ -5975,7 +6030,7 @@ class Brain {
 // (two brokers, or relay + direct) are dropped.
 const PAGE_PARAMS = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
 const WEB_BROKERS = (PAGE_PARAMS.get('mqtt') || 'wss://broker.emqx.io:8084/mqtt,wss://broker.hivemq.com:8884/mqtt').split(',').map(s => s.trim()).filter(Boolean);
-const WEB_TOPIC = 'skydogfight/v6/';
+const WEB_TOPIC = 'skydogfight/v7/';
 const WEB_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const TXT_ENC = new TextEncoder(), TXT_DEC = new TextDecoder();
 
@@ -6281,7 +6336,7 @@ const WebNet = {
 //  * 'web':    WebNet (public MQTT relay + WebRTC direct links) everywhere else, e.g. GitHub Pages
 // Each player sends absolute state ~20x/s; short-lived event rings (hits, deaths, flares,
 // detonations) ride along with ids so receivers can de-duplicate.
-const PROTO = 6;
+const PROTO = 7;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const RING_TTL = 3200;
 
@@ -6946,7 +7001,7 @@ class Pen {
 
 // what a type is called next to its marker, on the displays (capitals and figures only) and on the radar warning receiver
 const AC_TAG = {
-  f16: ['F-16V', 'F-16V', '16'], f22: ['F-22A', 'F-22A', '22'], f15: ['F-15EX', 'F-15EX', '15'], f14: ['F-14A', 'F-14A', '14'], su27: ['Su-27', 'SU-27', '27'], su30: ['Su-30', 'SU-30', '30'], typhoon: ['颱風', 'TYPHOON', 'EF'], rafale: ['陣風', 'RAFALE', 'RF'],
+  f16: ['F-16V', 'F-16V', '16'], f22: ['F-22A', 'F-22A', '22'], f15: ['F-15EX', 'F-15EX', '15'], f14: ['F-14A', 'F-14A', '14'], f4: ['F-4E', 'F-4E', '4'], su27: ['Su-27', 'SU-27', '27'], su30: ['Su-30', 'SU-30', '30'], typhoon: ['颱風', 'TYPHOON', 'EF'], rafale: ['陣風', 'RAFALE', 'RF'],
   m2000: ['幻象 2000', 'M2000', 'M2'], idf: ['經國號', 'F-CK-1', 'CK'], mig21: ['MiG-21', 'MIG-21', '21'], p51: ['P-51D', 'P-51D', ''], spit: ['噴火', 'SPITFIRE', ''], zero: ['零戰', 'A6M2', ''], bf109: ['Bf 109', 'BF109', ''],
 };
 const MFD = {
@@ -7186,10 +7241,10 @@ MFD.dials.spot = (c, S, me) => {
 // Seen from the pilot's eye (origin; metres; -z forward). Built in code per type: coaming, instrument panel, displays that
 // really work (the same pages as in 78_mfd.js), HUD glass, canopy frames, side consoles. Lit like the aircraft itself, with
 // the canopy frames throwing moving shadows across the panel.
-const EYE = { f14: [0, 1.1, -5.34], f15: [0, 1.07, -5.72], f16: [0, 0.96, -3.85], f22: [0, 1.14, -5.75], m2000: [0, 0.5, -3.3], mig21: [0, 0.82, -2.9], p51: [0, 0.76, -0.75], rafale: [0, 0.7, -4.0], spit: [0, 0.36, -0.55], su27: [0, 1.6, -5.9], su30: [0, 1.22, -5.75], typhoon: [0, 1.17, -4.25], bf109: [0, 0.2, -0.75], idf: [0, 0.62, -2.69], zero: [0, 0.68, -0.45] };
+const EYE = { f14: [0, 1.1, -5.34], f4: [0, 0.99, -4.8], f15: [0, 1.07, -5.72], f16: [0, 0.96, -3.85], f22: [0, 1.14, -5.75], m2000: [0, 0.5, -3.3], mig21: [0, 0.82, -2.9], p51: [0, 0.76, -0.75], rafale: [0, 0.7, -4.0], spit: [0, 0.36, -0.55], su27: [0, 1.6, -5.9], su30: [0, 1.22, -5.75], typhoon: [0, 1.17, -4.25], bf109: [0, 0.2, -0.75], idf: [0, 0.62, -2.69], zero: [0, 0.68, -0.45] };
 // bow: front canopy frame; panel paint; displays; hud: 'jet' glass | 'sight' reflector sight; back: how far behind the eye the crew member of the rear seat begins
 const COCK = {
-  f16: { bow: 0, col: [0.075, 0.08, 0.085], mfd: 2, ped: 1 }, f22: { bow: 0, col: [0.06, 0.063, 0.067], mfd: 3 }, f15: { bow: 1, col: [0.08, 0.083, 0.088], mfd: 3 }, f14: { bow: 1, col: [0.085, 0.088, 0.09], mfd: 1, dials: 1, back: 1.42 },
+  f16: { bow: 0, col: [0.075, 0.08, 0.085], mfd: 2, ped: 1 }, f22: { bow: 0, col: [0.06, 0.063, 0.067], mfd: 3 }, f15: { bow: 1, col: [0.08, 0.083, 0.088], mfd: 3 }, f14: { bow: 1, col: [0.085, 0.088, 0.09], mfd: 1, dials: 1, back: 1.42 }, f4: { bow: 1, col: [0.1, 0.106, 0.112], mfd: 1, dials: 1, back: 0.95 },
   su27: { bow: 1, col: [0.075, 0.2, 0.205], mfd: 1, dials: 1 }, su30: { bow: 1, col: [0.07, 0.15, 0.16], mfd: 2, dials: 0, ped: 1 }, typhoon: { bow: 1, col: [0.07, 0.074, 0.078], mfd: 3 }, rafale: { bow: 1, col: [0.055, 0.057, 0.06], mfd: 3 },
   m2000: { bow: 1, col: [0.075, 0.08, 0.086], mfd: 2, dials: 0, ped: 1 }, idf: { bow: 1, col: [0.08, 0.085, 0.09], mfd: 2, ped: 1 }, mig21: { bow: 2, col: [0.085, 0.3, 0.27], mfd: 1, dials: 1 },
   p51: { prop: 1, col: [0.022, 0.023, 0.022], side: [0.13, 0.17, 0.085], frame: 1 }, spit: { prop: 1, col: [0.022, 0.022, 0.022], side: [0.2, 0.28, 0.17], frame: 1 }, bf109: { prop: 1, col: [0.045, 0.048, 0.05], side: [0.06, 0.063, 0.066], frame: 2 }, zero: { prop: 1, col: [0.024, 0.026, 0.028], side: [0.15, 0.185, 0.07], frame: 2 },
@@ -7671,11 +7726,13 @@ const HUD = {
   // compact line: hull, gun, missiles, flares
   status(me, small, u) {
     const n = this.pen, c = this.c, W = this.W, H = this.H, cx = W / 2, y = H - (small ? 20 : 26), d = me.def, g = this.col, hp = clamp(me.hp / me.st.hp, 0, 1), bw = (small ? 130 : 190) * u, hc = hp > 0.5 ? g : hp > 0.25 ? this.warn : this.foe, by = y - 19 * u;
-    c.fillStyle = 'rgba(0,10,6,0.42)'; c.fillRect(cx - bw / 2 - 2, by - 5 * u, bw + 4, 8 * u); c.fillStyle = hc; for (let i = 0; i < 20; i++) if (i / 20 < hp) c.fillRect(cx - bw / 2 + i * bw / 20 + 1, by - 3 * u, bw / 20 - 2, 4 * u);
     const dim = this.prop ? 'rgba(255,196,107,0.55)' : 'rgba(92,255,149,0.5)', segs = [me.st.heat ? (me.gunLock > 0 ? ['GUN HOT ' + me.gunLock.toFixed(1), this.foe] : ['GUN ' + Math.round(me.heat * 100) + '%', me.heat > 0.7 ? this.warn : g]) : ['GUN ' + Math.floor(me.ammo), g]];
     const clean = s => s.replace(/[^A-Za-z0-9.\- ]/g, ''); if (d.wR) segs.push([(me.wsel === 'rad' ? '>' : '') + clean(d.wR.m.short) + ' ' + me.mR, me.wsel === 'rad' ? '#ffffff' : dim]); if (d.wI) segs.push([(me.wsel === 'ir' ? '>' : '') + clean(d.wI.m.short) + ' ' + me.mI, me.wsel === 'ir' ? '#ffffff' : dim]);
     if (me.perf.flareCd > 0) segs.push(me.flareCdT > 0 ? ['FLR ' + me.flareCdT.toFixed(1), this.warn] : ['FLR RDY', g]); if (small || this.prop) segs.push([(me.st.prop ? 'WEP ' : 'A/B ') + me.abFuel.toFixed(0) + 'S', me.abLock ? this.foe : me.abOn ? '#ffb347' : dim]);
-    const h = (small ? 10 : 10.5) * u, gap = 18 * u; let x = cx - (segs.reduce((s, a) => s + n.width(a[0], h), 0) + gap * (segs.length - 1)) / 2; for (const [s, col] of segs) { n.begin().t(s, x, y, h).end(col, 1.35 * u, 0.4); x += n.width(s, h) + gap; }
+    // a dark plate behind it all: smoke, flares and the aircraft's own flames pass right behind these letters
+    const h = (small ? 10 : 10.5) * u, gap = 18 * u, w = segs.reduce((s, a) => s + n.width(a[0], h), 0) + gap * (segs.length - 1), pw = Math.max(w, bw) + 26 * u, pt = by - 24 * u; let x = cx - w / 2; c.fillStyle = 'rgba(3,12,14,0.44)'; c.beginPath(); if (c.roundRect) c.roundRect(cx - pw / 2, pt, pw, y + 11 * u - pt, 5 * u); else c.rect(cx - pw / 2, pt, pw, y + 11 * u - pt); c.fill();
+    c.fillStyle = 'rgba(0,10,6,0.42)'; c.fillRect(cx - bw / 2 - 2, by - 5 * u, bw + 4, 8 * u); c.fillStyle = hc; for (let i = 0; i < 20; i++) if (i / 20 < hp) c.fillRect(cx - bw / 2 + i * bw / 20 + 1, by - 3 * u, bw / 20 - 2, 4 * u);
+    for (const [s, col] of segs) { n.begin().t(s, x, y, h).end(col, 1.35 * u, 0.4); x += n.width(s, h) + gap; }
     n.begin().t(Math.max(0, Math.round(me.hp)) + '/' + me.st.hp, cx, by - 14 * u, h * 0.86, 'center').end(hc, 1.2 * u, 0.4);
   },
   gunTarget(me) {
@@ -8170,6 +8227,9 @@ const CAM = {
   // kq: the picture while the keys steer; it follows a loop over the top and turns upright again gently (tilt: not there yet)
   kq: new Q(), tilt: false, byKeys: false,
   nq: new Q(), np: new V3(), fq: new Q(), fo: new V3(), head: new Q(), mix: 0, wasFree: false, wasIn: false, vd: new V3(0, 0, -1), at: new V3(),
+  // how far behind the aircraft the camera flies and how high above it: [a, b, c, d] = a radii of the model + b metres, c radii + d metres.
+  // UI.prefs.dist: 0 near, 1 in between, 2 far (what it came to at usual speeds until 2026-12-25). far: distance at the moment; pull: part added by speed and thrust
+  SEAT: [[1.45, 6, 0.36, 2.4], [1.65, 12.5, 0.41, 2.4], [1.9, 20, 0.46, 2.4]], far: 20, pull: 0,
   toggle() { this.mode = (this.mode + 1) % 2; UI.toast(this.mode ? '座艙視角' : '追蹤視角'); },
   shake(a) { if (!UI.prefs.reduceMotion) this.shakeA = Math.min(1.5, this.shakeA + a); },
   // a new aircraft: fly straight on, not towards the last aim point of the old one
@@ -8189,8 +8249,11 @@ const CAM = {
     return u.lerp(_d.set(0, 1, 0), smooth(0.97, 0.9995, i) * smooth(0.15, 0.4, c)).norm();
   },
   place(pl, k, dt) {
-    const rad = pl.model.radius, D = rad * 1.9 + 9, H = rad * 0.42 + 2.2, own = pl.alive && pl === Game.me, free = own && Input.look.on, inside = this.mode === 1 && own, moved = inside !== this.wasIn;
+    const own = pl.alive && pl === Game.me, free = own && Input.look.on, inside = this.mode === 1 && own, moved = inside !== this.wasIn; if (moved) k = 1;
     const back = Input.keys.KeyC && !free, ease = r => 1 - Math.exp(-dt * r);
+    // the distance is the same at every speed and frame rate; with speed and afterburner the aircraft only draws ahead a little
+    const rad = pl.model.radius, S = this.SEAT[UI.prefs.dist] || this.SEAT[0], fast = pl.alive ? 0.08 * clamp((pl.speed - pl.perf.vc) / (pl.perf.vab - pl.perf.vc), 0, 1) + (pl.abOn ? 0.07 : 0) : 0; this.pull += (fast - this.pull) * (k === 1 ? 1 : ease(1.6));
+    const D = this.far = (rad * S[0] + S[1] + Math.max(0, pl.def.span - 1.35 * rad) * 0.6) * (1 + this.pull), H = rad * S[2] + S[3];
     this.back = !!back; this.mix = free ? 1 : moved ? 0 : Math.max(0, this.mix - dt / 0.5); const w = smooth(0, 1, this.mix);
     if (free && (moved || !this.wasFree)) { this.fo.copy(this.pos).sub(this.at).irot(this.q); if (!inside) this.fq.copy(this.q); else if (moved) this.fq.ident(); else this.fq.copy(this.head); }   // starts from the picture on the screen
     this.wasFree = free; this.wasIn = inside; const nq = this.nq, np = this.np;
@@ -8213,16 +8276,18 @@ const CAM = {
         if (easy) { if (!this.byKeys) this.kq.lookDir(Keys.dir, _c.set(0, 1, 0)); Keys.look(pl, dt, this.kq); d.copy(Keys.dir); }
         else { const cp = Math.cos(Input.aimPitch); d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp); }
         if (easy || this.tilt) this.upFor(d, dt); else this.upS.set(0, 1, 0);
-        np.lerp(_a.copy(pl.pos).addS(d, -D).addS(this.upS, H * 1.1), k);
+        // banked, one wing points up: the camera rises until it no longer covers the middle of the picture. In a turn the aircraft moves aside, to where it is flying
+        const wing = Math.abs(pl.right(_c).dot(this.upS)) * pl.def.span / 2, lift = clamp(wing * (D + 120) / 120 + 0.4, H, H * 1.4), aside = _b.copy(pl.vel).addS(d, -pl.vel.dot(d)).scale(-0.028), a = aside.len(); if (a > D * 0.28) aside.scale(D * 0.28 / a);
+        np.sub(this.at).lerp(_a.copy(d).scale(-D).addS(this.upS, lift).add(aside), k).add(pl.pos);
         nq.lookDir(_b.copy(pl.pos).addS(d, 120).sub(np).norm(), this.upS);
       } else {
         _q2.copy(pl.q); if (back) _q2.mul(_q.axisAngle(0, 1, 0, Math.PI));
-        nq.slerp(_q2, clamp(dt * 6.5, 0, 1));
-        if (own && !back) np.lerp(_a.set(0, H, D).rot(nq).add(pl.pos), k); else np.set(0, H, D).rot(nq).add(pl.pos);
+        nq.slerp(_q2, moved ? 1 : clamp(dt * 6.5, 0, 1));
+        if (own && !back) np.sub(this.at).lerp(_a.set(0, H, D).rot(nq), k).add(pl.pos); else np.set(0, H, D).rot(nq).add(pl.pos);
         if (back) nq.copy(_q2);
       }
       this.byKeys = easy;
-      if (free) { this.aim(this.fq, Input.look.dir, dt); this.fo.lerp(_c.set(0, H * 1.1, D), ease(9)); }   // round the aircraft, which stays below the middle of the picture
+      if (free) { this.aim(this.fq, Input.look.dir, dt); this.fo.lerp(_c.set(0, H, D), ease(9)); }   // round the aircraft, which stays below the middle of the picture
       const o = _a.copy(np).sub(pl.pos).irot(nq).lerp(this.fo, w);
       this.q.copy(nq).slerp(this.fq, w); this.pos.copy(o.rot(this.q)).add(pl.pos);
     }
@@ -8239,14 +8304,14 @@ const CAM = {
       this.q.slerp(_q.lookDir(_b.copy(p).sub(this.pos).norm(), _c.set(0, 1, 0)), e); this.low += (0.1 - this.low) * (1 - Math.exp(-dt * 2.5));   // (the panel to choose from covers the bottom of the picture)
     } else {
       this.deadT = this.low = 0;
-      this.place(pl, clamp(dt * 14, 0, 1), dt);
-      if (this.intro > 0) { this.intro = Math.max(0, this.intro - dt / 1.15); if (this.mode !== 1) { const e = this.intro * this.intro * (3 - 2 * this.intro); this.pos.sub(pl.pos).scale(1 + 1.7 * e).add(_a.set(0, 5 * e, 0)).add(pl.pos); } }
+      this.place(pl, 1 - Math.exp(-dt * 14), dt);
+      if (this.intro > 0) { this.intro = Math.max(0, this.intro - dt / 1.15); if (this.mode !== 1) { const e = this.intro * this.intro * (3 - 2 * this.intro); this.pos.sub(pl.pos).scale(1 + 70 * e / this.far).add(_a.set(0, 5 * e, 0)).add(pl.pos); } }
     }
     // ground clamp
     const g = WORLD.groundAt(this.pos.x, this.pos.z) + 3;
     if (this.pos.y < g) this.pos.y = g;
     if (this.shakeA > 0.001) {
-      const s = this.shakeA * 0.6;
+      const s = this.shakeA * (this.mode === 1 || !pl.alive ? 0.6 : 0.015 * this.far);
       this.pos.x += rnd(-s, s); this.pos.y += rnd(-s, s); this.pos.z += rnd(-s, s);
       this.shakeA *= Math.exp(-dt * 5);
     }
@@ -8278,7 +8343,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false,
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, blur: S.blur !== false, dof: S.dof !== false,
+      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, blur: S.blur !== false, dof: S.dof !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -8354,7 +8419,7 @@ const UI = {
     const sayIn = $('sayIn'); sayIn.parentNode.hidden = typeof VOICE === 'undefined'; sayIn.checked = P.say; AU.say = P.say; sayIn.addEventListener('change', () => { P.say = AU.say = sayIn.checked; this.save(); });
     const bayIn = $('bayIn'); bayIn.checked = P.bayCam; bayIn.addEventListener('change', () => { P.bayCam = bayIn.checked; this.save(); });
     for (const [id, k, on] of [['blurIn', 'blur', 'blurOn'], ['dofIn', 'dof', 'dofOn']]) { const b = $(id); b.checked = Post[on] = P[k]; b.parentNode.hidden = R.direct; b.addEventListener('change', () => { P[k] = Post[on] = b.checked; this.save(); }); }
-    this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; });
+    this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; }); this.seg('distSeg', String(P.dist), v => { P.dist = +v; this.save(); });
     this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; Input.dev = v; this.save(); });
     const kNote = () => { $('kmodeNote').textContent = { easy: 'WASD 或方向鍵：左右是轉彎，飛機自己傾斜和拉桿，放開就改平。', stick: 'WASD 或方向鍵就是操縱桿：左右滾轉、上下推拉，畫面跟著飛機傾斜。', old: '方向鍵是操縱桿，W／S 油門，A／D 方向舵。' }[P.kmode]; $('kaidIn').parentNode.hidden = P.kmode !== 'easy'; }; kNote();
     this.seg('kmodeSeg', P.kmode, v => { P.kmode = v; kNote(); this.save(); });
