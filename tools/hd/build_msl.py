@@ -6,6 +6,7 @@ fins sit in an X (as on a rail launcher), scaled to its real length, simplified,
 to draw, the length, body radius and fin span.
 usage: put the source files in tools/hd/msl/ (aim120.glb, nato_pack.glb, rus_pack.glb), then python3 tools/hd/build_msl.py [--preview]
 or, to add missiles to the existing models/missiles.bin: python3 tools/hd/build_msl.py --append p2_aim7 p2_aim9 p2_r77 (pack2.glb in tools/hd/msl/)
+--append also replaces a missile that was added last (mica: made by tools/hd/mica/make.py)
 """
 import sys, os, io, re, json, struct, subprocess, tempfile
 import numpy as np
@@ -43,6 +44,8 @@ SRC = {
     'p2_aim9': dict(file='msl/pack2.glb', node=r'^AIM-9 Sidewinder', axis='-z', L=2.87, tex=512, credit=CR_P2),
     'p2_r77': dict(file='msl/pack2.glb', node=r'^R-77_', axis='-z', L=3.6, tex=512, credit=CR_P2),
     'p2_r27r': dict(file='msl/pack2.glb', node=r'^R-27 \(2\)', axis='-z', L=4.08, tex=512, credit=CR_P2),
+    # made for this game: tools/hd/mica/make.py
+    'mica': dict(file='src/mica.glb', axis='-z', L=3.1, tex=512, credit=None),
 }
 USE = sys.argv[1:] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else ['aim120c', 'aim9l', 'aim54c', 's530d', 'aim120d', 'r27r', 'r73']
 TARGET = 2600   # triangles per missile at most
@@ -201,6 +204,17 @@ def load_sdm(path):
     return dict(H=H, V=V, N=N, UV=UV, idx=idx, tex=tex)
 
 
+def without(base, key):
+    """take the last missile out again, so that a new version of it can be added"""
+    M = base['H']['meta']['missiles']
+    if key not in M: return base
+    g0, g1 = M[key]['g']; G = base['H']['groups']
+    assert g1 == len(G), f'{key} is not the last missile'
+    i0 = G[g0]['start']; keep = base['idx'][:i0]; nv = int(keep.max()) + 1; used = {g['tex'] for g in G[:g0]}; nt = max(used) + 1
+    base.update(V=base['V'][:nv], N=base['N'][:nv], UV=base['UV'][:nv], idx=keep, tex=base['tex'][:nt]); base['H']['groups'] = G[:g0]; del M[key]
+    return base
+
+
 def build(keys, base=None):
     """base: a decoded missiles.bin (load_sdm) whose missiles are kept as they are and the new keys appended
     (the source files of the first missiles are not in the repository)"""
@@ -336,7 +350,8 @@ def build(keys, base=None):
         blobs.append(dd + b'\0' * pad); off += len(dd) + pad
     credits = {c['title']: c for c in (base['H']['credit'] if base else [])}
     for k in keys:
-        c = SRC[k]['credit']; credits.setdefault(c['title'], c)
+        c = SRC[k]['credit']
+        if c: credits.setdefault(c['title'], c)
     header = dict(v=1, id='missiles', nv=int(nv), ni=int(idx.size), idx32=bool(idx32), vbytes=len(blobs[0]), ioff=len(blobs[0]),
                   pc=[round(float(x), 5) for x in pc], ph=[round(float(x), 5) for x in ph],
                   uvmin=[float(x) for x in umin], uvrange=[float(x) for x in ur], groups=groups, tex=tex_meta,
@@ -355,6 +370,7 @@ if __name__ == '__main__':
     if '--preview' in sys.argv:
         preview_sheet([k for k in SRC], os.path.join(HERE, 'msl_preview.png'))
     elif '--append' in sys.argv:   # python3 tools/hd/build_msl.py --append p2_aim7 p2_aim9 ...: add to models/missiles.bin
-        build([a for a in sys.argv[1:] if not a.startswith('--')], base=load_sdm(os.path.join(OUT, 'missiles.bin')))
+        new = [a for a in sys.argv[1:] if not a.startswith('--')]
+        build(new, base=without(load_sdm(os.path.join(OUT, 'missiles.bin')), new[-1]))
     else:
         build(USE)
