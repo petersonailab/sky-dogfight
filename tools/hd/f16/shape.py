@@ -70,7 +70,9 @@ def edge(z):
 
 def deck_y(z, x):
     """upper side of strake, wing root and shelf without the hollow beside the hump"""
-    x = np.asarray(x, float); xe, yu, _ = edge(z); d0 = float(_t['d0'](z)); y = yu + (d0 - yu) * (1 - np.clip(x / xe, 0, 1) ** 1.25)
+    x = np.asarray(x, float); xe, yu, _ = edge(z); d0 = float(_t['d0'](z)); ye = yu
+    if 6.35 < z < 7.45: ye = lerp(yu, lerp(float(_t['yw'](z)), float(wing_y(XR, max(z, 7.0))[0]), float(smooth(6.35, 7.45, z))), smooth(0, .22, xe - x))          # the round nose of the wing fades out in the deck instead of running across it as a step
+    y = ye + (d0 - ye) * (1 - np.clip(x / xe, 0, 1) ** 1.25)
     if 9.1 < z <= ZH:          # in front of the flaperon the side of the shelf grows out of the wing's root
         g = float(smooth(9.1, ZH, z)); t = float(_t['kt'](z)); h = lerp(t, yu, np.clip((x - XK) / .028, 0, 1)) + (yu - lerp(yu, .5 * (t + yu), .25)) * 0; y = np.where(x > XK, lerp(y, h, g), lerp(y, t + (d0 - t) * (1 - np.clip(x / XK, 0, 1) ** 1.25), g))
     return y

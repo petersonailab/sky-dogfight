@@ -117,8 +117,8 @@ def wing():
 XS, XE = 1.097, 2.91
 STAB_G = np.array([0, .002, .008, .022, .05, .10, .17, .26, .36, .47, .58, .69, .80, .89, .96, 1.])
 def stab_y(x): return .365 - .1763 * (np.asarray(x, float) - XK)
-def stab_le(x): return 11.70 + (np.asarray(x, float) - XS) * .9377
-def stab_te(x): return np.interp(x, [1.0, 2.58, XE], [14.20, 14.20, 14.0])
+def stab_le(x): return 11.70 + (np.asarray(x, float) - XS) * .8391          # 40 degrees, like the wing
+def stab_te(x): return np.interp(x, [1.0, 2.57, XE], [14.13, 14.13, 13.92])
 def stab_h(x, z): f = np.clip((z - stab_le(x)) / np.maximum(stab_te(x) - stab_le(x), 1e-6), 0, 1); return np.interp(x, [XS, XE], [.138, .026]) * .5 * foil(f) + .003 * tail_edge(f)
 
 
@@ -186,7 +186,7 @@ def brakes():
     z = np.array([0, .03, .12, .3, .5, .7, .86, .96, 1.]); x1 = 1.070; H, A = (S.outline(ZB) for _ in 'ab'); P, s, f = H; yu = lambda x: np.interp(x, *at(P, s, np.linspace(f['O'], f['K'], 12)).T); q = at(P, s, np.linspace(f['C'], f['E2'], 12)); yl = lambda x: np.interp(x, *q[np.argsort(q[:, 0])].T); Z = ZB + .010 + z * .99; mid = lerp(.372, .368, z)
     xi = lambda c: np.interp(c, [ZB, 13.3, 13.95], [.655, .662, .690]); g = np.array([0, .04, .2, .5, .8, .96, 1.])
     for name, y0, y1, o in (('BrakeU', yu, .384, 1), ('BrakeD', yl, .352, -1)):
-        X = np.array([lerp(xi(c), x1, g) for c in Z]); Y = np.array([lerp(y0(x), y1, k) for x, k in zip(X, z)]) + o * (.018 * np.sin(np.pi * np.clip(z, 0, 1)) ** .8)[:, None]; O = np.stack([X, Y, np.repeat(Z[:, None], len(g), 1)], -1); both(name.lower(), O, O[..., [2, 0]], 'brake', name, flip=o < 0, split=False)
+        X = np.array([lerp(xi(c), x1, g) for c in Z]); Y = np.array([lerp(y0(x), y1, k) for x, k in zip(X, z)]) + o * (.018 * np.sin(np.pi * np.clip(z, 0, 1)) ** .8)[:, None]; O = np.stack([X, Y, np.repeat(Z[:, None], len(g), 1)], -1); both(name.lower(), O, O[..., [2, 0]], 'brakeU' if o > 0 else 'brakeL', name, flip=o < 0, split=False)
         I = O.copy(); I[..., 1] = np.where((O[..., 1] - mid[:, None]) * o > .018, O[..., 1] - o * .018, mid[:, None] + o * .001); I[..., 1] = np.where(z[:, None] < .05, mid[:, None] + o * .001, I[..., 1]); both(name.lower() + '_in', I, O[..., [2, 0]], 'brakein', name, flip=o > 0, split=False)
         for a, b, fl in ((O[:, 0], I[:, 0], o < 0), (O[:, -1], I[:, -1], o > 0), (O[0], I[0], o > 0), (O[-1], I[-1], o < 0)): edge(name.lower() + '_e', a, b, name, fl, 'skin')
 

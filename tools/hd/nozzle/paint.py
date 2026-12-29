@@ -9,6 +9,7 @@ import shape as S
 # outer petals, their seals, ring in front, inside flaps, liner, flame holder; heat: how strong the colours of the heat are, soot: at the tip
 LOOK = {
     'f110': dict(pet='8b867f', sea='4b4845', band='a19a90', flap='9a9184', liner='b3a585', hold='6a5647', heat=.55, soot=.45),
+    'f110n': dict(pet='8f9195', sea='3a3a3e', band='3b3c40', flap='5b5249', fse='cfc2a9', liner='b3a585', hold='6a5647', heat=.16, soot=.18),          # new engine (F-16V): polished petals, cream-coloured deposits inside
     'tf30': dict(pet='b0a898', sea='6a6259', band='b5afa3', flap='7d756b', liner='8f8676', hold='5f5046', heat=.50, soot=.30),
     'al31': dict(pet='706a71', sea='201e20', band='776a63', flap='625a5c', liner='857a6b', hold='66503f', heat=.30, soot=.30),
     'al41': dict(pet='5c5a5f', sea='29282b', band='8a7f75', flap='8a8279', liner='857a6b', hold='66503f', heat=.52, soot=.30),
@@ -63,12 +64,33 @@ def strips(ch, t, L, u, v):
     ch.mix((smooth(.026, .004, d) * np.clip(.45 + .5 * ch.noise(.04, 6, 118 + i), 0, 1)).astype(np.float32), rgb('1b181a'), .65); edge(ch, np.abs(d - .004), .0030, .30, rgb('c4b7aa')); ch.mix(smooth(.105, .070, u) * .75, rgb('151315')); ch.mix(smooth(.70, 1.0, s + .06 * ch.noise(.03, 1.5, 41)) * L['soot'] * 1.3, rgb('231f1f')); edge(ch, np.maximum(h - .012 - u, 0), .008, .92, rgb('0f0e10'))
 
 
+def new(ch, t, L, u, v, k, l):
+    """F110 of a new aircraft: petals of polished steel, dark troughs with ribbed blocks between their ends, a dark ring of fine lamellae and a bright hoop in front, inside dark flaps with cream-coloured seals"""
+    pit = S.TAU / t['n']; i = int(ch.name[-1]) if ch.name[-1].isdigit() else 0
+    if k == 'pet':
+        s = np.clip(u / l, 0, 1.05); w = S.lerp(t['rc'] * pit / 2 * .985, t['rh'] * pit / 2 * (1 - t['gap']), np.interp(s, *np.array(t['waist']).T)); d = w - np.abs(v); metal(ch, L['pet'], L['heat'], .10 + .30 * s + .16 * ch.noise(.16, 2.2, 60 + i), .025); ch.mul((1 + .10 * ch.noise(.14, 2.4, 64 + i) + .035 * ch.noise(.030, 5, 68 + i)).astype(np.float32))
+        ch.mix((np.clip(ch.noise(.09, 2.2, 72 + i) * .8 - .1, 0, 1) * .5).astype(np.float32), rgb('7d6a55'), .55); ch.mix(smooth(.040, .004, d).astype(np.float32), rgb('2a2a2e'), .62); edge(ch, np.abs(d - .004), .0030, .30, rgb('c9ccd0'))
+        ch.mix(ch.dots([(.018, j * .0205) for j in range(-7, 8)], .0030), rgb('26262a'), .6); ch.mix(smooth(.012, .0, u).astype(np.float32), rgb('26262a'), .5); ch.mix(smooth(.80, 1.0, s + .06 * ch.noise(.03, 1.5, 41)) * L['soot'], rgb('26221f'))
+        ch.mix(ch.poly([C.rect(l - .009, l + .01, y - .0035, y + .0035) for y in np.arange(-.080, .081, .0200)]), rgb('1b1b1d'), .45); edge(ch, np.abs(l - .012 - u), .0030, .30, rgb('c9ccd0'))
+    elif k == 'com': c = ch.hi[1] / 9.6; ch.col[:] = rgb('1a1a1d'); h = ch.hi[1] * .985; ch.mix(ch.lines([[(-1, y), (2, y)] for y in np.linspace(-.88 * h, .88 * h, 9)], .0042), rgb('5b5c61'), .75); ch.mix(np.clip(ch.noise(.03, 1, 3) * .7, 0, 1).astype(np.float32) * .5, rgb('0f0f11'))
+    elif k == 'sea': metal(ch, L['sea'], .2, .3 + .2 * u / l, .05); edge(ch, np.abs(v), .012, .22, rgb('8b8d92')); ch.mul((1 - .45 * smooth(.55, .95, u / l)).astype(np.float32))
+    elif k == 'band':
+        W, b = ch.hi[1], t['band']; metal(ch, L['band'], .1, .2 + 0 * u, .04); c = W / round(W / .0118); z = u - .05 - b; m = ((z > -b + .006) & (z < -.100)) | ((z > -.084) & (z < -.032)); ch.mix((m * np.clip(1.5 * np.cos(v / c * S.TAU) - .1, 0, 1)).astype(np.float32), rgb('0f0f12'), .92); ch.mix((m * np.clip(-1.6 * np.cos(v / c * S.TAU) - .5, 0, 1)).astype(np.float32), rgb('8a8d92'), .55)
+        ch.mix(((z > -.099) & (z < -.085)).astype(np.float32), rgb('141417'), .8); ch.mix(((z > -.029) & (z < -.015)).astype(np.float32), rgb('121214'), .9); hoop = smooth(-.018, -.013, z); ch.mix(hoop.astype(np.float32), rgb('b4b6b9'), .95); ch.mul((1 + .06 * ch.noise(.10, 1, 13)).astype(np.float32)); ch.mix(ch.dots([(.05 + b - .004, y) for y in np.arange(c, W, .031)], .0026), rgb('3a3a3e'), .8)
+    else:
+        h = ch.hi[0]; s = np.clip(u / h, 0, 1); f = k == 'flp'; ch.col[:] = rgb(L['flap'] if f else L['fse']); ch.mul((1 + .10 * ch.noise(.05, 1.4, 1 + i) + .10 * ch.noise(.010, .25, 4 + i)).astype(np.float32)); ch.mix(np.clip(ch.noise(.030, 1.3, 7 + i) * .9 - (.05 if f else .30), 0, 1).astype(np.float32), rgb('2b2520'), .75); ch.mix(np.clip(ch.noise(.024, .8, 10 + i) * .9 - (.55 if f else .25), 0, 1).astype(np.float32), rgb('d8ceb8'), .55)
+        ch.mix(ch.lines([[(q, -1), (q, 1)] for q in np.arange(.02, h, .022)], .0030), rgb('211c19'), .42 if f else .26); ch.mix(smooth(.62, .0, s).astype(np.float32) * .45, rgb('231e1b')); ch.mix(smooth(h - .055, h - .030, u + .010 * ch.noise(.02, .4, 14)).astype(np.float32), rgb('17171a'), .88)
+        if f: edge(ch, np.abs(np.abs(v) - ch.hi[1] * .93), .008, .55, BLACK)
+        else: edge(ch, np.abs(np.abs(v) - .0065), .004, .5, BLACK)
+
+
 def edge(ch, d, w, a, c=WHITE): ch.mix(np.clip(1 - d / w, 0, 1).astype(np.float32), c, a)
 
 
 def paint(ch):
     t, L = JOB['t'], LOOK[JOB['t']['look']]; k = ch.name.split('_')[0]; u, v = grid(ch); n, pit = t['n'], S.TAU / t['n']; l = np.hypot(t['l'], t['rh'] - t['ro'])
-    if k in ('pet', 'fro') and t.get('skirt'): (plates if k == 'fro' else strips)(ch, t, L, u, v)
+    if k in ('pet', 'com', 'fse', 'flp', 'band', 'sea') and t['look'] == 'f110n': new(ch, t, L, u, v, k, l)
+    elif k in ('pet', 'fro') and t.get('skirt'): (plates if k == 'fro' else strips)(ch, t, L, u, v)
     elif k in ('pet', 'fro') and t.get('fold'): fold(ch, t, L, u, v, k == 'fro')
     elif k == 'pet':
         s = np.clip(u / l, 0, 1.1); w = np.interp(s, [0, 1], [t['rh'] * pit / 2 * (1 - t['gap']), t['rc'] * pit / 2 * .985]); d = w - np.abs(v); rib = t['rib']
