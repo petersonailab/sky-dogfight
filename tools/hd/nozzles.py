@@ -20,9 +20,8 @@ SRC = os.environ.get('HD_SRC') or os.path.join(HERE, 'src'); OUT = os.environ.ge
 # what to cut away, in cylinders round the axis of each engine: (from z aft, radius) in the frame of the game. Triangles that pass through the
 # front of the cylinder are cut there. whole: (from z, radius): connected parts that lie inside altogether. dx: the model sits off the centre line
 PLAN = {
-    'f15': {}, 'f14': {}, 'idf': {}, 'f4': {}, 'rafale': {}, 'su27': {},
+    'f15': {}, 'f14': {}, 'idf': {}, 'f4': {}, 'rafale': {}, 'su27': {}, 'su30': {},
     'f16': dict(cut=[(5.32, .664)]),
-    'su30': dict(cut=[(8.06, .66)], whole=[(6.0, .60)], dx=.0035),
     'typhoon': dict(cut=[(5.95, .50)], whole=[(4.8, .43)]),
     'm2000': dict(cut=[(6.27, .66)], whole=[(4.3, .575)]),
     'mig21': dict(cut=[(4.9, .398)], whole=[(4.3, .43)]),

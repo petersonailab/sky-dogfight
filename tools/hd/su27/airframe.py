@@ -45,6 +45,7 @@ def onto(q, L):
     return o
 
 
+BOOM_C = (2.045, .24)                        # middle of the boom's end
 LOW = [('E2', 'C', 6), ('C', 'Q', 5), ('Q', 'B', 4)]
 UP = [('T', 'A', 6), ('A', 'H', 6), ('H', 'P', 4), ('P', 'V', 5), ('V', 'E', 5)]
 
@@ -57,7 +58,7 @@ def body():
     k = [i for i, z in enumerate(zs) if ZH - 1e-6 <= z <= ZT + 1e-6]; j = [zn.index(zs[i]) for i in k]; W = np.stack([T[k, -1], L[j, 0]]); both('rootw', W, W[..., [2, 1]] * .3, 'dark', split=False, flip=True)          # the body's side beside the flaperon
     # rear end of the engine bay round the nozzle, black caps of the booms
     a, b = 10, 21; e = np.concatenate([T[-1, a:b + 1], L[-1, 13:], D[-1, 1:25], [[x, y, ZN] for x, y in ((.29, .10), (.28, .22), (.28, .34))], T[-1, a:a + 1]]); d = e[:, :2] - NOZ; r = np.linalg.norm(d, axis=1)[:, None]; i = np.c_[NOZ + d / r * .575, e[:, 2]]; both('rim', np.stack([e, i]), np.stack([e, i])[..., :2] * .3, 'dark', split=False); j = i - [0, 0, .20]; both('gap', np.stack([i, j]), np.stack([i, j])[..., [2, 1]] * .3, 'dark', split=False); fan('gap_e', np.array([*NOZ, ZN - .20]), j, 'dark', flip=True)
-    p = np.concatenate([T[-1, b:], L[-1, 1:]]); p = np.concatenate([p, p[:1]]); m = np.array([2.045, .24, ZN]); q = m + (p - m) * [.93, .93, 1] + [0, 0, .035]; w = m + (p - m) * [.80, .80, 1] + [0, 0, .055]; both('boom_e', np.stack([p, q, w]), np.stack([p, q, w])[..., :2] * .3, 'dark', split=False); fan('boom_f', m + [0, 0, .055], w, 'dark', flip=True)
+    p = np.concatenate([T[-1, b:], L[-1, 1:]]); p = np.concatenate([p, p[:1]]); m = np.array([*BOOM_C, ZN]); q = m + (p - m) * [.93, .93, 1] + [0, 0, .035]; w = m + (p - m) * [.80, .80, 1] + [0, 0, .055]; both('boom_e', np.stack([p, q, w]), np.stack([p, q, w])[..., :2] * .3, 'dark', split=False); fan('boom_f', m + [0, 0, .055], w, 'dark', flip=True)
     # sting
     Q, UQ = loft(R_STING, [('T', 'H', 7), ('H', 'E', 4), ('E', 'R', 4), ('R', 'B', 7)], c_top); Q[0] = onto(Q[0], S.outline(ZN)[0]); both('sting', Q, UQ, 'sting', split=False); fan('sting_e', np.array([0, .37, ZE]), Q[-1], 'skin', flip=True)
     return T, L, D

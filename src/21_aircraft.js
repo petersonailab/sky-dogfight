@@ -294,61 +294,48 @@ const AC_DEFS = [
     },
   },
   {
-    id: 'su30', era: 'jet', name: 'Su-30 側衛-C', en: 'SU-30 FLANKER-C', country: '俄羅斯', first: 1989, len: 21.935, span: 14.7, flame: 'ru',
-    gun: 'GSh-30-1 30 mm 機砲', note: '側衛家族的雙座多用途型，機頭加了一對鴨翼。生命值 296，掛 6 枚 R-77 主動雷達彈和 4 枚 R-73，加速比較慢但很耐打。',
-    // blotchy camouflage like the hi-detail texture: light blue-grey base (c3, the largest share of the noise pattern),
-    // blue-grey (top) and dark blue (c2) patches
-    paint: { pattern: 1, top: '#7c8ca2', bot: '#a3b0bf', c2: '#44546c', c3: '#aebccb', scale: 0.37, rad: '#303236', radZ: 3.4, glass: '#2c3a48', metal: 0.05, gloss: 0.3 },
+    id: 'su30', era: 'jet', name: 'Su-30 側衛-C', en: 'SU-30 FLANKER-C', country: '俄羅斯', first: 1989, len: 21.935, span: 14.7, cg: 10.97, flame: 'ru', tv: 1,
+    gun: 'GSh-30-1 30 mm 機砲', note: '側衛家族的雙座多用途型，機頭加了一對鴨翼，向量噴口會跟著操縱桿轉動。生命值 296，掛 6 枚 R-77 主動雷達彈和 4 枚 R-73，加速比較慢但很耐打。',
+    // very dark blue above, light blue below, white radome and fin caps (the look of the hi-detail model)
+    paint: { pattern: 0, top: '#2b3242', bot: '#78a4bb', c2: '#2b3242', c3: '#293040', scale: 0.3, rad: '#cbccc6', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [5.53, 15.13, 0.36] }, { side: [17.09, 2.76, 0.36] }] },
     // GSh-30-1: 18 rounds/s, 322 damage/s; overheats after 3.45 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 296, vab: 1456, vmax: 927, vtab: 741, vt: 498, vc: 828, vr: 180, vs: 288, vcl: 582, aab: 36, acc: 22, wb: 36, wh: 15, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
       gunRate: 18, gunDmg: 322 / 18 / 1.35, bullet: 1150, spread: 0.5, heat: { t: 3.45, cool: 0.21, lock: 4.76 } },
     loadout: [['r77', 6], ['r73', 4]],
-    // after the hi-detail model (andertan): drooped nose, long two-seat canopy, wide LERX with the canards at their
-    // trailing end, box intakes under the LERX, round nacelles, flat centre body ending in a long tail sting
     build(a) {
-      a.mat(MAT.GRAY); a.b.cyl([0, -0.6, 0], [0, -0.6, 0.6], 0.012, 0.025, { seg: 6 }); a.mat(MAT.PAINT); // pitot
+      // after the hi-detail model (same frame): the Su-27 with a long two-seat canopy, a higher hump behind it, canards at the ends of the strakes, taller fins, and booms that end in a point beside the swivelling nozzles
       a.body([
-        { z: 0.55, w: 0.07, h: 0.07, y: -0.56 }, { z: 0.95, w: 0.19, h: 0.18, y: -0.52 }, { z: 1.5, w: 0.37, h: 0.36, y: -0.44 },
-        { z: 2.4, w: 0.56, h: 0.55, y: -0.32 }, { z: 3.4, w: 0.67, h: 0.66, y: -0.2 }, { z: 4.4, w: 0.74, h: 0.62, hb: 0.64, y: -0.12 },
-        { z: 5.9, w: 0.82, h: 0.62, hb: 0.64, y: -0.02 }, { z: 7.4, w: 0.95, h: 0.62, hb: 0.6, y: 0.07 }, { z: 8.9, w: 1.0, h: 0.62, hb: 0.55, y: 0.09, n: 2.4 },
-        { z: 10.4, w: 1.0, h: 0.5, hb: 0.54, y: 0.09, n: 2.6 }, { z: 11.4, w: 0.95, h: 0.55, hb: 0.76, n: 2.6 }, { z: 13.4, w: 0.9, h: 0.35, hb: 0.78, n: 2.6 },
-        { z: 15.4, w: 0.75, h: 0.15, hb: 0.78, n: 2.4 }, { z: 18.0, w: 0.5, h: 0.05, hb: 0.74 }, { z: 20.4, w: 0.32, h: 0.32, hb: 0.35, y: -0.43 },
-        { z: 21.0, w: 0.26, h: 0.3, y: -0.45 }, { z: 21.5, w: 0.16, h: 0.18, y: -0.47 }, { z: 21.94, w: 0.03, h: 0.03, y: -0.48 },
+        { z: 0, w: 0.03, h: 0.03, y: -0.3 }, { z: 0.5, w: 0.23, h: 0.23, y: -0.19 }, { z: 1, w: 0.39, h: 0.39, y: -0.11 }, { z: 2, w: 0.57, h: 0.58, y: 0.02 }, { z: 3, w: 0.65, h: 0.69, hb: 0.65, y: 0.14 },
+        { z: 4, w: 0.74, h: 0.88, hb: 0.6, y: 0.17 }, { z: 5, w: 0.8, h: 1.01, hb: 0.5, y: 0.18, n: 1.9 }, { z: 6, w: 0.86, h: 1.23, hb: 0.38, y: 0.15, n: 1.8 }, { z: 6.75, w: 0.9, h: 1.35, hb: 0.32, y: 0.13, n: 1.75 }, { z: 6.87, w: 0.92, h: 1.83, hb: 0.31, y: 0.13, n: 1.75 },
+        { z: 7.5, w: 0.97, h: 1.78, hb: 0.29, y: 0.13, n: 1.7 }, { z: 8.5, w: 1.03, h: 1.57, hb: 0.28, y: 0.13, n: 1.7 }, { z: 9.3, w: 1.09, h: 1.32, hb: 0.3, y: 0.17, n: 1.75 },
+        { z: 10, w: 1.12, h: 1.11, hb: 0.33, y: 0.2, n: 1.8 }, { z: 11, w: 1.12, h: 0.83, hb: 0.38, y: 0.25, n: 1.8 }, { z: 12.5, w: 1.0, h: 0.55, hb: 0.42, y: 0.28 }, { z: 14, w: 0.7, h: 0.32, hb: 0.4, y: 0.24, n: 2.6 }, { z: 15.7, w: 0.56, h: 0.26, hb: 0.42, y: 0.21, n: 2.8 },
+        { z: 18.5, w: 0.54, h: 0.25, hb: 0.35, y: 0.1, n: 2.4 }, { z: 19.5, w: 0.53, h: 0.28, hb: 0.28, y: 0.05, n: 2.4 }, { z: 20.8, w: 0.42, h: 0.26, hb: 0.24, y: 0.04 }, { z: 21.45, w: 0.29, h: 0.2, hb: 0.17, y: 0.05 }, { z: 21.8, w: 0.13, h: 0.1, hb: 0.09, y: 0.06 }, { z: 21.94, w: 0.03, h: 0.03, y: 0.065 },
       ]);
-      // dorsal spine from the canopy back to the wing root, and the two-seat canopy with a frame between the cockpits
-      a.loft([{ z: 7.25, w: 0.53, h: 1.01, hb: 0.2, y: 0.55 }, { z: 8.4, w: 0.55, h: 0.88, hb: 0.3, y: 0.55 }, { z: 9.4, w: 0.5, h: 0.65, hb: 0.3, y: 0.55 },
-        { z: 10.4, w: 0.45, h: 0.45, hb: 0.3, y: 0.55 }, { z: 11.4, w: 0.42, h: 0.25, hb: 0.3, y: 0.52 }, { z: 12.6, w: 0.38, h: 0.0, hb: 0.3, y: 0.42 }], { seg: 18 });
-      a.loft([{ z: 3.65, w: 0.36, h: 0.01, hb: 0.02, y: 0.5 }, { z: 4.4, w: 0.47, h: 0.43, hb: 0.15, y: 0.52 }, { z: 5.4, w: 0.51, h: 0.78, hb: 0.18, y: 0.54 },
-        { z: 6.4, w: 0.52, h: 0.95, hb: 0.2, y: 0.55 }, { z: 7.2, w: 0.5, h: 1.0, hb: 0.2, y: 0.55 }, { z: 7.8, w: 0.42, h: 0.9, hb: 0.2, y: 0.55 }], { mat: MAT.GLASS, seg: 18 });
-      a.loft([{ z: 5.72, w: 0.525, h: 0.855, hb: 0.1, y: 0.545 }, { z: 5.8, w: 0.525, h: 0.86, hb: 0.1, y: 0.545 }], { cap0: false, cap1: false, seg: 18 });
+      // canopy over both seats, with the frame between them
+      const CAN = [[3.45, 0.24, 0.98, 0.02], [3.7, 0.38, 0.86, 0.24], [4.0, 0.44, 0.83, 0.435], [4.5, 0.455, 0.9, 0.6], [5.0, 0.457, 0.97, 0.718], [5.5, 0.465, 1.08, 0.753], [6.0, 0.464, 1.19, 0.732], [6.5, 0.451, 1.29, 0.666], [6.9, 0.42, 1.35, 0.6]];
+      a.loft(CAN.map(([z, w, y, h]) => ({ z, w, h, hb: 0.12, y })), { mat: MAT.GLASS, seg: 24 });
+      a.loft([5.36, 5.45].map(z => ({ z, w: 0.475, h: 0.765, hb: 0.1, y: 1.06 })), { cap0: false, cap1: false, seg: 24 });
       for (const s of [1, -1]) {
-        a.loft([{ z: 9.4, w: 0.6, h: 0.55, y: -0.68, n: 4 }, { z: 10.4, w: 0.63, h: 0.58, y: -0.7, n: 4 }, { z: 13.4, w: 0.65, h: 0.6, y: -0.67, n: 3 },
-          { z: 15.4, w: 0.66, h: 0.63, y: -0.6, n: 2.4 }, { z: 17.4, w: 0.68, h: 0.68, y: -0.58 }, { z: 19.95, w: 0.62, h: 0.62, y: -0.58 }], { x: 1.28 * s, cap0: false, cap1: false, seg: 16 });
-        a.face([1.28 * s, -0.68, 9.46], 0.56, 0.52, 4);
-        a.nozzle(1.28 * s, -0.58, 19.9, 0.62, 0.56, 0.81);
-        a.loft([{ z: 14.9, w: 0.03, h: 0.08, y: -0.36 }, { z: 15.5, w: 0.06, h: 0.26, y: -0.39 }, { z: 19.2, w: 0.06, h: 0.26, y: -0.39 }, { z: 19.8, w: 0.03, h: 0.1, y: -0.45 }], { x: 1.92 * s, seg: 8 }); // tail beam
+        a.loft([{ z: 9.15, w: 0.47, h: 0.42, hb: 0.44, y: -0.6, n: 5 }, { z: 10.4, w: 0.52, h: 0.52, hb: 0.46, y: -0.6, n: 5 }, { z: 12.5, w: 0.6, h: 0.75, hb: 0.46, y: -0.58, n: 3.6 }, { z: 14, w: 0.64, h: 0.86, hb: 0.46, y: -0.53, n: 2.8 },
+          { z: 16, w: 0.64, h: 0.82, hb: 0.5, y: -0.42, n: 2.3 }, { z: 17.6, w: 0.61, h: 0.68, hb: 0.57, y: -0.29, n: 2.1 }, { z: 18.75, w: 0.575, h: 0.575, y: -0.235 }], { x: 1.17 * s, cap0: false, cap1: false, seg: 18 });
+        a.face([1.17 * s, -0.6, 9.24], 0.43, 0.4, 5);
+        a.nozzle(1.175 * s, -0.235, 18.78, 0.55, 0.44, 1.17);
+        // shelf of the fin
+        a.loft([{ z: 14.3, x: 1.95 * s, w: 0.1, h: 0.06, y: 0.3 }, { z: 15.6, x: 1.95 * s, w: 0.36, h: 0.2, y: 0.2, n: 3 }, { z: 18.2, x: 1.95 * s, w: 0.32, h: 0.23, hb: 0.25, y: 0.0, n: 3 }, { z: 18.75, x: 2.1 * s, w: 0.1, h: 0.06, hb: 0.08, y: -0.24, n: 2.4 }], { seg: 14 });
       }
-      a.wing([[0.7, 4.6, 16.6, 0.3], [0.95, 5.9, 16.7, 0.3], [1.21, 7.41, 16.75, 0.28], [1.42, 7.91, 16.78, 0.27], [1.81, 8.41, 16.82, 0.26], [1.94, 10.41, 16.83, 0.25],
-        [2.08, 10.91, 16.84, 0.24], [7.4, 15.72, 17.8, 0.06]], { y: 0.03 });
-      const cR = a.bone('canard', [1.8, -0.07, 9.07], [1, 0, 0], 1), cL = a.bone('canard', [-1.8, -0.07, 9.07], [1, 0, 0], -1);
-      a.wing([[1.82, 8.44, 10.23, 0.1], [3.28, 10.38, 10.88, 0.04]], { y: -0.1, dih: 5, bones: [cR, cL] });
-      const sR = a.bone('stab', [1.95, -0.6, 18.44], [1, 0, 0], 1), sL = a.bone('stab', [-1.95, -0.6, 18.44], [1, 0, 0], -1);
-      a.wing([[1.95, 17.26, 19.68, 0.1], [2.3, 17.56, 20.62, 0.09], [4.5, 19.43, 20.83, 0.05], [5.02, 19.87, 20.05, 0.03]], { y: -0.6, bones: [sR, sL] });
-      a.fin([[0, 15.1, 18.63, 0.18], [3.19, 17.75, 18.93, 0.07], [3.45, 17.97, 18.35, 0.04]], { x: 1.92, y: -0.03, cant: 0, twin: true, accentFrom: 2.95 });
-      a.fin([[0, 16.09, 18.47, 0.07], [-0.7, 16.93, 18.46, 0.05]], { x: 1.955, y: -0.63, cant: 0, twin: true });
-      a.gun(1.05, 0.12, 8.0);
-      // same stations, heights and launch order as the hi-detail model: wing pylons, under the intakes, the tandem pair in the
-      // tunnel, then outer wing pylons and the launch rails under the wingtips; pylons and rails as drawn under that model,
-      // reaching up to `top`
-      const pylon = (x, y, z, kind, top) => { const [L, r] = MSL_DIM[kind];
-        a.mat(MAT.GRAY); a.b.box([x, (y + r - 0.02 + top) / 2, z + L * 0.48], 0.07, top - y - r + 0.02, L * 0.5); a.mat(MAT.PAINT); };
-      for (const s of [-1, 1]) { a.missile(3.3 * s, -0.532, 12.285, 'rad'); pylon(3.3 * s, -0.532, 12.285, 'rad', 0.04); }
-      for (const s of [-1, 1]) { a.missile(1.28 * s, -1.856, 10.085, 'rad'); pylon(1.28 * s, -1.856, 10.085, 'rad', -1.22); }
-      a.missile(0, -0.888, 10.585, 'rad'); a.missile(0, -0.882, 14.585, 'rad');
-      for (const s of [-1, 1]) { a.missile(5.5 * s, -0.507, 13.96, 'ir'); pylon(5.5 * s, -0.507, 13.96, 'ir', 0.04); }
-      for (const s of [-1, 1]) { a.missile(7.35 * s, -0.247, 14.91, 'ir'); pylon(7.35 * s, -0.247, 14.91, 'ir', 0.04); }
-      a.tip(7.4, 0.04, 17.6); a.tip(-7.4, 0.04, 17.6);
+      a.wing([[0.6, 3.3, 14.6, 0.24], [0.95, 5.55, 15.6, 0.24], [1.24, 7.0, 15.7, 0.25], [1.61, 7.6, 15.7, 0.27], [1.84, 7.9, 15.7, 0.28], [1.88, 10.05, 15.7, 0.28], [2.2, 10.54, 15.71, 0.28]], { y: 0.2, dih: 5 });
+      a.wing([[2.15, 10.5, 15.7, 0.29], [7.32, 15.15, 16.99, 0.07]], { y: 0.35, dih: -1.4 });
+      const cR = a.bone('canard', [1.905, 0.2, 9.15], [0.983, 0.182, 0], 1), cL = a.bone('canard', [-1.905, 0.2, 9.15], [0.983, -0.182, 0], -1);
+      a.wing([[1.905, 8.45, 9.46, 0.07], [2.035, 8.09, 9.53, 0.07], [3.2, 9.65, 10.16, 0.03], [3.25, 9.77, 10.13, 0.02]], { y: 0.2, dih: 10.5, bones: [cR, cL] });
+      const sR = a.bone('stab', [3.0, -0.31, 18.2], [1, 0, 0], 1), sL = a.bone('stab', [-3.0, -0.31, 18.2], [1, 0, 0], -1);
+      a.wing([[2.26, 16.53, 19.81, 0.15], [4.42, 18.58, 20.04, 0.07], [4.92, 19.05, 19.1, 0.03]], { y: -0.31, bones: [sR, sL] });
+      a.fin([[0, 14.32, 18.12, 0.15], [0.33, 14.6, 18.2, 0.15], [3.25, 17.0, 18.31, 0.08], [3.55, 17.24, 18.32, 0.06], [3.81, 17.45, 17.5, 0.04]], { x: 2.155, y: 0.28, twin: true, accentFrom: 3.25 });
+      a.gun(0.98, 0.27, 6.9);
+      a.rail(7.395, 0.075, 13.85, 16.05); a.rail(-7.395, 0.075, 13.85, 16.05);
+      // R-77 on both inner pylons of each wing and under the engine bays, R-73 on the outer pylons and the wing tips (same stations and order as the hi-detail model)
+      for (const [x, y, z, k, p] of [[4.64, -0.3, 12.4, 'rad', true], [3.6, -0.3, 11.46, 'rad', true], [1.16, -1.305, 10.52, 'rad', true], [6.21, -0.25, 13.75, 'ir', true], [7.395, -0.05, 13.1, 'ir']]) { a.missile(-x, y, z, k, p); a.missile(x, y, z, k, p); }
+      a.tip(7.45, 0.08, 16.1); a.tip(-7.45, 0.08, 16.1);
     },
   },
   {

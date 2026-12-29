@@ -10,6 +10,7 @@ from kit import geom as G
 from kit.geom import K, smooth, lerp, d_super, d_box, d_poly, d_ellipse, rounded, softened, smin, put, arc, at, near, cross_x
 
 ZWS, ZG0, ZG1 = 3.41, 3.43, 6.44                 # foot of the windscreen, glass
+ZGR, ZCE = 6.20, 7.28                            # where the lower edge of the glass leaves the side and bends over the back, end of the canopy
 ZC = 5.6                                         # here the paint charts of the nose end
 ZD = 10.611                               # here the intakes have joined the body (a row of the wing's grid)
 XR, ZW, ZT = 2.20, 10.544, 15.7125               # root of the wing with its leading and trailing edge
@@ -82,10 +83,13 @@ def edge(z):
 
 def core(z, X, Y):
     """round nose, further aft the body between the strakes with the hump on its back"""
-    yw, w = float(_t['yw'](z)), float(_t['w'](z)); top = float(_t['vt'](z)) if 2.67 < z < 7.28 else float(_t['top'](z)) - .25 * float(smooth(13.2, 14.6, z)); bot = float(_t['bot'](z)); return d_super(X, Y, 0, yw, w, max(top - yw, .003), max(yw - bot, .003), float(_t['nu'](z)), float(_t['nd'](z)))
+    yw, w = float(_t['yw'](z)), float(_t['w'](z)); top = float(_t['vt'](z)) if 2.67 < z < ZCE else float(_t['top'](z)) - .25 * float(smooth(13.2, 14.6, z)); bot = float(_t['bot'](z)); return d_super(X, Y, 0, yw, w, max(top - yw, .003), max(yw - bot, .003), float(_t['nu'](z)), float(_t['nd'](z)))
 
 
 def canopy_d(z, X, Y): y = float(_t['cy'](z)); return d_super(X, Y, 0, y, float(_t['cw'](z)), max(float(_t['top'](z)) - y, .01), .30, float(_t['cn'](z)), 2.)
+
+
+def canopy_k(z): return .020 + .05 * float(smooth(ZCE - .98, ZCE, z))          # how softly it grows out of the body
 
 
 def deck_y(z, x):
@@ -98,7 +102,7 @@ def deck_y(z, x):
 def section_field(z, X, Y):
     """distance to the outline of the section at z (right half and centre)"""
     d = core(z, X, Y) if z < 14.6 else None; bot = float(_t['bot'](z))
-    if ZWS < z < 7.28: d = smin(d, canopy_d(z, X, Y), .020 + .05 * float(smooth(6.3, 7.28, z)))
+    if ZWS < z < ZCE: d = smin(d, canopy_d(z, X, Y), canopy_k(z))
     if z <= 3.30: return d
     if z > ZN: return sting(z, X, Y)
     w = deck(z, X, Y)
@@ -136,6 +140,7 @@ def sting(z, X, Y):
     return smin(b, d_box(X, Y, -h, h, lerp(bot, .285, float(smooth(18.75, 20.2, z))), s, .035), .06) if z < 21.05 else b
 
 
+BOOM_E = lambda z: .25          # the upper edge of the boom lies above this height
 _cache = {}
 
 
@@ -164,7 +169,7 @@ def glass_foot(P, s, z):
     """arc length of the glass's lower edge: soft minimum of its front (or rear) end, given by the half width, and its side, given by the height"""
     if z <= ZG0 or z >= ZG1: return 0.
     m = s[-1] * .5; i = np.flatnonzero((P[:, 1] < _x['gy'](z)) & (s < m)); k = i[0]; t = (P[k - 1, 1] - _x['gy'](z)) / (P[k - 1, 1] - P[k, 1]) if k else 0; b = float(s[k - 1] + t * (s[k] - s[k - 1])) if k else 0.
-    if 3.70 <= z <= 6.20: return b
+    if 3.70 <= z <= ZGR: return b
     a = cross_x(P, s, float(_x['gx' if z < 4 else 'gr'](z)), 0, m); return float(smin(np.array(a), np.array(b), min(.10, 1.2 * a))) if b > 0 else a
 
 
@@ -183,8 +188,8 @@ def outline(z):
     i = int(np.argmax(P[:, 0])) if z <= 3.30 else 0
     if z <= 3.30: f['E'] = f['E2'] = float(s[i])
     elif z <= ZT: xe, u, l = edge(z); f['E'] = near(P, s, (xe, u)); f['E2'] = near(P, s, (xe, l), f['E'] + 1e-6) if u - l > .003 else f['E']
-    else: j = np.flatnonzero((P[:, 1] > .25) & (P[:, 0] > 1.9)); f['E'] = _most(P, s, j, P[:, 0] + P[:, 1]); f['E2'] = f['E']
-    w = float(_t['w'](z)); f['G'] = glass_foot(P, s, z); f['S'] = cross_x(P, s, float(_x['s'](z)), 0, f['E'] * .95) if ZWS < z < 7.28 else 0.
+    else: j = np.flatnonzero((P[:, 1] > BOOM_E(z)) & (P[:, 0] > 1.9)); f['E'] = _most(P, s, j, P[:, 0] + P[:, 1]); f['E2'] = f['E']
+    w = float(_t['w'](z)); f['G'] = glass_foot(P, s, z); f['S'] = cross_x(P, s, float(_x['s'](z)), 0, f['E'] * .95) if ZWS < z < ZCE else 0.
     f['H'] = cross_x(P, s, lerp(.82 * w, float(_x['h'](z)), float(smooth(2.6, 3.6, z))), f['S'], f['E'])
     if z < ZD:
         g = float(smooth(2.6, 3.6, z)); f['C'] = cross_x(P, s, lerp(.72 * w, float(_x['c'](z)), g), f['E2'], s[-1]); f['Q'] = cross_x(P, s, lerp(.36 * w, float(_x['q'](z)), g), f['C'], s[-1])
