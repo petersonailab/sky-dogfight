@@ -33,10 +33,15 @@ def normal(z, u):
 
 def band(name, path, w, o0, o1, col='frame', foot=True):
     """a frame of the canopy: a flat bar along a line on the glass, path = [(z, u), ...]; it reaches from o0 inside to o1 outside; foot: its ends are cut parallel to the edge of the glass"""
-    p = np.array([glass(z, u) for z, u in path]); n = np.array([normal(z, u) for z, u in path]); t = np.gradient(p, axis=0)
+    p = np.array([glass(z, u) for z, u in path]); return bar(name, p, np.array([normal(z, u) for z, u in path]), w, o0, o1, col, [glass(path[j][0] + .01, path[j][1]) - glass(path[j][0] - .01, path[j][1]) for j in (0, -1)] if foot else None)
+
+
+def bar(name, p, n, w, o0, o1, col='frame', feet=None):
+    """the flat bar itself: along the points p, n = outward directions; feet: directions along which its two ends are cut"""
+    t = np.gradient(p, axis=0)
     t /= np.linalg.norm(t, axis=1)[:, None]; n = n - np.sum(n * t, 1)[:, None] * t; n /= np.linalg.norm(n, axis=1)[:, None]; b = np.cross(n, t); h = b * np.reshape(w, (-1, 1)) / 2; P = np.array([p - h + n * o1, p + h + n * o1, p + h + n * o0, p - h + n * o0, p - h + n * o1]).transpose(1, 0, 2); w = np.broadcast_to(w, len(p))
-    if foot:
-        for j in (0, -1): z, u = path[j]; d = glass(z + .01, u) - glass(z - .01, u); P[j] += t[j] * (w[j] / 2 * (d @ t[j]) / (d @ b[j]) * np.array([-1, 1, 1, -1, -1]))[:, None]
+    if feet:
+        for j, d in zip((0, -1), feet): P[j] += t[j] * (w[j] / 2 * (d @ t[j]) / (d @ b[j]) * np.array([-1, 1, 1, -1, -1]))[:, None]
     c = P[:-1, :-1]; g = np.cross(P[1:, :-1] - c, P[:-1, 1:] - c)[:, 0]; f = bool(np.sum(g * n[:-1]) < 0); e = lambda q: np.repeat(q[:4].mean(0)[None], 5, 0); q = one(name, np.concatenate([[e(P[0])], P, [e(P[-1])]]), col); q.flip = f; return q
 
 
@@ -118,7 +123,8 @@ def turned(name, x, pts, col, n=16, sq=1.0):
     a = np.radians(np.linspace(90, -270, n + 1)); P = np.array([np.stack([(q[3] if len(q) > 3 else x) + q[2] * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** sq, q[1] + q[2] * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** sq, np.full(n + 1, q[0])], 1) for q in pts]); outward(one(name, P, col)); return P
 
 
-def nose():
+def front():
+    """pitot boom on the radome, infrared sensor"""
     tube('boom', [(0, 0, .14), (0, 0, .02), (0, 0, -.05), (0, 0, -.32), (0, 0, -.34), (0, 0, -.74), (0, 0, -.745)], [.050, .030, .021, .017, .011, .009, .004], 'probe', 10)          # pitot boom on the radome
     # infrared sensor: a ball in a streamlined housing in front of the windscreen, to the right of the middle. The housing runs from a rim round the ball
     # (a little further forward below than above) to a drop-shaped line on the skin; f: angle round the ball, 90 = above, -90 = the chin in front
@@ -129,6 +135,10 @@ def nose():
     outward(one('irst', np.concatenate([[ring(.097, 0), ring(.103, 0)], (1 - t) ** 3 * E + 3 * (1 - t) ** 2 * t * B + 3 * (1 - t) * t ** 2 * C + t ** 3 * F]), 'frame'))
     W = np.stack([ring(.0975, -.001), ring(.086, .030), np.repeat(m[None] + [0, 0, 3.262], len(f), 0)]); q = one('irstc', W, 'dark'); q.flip = bool(np.cross(W[1, 9] - W[0, 9], W[0, 10] - W[0, 9])[2] > 0)
     ball('irstb', (.31, 1.273, 3.240), (.092, .092, .092), 'lens', 18, 11); ball('irstw', (.31, 1.273, 3.240), (.0932, .0932, .0932), 'bronze', 12, 7, lat=(-24, 50), lon=(-42, 42))
+
+
+def nose():
+    front()
     for s in (1, -1):
         # air data probes on both sides behind the seat, small ones on the nose
         p, n = side(6.27, 1.150, s); q = p + n * .105 + [0, .075, .030]; tube('probel', [p - n * .015, p + n * .050 + [0, .030, .005], q], [.030, .022, .018], 'dark', 8, up=(0, 0, 1), flat=.55); tube('probea', [q + [0, 0, .050], q + [0, 0, .030], q + [0, .008, -.20], q + [0, .012, -.36], q + [0, .013, -.37], q + [0, .022, -.70], q + [0, .022, -.71]], [.004, .021, .020, .018, .012, .010, .004], 'probe', 8)
@@ -186,21 +196,32 @@ def weapons():
 
 
 # ---------------------------------------------------------------- outside
-def outside():
-    # antennas behind the tip of each fin
+WICKS = (3.48, 3.68)          # heights of the static dischargers of the fins
+
+
+def fintips():
+    """antennas behind the tip of each fin"""
     x = A.XF; te = lambda y: float(A.fin_te(y))
     for s in (1, -1):
         tube('rwr', [(s * x, 3.300, te(3.3) - .34), (s * x, 3.300, te(3.3) - .20), (s * x, 3.300, te(3.3) + .10), (s * x, 3.300, te(3.3) + .20), (s * x, 3.300, te(3.3) + .29)], [.010, .034, .040, .034, .008], 'probe', 10)
         for y, l in ((3.165, .23), (3.055, .27)): tube('rod', [(s * x, y, te(y) - .03), (s * x, y, te(y) + l * .55), (s * x, y, te(y) + l * .57), (s * x, y, te(y) + l)], [.016, .015, .026, .010], 'probe' if y > 3.1 else 'black', 7)
+
+
+RWRT, FAIR, BEACON = ((.335, .400, 21.02), (.050, .105, .150), 'probe'), (19.02, 19.62, 20.18), (12.35, 'light_l')          # antennas at the end of the tail boom (place, size, colour), small covers on it, beacon on the back
+DUCTS = ((1.02, 16.15, .16), (1.30, 14.62, .13), (.98, 13.30, .13))          # small air scoops on the engine bays: x, z, length
+
+
+def outside():
+    fintips()
     # end of the tail boom: warning antennas on both sides, light
-    for s in (1, -1): ball('rwrt', (s * .335, .400, 21.02), (.050, .105, .150), 'probe', 12, 8)
+    (x, y, z), r, c = RWRT; [ball('rwrt', (s * x, y, z), r, c, 12, 8) for s in (1, -1)]
     ball('taill', (0, .372, ZN + 3.19), (.030, .030, .030), 'light_w', 10, 6)
-    for z in (19.02, 19.62, 20.18): slab('fair', (0, float(_t['top'](z)) + .004, z), (.075, .022, .13), 'probe', bevel=.006, taper=((1, .3), 1))
+    for z in FAIR: slab('fair', (0, float(_t['top'](z)) + .004, z), (.075, .022, .13), 'probe', bevel=.006, taper=((1, .3), 1))
     # beacons, position lights
-    t = lambda z: float(_t['top'](z)); ball('beacon', (0, t(12.35) - .004, 12.35), (.040, .042, .065), 'light_l', 10, 6); ball('beaconb', (0, low_y(9.3, 0) + .006, 9.3), (.040, .042, .065), 'light_l', 10, 6)
+    t = lambda z: float(_t['top'](z)); ball('beacon', (0, t(BEACON[0]) - .004, BEACON[0]), (.040, .042, .065), BEACON[1], 10, 6); ball('beaconb', (0, low_y(9.3, 0) + .006, 9.3), (.040, .042, .065), 'light_l', 10, 6)
     for s, c in ((1, 'light_r'), (-1, 'light_l')): ball('navt', (s * (XP3 + .050), .500, 13.98), (.030, .036, .085), c, 10, 6)
     # small air scoops and outlets on the engine bays, drains below
-    for a, z, l in ((1.02, 16.15, .16), (1.30, 14.62, .13), (.98, 13.30, .13)): slab('duct', (a, top_y(z, a) + .012, z), (.085, .036, l), 'skin', bevel=.005, taper=((1, .25), 1), mirror=True)
+    for a, z, l in DUCTS: slab('duct', (a, top_y(z, a) + .012, z), (.085, .036, l), 'skin', bevel=.005, taper=((1, .25), 1), mirror=True)
     for a, z in ((1.30, 14.4), (.98, 15.0), (1.20, 16.32)): slab('ductb', (a, low_y(z, a) - .010, z), (.090, .036, .17), 'belly', bevel=.005, taper=((1, .25), 1), mirror=True)
     tube('drain', [(1.38, low_y(15.4, 1.38) + .01, 15.40), (1.38, low_y(15.4, 1.38) - .07, 15.46)], [.015, .011], 'dark', 6, mirror=True); ball('blist', (0, low_y(10.2, 0) + .010, 10.2), (.10, .045, .30), 'belly', 12, 6)
     # hinges and jacks of the flaperons below the wing, joints of the leading-edge flaps
@@ -210,7 +231,7 @@ def outside():
     def wick(name, p, l, objs): n = len(PATCHES); tube(name, [p, np.asarray(p) + [0, -.004, .01 + l]], [.0045, .0028], 'black', 3, mirror=True); PATCHES[n].obj, PATCHES[n + 1].obj = objs
     for x in (5.75, 6.25, 6.75, 7.18): wick('wick', (x, float(np.mean(S.wing_y(x, float(S.wing_te(x))))), float(S.wing_te(x)) - .01), .13, ('Body', 'Body'))
     for x in (3.0, 3.5, 3.95, 4.36): wick('wicks', (x, A.YS, float(A.stab_te(x)) - .01), .13, ('StabR', 'StabL'))
-    for y in (3.48, 3.68): wick('wickf', (A.XF, y, te(y) - .01), .13, ('Body', 'Body'))
+    for y in WICKS: wick('wickf', (A.XF, y, float(A.fin_te(y)) - .01), .13, ('Body', 'Body'))
 
 
 def build():

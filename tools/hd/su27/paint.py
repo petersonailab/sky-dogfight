@@ -30,8 +30,8 @@ def feat(z):
 
 
 def find(z, ax, q, a, b):
-    """Chart.find between two columns of pixels"""
-    c = (z - CH.lo[0]) * CH.s; i = np.floor(c - .5) + .5; u, v = [CH.find(CH.lo[0] + k / CH.s, ax, q, a, b) for k in (i, i + 1)]; return u + (v - u) * (c - i) if abs(u - v) < .1 else (u if c - i < .5 else v)
+    """Chart.find between two columns of pixels; a point beyond the chart's end counts as one at its end, so that lines may run across the border of two charts"""
+    c = min(max((z - CH.lo[0]) * CH.s, .5), (CH.hi[0] - CH.lo[0]) * CH.s - .5); i = np.floor(c - .5) + .5; u, v = [CH.find(CH.lo[0] + k / CH.s, ax, q, a, b) for k in (i, i + 1)]; return u + (v - u) * (c - i) if abs(u - v) < .1 else (u if c - i < .5 else v)
 
 
 # nose and cockpit: upwards from the edge of the strakes (or the widest place)
@@ -78,6 +78,7 @@ def wear(ch, joints=(), amount=1., fade=.22):
 
 
 def label(ch, t, z, y, w, s, col=PAPER, axis=1, rot=0, a=.55, h=40): im, r = text(t, col, h=h); decal(ch, im, z, y, w, w / r, s, axis, rot, a * PRINT)
+def half(ch): return 1 if ch.name.endswith('_R') else -1          # sign of x on the chart: those that both halves of the aircraft share show the left one
 def bolts(ch, L, step=.05, r=.0032, a=.45, off=.012): ch.mix(ch.dots(rivet_rows([np.asarray(q) for q in L], step, off), r), BLACK, a * BOLTS)
 def studs(ch, L, r=.0058, a=.50, c=PAPER): ch.mix(ch.dots(L, r), c, a)
 def louvre(ch, q, n, along=False, c='6b7278', edge=PAPER, a=.35):
@@ -219,7 +220,7 @@ def under(ch):
     detail(ch, maj, mnr, maj, (), [(q, v_un(q, w)) for q, w in ((7.6, .32), (8.1, .20), (8.9, .30), (9.6, .70), (13.6, 1.84), (15.2, 1.92))], [*door, *mnr[:5]]); gap(ch, [*nw, *door], .0058, .42); ch.mix(ch.lines([*nw, *door], .028), rgb('4c5257'), .10); bolts(ch, door, .05, .0036, .6, .020)
     louvre(ch, box4(v_un, 9.52, 9.86, .66, .86), 6, edge=rgb('4d565c')); ch.mix(ch.dots([(8.02, v_un(8.02, .40)), (9.96, v_un(9.96, .30)), (13.52, v_un(13.52, 1.90))], .024), rgb('17181a'), .92)
     q = oval(v_un, 8.05, 0.62, .13, .055); ch.mix(ch.poly([q]), rgb('c9cbc6'), .85)
-    for t, a, b, w in (('СТВОРКА ШАССИ', 11.4, 1.84, .30), ('НЕ КРАСИТЬ', 8.66, .70, .20), ('ДОМКРАТ', 14.66, 1.94, .16), ('СЛИВ', 9.5, .30, .10)): label(ch, t, a, b, w, s, INK, 0, 0, .9)
+    for t, a, b, w in (('СТВОРКА ШАССИ', 11.4, 1.84, .30), ('НЕ КРАСИТЬ', 8.66, .70, .20), ('ДОМКРАТ', 14.66, 1.94, .16), ('СЛИВ', 9.5, .30, .10)): label(ch, t, a, half(ch) * b, w, -1, INK, 0, 0, .9)
     studs(ch, [(q, v_un(q, w)) for q, w in ((7.8, .70), (8.5, 1.24), (9.3, 1.20), (12.9, 1.72), (14.3, 1.9))], .0065, .7, rgb('5b6469'))
     wear(ch, maj, 1.); streaks(ch, np.where(z > 9.9, 13.32, 7.88), 1.); m = np.clip(ch.noise(.05, 14, 63) * .8 - .05, 0, 1.2) * smooth(9.5, 13, z); ch.mix(np.clip(m, 0, 1) * .30, rgb('5a554e')); ch.mix(smooth(17.4, 18.7, z) * np.clip(.35 + ch.noise(.05, 4, 67) * .5, 0, 1) * .4, rgb('3a3632'))
 
@@ -245,7 +246,7 @@ def nac(ch):
     # stencils on the outer wall
     for t, a, b, w, c in (('ОПАСНО  ВОЗДУХОЗАБОРНИК', 10.98, .06, .52, RED), ('НЕ ПОДХОДИТЬ', 10.98, .015, .26, RED), ('ТОПЛИВО', 12.0, -.12, .16, INK), ('МАСЛО', 13.7, -.18, .12, INK), ('ЗАПУСК', 13.0, -.02, .14, INK)):
         for s in (1, -1): im, r = text(t, c, h=40); decal(ch, im, a, b, w, w / r, s, 1, 0, .65 if s == 1 else 0, .25)
-    for t, a, b, w in (('ДВИГАТЕЛЬ', 14.4, 1.16, .24), ('НЕ КРАСИТЬ', 12.60, 1.16, .20), ('СЛИВ', 13.12, 1.30, .09)): label(ch, t, a, b, w, -1, INK, 0, 0, .9)
+    for t, a, b, w in (('ДВИГАТЕЛЬ', 14.4, 1.16, .24), ('НЕ КРАСИТЬ', 12.60, 1.16, .20), ('СЛИВ', 13.12, 1.30, .09)): label(ch, t, a, half(ch) * b, w, -1, INK, 0, 0, .9)
     wear(ch, maj, 1.1, .12); streaks(ch, 14.92, 1.); streaks(ch, 12.41, .8); m = np.clip(ch.noise(.055, 15, 63) * .8 + ch.noise(.022, 18, 64) * .3 - .1, 0, 1.3) * np.clip(ch.noise(.5, 2, 65) + .5, 0, 1.2); ch.mix(np.clip(m, 0, 1) * smooth(11.4, 14.6, z) * .36, rgb('3b342e')); ch.mix(smooth(18.4, 18.74, z) * np.clip(.45 + ch.noise(.05, 4, 67) * .5, 0, 1) * .6, SOOT)
 
 
@@ -270,7 +271,7 @@ def wing(ch, up, side):
     mnr = [closed(F((12.72, 3.10), (13.22, 3.10), (13.50, 3.48), (13.0, 3.48))), closed(F((13.10, 3.78), (13.58, 3.78), (13.80, 4.16), (13.34, 4.16))), closed(F((14.20, 5.05), (14.54, 5.05), (14.70, 5.30), (14.36, 5.30))), *[circle(q, w, .078) for q, w in ((12.10, 2.55), (13.24, 2.56), (14.24, 3.25), (14.36, 3.95), (14.85, 4.65), (15.62, 5.68), (15.95, 6.35))], F((15.02, 5.68), (15.02, 6.0)), *[F((float(A.hinge(q)) + .03, q), (float(S.wing_te(q)) - .02, q)) for q in (2.9, 3.7, 4.5)], F((15.9, 5.36), (16.35, 6.72))]
     detail(ch, [*flap, *spar, *ribs], mnr, [*flap, *spar, *ribs], (), [(12.6, 2.7), (13.9, 4.0), (14.6, 5.6), (15.6, 6.2), (13.3, 3.3)], [closed(F((float(FLAP(a)), a), (float(FLAP(b)), b), (12.42 + (b - 2.21) * .6013, b), (12.42 + (a - 2.21) * .6013, a))) for a, b in ((2.23, 2.90), (2.94, 3.60), (3.64, 4.28), (4.32, 4.96))] + [closed(F((13.62 + (a - 2.21) * .4784, a), (13.62 + (b - 2.21) * .4784, b), (float(A.hinge(b)) - .16, b), (float(A.hinge(a)) - .16, a))) for a, b in ((2.23, 2.90), (3.64, 4.28), (4.32, 4.96))] + mnr[:3])
     gap(ch, flap, .0060, .36); ch.mix(np.exp(-((z2 - hz - .004) / .012) ** 2) * (x2 > 2.22) * (x2 < 5.30), rgb('1b1c1e'), .50); ch.mix(ch.lines([F((float(A.hinge(5.293)), 5.293), (float(S.wing_te(5.293)), 5.293))], .010), rgb('1b1c1e'), .5)
-    decal(ch, star(), 14.86, 5.444, .80, .80, 1, 0, 90, .97)          # one point forward
+    decal(ch, star(), 14.86, half(ch) * 5.444, .80, .80, 1, 0, 90, .97)          # one point forward
     if up:
         ch.mix(ch.lines([L(lambda q: FLAP(q) - .012, 2.25, 6.50)], .013), PALE, .42); [bar(ch, (float(FLAP(a)) - .045, a), (float(FLAP(b)) - .045, b), .055, PALE, .50) for a, b in ((3.02, 3.48), (4.02, 4.24))]          # light edge of the flap, worn places
         [bar(ch, (a, b), (a + .24, b + c), .040, PALE * 1.1, .9) for a, b, c in ((13.18, 3.35, .10), (15.62, 6.70, .0))]
@@ -279,7 +280,7 @@ def wing(ch, up, side):
         # smudges where the covers meet the stream, wear along the edge
         wear(ch, [*flap, *spar]); ch.mix(smooth(.030, .004, d) * np.clip(.35 + ch.noise(.020, 7, 41) * .4 + ch.noise(.12, 3, 40) * .3, 0, 1), rgb('8d9396'), .45)
     else:
-        for a, b, w in ((13.6, 2.7, .30), (15.4, 3.4, .28)): label(ch, 'НЕ КРАСИТЬ', a, b, w, -1, INK, 0, 0, .8)
+        for a, b, w in ((13.6, 2.7, .30), (15.4, 3.4, .28)): label(ch, 'НЕ КРАСИТЬ', a, half(ch) * b, w, -1, INK, 0, 0, .8)
         ch.mix(ch.dots([(q, w + k) for w in (4.64, 6.21) for q in np.arange(13.5 + (w > 5) * 1.3, 15.2 + (w > 5) * 1.0, .20) for k in (-.17, .17)], .0065), rgb('6a7378'), .6); wear(ch, [*flap, *spar], 1.); m = np.clip(ch.noise(.06, 11, 63) - .2, 0, 1) * smooth(.3, 1.2, d); ch.mix(m * .24, rgb('6a665f'))
     streaks(ch, np.where((x2 > 2.25) & (x2 < 5.28), hz + .02, 99), .35); streaks(ch, np.where(x2 < 6.5, FLAP(x2) + .01, 99), .45)
 
@@ -291,7 +292,7 @@ def tailplane(ch, up):
     """the front half is covered with sheets of metal which the heat of the engines has coloured, the rear half is painted"""
     x, z = np.abs(ch.pos[..., 0]), ch.pos[..., 2]; z2, x2 = grid(ch); le, te = A.stab_le(x2), A.stab_te(x2); ch.col[:] = DARK * 1.02 if up else LIGHT; b = 18.24 + (x2 - 2.57) * .6455; m = smooth(b + .004, b - .004, z2); tiles(ch, m, 43.5, .20, .120, HEAT, 21 + up, 1.); ln = np.array([(18.24 + (q - 2.57) * .6455, q) for q in np.linspace(2.26, 4.60, 9)])
     lead = np.array([(float(A.stab_le(q)) + .10, q) for q in np.linspace(2.3, 4.9, 9)]); rib = [F((18.24 + (q - 2.57) * .6455, q), (float(A.stab_te(q)) - .02, q)) for q in (2.75, 3.3, 3.85, 4.35)]; detail(ch, rib, [np.array([(float(A.stab_te(q)) - .14, q) for q in np.linspace(2.3, 4.40, 6)])], rib, (), [(19.2, 2.6), (19.5, 3.6)], [closed(F((18.6, 2.80), (18.9, 3.26), (19.8, 3.26), (19.7, 2.80)))]); ch.mix(ch.lines([ln], .010), BLACK, .55); bolts(ch, [ln], .04, .0040, .9); bolts(ch, [lead], .04, .0036, .8)
-    ch.mix(smooth(.040, .012, z2 - le) * .75, rgb('9c958a')); ch.mix(smooth(.020, .010, te - z2) * .3, BLACK); label(ch, 'НЕ СТАНОВИТЬСЯ', 19.25, 3.0, .28, 1 if up else -1, PAPER if up else INK, 0, 0, .6)
+    ch.mix(smooth(.040, .012, z2 - le) * .75, rgb('9c958a')); ch.mix(smooth(.020, .010, te - z2) * .3, BLACK); label(ch, 'НЕ СТАНОВИТЬСЯ', 19.25, half(ch) * 3.0, .28, 1 if up else -1, PAPER if up else INK, 0, 0, .6)
     wear(ch, rib, 1.1, .10); ch.mix(m * np.clip(ch.noise(.10, 2, 87) * .7 - .1, 0, 1) * .40, rgb('29272a')); streaks(ch, np.where(z2 > b, b + .02, 99), .5)
 
 

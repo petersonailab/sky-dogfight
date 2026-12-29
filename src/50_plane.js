@@ -208,7 +208,7 @@ class Plane {
   // tail does: up with the stick back, one up and one down to roll, sideways with the rudder, 15 degrees at most
   nozzle(dt) {
     const K = this.look.nozK, thr = this.local ? this.ctrl.thr : this.idle ? 0.15 : 0.85, want = !this.alive ? 0.5 : this.abOn ? 0 : lerp(0.3, 1, smooth(0.25, 0.85, thr)), d = (want - this.nozC) * (1 - Math.exp(-dt * 5)), v = dt * 1.9;
-    this.brake = clamp(this.brake + (this.alive && thr < 0.24 && !this.abOn ? dt / 0.9 : -dt / 0.7), 0, 1);   // air brake (F-15EX, Su-27): out as long as the throttle is closed
+    this.brake = clamp(this.brake + (this.alive && thr < 0.24 && !this.abOn ? dt / 0.9 : -dt / 0.7), 0, 1);   // air brake (F-15EX, Su-27, Su-30): out as long as the throttle is closed
     K[2] = K[0]; K[3] = K[1]; this.nozC += clamp(d, -v, v); K[0] = this.nozC; K[1] = this.def.id === 'f22' ? this.cs.x * 0.3 : 0;
     const V = this.look.nozV; for (let i = 0; i < 4; i++) V[i + 4] = V[i];
     if (this.def.tv && this.alive) for (let i = 0; i < 2; i++) {

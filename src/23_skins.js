@@ -9,24 +9,26 @@ const Skins = {
     const d = m.data; let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, hs = 0; for (let i = 0; i < d.length; i += 9) { if (d[i + 6] === MAT.PROP) continue; z0 = Math.min(z0, d[i + 2]); z1 = Math.max(z1, d[i + 2]); y0 = Math.min(y0, d[i + 1]); y1 = Math.max(y1, d[i + 1]); hs = Math.max(hs, Math.abs(d[i])); }
     const L = z1 - z0, hy = y1 - y0, tot = 2 * hs + 2 * hy, a = hs / tot, b = hy / tot, rng = mulberry(def.id.charCodeAt(0) * 131 + def.id.charCodeAt(1)), prop = def.era === 'prop', P = def.paint;
     const kx = N / L, ka = a * N / hs, kb = b * N / hy, INK = prop ? 'rgba(20,18,12,' : 'rgba(18,22,26,', thin = P.lines === undefined ? 1 : P.lines;
+    // light wear shows much more on dark paint, so there it is drawn fainter
+    const lum = hexRGB(P.top).reduce((p, q) => p + q) / 3, lit = Math.min(1, 1.5 * lum / (1 - lum)), pale = al => `rgba(255,255,255,${al * lit})`;
     // sheets in metres, builder coordinates (z from the nose): 0 top, 1 bottom, 2 right side, 3 left side
     const sheet = i => { if (i < 2) c.setTransform(kx, 0, 0, ka, (-sh - z0) * kx, i * a * N); else c.setTransform(kx, 0, 0, kb, (-sh - z0) * kx, (2 * a + (i - 2) * b) * N - y0 * kb); };
     // how strongly the joints show (paint.lines, 1 = dark lines); the gaps of flaps and rudders (above 0.6) stay clearer than the rest
     const line = (pts, w, al) => { c.strokeStyle = INK + al * (al > 0.6 ? 0.4 + 0.6 * thin : thin) + ')'; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); };
     const rivets = (x0, y0_, x1, y1_) => { if (lite) return; const l = Math.hypot(x1 - x0, y1_ - y0_), n = Math.floor(l / 0.062); c.fillStyle = INK + 0.3 * thin + ')'; for (let i = 0; i <= n; i++) { const t = i / n; c.fillRect(x0 + (x1 - x0) * t - 0.0045, y0_ + (y1_ - y0_) * t - 0.0045, 0.009, 0.009); } };
-    const door = (x, y, w, h, tone) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, Math.min(w, h) * 0.18); else c.rect(x, y, w, h); if (tone) { c.fillStyle = tone > 0 ? `rgba(255,255,255,${tone})` : `rgba(0,0,0,${-tone})`; c.fill(); } c.strokeStyle = INK + 0.5 * thin + ')'; c.lineWidth = 0.011; c.stroke(); };
+    const door = (x, y, w, h, tone) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, Math.min(w, h) * 0.18); else c.rect(x, y, w, h); if (tone) { c.fillStyle = tone > 0 ? pale(tone) : `rgba(0,0,0,${-tone})`; c.fill(); } c.strokeStyle = INK + 0.5 * thin + ')'; c.lineWidth = 0.011; c.stroke(); };
     // fuselage outline at a station, from the widest body part
     const bodyAt = z => { let w = 0, t = -9, bt = 9; for (const { st, x } of m.bodies) { if (z < st[0].z || z > st[st.length - 1].z) continue; let i = 0; while (i < st.length - 2 && st[i + 1].z < z) i++; const A = st[i], B = st[i + 1], u = clamp((z - A.z) / (B.z - A.z || 1), 0, 1), g = (k, df) => lerp(A[k] === undefined ? df(A) : A[k], B[k] === undefined ? df(B) : B[k], u), Y = g('y', () => 0), W2 = g('w', () => 0); void x; if (W2 > w) w = W2; t = Math.max(t, Y + g('h', () => 0)); bt = Math.min(bt, Y - g('hb', s => s.h)); } return { w, t, b: bt }; };
     const zs = m.bodies.map(q => q.st), zA = Math.min(...zs.map(s => s[0].z)), zB = Math.max(...zs.map(s => s[s.length - 1].z)), len = zB - zA;
     c.lineCap = 'butt'; c.lineJoin = 'round';
     // broad tone changes first: slightly different batches of paint per area
-    for (let i = 0; i < 4; i++) { sheet(i); for (let k = 0; k < 46; k++) { const z = zA + rng() * len, w = 0.3 + rng() * 1.3, y = i < 2 ? rng() * hs : y0 + rng() * hy, h = 0.15 + rng() * 0.6; c.fillStyle = rng() < 0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.04)'; c.fillRect(z, y, w, h); } }
+    for (let i = 0; i < 4; i++) { sheet(i); for (let k = 0; k < 46; k++) { const z = zA + rng() * len, w = 0.3 + rng() * 1.3, y = i < 2 ? rng() * hs : y0 + rng() * hy, h = 0.15 + rng() * 0.6; c.fillStyle = rng() < 0.5 ? pale(0.028) : 'rgba(0,0,0,0.04)'; c.fillRect(z, y, w, h); } }
     // wings and tails, seen from above and below
     for (const { secs, o } of m.wings) {
       const X = secs.map(s => Math.abs(s[0])), xi = X[0], xo = X[X.length - 1], big = xo - xi > 2.2, at = (x, q) => { let i = 0; while (i < secs.length - 2 && X[i + 1] < x) i++; const A = secs[i], B = secs[i + 1], u = clamp((x - X[i]) / (X[i + 1] - X[i] || 1), 0, 1), le = lerp(A[1], B[1], u), te = lerp(A[2], B[2], u); return le + (te - le) * q; };
       const root = Math.max(xi, bodyAt(at(xi, 0.5)).w * 0.97), span = (q, w, al, xa = root, xb = xo - 0.06) => { const p = []; for (let i = 0; i <= 14; i++) { const x = lerp(xa, xb, i / 14); p.push([at(x, q), x]); } line(p, w, al); }, rib = (x, qa, qb, w, al) => line([[at(x, qa), x], [at(x, qb), x]], w, al);
       for (const s of [0, 1]) {
-        sheet(s); c.fillStyle = 'rgba(255,255,255,0.05)'; c.beginPath(); for (let i = 0; i <= 14; i++) c.lineTo(at(lerp(xi, xo, i / 14), 0), lerp(xi, xo, i / 14)); for (let i = 14; i >= 0; i--) c.lineTo(at(lerp(xi, xo, i / 14), 0.055), lerp(xi, xo, i / 14)); c.fill(); // worn leading edge
+        sheet(s); c.fillStyle = pale(0.05); c.beginPath(); for (let i = 0; i <= 14; i++) c.lineTo(at(lerp(xi, xo, i / 14), 0), lerp(xi, xo, i / 14)); for (let i = 14; i >= 0; i--) c.lineTo(at(lerp(xi, xo, i / 14), 0.055), lerp(xi, xo, i / 14)); c.fill(); // worn leading edge
         for (const q of big ? [0.13, 0.36, 0.55, 0.72] : [0.16, 0.6]) span(q, 0.012, 0.42);
         const n = Math.max(2, Math.round((xo - root) / (big ? 0.62 : 0.5))); for (let i = 1; i < n; i++) { const x = lerp(root, xo, i / n) + (rng() - 0.5) * 0.12; rib(x, 0.13, i % 2 ? 0.72 : 0.99, 0.011, 0.38); const xx = x + 0.035; rivets(at(xx, 0.14), xx, at(xx, 0.7), xx); }
         if (big) { // flap and aileron with their gaps, actuator doors
@@ -36,7 +38,7 @@ const Skins = {
           if (def.id === 'zero' && !s) { c.strokeStyle = 'rgba(160,36,28,0.75)'; c.lineWidth = 0.022; c.beginPath(); c.moveTo(at(root + 0.55, 0.2), root + 0.55); c.lineTo(at(root + 0.55, 0.72), root + 0.55); c.lineTo(at(xo - 0.9, 0.72), xo - 0.9); c.stroke(); }
           if (!prop && !s) { c.fillStyle = INK + '0.1)'; c.beginPath(); c.moveTo(at(root, 0.24), root); c.lineTo(at(root + 0.52, 0.3), root + 0.52); c.lineTo(at(root + 0.52, 0.72), root + 0.52); c.lineTo(at(root, 0.72), root); c.fill(); } // walkway
         }
-        for (let i = 0; i < (big ? 90 : 24); i++) { const x = lerp(root, xo, rng()), z = at(x, 0.1 + rng() * 0.75), l = 0.15 + rng() * 0.75; c.strokeStyle = rng() < 0.7 ? `rgba(24,20,14,${0.035 + rng() * 0.06})` : `rgba(255,255,255,${0.02 + rng() * 0.05})`; c.lineWidth = 0.012 + rng() * 0.05; c.beginPath(); c.moveTo(z, x); c.lineTo(z + l, x + (rng() - 0.5) * 0.03); c.stroke(); }
+        for (let i = 0; i < (big ? 90 : 24); i++) { const x = lerp(root, xo, rng()), z = at(x, 0.1 + rng() * 0.75), l = 0.15 + rng() * 0.75; c.strokeStyle = rng() < 0.7 ? `rgba(24,20,14,${0.035 + rng() * 0.06})` : pale(0.02 + rng() * 0.05); c.lineWidth = 0.012 + rng() * 0.05; c.beginPath(); c.moveTo(z, x); c.lineTo(z + l, x + (rng() - 0.5) * 0.03); c.stroke(); }
       }
     }
     // vertical tails on the side sheets
@@ -47,7 +49,7 @@ const Skins = {
       sheet(s); const side = s > 1; fr.forEach((z, i) => { const B = bodyAt(z); if (B.w < 0.05) return; if (side) { line([[z, B.b], [z, B.t]], 0.012, 0.42); rivets(z + 0.035, B.b, z + 0.035, B.t); } else { line([[z, 0], [z, B.w]], 0.012, 0.42); rivets(z + 0.035, 0, z + 0.035, B.w); }
         const zn = fr[i + 1]; if (!zn) return; const C = bodyAt(zn); for (const q of side ? [0.3, 0.56, 0.8] : [0.42]) if (rng() < 0.82) line(side ? [[z, lerp(B.b, B.t, q)], [zn, lerp(C.b, C.t, q)]] : [[z, B.w * q], [zn, C.w * q]], 0.011, 0.34);
         if (rng() < 0.62) { const w = (zn - z) * (0.35 + rng() * 0.4), h = side ? (B.t - B.b) * (0.12 + rng() * 0.16) : B.w * 0.3; door(z + (zn - z - w) * rng(), side ? lerp(B.b, B.t, 0.16 + rng() * 0.5) : B.w * (0.06 + rng() * 0.2), w, h, (rng() - 0.5) * 0.09); } });
-      for (let i = 0; i < 150; i++) { const z = zA + rng() * len, B = bodyAt(z), y = side ? lerp(B.b, B.t, rng()) : rng() * B.w, l = 0.15 + rng() * 0.9; c.strokeStyle = rng() < 0.68 ? `rgba(24,20,14,${0.03 + rng() * 0.07})` : `rgba(255,255,255,${0.02 + rng() * 0.05})`; c.lineWidth = 0.01 + rng() * 0.05; c.beginPath(); c.moveTo(z, y); c.lineTo(z + l, y + (rng() - 0.5) * 0.04); c.stroke(); }
+      for (let i = 0; i < 150; i++) { const z = zA + rng() * len, B = bodyAt(z), y = side ? lerp(B.b, B.t, rng()) : rng() * B.w, l = 0.15 + rng() * 0.9; c.strokeStyle = rng() < 0.68 ? `rgba(24,20,14,${0.03 + rng() * 0.07})` : pale(0.02 + rng() * 0.05); c.lineWidth = 0.01 + rng() * 0.05; c.beginPath(); c.moveTo(z, y); c.lineTo(z + l, y + (rng() - 0.5) * 0.04); c.stroke(); }
       // soot: around the nozzles (jets) or behind the exhaust stubs (piston engines)
       if (!prop) { const zn = Math.min(...m.flames.map(f => f.p[2] + sh)) - 1.6, g = c.createLinearGradient(zn - 0.9, 0, zn + 1.6, 0); g.addColorStop(0, 'rgba(26,22,18,0)'); g.addColorStop(1, 'rgba(26,22,18,0.4)'); c.fillStyle = g; c.fillRect(zn - 0.9, side ? y0 : 0, 3.4, side ? Math.max(0.1, bodyAt(zn).t - y0) : 1.1); }
       else if (side || s === 1) { const z = 2.0, yy = side ? -0.12 : 0.42, g = c.createLinearGradient(z, 0, z + 3.4, 0); g.addColorStop(0, 'rgba(16,14,12,0.6)'); g.addColorStop(0.25, 'rgba(22,19,16,0.34)'); g.addColorStop(1, 'rgba(30,26,22,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(z, yy - 0.05); c.lineTo(z + 3.4, yy - 0.3); c.lineTo(z + 3.4, yy + 0.14); c.lineTo(z, yy + 0.07); c.fill(); }
@@ -69,6 +71,8 @@ const Skins = {
   // markings that belong to one type
   special(def, m, T) {
     const { c, sheet, both, bodyAt, zA, len, INK } = T;
+    // fins in one tone from root to tip (without this, upright faces come out halfway to the light belly)
+    const fins = (col, ...p) => { for (const i of [2, 3]) { sheet(i); c.globalAlpha = 0.9; c.fillStyle = col; c.beginPath(); p.forEach(q => c.lineTo(q[0], q[1])); c.fill(); c.globalAlpha = 1; } };
     if (def.id === 'idf') {
       const B = bodyAt(2.55); both('1488', 2.55, lerp(B.b, B.t, 0.5), 0.27, 'rgba(34,40,46,0.86)'); both('中華民國空軍', 8.6, 0.06, 0.16, 'rgba(34,40,46,0.7)', { f: '"Noto Sans TC", sans-serif', w: 700 }); both('1488', 12.35, 0.98, 0.26, 'rgba(34,40,46,0.86)'); both('F-CK-1C', 12.0, 1.28, 0.1, 'rgba(34,40,46,0.6)');
       for (const i of [2, 3]) { sheet(i); c.fillStyle = 'rgba(196,214,150,0.75)'; c.fillRect(2.1, -0.02, 0.42, 0.07); c.fillRect(9.7, 0.1, 0.5, 0.075); c.save(); c.translate(11.75, 1.72); c.scale(1, -1); c.fillStyle = 'rgba(34,40,46,0.55)'; c.beginPath(); c.moveTo(-0.15, -0.18); c.lineTo(0.15, -0.18); c.lineTo(0.15, 0.03); c.quadraticCurveTo(0.13, 0.17, 0, 0.23); c.quadraticCurveTo(-0.13, 0.17, -0.15, 0.03); c.fill(); c.fillStyle = 'rgba(214,218,220,0.75)'; c.beginPath(); c.moveTo(-0.11, 0.05); c.lineTo(0.0, -0.13); c.lineTo(0.03, -0.03); c.lineTo(0.11, -0.05); c.lineTo(0.01, 0.15); c.lineTo(-0.02, 0.05); c.fill(); c.restore(); }
@@ -100,13 +104,20 @@ const Skins = {
     } else if (def.id === 'rafale') { // code of the squadron and formation lights
       both('30-VE', 4.3, -0.5, 0.29, INK + '0.8)', { w: 600 }); both('152', 13.92, 0.91, 0.13, INK + '0.8)'); for (const i of [2, 3]) { sheet(i); c.fillStyle = 'rgba(222,186,62,0.95)'; c.fillRect(2.77, -0.11, 0.41, 0.07); c.fillStyle = 'rgba(216,152,47,0.95)'; c.fillRect(12.75, -0.02, 0.33, 0.076); }
     } else if (def.id === 'su27') { // red number with a light rim on nose and fins, bare metal behind the gun, light leading edge of the fins, flag, lights
-      const R2 = '#a8242c', L2 = '#d6d7d2', num = (z, y, h) => { both('02', z, y, h * 1.14, L2); both('02', z, y, h, R2); }; num(4.25, 0.49, 0.5); num(17.0, 1.38, 0.42); both('ВВС РОССИИ', 16.4, 0.67, 0.15, 'rgba(180,183,182,0.8)', { f: 'Arial, sans-serif' });
+      const R2 = '#a8242c', L2 = '#d6d7d2', num = (z, y, h) => { both('02', z, y, h * 1.14, L2); both('02', z, y, h, R2); }; fins('#40464c', [14.6, 0.28], [14.77, 0.63], [17.14, 3.33], [18.38, 3.33], [18.18, 0.63], [18.14, 0.28]); num(4.25, 0.49, 0.5); num(17.0, 1.38, 0.42); both('ВВС РОССИИ', 16.4, 0.67, 0.15, 'rgba(180,183,182,0.8)', { f: 'Arial, sans-serif' });
       for (const i of [2, 3]) {
         sheet(i); const poly = (col, ...p) => { c.fillStyle = col; c.beginPath(); p.forEach(q => c.lineTo(q[0], q[1])); c.fill(); }; poly('#a99c88', [5.0, 0.2], [7.0, 0.16], [7.0, 0.62], [5.0, 0.32]); poly('#98978a', [15.03, 0.72], [15.6, 0.72], [16.95, 2.28], [16.7, 2.35], [16.38, 2.28]);
         [['#d6d7d2', 2.43], ['#2f4f9a', 2.31], [R2, 2.19]].forEach(q => { c.fillStyle = q[0]; c.fillRect(17.86, q[1], 0.42, 0.12); }); c.fillStyle = '#d08a3c'; c.fillRect(5.26, 0.71, 0.3, 0.035); c.fillRect(21.1, -0.09, 0.32, 0.035);
       }
       sheet(0); c.fillStyle = '#a3957f'; c.fillRect(15.95, 0.62, 2.8, 1.1); c.fillStyle = '#b6b8ae'; c.beginPath(); c.ellipse(13.0, 0, 0.36, 0.2, 0, 0, TAU); c.fill();
-    } else if (def.era === 'jet') { const n = { f16: '87-0310', su30: '71', typhoon: 'ZK 344', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
+    } else if (def.id === 'su30') { // outlined number, black round the canopy, bare steel at the gun, flag of the navy, light strips along the fins, bare metal over the engines
+      const L2 = '#d3d5da', S2 = '#cbc9c2', fin = { f: 'Arial, sans-serif' }; fins('#363c4b', [14.32, 0.28], [14.6, 0.61], [17.0, 3.53], [18.31, 3.53], [18.2, 0.61], [18.12, 0.28]); both('38', 4.3, 0.465, 0.6, L2, { w: 800 }); both('38', 4.3, 0.465, 0.51, '#1e2641', { w: 700 }); both('МА ВМФ РОССИИ', 16.36, 1.12, 0.15, '#aeb5c4', fin);
+      for (const i of [2, 3]) {
+        sheet(i); const poly = (col, ...p) => { c.fillStyle = col; c.beginPath(); p.forEach(q => c.lineTo(q[0], q[1])); c.fill(); }; poly('#1c1d21', [2.72, 0.6], [3.78, 0.82], [5.1, 1.03], [6.39, 1.3], [7.44, 1.5], [7.44, 2.1], [2.72, 2.1]); poly(S2, [14.0, 0.06], [15.39, 0.06], [15.29, 0.49], [15.45, 1.02], [16.14, 1.96], [15.8, 2.27], [14.0, 0.7]);
+        if (i === 2) poly('#a99f92', [4.78, 0.2], [4.74, 0.35], [5.52, 0.63], [5.61, 0.95], [6.36, 1.1], [7.17, 1.06], [7.08, 0.62], [7.55, 0.65], [7.6, 0.2]); poly(S2, [7.25, 1.26], [7.56, 1.19], [7.8, 1.1], [7.81, 0.88], [7.56, 0.91], [7.34, 0.95]); c.strokeStyle = '#141d33'; c.lineWidth = 0.05; c.beginPath(); for (const p of [[7.25, 1.26], [7.59, 1.05], [7.81, 0.88]]) c.lineTo(p[0], p[1]); c.moveTo(7.34, 0.96); c.lineTo(7.59, 1.05); c.lineTo(7.8, 1.1); c.stroke();
+      }
+      sheet(0); c.fillStyle = '#6b5a50'; c.fillRect(15.95, 0.62, 2.8, 1.12); c.fillStyle = '#98929a'; for (const [z0, z1, x0, x1] of [[16.05, 16.22, 1.1, 1.33], [16.46, 16.62, 1.04, 1.25], [17.28, 17.47, 0.91, 1.16], [17.64, 17.94, 0.925, 1.17]]) c.fillRect(z0, x0, z1 - z0, x1 - x0); c.fillStyle = S2; c.beginPath(); c.ellipse(12.94, 0, 0.33, 0.25, 0, 0, TAU); c.fill(); c.fillStyle = '#1c1d21'; c.fillRect(2.9, 0, 4.5, 0.42);
+    } else if (def.era === 'jet') { const n = { f16: '87-0310', typhoon: 'ZK 344', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
   },
   emblem(c, k, r, P) {
     const star = (R2, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R2 * 0.382 : R2; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }, disc = (R2, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.fill(); };

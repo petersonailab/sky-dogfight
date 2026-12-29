@@ -97,28 +97,14 @@ CFG = {
                    flames=[dict(p=[s * 0.4935, -0.170, 6.26], r=0.377) for s in (-1, 1)],
                    bones=[dict(kind='canard', side=s, node='^Canard' + 'L R'[s + 1], z=-1.99) for s in (-1, 1)] + [dict(kind='elevon', side=s, node='^Elevon' + k + 'L R'[s + 1]) for k in 'IO' for s in (-1, 1)] + [dict(kind='rud', side=0, node='^Rudder', mid=True)]),
 
-    'su30': dict(yaw=90, tex=2048, credit=dict(title='Sukhoi Su-30 flanker c', author='andertan', license='CC BY 4.0',
-                                               url='https://sketchfab.com/3d-models/sukhoi-su-30-flanker-c-92ca062c90fd45ffb6ce8144dc46004a'),
-                 # the rudders are not separate parts: the hinge line (parallel to the fin trailing edge, as on the texture)
-                 # and the rudder's lower and upper ends are cut through the fin, then picked by centroid
-                 cuts=[dict(p=(0, 0, 6.49), n=(0, -0.1, 1), x=(1.85, 2.0), y=(-0.1, 2.8), z=(4.0, 7.7)),      # rudder hinge
-                       dict(p=(0, 0.06, 0), n=(0, 1, 0), x=(1.85, 2.0), y=(-0.1, 2.8), z=(3.5, 7.7)),         # rudder root
-                       dict(p=(0, 2.7047, 0), n=(0, 1, 0), x=(1.85, 2.0), y=(1.5, 3.5), z=(5.0, 7.7))],       # rudder top
-                 # 6 R-77 (wing pylons, under the intake ducts, the two tandem stations in the tunnel between the nacelles),
-                 # 4 R-73 (outer wing pylons, launch rails under the wingtips); the model has no pylons or rails of its own
-                 stores=[S('rad', -3.3, 2.7, pylon=True), S('rad', 3.3, 2.7, pylon=True), S('rad', -1.28, 0.5, pylon=True), S('rad', 1.28, 0.5, pylon=True),
-                         S('rad', 0, 1.0), S('rad', 0, 5.0),
-                         S('ir', -5.5, 4.0, pylon=True), S('ir', 5.5, 4.0, pylon=True), S('ir', -7.35, 4.95, ph=0.2), S('ir', 7.35, 4.95, ph=0.2)],
-                 # nozzle exit = the rim of the petals; the gold rings and the flame disc are recessed 0.4-0.6 m inside
-                 flames=[dict(p=[-1.282, -0.581, 9.3], r=0.48), dict(p=[1.282, -0.581, 9.3], r=0.48)],
-                 # canards and stabilators are separate parts; both canards turn together about one spanwise axis, so they share
-                 # one bone and the 7 bones cover canards, stabilators, flaperons and rudders; the flaperons are separate panels
-                 # behind the wing's hinge edge (2.21, 3.97)-(5.40, 5.38), modelled drooped (trailing edge 0.185 m below the
-                 # wing): raised level, so they line up with the fixed outer trailing edge at neutral
-                 bones=[dict(kind='canard', side=0, cbox=dict(x=(1.7, 3.4), z=(-3.1, -0.4), y=(-0.3, 0.2), sx=1.0))]
-                      + [dict(kind='stab', side=s, cbox=dict(x=(2.5, 4.5), z=(6.5, 9.0), y=(-0.8, -0.4), sx=2.0), xsign=s) for s in (-1, 1)]
-                      + [dict(kind='ail', side=s, droop=0.185, tbox=dict(x=(2.2, 5.42), y=(-0.25, 0.0), poly=[(2.2, 3.962), (5.42, 5.389), (5.42, 6.2), (2.2, 6.2)]), xsign=s) for s in (-1, 1)]
-                      + [dict(kind='rud', side=s, tbox=dict(x=(1.85, 2.0), y=(0.06, 2.7047), z=(6.3, 7.7), half=((0, 0, 6.49), (0, -0.1, 1))), xsign=s) for s in (-1, 1)]),
+    # built for the game with Blender (tools/hd/su30/make.py writes src/su30.glb, a good part of it with the files of the Su-27); game = drawing - (0, 0.30, 10.97)
+    'su30': dict(yaw=0, tex=2048, q=92, band=0.57, credit=dict(title='Su-30SM Flanker', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+                 # R-77 on both inner pylons of each wing and under the engines, R-73 on the outer pylons and the wing tips
+                 stores=[S('rad', s * x, z, y=y) for x, y, z in ((4.64, -0.302, 3.23), (3.60, -0.302, 2.29), (1.16, -1.365, 1.35)) for s in (-1, 1)] + [S('ir', s * x, z, y=y) for x, y, z in ((6.21, -0.245, 4.23), (7.395, -0.047, 3.58)) for s in (-1, 1)],
+                 flames=[dict(p=[s * 1.175, -0.235, 8.98], r=0.445) for s in (-1, 1)],
+                 bones=[dict(kind='canard', side=s, node='^Canard' + 'L R'[s + 1], pivot=(s * 1.905, 0.20, -1.82), rise=0.185) for s in (-1, 1)] + [dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]) for s in (-1, 1)]
+                      + [dict(kind='ail', side=s, node='^Ail' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=s, node='^Rud' + 'L R'[s + 1], mid=True) for s in (-1, 1)]
+                      + [dict(kind='brake', side=0, node='^Brake', pivot=(0.0, 1.427, -1.42))]),
 
     # built for the game with Blender (tools/hd/f15/make.py writes src/f15.glb): x and z as measured on the drawings, minus 10.28
     'f15': dict(yaw=0, tex=2048, q=92, band=0.37, credit=dict(title='F-15EX Eagle II', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
@@ -355,8 +341,8 @@ def build(name):
         if kind in ('stab', 'canard'):
             root = P[ax_ <= x_in + 0.2 * span]
             zf, zb = root[:, 2].min(), root[:, 2].max()
-            pivot = [float(np.sign(P[:, 0].mean()) * x_in), float(root[:, 1].mean()), float(bc.get('z', zf + 0.35 * (zb - zf)))]      # z: where the shaft is, if known
-            axis = [1.0, 0.0, 0.0]
+            pivot = [float(v) for v in bc.get('pivot', (np.sign(P[:, 0].mean()) * x_in, root[:, 1].mean(), bc.get('z', zf + 0.35 * (zb - zf))))]      # z, or all of the pivot: where the shaft is, if known
+            r = bc.get('rise', 0.0) * np.sign(P[:, 0].mean()); axis = [1 / np.hypot(1, r), r / np.hypot(1, r), 0.0]      # rise: how much the surface climbs towards its tip, per metre
         elif kind == 'prop':
             # spins about the fore-aft axis through the hub; also gives the blur disc (blade plane, radius).
             # The axis comes from the spinner cone just behind its tip (a cross-section there is a circle);

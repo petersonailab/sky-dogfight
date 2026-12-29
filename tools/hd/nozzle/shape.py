@@ -17,11 +17,13 @@ from kit.geom import Patch, PATCHES, add, lerp, smooth
 # cover: a riveted plate on every petal (from, to: parts of its length, part of its width); latch: number of latches round the front of the ring
 # fold: the petals are made of two rows with a crease between them (where: part of the length, radius there); turn: the nozzle swivels round a point of its axis
 # (z of that point, radius of the ball it turns in, radius in front of the convergent flaps, where the ball begins that covers the gap to the liner: degrees)
+# skirt: the front row is one of broad plates which reach forward of the hinge by this length and lie on top of the long petals, some shorter than others
 RIB = {'spine': [(-1, -9), (-1, 0), (-.80, 1.5), (-.16, 2), (-.09, 9), (.09, 9), (.16, 2), (.80, 1.5), (1, 0), (1, -9)],
        'flat': [(-1, -8), (-1, 0), (-.86, 2), (0, 3), (.86, 2), (1, 0), (1, -8)],
        'edge': [(-1, -8), (-1, 3), (-.84, 4), (-.76, 0), (0, 1), (.76, 0), (.84, 4), (1, 3), (1, -8)],
        'thin': [(-1, -6), (-1, 0), (-.5, 1.5), (.5, 1.5), (1, 0), (1, -6)],
        'fold': [(-1, -8), (-1, 0), (-.93, 2), (-.10, 2.8), (-.06, 5), (.06, 5), (.10, 2.8), (.93, 2), (1, 0), (1, -8)],
+       'strips': [(-1, -8), (-1, 0), (-.95, 1.5), (-.38, 2.5), (-.34, 4.5), (.34, 4.5), (.38, 2.5), (.95, 1.5), (1, 0), (1, -8)],
        'pads': [(-1, -8), (-1, 0), (-.94, 2.5), (-.84, 1), (0, 2), (.84, 1), (.94, 2.5), (1, 0), (1, -8)],
        'plain': [(-1, -8), (-1, 0), (-.5, 0), (0, 0), (.5, 0), (1, 0), (1, -8)]}
 T = {
@@ -29,7 +31,7 @@ T = {
     'f16': dict(n=12, band=.37, r0=.648, rh=.612, l=.95, ro=.508, rc=.352, rt=.415, tc=.300, zt=.40, rl=.510, deep=1.05, gap=.09, bow=.022, look='f110', rib='spine', at=(0, .098, 5.67), lean=(0, -.0185)),
     'f14': dict(n=18, band=.13, r0=.618, rh=.604, l=.66, ro=.492, rc=.350, rt=.420, tc=.305, zt=.30, rl=.515, deep=1.15, gap=.10, bow=.026, look='tf30', rib='flat', at=(1.488, -.570, 8.07), lean=(0, .006)),
     'su27': dict(n=16, band=.30, r0=.572, rh=.547, l=.90, ro=.462, rc=.384, rt=.392, tc=.292, zt=.37, rl=.450, deep=1.10, gap=.045, bow=0, look='al41', rib='fold', at=(1.175, -.235, 8.08), lean=(0, 0), fold=(.37, .503), turn=(-.18, .572, .512, -13.5)),
-    'su30': dict(n=16, band=.49, r0=.612, rh=.580, l=.80, ro=.500, rc=.342, rt=.412, tc=.300, zt=.38, rl=.490, deep=1.05, gap=.10, bow=.014, look='al31', rib='edge', at=(1.2795, -.581, 8.52), lean=(0, 0)),
+    'su30': dict(n=16, band=.30, r0=.572, rh=.547, l=.90, ro=.462, rc=.384, rt=.392, tc=.292, zt=.37, rl=.450, deep=1.10, gap=.035, bow=0, look='al31', rib='strips', at=(1.175, -.235, 8.08), lean=(0, 0), fold=(.20, .528), turn=(-.18, .572, .512, -13.5), skirt=.150),
     'typhoon': dict(n=12, band=.06, r0=.443, rh=.440, l=.60, ro=.378, rc=.268, rt=.312, tc=.232, zt=.36, rl=.372, deep=.90, gap=.08, bow=.012, look='ej200', rib='flat', at=(.494, .007, 5.98), lean=(0, 0)),
     'rafale': dict(n=10, band=.11, r0=.434, rh=.429, l=.46, ro=.394, rc=.292, rt=.322, tc=.240, zt=.34, rl=.372, deep=.85, gap=.035, bow=.008, look='m88', rib='plain', at=(.505, -.170, 5.80), lean=(-.025, 0), cover=(.10, .915, .74), latch=8),
     'm2000': dict(n=16, band=.10, r0=.586, rh=.572, l=.55, ro=.530, rc=.415, rt=.420, tc=.345, zt=.34, rl=.475, deep=1.10, gap=.08, bow=.006, look='m53', rib='edge', at=(0, -.004, 6.34), lean=(0, .033)),
@@ -83,12 +85,25 @@ def folded(t):
     """petals in two rows: short ones from the ring to a crease, long ones behind it whose rounded front ends lie on top of the others; the seals below them"""
     n, l, rh, ro = t['n'], t['l'], t['rh'], t['ro']; f, rf = t['fold']; pit = TAU / n; wh, we = rh * pit / 2 * (1 - t['gap']), t['rc'] * pit / 2 * .985; W = lambda s: lerp(wh, we, np.clip(s, 0, 1))
     def R(s): s = np.asarray(s, float); return np.where(s < f, rh + (rf - rh) * np.clip(s / f, 0, 1) ** 1.5, lerp(rf, ro, (s - f) / (1 - f)) + .006 * 4 * np.clip((s - f) / (1 - f), 0, 1) * (1 - np.clip((s - f) / (1 - f), 0, 1)))
+    if t.get('skirt'): return skirted(t, R, W)
     a = np.array([-.03, .02, .14, .26, f + .02]); b = np.array([f - .060, f - .058, f - .045, f - .020, f + .02, .60, .82, .962, .990, 1.0]); c = np.array([.40, .42, .70, .90, .985, 1, 1, .985, .95, .89]); h = np.array([-.004, .0055, .0065, .007, .0065, .003, .001, 0, 0, 0])
     z = np.concatenate([b * l, [l + .0015, l - .001]]); q = np.concatenate([R(b) + h, [ro - .006, ro - EDGE - .001]]); w = W(b) * c; w = np.concatenate([w, [w[-1], w[-1] * .97]]); prof = RIB[t['rib']]; k = len(prof)
     for i in range(n):
         plate(f'front{i}', f'fro_{i % 4}', 'Petal', (i + .5) * pit, a * l, R(a), W(a), RIB['flat'], rh)
         p = plate(f'petal{i}', f'pet_{i % 4}', 'Petal', (i + .5) * pit, z, q, w, prof, rh); p.P[-2:, 0] = p.P[-2:, 1]; p.P[-2:, k - 1] = p.P[-2:, k - 2]
     s = np.array([-.02, .14, .27, f, .55, .76, .92, .985]); r = R(s) - .0085; w = R(s) * pit / 2 - W(s) + .013 + .012 * smooth(.6, .95, s)
+    for i in range(n): plate(f'seal{i}', f'sea_{i % 2}', 'Seal', i * pit, np.append(s * l, l - .0012), np.append(r, ro - EDGE - .0045), np.append(w, w[-1]), [(-1, 0), (-.35, 0), (-.2, 3), (.2, 3), (.35, 0), (1, 0)], rh)
+
+
+def skirted(t, R, W):
+    """the same with broad plates in front (AL-31FP): their rear edges lie on the long petals"""
+    n, l, rh, ro = t['n'], t['l'], t['rh'], t['ro']; f, rf = t['fold']; pit = TAU / n; k0 = t['skirt']; r0 = t['turn'][1]; prof = RIB[t['rib']]; k = len(prof)
+    for i in range(n):
+        e = f * l + (.030 if i % 4 != 2 else -.020); z = np.array([-k0, -k0 + .004, -k0 + .012, -.07, 0, .5 * e, e - .006, e]); r = np.interp(z, [-k0, 0, f * l, f * l + .04], [r0 + .013, rh + .016, rf + .011, rf + .004]); r[0] -= .017; r[-1] -= .009
+        plate(f'front{i}', f'fro_{i % 4}', 'Petal', (i + .5) * pit, z, r, r * pit / 2 * (1 - .012 - .012 * (i % 2)), [(-1, -9), (-1, 0), (-.92, 1.5), (0, 2), (.92, 1.5), (1, 0), (1, -9)], r0)
+    b = np.array([f - .110, f, .36, .55, .75, .90, .985, 1.0]); c = np.array([1, 1, 1, 1, 1, .99, .96, .90]); z = np.concatenate([b * l, [l + .0015, l - .001]]); q = np.concatenate([R(b), [ro - .006, ro - EDGE - .001]]); w = W(b) * c; w = np.concatenate([w, [w[-1], w[-1] * .97]])
+    for i in range(n): p = plate(f'petal{i}', f'pet_{i % 4}', 'Petal', (i + .5) * pit, z, q, w, prof, rh); p.P[-2:, 0] = p.P[-2:, 1]; p.P[-2:, k - 1] = p.P[-2:, k - 2]
+    s = np.array([f - .10, .30, .5, .75, .92, .985]); r = R(s) - .0085; w = R(s) * pit / 2 - W(s) + .013 + .012 * smooth(.6, .95, s)
     for i in range(n): plate(f'seal{i}', f'sea_{i % 2}', 'Seal', i * pit, np.append(s * l, l - .0012), np.append(r, ro - EDGE - .0045), np.append(w, w[-1]), [(-1, 0), (-.35, 0), (-.2, 3), (.2, 3), (.35, 0), (1, 0)], rh)
 
 
@@ -144,7 +159,8 @@ def band(t):
     """ring in front of the petals; it starts inside the end of the fuselage"""
     if t.get('turn'):          # part of a ball, a raised edge, a ribbed ring, a groove; a thin bright lip on the aircraft closes the gap
         o, R, *_ = t['turn']; rh = t['rh']; m = 3 * t['n']; w = np.radians(np.linspace(-31, 3, 8)); q = [(o + R * np.sin(x), R * np.cos(x)) for x in w]; ring('ball', 'ball', q, m, 'Ring'); ring('back', 'void', [(z, x - .008) for z, x in q[::-2]], m, 'Ring')
-        ring('band', 'band', [(o + .030, R - .004), (o + .034, R + .010), (o + .040, R + .013), (o + .058, R + .013), (o + .064, R + .009), (o + .066, R - .004), (o + .104, R - .006), (o + .106, R - .020), (o + .122, R - .021), (o + .124, rh + .014), (.004, rh + .012), (.010, rh + .008), (.010, rh - .014)], m, 'Ring')
+        if t.get('skirt'): ring('band', 'void', [(o + .026, R - .006), (o + .100, R - .012), (0, rh - .002), (t['fold'][0] * t['l'], t['fold'][1] - .012), (t['fold'][0] * t['l'] + .002, t['fold'][1] - .040)], m, 'Ring')
+        else: ring('band', 'band', [(o + .030, R - .004), (o + .034, R + .010), (o + .040, R + .013), (o + .058, R + .013), (o + .064, R + .009), (o + .066, R - .004), (o + .104, R - .006), (o + .106, R - .020), (o + .122, R - .021), (o + .124, rh + .014), (.004, rh + .012), (.010, rh + .008), (.010, rh - .014)], m, 'Ring')
         return ring('lip', 'lip', [(-t['band'] - .012, R - .010), (-t['band'] + .006, R - .008), (-t['band'] + .010, R - .003), (-t['band'] + .008, R + .008), (-t['band'] - .010, R + .012)][::-1], m)
     r0, rh, b = t['r0'], t['rh'], t['band']; m = 4 * (t['n'] if t['n'] > 11 else 12)
     if b > .3:
