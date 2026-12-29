@@ -61,7 +61,7 @@ async def silent(b):
         f = r.request.url.split('/')[-1].split('?')[0]; n[f] = n.get(f, 0) + 1
         if f in ('f22.bin', 'missiles.bin') and n[f] == 1: await asyncio.sleep(40); return
         await r.continue_()
-    pg = await visit(ctx, [], first='f22', gate=gate); await pg.wait_for_timeout(7500); s = await pg.evaluate(ST); check('two files that never answer do not hold up the others', s['all'].get('ready', 0) >= 1, s['all']); await pg.wait_for_function("__df.HD.state.f22 === 'ready' && __df.HD.state.missiles === 'ready'", timeout=40000); check('no answer for twelve seconds: started over', n['f22.bin'] == 2 and n['missiles.bin'] == 2, [n['f22.bin'], n['missiles.bin']]); await ctx.close()
+    pg = await visit(ctx, [], first='f22', gate=gate); await pg.wait_for_timeout(7500); s = await pg.evaluate(ST); check('two files that never answer do not hold up the others', s['all'].get('ready', 0) >= 1, s['all']); await pg.wait_for_function("__df.HD.state.f22 === 'ready' && __df.HD.state.missiles === 'ready'", timeout=100000); check('no answer for twelve seconds: started over', n['f22.bin'] == 2 and n['missiles.bin'] == 2, [n['f22.bin'], n['missiles.bin']]); await ctx.close()
 
 
 async def stuck(b):

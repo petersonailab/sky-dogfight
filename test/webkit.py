@@ -15,8 +15,9 @@ def req(m, p, d=None, t=110):
 
 
 def start(binary):
-    """opens the browser: address of the session (for req) and what closes everything again"""
-    env = dict(os.environ, DISPLAY=':97', LIBGL_ALWAYS_SOFTWARE='1', WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS='1', GDK_BACKEND='x11', NO_AT_BRIDGE='1', no_proxy='127.0.0.1,localhost', NO_PROXY='127.0.0.1,localhost'); no = subprocess.DEVNULL; s = []
+    """opens the browser: address of the session (for req) and what closes everything again. (avx: on some cloud machines Mesa's software drawing picks
+    instructions that the processor then refuses, and the page dies with 'Session terminated without a reply')"""
+    env = dict(os.environ, DISPLAY=':97', LIBGL_ALWAYS_SOFTWARE='1', GALLIUM_OVERRIDE_CPU_CAPS=os.environ.get('GALLIUM_OVERRIDE_CPU_CAPS', 'avx'), WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS='1', GDK_BACKEND='x11', NO_AT_BRIDGE='1', no_proxy='127.0.0.1,localhost', NO_PROXY='127.0.0.1,localhost'); no = subprocess.DEVNULL; s = []
     x = subprocess.Popen(['Xvfb', ':97', '-screen', '0', '1140x780x24', '+extension', 'GLX'], stdout=no, stderr=no); time.sleep(1.2); d = subprocess.Popen(['WebKitWebDriver', f'--port={PORT}'], env=env, stdout=no, stderr=no); time.sleep(1.2)
     def stop():
         for f in (lambda: s and req('DELETE', s[0], None, 10), d.terminate, x.terminate):

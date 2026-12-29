@@ -164,18 +164,26 @@ void main() {
 // Exhaust nozzles (made by tools/hd/nozzle, fitted by tools/hd/nozzles.py). In the file the petals stand wide open; here they close by k.x (0..1).
 // b: bone byte of the corner, 100 + part + 8 for the right engine; the petals 1, their seals 2, the flaps inside 3 and their seals 4 keep their width and
 // go inwards along their own middle, the folded ring 5 goes in all around; 6 and 7: upper and lower flap of a flat nozzle, which also turn the jet by k.y.
+// Round nozzles that swivel (Su-27) turn as a whole, with the ring 6 in front of the petals, round a point of their axis: v = up left, up right, to the right left, right
 // uNoz: [0] left x, right x, y and z of the hinges; [1] how the axis leans outwards and upwards per metre, number of petals, z of the tips;
-// [2] z of the hinges inside and of the throat; [3] way of the tips and of the throat when they close: outwards, aft
-const GLSL_NOZ = `uniform vec4 uNoz[4]; uniform vec4 uNozK;
-vec3 petals(vec3 p, float b, vec2 k, inout vec4 n) {
+// [2] z of the hinges inside and of the throat, z of the point round which the nozzle swivels (0: it does not); [3] way of the tips and of the throat when they close: outwards, aft
+const GLSL_NOZ = `uniform vec4 uNoz[4]; uniform vec4 uNozK; uniform vec4 uNozV[2];
+vec3 swivel(vec3 p, float s, vec4 v, inout vec4 n) {
+  float z = uNoz[2].z; if (z == 0.0) return p;
+  vec3 o = vec3(mix(uNoz[0].x, uNoz[0].y, s), uNoz[0].z, z) + vec3((s * 2.0 - 1.0) * uNoz[1].x, uNoz[1].y, 0.0) * (z - uNoz[0].w), q = p - o; vec2 a = mix(v.xz, v.yw, s), c = cos(a), e = sin(a);
+  q = vec3(q.x, q.y * c.x + q.z * e.x, q.z * c.x - q.y * e.x); n.xyz = vec3(n.x, n.y * c.x + n.z * e.x, n.z * c.x - n.y * e.x);
+  n.xyz = vec3(n.x * c.y + n.z * e.y, n.y, n.z * c.y - n.x * e.y); return o + vec3(q.x * c.y + q.z * e.y, q.y, q.z * c.y - q.x * e.y);
+}
+vec3 petals(vec3 p, float b, vec2 k, vec4 v, inout vec4 n) {
   float s = step(107.5, b), c = b - 100.0 - 8.0 * s, zh = uNoz[0].w, zt = uNoz[2].y, l = uNoz[1].w - zh, u = clamp((p.z - zh) / l, 0.0, 1.05), g; vec2 d; if (c < 0.5) return p;
+  if (c > 5.5 && uNoz[1].z > 1.5) return swivel(p, s, v, n);
   if (c > 5.5) { g = (uNoz[3].x * (c > 6.5 ? 1.0 : -1.0) * k.x + k.y) * 1.2121; float a = min(u, 0.35); n.z -= g * a / (0.35 * l) * n.y; return p + vec3(0.0, g * (a * a * 1.4286 + u - a), 0.0); }
   vec2 q = p.xy - vec2(mix(uNoz[0].x, uNoz[0].y, s), uNoz[0].z) - vec2((s * 2.0 - 1.0) * uNoz[1].x, uNoz[1].y) * (p.z - zh); float w = 6.2831853 / uNoz[1].z, t = atan(q.x, q.y) / w;
   t = c < 1.5 || (c > 2.5 && c < 3.5) ? floor(t) + 0.5 : c < 4.5 ? floor(t + 0.5) : t; vec2 e = vec2(sin(t * w), cos(t * w));
   if (c < 2.5) { d = uNoz[3].xy * u; g = uNoz[3].x / l; }
   else if (p.z < zt) { float m = zt - uNoz[2].x; d = uNoz[3].zw * clamp((p.z - uNoz[2].x) / m, 0.0, 1.0); g = uNoz[3].z / m; }
   else { float m = uNoz[1].w - zt; d = mix(uNoz[3].zw, uNoz[3].xy, min((p.z - zt) / m, 1.05)); g = (uNoz[3].x - uNoz[3].z) / m; }
-  n.z -= g * k.x * dot(n.xy, e); return p + vec3(e * d.x, d.y) * k.x;
+  n.z -= g * k.x * dot(n.xy, e); return swivel(p + vec3(e * d.x, d.y) * k.x, s, v, n);
 }
 `;
 // metal in the fire of the afterburner, from dark red to a yellowish orange. vG: how close it is to the fire (part of the model), uHeat: how hot the engine is
@@ -196,7 +204,7 @@ void main() {
   if ((sl > 0.5 && sl < 20.5 && sl < uFired.x + 0.5) || (sl > 20.5 && sl - 20.0 < uFired.y + 0.5)) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vW = vec3(0.0); vN = vec3(0.0, 1.0, 0.0); vUV = vec2(0.0); vO = vec4(-99.0, 0.0, 0.0, 1.0); return; }
   vec3 lp = uPC + aPos * uPH; vO = vec4(abs(aBone - uPropBone) < 0.5 ? -99.0 : lp.y, lp.x, lp.z, aAO); // propeller blades never get the fin-tip colour
   vec4 p = vec4(lp, 1.0); vec4 n = vec4(aNor, 0.0);
-  vec4 p0 = p; if (aBone > 99.5) { vec4 o = n; p0.xyz = petals(lp, aBone, uNozK.zw, o); p.xyz = petals(lp, aBone, uNozK.xy, n); } else if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; }
+  vec4 p0 = p; if (aBone > 99.5) { vec4 o = n; p0.xyz = petals(lp, aBone, uNozK.zw, uNozV[1], o); p.xyz = petals(lp, aBone, uNozK.xy, uNozV[0], n); } else if (aBone > 0.5) { mat4 B = uBones[int(aBone + 0.5)]; p = B * p; n = B * n; }
   vec4 w = uModel * p; vW = w.xyz; vN = (uModel * n).xyz; vUV = uUVO + aUV * uUVS;
   gl_Position = uVP * w;
 #ifdef REL
@@ -508,7 +516,7 @@ Object.assign(R, {
     const gl = this.gl, u = p.u;
     this.place(u, model, look); gl.uniformMatrix4fv(u.uBones, false, look.hdBones || IDENT_BONES); if (u.uBonesP) gl.uniformMatrix4fv(u.uBonesP, false, look.hdBonesP || look.hdBones || IDENT_BONES);
     if (u.uPropBone) gl.uniform1f(u.uPropBone, m.propBone === undefined ? -1 : m.propBone);
-    if (u.uNoz && m.noz) { gl.uniform4fv(u.uNoz, m.noz.u); gl.uniform4fv(u.uNozK, look.nozK || NOZ_REST); } if (u.uHeat) gl.uniform1f(u.uHeat, look.heat || 0);
+    if (u.uNoz && m.noz) { gl.uniform4fv(u.uNoz, m.noz.u); gl.uniform4fv(u.uNozK, look.nozK || NOZ_REST); gl.uniform4fv(u.uNozV, look.nozV || NOZ_STILL); } if (u.uHeat) gl.uniform1f(u.uHeat, look.heat || 0);
     gl.uniform3fv(u.uPC, m.pc); gl.uniform3fv(u.uPH, m.ph);
     if (u.uUVO) { gl.uniform2fv(u.uUVO, m.uvo); gl.uniform2fv(u.uUVS, m.uvs); }
     gl.uniform2f(u.uFired, look.firedR || 0, look.firedI || 0);
@@ -528,7 +536,7 @@ Object.assign(R, {
     if (u.uAccY) { gl.uniform1f(u.uAccY, m.accY); gl.uniform3fv(u.uAccent, LIN(look.accent || ONE3, LIN3)); }
     if (glass) Shadow.tilesTo(u); this.hdBind(p, m);
     const it = m.idx32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, isz = m.idx32 ? 4 : 2, C = this.cam.pos;
-    const front = m.noz && (C.x - model[12]) * model[8] + (C.y - model[13]) * model[9] + (C.z - model[14]) * model[10] < m.noz.u[3];   // seen from there, the inside of the nozzles is hidden
+    const front = m.noz && (C.x - model[12]) * model[8] + (C.y - model[13]) * model[9] + (C.z - model[14]) * model[10] < m.noz.u[3] - (m.noz.turn ? 0.28 * Math.hypot(C.x - model[12], C.y - model[13], C.z - model[14]) : 0);   // seen from there, the inside of the nozzles is hidden
     for (let gi = a0; gi < a1; gi++) {
       const g = m.groups[gi], pane = g.mode === 2; if (g.inner && front) continue; if (pane) panes = true; if (!this.direct && pane !== glass) continue;
       if (pane && !glass && !blend) { blend = true; this.blend('over'); gl.depthMask(false); }
@@ -581,8 +589,8 @@ Object.assign(R, {
     return nq.mesh;
   },
 });
-const NOZ_REST = new Float32Array([0.35, 0, 0.35, 0]);   // nozzle: closed, turned; the same in the last picture
-const NO_SKIN = new Float32Array(4), RELM = M4.create(), LOOKS = ['bones', 'hdBones', 'bonesP', 'hdBonesP', 'firedR', 'firedI', 'flash', 'paint', 'accent', 'cut', 'nozK', 'heat'];
+const NOZ_REST = new Float32Array([0.35, 0, 0.35, 0]), NOZ_STILL = new Float32Array(8);   // nozzle: closed, turned; the same in the last picture; nozzles that swivel: angles
+const NO_SKIN = new Float32Array(4), RELM = M4.create(), LOOKS = ['bones', 'hdBones', 'bonesP', 'hdBonesP', 'firedR', 'firedI', 'flash', 'paint', 'accent', 'cut', 'nozK', 'nozV', 'heat'];
 
 // ---------- sun shadows on nearby aircraft ----------
 // one depth map split into four tiles; the aircraft that are largest on screen get one each, fitted to their size. GLSL_TILES reads them
