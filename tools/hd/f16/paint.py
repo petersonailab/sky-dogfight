@@ -220,6 +220,7 @@ def wing(ch, up, side):
     spars = [line(lambda q: lerp(HINGE(q), hz(q), k), 1.40, 4.58) for k in (.30, .62, .88)]; ribs = [W((float(HINGE(q)), q), (float(hz(q)) - .01, q)) for q in (1.78, 2.40, 3.05, 3.69, 4.25)]; slat = [W((float(le(q)) + .02, q), (float(HINGE(q)), q)) for q in (2.15, 2.95, 3.72)]; small = [closed(W((9.0, 1.95), (9.3, 1.95), (9.3, 2.15), (9.0, 2.15))), closed(W((8.55, 2.60), (8.80, 2.60), (8.80, 2.78), (8.55, 2.78)))]
     te = [W((hz(3.69) + .02, 3.695), (ZT, 3.695)), W((10.02, 3.95), (10.5, 3.95))]; flap = [W((10.10, 1.75), (10.52, 1.75)), W((10.16, 2.55), (10.52, 2.55)), W((10.22, 3.20), (10.52, 3.20)), W((10.42, 1.15), (10.42, 3.66))]
     detail(ch, spars[:1] + ribs[1:4] + te[:1], spars[1:] + slat + flap + small + te[1:], spars[:1] + ribs[1:4], (), [(8.9, 1.7), (9.3, 2.2), (9.55, 2.8), (9.6, 3.6), (9.8, 4.2), (8.4, 2.2)], small); gap(ch, [line(HINGE, 1.39, 4.60)], .0056, .34); screws(ch, [line(lambda q: HINGE(q) + .028, 1.45, 4.55), line(lambda q: hz(q) - .03, 1.45, 4.55)], .042)
+    ch.mix(np.exp(-((z - hz(x) - .004) / .012) ** 2) * (x > A.XK) * (x < A.XJ), BLACK, .42); ch.mix(ch.lines([W((float(hz(k)), k), (ZT, k)) for k in (A.XK + .002, A.XJ)], .009), BLACK, .40)          # around the flaperon
     if up:
         ch.mix(ch.lines([line(lambda q: float(HINGE(q)) - .055, 1.60, 3.30)], .0070), SEAL, .30)
         if side == 'L': decal(ch, emblem(), 9.40, h * 3.15, .425, .425, 1, 0)

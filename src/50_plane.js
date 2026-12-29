@@ -47,7 +47,7 @@ class Plane {
     this.bones.set(IDENT_BONES); this.hdBones.set(IDENT_BONES); this.bay.fill(0); this.bayT.fill(0);
     if (this.wsel === 'rad' && !def.wR) this.wsel = 'ir';
     if (this.wsel === 'ir' && !def.wI) this.wsel = 'rad';
-    this.hitR = clamp(this.model.length * 0.42, 4.5, 9.5);
+    this.hitR = clamp((def.hitL || this.model.length) * 0.42, 4.5, 9.5);
     this.look.paint = this.model.paint; this.updateAccent();
   }
   updateAccent() { this.accent.set(hexRGB(this.team ? TEAM_COL[this.team] : this.color)); }
