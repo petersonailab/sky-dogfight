@@ -17,6 +17,8 @@ from kit.geom import Patch, PATCHES, add, lerp, smooth
 # cover: a riveted plate on every petal (from, to: parts of its length, part of its width); latch: number of latches round the front of the ring
 # fold: the petals are made of two rows with a crease between them (where: part of the length, radius there); turn: the nozzle swivels round a point of its axis
 # (z of that point, radius of the ball it turns in, radius in front of the convergent flaps, where the ball begins that covers the gap to the liner: degrees)
+# waist: how the petals narrow between hinge (1) and exit (0): (part of the length, width); comb: a ribbed dark block between the ends of the petals (from this part of the length on);
+# slots: the ring in front is one of fine lamellae in two rows with a polished hoop behind them
 # skirt: the front row is one of broad plates which reach forward of the hinge by this length and lie on top of the long petals, some shorter than others
 RIB = {'spine': [(-1, -9), (-1, 0), (-.80, 1.5), (-.16, 2), (-.09, 9), (.09, 9), (.16, 2), (.80, 1.5), (1, 0), (1, -9)],
        'flat': [(-1, -8), (-1, 0), (-.86, 2), (0, 3), (.86, 2), (1, 0), (1, -8)],
@@ -25,10 +27,11 @@ RIB = {'spine': [(-1, -9), (-1, 0), (-.80, 1.5), (-.16, 2), (-.09, 9), (.09, 9),
        'fold': [(-1, -8), (-1, 0), (-.93, 2), (-.10, 2.8), (-.06, 5), (.06, 5), (.10, 2.8), (.93, 2), (1, 0), (1, -8)],
        'strips': [(-1, -8), (-1, 0), (-.95, 1.5), (-.38, 2.5), (-.34, 4.5), (.34, 4.5), (.38, 2.5), (.95, 1.5), (1, 0), (1, -8)],
        'pads': [(-1, -8), (-1, 0), (-.94, 2.5), (-.84, 1), (0, 2), (.84, 1), (.94, 2.5), (1, 0), (1, -8)],
+       'arch': [(-1, -15), (-1, -7), (-.90, -2.5), (-.66, 1.5), (0, 4), (.66, 1.5), (.90, -2.5), (1, -7), (1, -15)],
        'plain': [(-1, -8), (-1, 0), (-.5, 0), (0, 0), (.5, 0), (1, 0), (1, -8)]}
 T = {
     'f15': dict(n=12, band=.47, r0=.602, rh=.594, l=.83, ro=.520, rc=.352, rt=.415, tc=.300, zt=.36, rl=.475, deep=1.10, gap=.09, bow=.016, look='f110', rib='spine', at=(.70, -.105, 6.81), lean=(0, 0)),
-    'f16': dict(n=12, band=.37, r0=.648, rh=.612, l=.95, ro=.508, rc=.352, rt=.415, tc=.300, zt=.40, rl=.510, deep=1.05, gap=.09, bow=.022, look='f110', rib='spine', at=(0, .098, 5.67), lean=(0, -.0185)),
+    'f16': dict(n=12, band=.17, r0=.585, rh=.575, l=.74, ro=.512, rc=.352, rt=.415, tc=.300, zt=.40, rl=.500, deep=1.05, gap=.03, bow=.018, look='f110n', rib='arch', at=(0, .096, 6.01), lean=(0, -.0135), waist=[(-.03, 1), (.10, .97), (.30, .74), (.48, .53), (.58, .38), (.65, .18), (.71, 0), (1, 0)], comb=.80, slots=True),
     'f14': dict(n=18, band=.13, r0=.618, rh=.604, l=.66, ro=.492, rc=.350, rt=.420, tc=.305, zt=.30, rl=.515, deep=1.15, gap=.10, bow=.026, look='tf30', rib='flat', at=(1.488, -.570, 8.07), lean=(0, .006)),
     'su27': dict(n=16, band=.30, r0=.572, rh=.547, l=.90, ro=.462, rc=.384, rt=.392, tc=.292, zt=.37, rl=.450, deep=1.10, gap=.045, bow=0, look='al41', rib='fold', at=(1.175, -.235, 8.08), lean=(0, 0), fold=(.37, .503), turn=(-.18, .572, .512, -13.5)),
     'su30': dict(n=16, band=.30, r0=.572, rh=.547, l=.90, ro=.462, rc=.384, rt=.392, tc=.292, zt=.37, rl=.450, deep=1.10, gap=.035, bow=0, look='al31', rib='strips', at=(1.175, -.235, 8.08), lean=(0, 0), fold=(.20, .528), turn=(-.18, .572, .512, -13.5), skirt=.150),
@@ -110,8 +113,8 @@ def skirted(t, R, W):
 def petals(t):
     """outer petals, the seals under the gaps between them and the rim that joins them to the flaps inside"""
     if t.get('fold'): return folded(t)
-    n, l, rh, ro = t['n'], t['l'], t['rh'], t['ro']; pit = TAU / n; s = np.array([-.03, .03, .18, .36, .54, .72, .88, .955, .988, 1.0]); c = np.array([1, 1, 1, 1, 1, 1, 1, .985, .94, .87])
-    r = lerp(rh, ro, s) + t['bow'] * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1)); wh = rh * pit / 2 * (1 - t['gap']); we = min(t['rc'] * pit / 2 * .985, wh) * t.get('tip', 1); w = lerp(wh, we, np.clip(s, 0, 1)) * (c if not t.get('clips') else 1); prof = RIB[t['rib']]; z = s * l
+    n, l, rh, ro = t['n'], t['l'], t['rh'], t['ro']; pit = TAU / n; s = np.array([-.03, .03, .18, .36, .54, .72, .88, .955, .988, 1.0] if not t.get('waist') else [-.03, .03, .12, .30, .46, .58, .65, .71, .85, .965, .99, 1.0]); c = np.ones(len(s)); c[-3:] = (.985, .94, .87) if not t.get('waist') else (1, .985, .96)
+    r = lerp(rh, ro, s) + t['bow'] * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1)); wh = rh * pit / 2 * (1 - t['gap']); we = min(t['rc'] * pit / 2 * .985, wh) * t.get('tip', 1); W = lambda s: lerp(we, wh, np.interp(s, *np.array(t['waist']).T)) if t.get('waist') else lerp(wh, we, np.clip(s, 0, 1)); w = W(s) * (c if not t.get('clips') else 1); prof = RIB[t['rib']]; z = s * l
     # the rim: a rounded edge, then forward to the flaps inside
     zz = np.concatenate([z, [l + .0015, l - .001]]); rr = np.concatenate([r, [ro - .006, ro - EDGE - .001]]); ww = np.concatenate([w, [w[-1], w[-1] * .97]])
     for i in range(n):
@@ -122,7 +125,10 @@ def petals(t):
     if t.get('cover'):
         a0, a1, f = t['cover']; q = np.array([a0 - .006, a0, lerp(a0, a1, .33), lerp(a0, a1, .67), a1, a1 + .008]); h = np.array([-.001, .0036, .0036, .0036, .0036, -.001]); e = lerp(rh, ro, q) + t['bow'] * 4 * q * (1 - q) + h
         for i in range(n): plate(f'cover{i}', f'cov_{i % 4}', 'Petal', (i + .5) * pit, q * l, e, np.interp(q, np.clip(s, 0, 1), w) * f, [(-1, -4.5), (-1, 0), (-.5, 0), (0, 0), (.5, 0), (1, 0), (1, -4.5)], rh)
-    s = np.array([-.02, .2, .45, .7, .9, .965, .985]); r = lerp(rh, ro, s) + t['bow'] * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1)) - .0085; w = lerp(rh, ro, s) * pit / 2 - lerp(wh, we, np.clip(s, 0, 1)) + .013 + .012 * smooth(.6, .95, s)
+    s = np.array([-.02, .2, .45, .7, .9, .965, .985]); r = lerp(rh, ro, s) + t['bow'] * 4 * np.clip(s, 0, 1) * (1 - np.clip(s, 0, 1)) - .0085; w = lerp(rh, ro, s) * pit / 2 - W(s) + .013 + .012 * smooth(.6, .95, s)
+    if t.get('comb'):          # fins of the dark block: just below the edges of the petals, so that these can close over it
+        a = np.array([t['comb'], t['comb'] + .004, .5 + t['comb'] / 2, .975, .985]); q = lerp(rh, ro, a) + t['bow'] * 4 * a * (1 - a) - .0085; h = (ro * pit / 2 - we) * .93; m = 9; prof = [(-1, -6)] + [(x + d, y) for x in np.linspace(-.88, .88, m) for d, y in ((-.075, -1.5), (-.045, 2.5), (.045, 2.5), (.075, -1.5))] + [(1, -6)]
+        for i in range(n): plate(f'comb{i}', 'com', 'Seal', i * pit, a * l, q + [-.006, 0, 0, 0, -.006], [h] * 5, prof, rh)
     for i in range(n): plate(f'seal{i}', f'sea_{i % 2}', 'Seal', i * pit, np.append(s * l, l - .0012), np.append(r, ro - EDGE - .0045), np.append(w, w[-1]), [(-1, 0), (-.35, 0), (-.2, 3), (.2, 3), (.35, 0), (1, 0)], rh)
 
 
@@ -163,7 +169,8 @@ def band(t):
         else: ring('band', 'band', [(o + .030, R - .004), (o + .034, R + .010), (o + .040, R + .013), (o + .058, R + .013), (o + .064, R + .009), (o + .066, R - .004), (o + .104, R - .006), (o + .106, R - .020), (o + .122, R - .021), (o + .124, rh + .014), (.004, rh + .012), (.010, rh + .008), (.010, rh - .014)], m, 'Ring')
         return ring('lip', 'lip', [(-t['band'] - .012, R - .010), (-t['band'] + .006, R - .008), (-t['band'] + .010, R - .003), (-t['band'] + .008, R + .008), (-t['band'] - .010, R + .012)][::-1], m)
     r0, rh, b = t['r0'], t['rh'], t['band']; m = 4 * (t['n'] if t['n'] > 11 else 12)
-    if b > .3:
+    if t.get('slots'): q = [(-b - .05, r0 - .010), (-b, r0 - .008), (-b + .004, r0), (-.098, lerp(r0, rh, .4) + .002), (-.095, lerp(r0, rh, .4) - .005), (-.089, lerp(r0, rh, .5) - .005), (-.086, lerp(r0, rh, .5) + .002), (-.030, rh + .003), (-.027, rh - .007), (-.017, rh - .007), (-.014, rh + .009), (.004, rh + .010), (.010, rh + .005), (.010, rh - .014)]
+    elif b > .3:
         q = [(-b - .05, r0 - .010), (-b, r0 - .008), (-b + .004, r0), (-b * .62, lerp(r0, rh, .30) + .004), (-b * .60, lerp(r0, rh, .32) + .009), (-b * .53, lerp(r0, rh, .40) + .009), (-b * .515, lerp(r0, rh, .42) + .002), (-.135, lerp(r0, rh, .85) + .004), (-.130, rh - .006), (-.112, rh - .006), (-.106, rh + .011), (-.06, rh + .013), (.014, rh + .011), (.021, rh + .006), (.021, rh - .014)]
     else: q = [(-b - .05, r0 - .008), (-b, r0 - .006), (-b + .004, r0), (-b * .5, lerp(r0, rh, .5) + .006), (.008, rh + .008), (.014, rh + .004), (.014, rh - .014)]
     ring('band', 'band', q, m)

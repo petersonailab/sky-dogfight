@@ -2,7 +2,7 @@
 // Aircraft without a textured model file get their surface detail from a canvas: panel joints, rivets, hinge gaps,
 // access doors, stencils, insignia, numbers, exhaust stains. The sheet is projected onto the model from above / below
 // (one half each, mirrored) and from both sides; everything is placed from the model's own dimensions.
-const EMBLEM = { f16: 'us', f22: 'us', f15: 'us', f14: 'us', f4: 'us', p51: 'us', su27: 'ru', su30: 'ru', mig21: 'ru', typhoon: 'raf', spit: 'raf2', rafale: 'fr', m2000: 'fr', idf: 'roc', zero: 'jp', bf109: 'de' };
+const EMBLEM = { f16: 'roc', f22: 'us', f15: 'us', f14: 'us', f4: 'us', p51: 'us', su27: 'ru', su30: 'ru', mig21: 'ru', typhoon: 'raf', spit: 'raf2', rafale: 'fr', m2000: 'fr', idf: 'roc', zero: 'jp', bf109: 'de' };
 const Skins = {
   make(def, m) {
     const lite = typeof GFX !== 'undefined' && GFX.q === 1, N = lite ? 1024 : 2048, sh = m.shift, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); if (!c) return null;
@@ -110,6 +110,8 @@ const Skins = {
         [['#d6d7d2', 2.43], ['#2f4f9a', 2.31], [R2, 2.19]].forEach(q => { c.fillStyle = q[0]; c.fillRect(17.86, q[1], 0.42, 0.12); }); c.fillStyle = '#d08a3c'; c.fillRect(5.26, 0.71, 0.3, 0.035); c.fillRect(21.1, -0.09, 0.32, 0.035);
       }
       sheet(0); c.fillStyle = '#a3957f'; c.fillRect(15.95, 0.62, 2.8, 1.1); c.fillStyle = '#b6b8ae'; c.beginPath(); c.ellipse(13.0, 0, 0.36, 0.2, 0, 0, TAU); c.fill();
+    } else if (def.id === 'f16') { // number of the detailed model, light fin with the player's colour on top, white lines on the tailplanes
+      fins('#9fa5a9', [8.9, 0.74], [9.8, 0.92], [10.9, 1.25], [12.8, 3.1], [14.3, 3.1], [13.55, 1.3], [14.2, 1.3], [14.2, 0.8]); both('6728', 12.2, 1.52, 0.31, '#4b545e'); sheet(0); c.strokeStyle = '#dfe3e5'; c.lineWidth = 0.05; for (const k of [0.02, 0.4]) { c.beginPath(); c.moveTo(11.72 + k, 1.12); c.lineTo(13.2 + k * 0.3, 2.88); c.stroke(); }
     } else if (def.id === 'su30') { // outlined number, black round the canopy, bare steel at the gun, flag of the navy, light strips along the fins, bare metal over the engines
       const L2 = '#d3d5da', S2 = '#cbc9c2', fin = { f: 'Arial, sans-serif' }; fins('#363c4b', [14.32, 0.28], [14.6, 0.61], [17.0, 3.53], [18.31, 3.53], [18.2, 0.61], [18.12, 0.28]); both('38', 4.3, 0.465, 0.6, L2, { w: 800 }); both('38', 4.3, 0.465, 0.51, '#1e2641', { w: 700 }); both('МА ВМФ РОССИИ', 16.36, 1.12, 0.15, '#aeb5c4', fin);
       for (const i of [2, 3]) {
@@ -117,12 +119,12 @@ const Skins = {
         if (i === 2) poly('#a99f92', [4.78, 0.2], [4.74, 0.35], [5.52, 0.63], [5.61, 0.95], [6.36, 1.1], [7.17, 1.06], [7.08, 0.62], [7.55, 0.65], [7.6, 0.2]); poly(S2, [7.25, 1.26], [7.56, 1.19], [7.8, 1.1], [7.81, 0.88], [7.56, 0.91], [7.34, 0.95]); c.strokeStyle = '#141d33'; c.lineWidth = 0.05; c.beginPath(); for (const p of [[7.25, 1.26], [7.59, 1.05], [7.81, 0.88]]) c.lineTo(p[0], p[1]); c.moveTo(7.34, 0.96); c.lineTo(7.59, 1.05); c.lineTo(7.8, 1.1); c.stroke();
       }
       sheet(0); c.fillStyle = '#6b5a50'; c.fillRect(15.95, 0.62, 2.8, 1.12); c.fillStyle = '#98929a'; for (const [z0, z1, x0, x1] of [[16.05, 16.22, 1.1, 1.33], [16.46, 16.62, 1.04, 1.25], [17.28, 17.47, 0.91, 1.16], [17.64, 17.94, 0.925, 1.17]]) c.fillRect(z0, x0, z1 - z0, x1 - x0); c.fillStyle = S2; c.beginPath(); c.ellipse(12.94, 0, 0.33, 0.25, 0, 0, TAU); c.fill(); c.fillStyle = '#1c1d21'; c.fillRect(2.9, 0, 4.5, 0.42);
-    } else if (def.era === 'jet') { const n = { f16: '87-0310', typhoon: 'ZK 344', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
+    } else if (def.era === 'jet') { const n = { typhoon: 'ZK 344', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
   },
   emblem(c, k, r, P) {
     const star = (R2, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R2 * 0.382 : R2; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }, disc = (R2, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.fill(); };
     if (k === 'jp') { disc(r, P.markCol || '#b8241b'); return; }
-    if (k === 'roc') { disc(r * 1.06, '#f2f2ee'); disc(r, P.markCol || '#22388c'); c.fillStyle = P.markCol2 || '#f2f2ee'; for (let i = 0; i < 12; i++) { c.save(); c.rotate(i * Math.PI / 6); c.beginPath(); c.moveTo(-r * 0.12, -r * 0.42); c.lineTo(0, -r * 0.8); c.lineTo(r * 0.12, -r * 0.42); c.fill(); c.restore(); } disc(r * 0.4, P.markCol || '#22388c'); disc(r * 0.355, P.markCol2 || '#f2f2ee'); return; }
+    if (k === 'roc') { if (!P.plain) disc(r * 1.06, '#f2f2ee'); disc(r, P.markCol || '#22388c'); c.fillStyle = P.markCol2 || '#f2f2ee'; for (let i = 0; i < 12; i++) { c.save(); c.rotate(i * Math.PI / 6); c.beginPath(); c.moveTo(-r * 0.12, -r * 0.42); c.lineTo(0, -r * 0.8); c.lineTo(r * 0.12, -r * 0.42); c.fill(); c.restore(); } disc(r * 0.4, P.markCol || '#22388c'); disc(r * 0.355, P.markCol2 || '#f2f2ee'); return; }
     if (k === 'ru') { star(r * 1.18, '#f4f2ec'); star(r, '#b5201c'); return; }
     if (k === 'raf' || k === 'raf2') { disc(r, '#1d2f63'); if (k === 'raf2') disc(r * 0.6, '#e8e6df'); disc(r * 0.4, '#a5241f'); return; }
     if (k === 'fr') { disc(r, '#a5241f'); disc(r * 0.68, '#eceae4'); disc(r * 0.34, '#1f3a7a'); return; }

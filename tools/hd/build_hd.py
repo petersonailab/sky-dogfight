@@ -33,13 +33,14 @@ def door(obj, s, a, b, deg, bay, **o):
 
 
 CFG = {
-    'f16': dict(yaw=0, tex=2048, credit=dict(title='F16-C Falcon', author='Carlos.Maciel', license='CC BY 4.0',
-                                             url='https://sketchfab.com/3d-models/f16-c-falcon-4bc2ff75dc584af2afd0aa6bd8b79015'),
-                stores=[S('rad', -3.06, 2.0), S('rad', 3.06, 2.0), S('rad', -4.73, 2.03, rail=True), S('rad', 4.73, 2.03, rail=True),
-                        S('ir', -4.03, 2.0), S('ir', 4.03, 2.0)],
-                bones=[dict(kind='stab', side=-1, node=r'^ElevatorL01'), dict(kind='stab', side=1, node=r'^ElevatorR01'),
-                       dict(kind='ail', side=-1, node=r'^AileronL01'), dict(kind='ail', side=1, node=r'^AileronR01'),
-                       dict(kind='rud', side=0, node=r'^RudderL01')]),
+    # built for the game with Blender (tools/hd/f16/make.py writes src/f16.glb); game = drawing - (0, 0.284, 7.30)
+    'f16': dict(yaw=0, tex=2048, q=92, band=0.42, credit=dict(title='F-16V Viper', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+                # AIM-120 on the inner pylons and the wing tips, AIM-9 on the outer pylons
+                stores=[S('rad', s * x, z, y=y) for x, y, z in ((3.05, -0.518, 1.60), (4.9375, 0.0685, 1.67)) for s in (-1, 1)] + [S('ir', s * 3.99, 2.05, y=-0.358) for s in (-1, 1)],
+                flames=[dict(p=[0.0, 0.086, 6.75], r=0.495)],
+                bones=[dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='ail', side=s, node='^Ail' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=0, node='^Rudder', mid=True)]
+                     # split air brakes beside the nozzle: the upper plate swings up, the lower one down
+                     + [dict(kind='brake', side=s, node='^Brake' + 'DU'[o > 0] + 'L R'[s + 1], pivot=(0.0, y, 5.66), open=-50 * o) for y, o in ((0.205, 1), (-0.016, -1)) for s in (-1, 1)]),
     # built for the game with Blender (tools/hd/f22/make.py writes src/f22.glb), the weapon bays closed; game = drawing - (0, 0.044, 9.838)
     'f22': dict(yaw=0, tex=2048, q=92, band=0.303, credit=dict(title='F-22A Raptor', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
                 # three AIM-120 side by side in each half of the main bay (bay 0 left, 1 right), one AIM-9 on the launcher in each side bay (2, 3);
@@ -394,6 +395,7 @@ def build(name):
             pivot = [float(v) for v in bc.get('pivot', (0.0, 0.0, 0.0))]; axis = [1.0, 0.0, 0.0]
         elif kind == 'brake':                    # air brake: turns about its front edge
             pivot = [float(v) for v in bc['pivot']]; axis = [1.0, 0.0, 0.0]
+            if 'open' in bc: extra['open'] = bc['open']
         elif kind in ('door', 'slide'):          # weapon bays: moved by poseBones in src/50_plane.js
             pivot = [float(v) for v in bc.get('pivot', (0.0, 0.0, 0.0))]; axis = [float(v) for v in bc.get('axis', (0.0, 0.0, 1.0))]
             extra = {k: bc[k] for k in ('bay', 'open', 'rate', 'move') if k in bc}
