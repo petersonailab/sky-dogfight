@@ -1,5 +1,6 @@
 """Rafale C (F3-R): the shape of the airframe. Measured on three drawings with cross-sections (two of the two-seater, one of the rear and the underside); the canopy
-and the back of the single-seater come from a photograph whose camera was worked out from known points.
+and the back of the single-seater come from a photograph whose camera was worked out from known points. The drawings show the rear of the body far too wide and the
+engines 1.47 m apart; a photograph of the underside, straightened in the same way, and a close-up of the nozzles give 1.0 m, so from z = 7 aft the widths follow the photographs.
 
 Frame while building: metres, x right, y up, z aft of the tip of the radome (y = 0 at the tip).
 Two stretches: the fuselage alone (z < ZD; the air intakes under its shoulders are parts of their own, airframe.py) and the body with air ducts, engines and the
@@ -9,19 +10,19 @@ from kit import geom as G
 from kit.geom import K, smooth, lerp, d_super, d_poly, softened, smin, arc, at, near, cross_x
 
 ZI, ZD, ZC, ZN = 4.99, 5.55, 7.0, 13.62          # foremost point of the intakes' lips; the gap begins to close; end of the 'front' paint chart; rear end of the engine bays
-ZW, ZH, XR, XF = 7.75, 12.05, 1.88, 1.50         # leading edge at the root, hinge of the elevons, wing root, side of the fairing behind the hinge
+ZW, ZH, XR, XF = 7.75, 12.05, 1.88, 1.325        # leading edge at the root, hinge of the elevons, wing root, side of the fairing at the hinge
 ZWS, ZG0, ZG1 = 2.34, 2.415, 6.16                # foot of the windscreen, glass
-NOZ = np.array([.735, .280])                     # centre of the right nozzle
+NOZ = np.array([.505, .280])                     # centre of the right nozzle
 
 # ---------------------------------------------------------------- nose
 TOP = {0: .004, .003: .009, .01: .015, .03: .025, .07: .041, .15: .072, .3: .124, .5: .195, .75: .285, 1.0: .377, 1.25: .455, 1.4: .505, 1.6: .571, 1.8: .630, 2.0: .678, 2.2: .725, 2.34: .762,
        2.45: .818, 2.6: .903, 3.0: 1.130, 3.5: 1.392, 3.75: 1.486, 4.0: 1.543, 4.25: 1.570, 4.5: 1.572, 4.75: 1.556, 5.0: 1.522, 5.25: 1.478, 5.5: 1.431, 6.0: 1.335, 6.5: 1.250, 7.0: 1.178, 7.5: 1.115, 8.0: 1.060, 8.5: 1.022, 8.9: 1.004, 9.5: 1.0, 13.62: 1.0}
 BOT = {0: -.004, .003: -.009, .01: -.013, .03: -.019, .07: -.027, .15: -.038, .3: -.052, .5: -.068, .75: -.098, 1.0: -.125, 1.25: -.155, 1.4: -.170, 1.6: -.185, 1.8: -.199, 2.0: -.213, 2.5: -.255, 3.0: -.288, 3.5: -.310, 4.0: -.325, 4.5: -.338, 5.0: -.355, 5.5: -.372, 6.0: -.383, 7.0: -.392, 8.5: -.392, 9.5: -.385, 10.5: -.350, 11.5: -.290, 12.5: -.205, 13.2: -.125, 13.62: -.060}
-HALF_W = {0: .004, .003: .009, .01: .014, .03: .022, .07: .034, .15: .056, .3: .097, .5: .150, .75: .216, 1.0: .270, 1.25: .322, 1.4: .355, 1.6: .395, 1.8: .432, 2.0: .463, 2.25: .497, 2.5: .537, 2.75: .580, 3.0: .640, 3.25: .715, 3.5: .795, 4.0: .955, 4.5: 1.095, 5.0: 1.215, 5.5: 1.285, 6.0: 1.325, 6.5: 1.333, 6.9: 1.310, 7.29: 1.275, 7.5: 1.295, 8.0: 1.37, 8.5: 1.45, 11.6: 1.45, 12.1: 1.36, 12.6: 1.21, 13.1: 1.13, 13.62: 1.03}          # widest point (behind: the shoulder)
+HALF_W = {0: .004, .003: .009, .01: .014, .03: .022, .07: .034, .15: .056, .3: .097, .5: .150, .75: .216, 1.0: .270, 1.25: .322, 1.4: .355, 1.6: .395, 1.8: .432, 2.0: .463, 2.25: .497, 2.5: .537, 2.75: .580, 3.0: .640, 3.25: .715, 3.5: .795, 4.0: .955, 4.5: 1.095, 5.0: 1.215, 5.5: 1.285, 6.0: 1.325, 6.5: 1.333, 6.9: 1.310, 7.29: 1.275, 7.5: 1.290, 8.0: 1.35, 8.5: 1.40, 9.5: 1.36, 10.5: 1.30, 11.6: 1.24, 12.1: 1.16, 12.6: 1.02, 13.1: .94, 13.62: .84}          # widest point (behind: the shoulder)
 WIDE_Y = {0: 0., .5: .064, 1.0: .126, 1.4: .168, 2.0: .232, 2.5: .285, 3.0: .355, 3.55: .450, 4.0: .505, 4.5: .560, 5.2: .612, 5.6: .630, 6.4: .630, 6.8: .600, 7.2: .530, 7.6: .435, 8.0: .330, 8.5: .215, 8.9: .150, 10: .13, 13.62: .13}
 # ---------------------------------------------------------------- the fuselage: a polygon with soft corners. Back beside the canopy (B), shoulder (its widest point is given above), bend of the underside (D), corner of the belly (E)
 DECK = {2.0: .672, 2.34: .762, 2.6: .784, 3.0: .798, 3.55: .806, 4.5: .834, 5.2: .858, 6.0: .886, 7.0: .898, 8.0: .890, 8.87: .876, 10: .868, 11: .860, 11.8: .848, 12.4: .815, 12.9: .765, 13.3: .715, 13.62: .670}
-BX = {2.0: .22, 2.5: .30, 3.0: .38, 3.55: .44, 4.5: .49, 5.2: .54, 6.0: .62, 6.5: .67, 7.0: .74, 7.5: .84, 8.0: .92, 8.87: .98, 11.5: .98, 12.4: .92, 13.0: .80, 13.62: .62}
+BX = {2.0: .22, 2.5: .30, 3.0: .38, 3.55: .44, 4.5: .49, 5.2: .54, 6.0: .62, 6.5: .67, 7.0: .74, 7.5: .84, 8.0: .91, 8.87: .95, 10: .91, 11.5: .82, 12.4: .74, 13.0: .62, 13.62: .45}
 BY = {2.0: -.030, 3.0: -.030, 3.55: -.034, 4.5: -.046, 5.2: -.060, 6.0: -.032, 7.0: -.010, 8.0: 0., 13.62: 0.}          # height of B below the middle of the deck
 BD = {2.0: .10, 3.55: .10, 5.2: .12, 7: .16, 8: .22, 13.62: .22}
 CD = {2.0: .20, 3.0: .28, 3.6: .34, 4.5: .32, 5.2: .29, 6.5: .26, 7.2: .20, 13.62: .20}
@@ -33,8 +34,8 @@ CAN_W = {2.34: .02, 2.343: .060, 2.35: .102, 2.365: .148, 2.39: .190, 2.43: .228
 CAN_Y = {2.34: .735, 3.0: .765, 3.55: .770, 4.5: .790, 5.2: .800, 6.0: .835, 7.0: .85, 8.0: .84, 11.5: .82, 13.62: .60}
 CAN_N = {2.34: 2., 3.3: 2., 3.7: 2.2, 4.3: 2.45, 5.2: 2.5, 6.0: 2.5, 6.8: 2.8, 7.6: 3.6, 8.4: 5.0, 9.0: 6., 13.62: 6.}
 # ---------------------------------------------------------------- air duct and engine bay: a superellipse beside the keel (centre, half width, height above and below the centre, exponents)
-NX = {4.9: .730, 5.5: .725, 7: .705, 9: .700, 11: .705, 12.5: .722, 13.62: .735}
-NW = {4.9: .565, 5.5: .580, 7: .625, 9: .640, 11: .630, 12: .602, 12.8: .555, 13.3: .500, 13.62: .443}
+NX = {4.9: .730, 5.5: .725, 7: .700, 8: .670, 9: .640, 10: .610, 11: .580, 12: .550, 12.8: .527, 13.3: .513, 13.62: .505}
+NW = {4.9: .565, 5.5: .580, 7: .605, 8: .598, 9: .582, 10: .560, 11: .532, 12: .492, 12.8: .470, 13.3: .453, 13.62: .443}
 NY = {4.9: -.005, 7: 0., 9: 0., 10: .020, 11: .060, 12: .125, 13: .220, 13.62: .280}
 NT = {4.9: .470, 6: .500, 7: .540, 9: .700, 10: .800, 11: .848, 12: .850, 12.5: .830, 13.0: .792, 13.3: .762, 13.62: .723}
 NB = {4.9: -.468, 5.5: -.486, 7: -.500, 8.5: -.503, 9: -.498, 10: -.468, 11: -.418, 12: -.350, 13: -.258, 13.3: -.214, 13.62: -.163}
@@ -56,7 +57,7 @@ _edge_x = K(EDGE_X)
 # ---------------------------------------------------------------- wing: a delta with 48 degrees of sweep, turned down a little; 4.6 % thick
 XT = 5.20                                       # wing tip, where the launch rail begins
 def wing_le(x): return ZW + (np.asarray(x, float) - XR) * 1.0135
-def wing_te(x): return 12.945 - (np.asarray(x, float) - XF) * .0850
+def wing_te(x): return 12.945 - (np.asarray(x, float) - 1.50) * .0850
 def wing_tc(x): return np.interp(x, [1.4, 1.88, 3.2, 5.2], [.0465, .0460, .0440, .0480])
 def wing_mid(x, f):
     """middle of the wing's section: the outer part is turned down at the front"""
@@ -99,7 +100,8 @@ def canopy_d(z, X, Y):
 def bay(z, X, Y): t = lambda k: float(_t[k](z)); y = t('ny'); return d_super(X, Y, t('nx'), y, t('nw'), t('nt') - y, y - t('nb'), t('nu'), t('nd'))
 
 
-def edge_x(z): return float(_edge_x(z)) if z < ZW else XR if z <= ZH else XF - .045 * float(smooth(13.2, ZN, z))
+def edge_x(z): return float(_edge_x(z)) if z < ZW else XR if z <= ZH else float(np.interp(z, [ZH, 12.95, ZN], [XF, 1.303, 1.212]))
+def side_x(z): return lerp(1.50, XF, float(smooth(8.0, ZH, z)))          # line on the root of the wing that runs into the side of the fairing
 def edge_y(z):
     """upper and lower corner of the outer edge"""
     if z < ZW: y, h = float(_t['eyy'](z)), .0055; return y + h, y - h
@@ -182,11 +184,11 @@ def outline(z):
         if g < 1:          # shoulder and hollow are real
             a = near(P, s, (float(_t['w'](z)), float(_t['yw'](z))), f['S'], f['E']); b = _most(P, s, np.flatnonzero((s > a) & (s < f['E'])), -P[:, 0])
         if g > 0: a1, b1 = near(P, s, (_wx(z), float(np.interp(_wx(z), P[i, 0], P[i, 1]))), f['S'], f['E']), near(P, s, (_jx(z), float(np.interp(_jx(z), P[i, 0], P[i, 1]))), f['S'], f['E'])
-        f['W'], f['J'] = (a, b) if g == 0 else (a1, b1) if g == 1 else (lerp(a, a1, g), lerp(b, b1, g)); g = float(smooth(7.2, 9, z)); f['J'] = lerp(f['J'], _deep(P, s, f['W'], cross_x(P, s, XF, f['W'], f['E']) if z <= ZH else f['E']), g) if g else f['J']; f['J'] = f['W'] + (f['E'] - f['W']) * _between(z) if 6.25 < z < 7 else float(np.clip(f['J'], f['W'] + .02, f['E'] - .02))
+        f['W'], f['J'] = (a, b) if g == 0 else (a1, b1) if g == 1 else (lerp(a, a1, g), lerp(b, b1, g)); g = float(smooth(7.2, 9, z)); f['J'] = lerp(f['J'], _deep(P, s, f['W'], cross_x(P, s, side_x(z), f['W'], f['E']) if z <= ZH else f['E']), g) if g else f['J']; f['J'] = f['W'] + (f['E'] - f['W']) * _between(z) if 6.25 < z < 7 else float(np.clip(f['J'], f['W'] + .02, f['E'] - .02))
         n = j[P[j, 0] < float(_t['nx'](z)) - .05]; q = _hump(P, s, f) if z < 6.9 else 0.; g = float(smooth(6.2, 6.8, z)); m1 = cross_x(P, s, .26, f['L'], s[-1]); f['M'] = lerp(q, m1, g) if g < 1 else m1
         g = float(smooth(6.75, 7.05, z)); c = np.flatnonzero((s > f['L'] + .05) & (s < f['M'])); k = 0.
         if g < 1: q = P[c]; k = float(s[c[np.argmin(np.abs(bay(z, q[:, 0], q[:, 1])) + np.abs(fuselage(z, q[:, 0], q[:, 1]) - GAP))]])
-        f['N'] = min(lerp(k, f['M'] - .10, g), f['M'] - .012); q = min(XF, x - .055) if z <= ZH else 0; f['X'] = cross_x(P, s, q, f['J'], f['E']) if q else f['E']; g = float(smooth(6.5, 7.3, z)); f['Y'] = f['E2'] if not q else f['E2'] + (f['E'] - f['X']) * 1.02 * (1 - g) + g * ((cross_x(P, s, q, f['E2'], f['L']) if g else f['E2']) - f['E2'])
+        f['N'] = min(lerp(k, f['M'] - .10, g), f['M'] - .012); q = min(side_x(z), x - .055) if z <= ZH else 0; f['X'] = cross_x(P, s, q, f['J'], f['E']) if q else f['E']; g = float(smooth(6.5, 7.3, z)); f['Y'] = f['E2'] if not q else f['E2'] + (f['E'] - f['X']) * 1.02 * (1 - g) + g * ((cross_x(P, s, q, f['E2'], f['L']) if g else f['E2']) - f['E2'])
     k = .8 * _soft(z); f['R'], f['U'] = max(f['S'] - k, lerp(f['G'], f['S'], .5)), min(f['S'] + k, lerp(f['S'], f['W'], .3)) if f['S'] else 0.; _cache[key] = (P, s, f); return _cache[key]
 
 
@@ -219,8 +221,8 @@ def _hollow():
     return _hol[0]
 
 
-_wx = K({6.35: 1.325, 6.95: 1.290, 7.5: 1.200, 8.3: 1.060, 9: 1.020, 11: 1.030, 12.4: 1.02, 13: .99, 13.62: .93})          # where the back begins to fall off
-_jx = K({6.35: 1.20, 6.95: 1.410, 7.5: 1.430, 8.3: 1.420, 9: 1.420, 11: 1.38, 12: 1.34, 13: 1.27, 13.62: 1.20})          # hollow between back and wing
+_wx = K({6.35: 1.325, 6.95: 1.290, 7.5: 1.200, 8.3: 1.050, 9: .990, 10: .945, 11: .890, 12.4: .825, 13: .785, 13.62: .71})          # where the back begins to fall off
+_jx = K({6.35: 1.20, 6.95: 1.410, 7.5: 1.420, 8.3: 1.395, 9: 1.37, 11: 1.26, 12: 1.17, 13: 1.07, 13.62: .98})          # hollow between back and wing
 SILL = {2.34: 0., 2.343: .075, 2.35: .120, 2.365: .168, 2.39: .212, 2.43: .250, 2.5: .285, 2.62: .317, 2.8: .347, 3.2: .400, 3.6: .447, 4.0: .477, 4.6: .491, 5.2: .486, 5.6: .473, 6.0: .452, 6.4: .422, 6.8: .382, 7.2: .334, 7.6: .288, 7.95: .252, 8.5: .236, 9.5: .231, 13.62: .223}          # line at the foot of canopy and spine in the plan view
 GLASS_X = {2.415: 0., 2.418: .035, 2.426: .075, 2.44: .115, 2.46: .152, 2.49: .188, 2.53: .218, 2.6: .250, 2.7: .280}          # lower edge of the glass: half width in front ...
 GLASS_Y = {2.40: .745, 2.44: .768, 2.50: .796, 2.55: .814, 2.6: .830, 2.8: .866, 3.1: .893, 3.5: .912, 4.0: .932, 4.6: .950, 5.2: .966, 5.8: .984, 6.2: .996}                   # ... height along the side ...

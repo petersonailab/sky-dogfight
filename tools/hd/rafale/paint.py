@@ -33,19 +33,22 @@ def find(z, ax, q, a, b):
     c = (z - CH.lo[0]) * CH.s; i = np.floor(c - .5) + .5; u, v = [CH.find(CH.lo[0] + k / CH.s, ax, q, a, b) for k in (i, i + 1)]; return u + (v - u) * (c - i) if abs(u - v) < .1 else (u if c - i < .5 else v)
 
 
+narrow = geom.K({6.5: 1., 7: .982, 8: .948, 9: .912, 10: .873, 11: .833, 12: .797, 12.5: .790, 13.62: .805})          # the places on the body were measured on drawings, which show its rear too wide (shape.py)
+
+
 # nose and cockpit
 def v_side(z, y): f = feat(z); return find(z, 1, y, 0., f['W'] - f['G']) if y >= float(S._t['yw'](z)) else find(z, 1, y, 0., f['W'] - f['B'])          # by height
 def v_nose(z, x): f = feat(z); return find(z, 0, x, f['W'] - f['G'], 0.)                 # from above
 def v_low(z, x): f = feat(z); return find(z, 0, x, f['W'] - f['B'], 0.)                   # from below
 def v_gl(z, d): f = feat(z); return f['W'] - f['G'] - d                                     # d below the edge of the glass
 # back
-def v_top(z, x): f = feat(z); return find(z, 0, x, f['G'] if z < S.ZG1 else 0., f['W'])     # from above, as far as the shoulder
+def v_top(z, x): f = feat(z); return find(z, 0, x * float(narrow(z)), f['G'] if z < S.ZG1 else 0., f['W'])     # from above, as far as the shoulder
 def v_out(z, x): f = feat(z); return find(z, 0, x, f['E'], f['J'])                         # strake and root of the wing, from the edge inwards
 def v_sh(z, y): f = feat(z); return find(z, 1, y, f['S'] + .6 * (f['W'] - f['S']), f['E'])          # side of the shoulder, by height
 def v_spi(z, y): f = feat(z); return find(z, 1, y, f['G'], f['S'] + .05)                      # side of the spine, by height
 def v_edge(z, d): return feat(z)['G'] + d
 # underside
-def v_bel(z, x): f = feat(z); a = f['B'] - f['L']; return find(z, 0, x, a, f['B'] - f['E2']) if x > float(S._t['nx'](max(z, ZD))) else find(z, 0, x, a, 0.)          # from below
+def v_bel(z, x): f = feat(z); x = x * float(narrow(z)); a = f['B'] - f['L']; return find(z, 0, x, a, f['B'] - f['E2']) if x > float(S._t['nx'](max(z, ZD))) else find(z, 0, x, a, 0.)          # from below
 def v_nac(z, y): f = feat(z); return find(z, 1, y, f['B'] - f['L'], f['B'] - f['E2'])        # outer side of the intake and the engine bay, by height
 def v_root(z, x): f = feat(z); return find(z, 0, x, f['B'] - f['E2'], f['B'] - f['L'])
 def over(fn, d): return lambda z, x: fn(z, x) + (d if x == 0 else 0)          # what reaches the centre line goes on beyond it, so that no seam shows
@@ -188,15 +191,15 @@ def top(ch, side):
     for u, a, b, w in (('RAFALE C', 13.05, .965, .20), ('N 152', 13.30, .965, .12)): label(ch, u, a, b, w, s, INK, a=.8)
     studs(ch, [(q, v_top(q, w)) for q, w in ((5.70, .72), (6.12, 1.22), (6.60, 1.12), (7.05, .78), (8.2, .52), (8.55, .98), (9.75, .92), (10.75, .72), (11.9, .92), (12.4, .72))], .0065, .7); studs(ch, [(q, v_spi(q, w)) for q, w in ((6.9, 1.06), (7.5, .99), (12.2, .95))], .0065, .7)
     wear(ch, maj); streaks(ch, np.where((x > .4) & (x < 1.2), 10.60, 99), .8); streaks(ch, np.where((x > .47) & (x < 1.2), 6.42, 99), .5); m = smooth(12.6, 13.6, z) * (z < ZN + .01) * (x > .2) * np.clip(.22 + ch.noise(.06, 7, 76) * .6, 0, 1); ch.mix(m * .45, rgb('4e463e')); ch.mix(smooth(13.52, 13.62, z) * (z < ZN + .01) * (x > .24) * np.clip(.5 + ch.noise(.04, 3, 78) * .4, 0, 1) * .45, SOOT); k = np.exp(-((t - np.interp(z, np.arange(6.4, 13.6, .1), [feat(q)['S'] for q in np.arange(6.4, 13.6, .1)])) / .035) ** 2) * (z > 6.4) * (z < 13.6); ch.mix(k * np.clip(.35 + ch.noise(.09, 7, 79) * .5, 0, 1) * .40, rgb('46413a'))
-    if side == 'R': m = np.exp(-((y - .30) / .05) ** 2) * smooth(7.3, 6.9, z) * smooth(5.9, 6.7, z) * (x > 1.3); ch.mix(m * .25, SOOT)
+    if side == 'R': m = np.exp(-((y - .30) / .05) ** 2) * smooth(7.3, 6.9, z) * smooth(5.9, 6.7, z) * (x > 1.28); ch.mix(m * .25, SOOT)
 
 
 # ---------------------------------------------------------------- underside
 def low(ch, side=''):
     """from the centre line outwards: keel, doors of the main wheels, engine bays, outer side of the air ducts, underside of strakes and wing roots; the front part (z < 7.02) with the intakes has a chart for each side, the rest one for both"""
-    s = 1 if side == 'L' else -1; x, y, z = np.abs(ch.pos[..., 0]), ch.pos[..., 1], ch.pos[..., 2]; ch.col[:] = GREY; B = lambda *p: path(v_bel0, p); C = lambda *p: path(v_nac, p); O = lambda *p: path(v_root, p); bx = lambda fn, a, b, c, d: path(fn, closed([(a, c), (b, c), (b, d), (a, d)])); door = path(v_bel0, closed([(7.60, .68), (7.60, 1.12), (8.02, 1.265), (9.02, 1.265), (9.23, 1.15), (9.20, .80), (8.94, .68)]))
+    s = 1 if side == 'L' else -1; x, y, z = np.abs(ch.pos[..., 0]), ch.pos[..., 1], ch.pos[..., 2]; w = x / narrow(z).astype(np.float32); ch.col[:] = GREY; B = lambda *p: path(v_bel0, p); C = lambda *p: path(v_nac, p); O = lambda *p: path(v_root, p); bx = lambda fn, a, b, c, d: path(fn, closed([(a, c), (b, c), (b, d), (a, d)])); door = path(v_bel0, closed([(7.62, .52), (7.62, .90), (8.02, 1.215), (9.14, 1.265), (9.26, 1.21), (9.14, .66), (8.96, .54)]))
     # stained sheets behind the wheel bays
-    a = smooth(9.05, 9.30, z + .10 * ch.noise(.25, 1.2, 61)) * smooth(1.42, 1.24, x) * (.80 + .20 * smooth(9.6, 11.2, z)); a = a * (1 - .30 * smooth(12.7, 12.9, z)); a = np.maximum(a, .40 * smooth(7.5, 8.6, z) * smooth(.60, .25, x)); bare(ch, np.clip(a * (.86 + .16 * ch.noise(.35, 1.6, 62)), 0, 1)); ch.mix(ch.poly([door]), GREY * 1.03, .97)
+    a = smooth(9.05, 9.30, z + .10 * ch.noise(.25, 1.2, 61)) * smooth(1.42, 1.24, w) * (.80 + .20 * smooth(9.6, 11.2, z)); a = a * (1 - .30 * smooth(12.7, 12.9, z)); a = np.maximum(a, .40 * smooth(7.5, 8.6, z) * smooth(.60, .25, w)); bare(ch, np.clip(a * (.86 + .16 * ch.noise(.35, 1.6, 62)), 0, 1)); ch.mix(ch.poly([door]), GREY * 1.03, .97)
     g = np.random.default_rng(7); f = np.ones(ch.cov.shape, np.float32)
     for q in [bx(v_bel0, p, r, c, d) for p, r in ((9.24, 9.86), (9.88, 10.44), (10.46, 11.10), (11.12, 11.86), (11.88, 12.40), (12.42, 12.90)) for c, d in ((.14, .42), (.42, .72), (.72, 1.0))]: f += ch.poly([q]).astype(np.float32) / 255 * float(g.uniform(-.12, .16))
     ch.mul(f); lp = bx(v_bel0, 9.90, 10.40, .74, 1.0); ch.mix(ch.poly([lp]), rgb('8d877e'), .75)
@@ -216,8 +219,8 @@ def low(ch, side=''):
     for t, a, b, w in (('ENTREE D AIR', 5.62, .10, .24), ('DANGER', 5.60, .145, .16), ('VIDANGE', 6.72, -.30, .11), ('CARBURANT', 6.40, .08, .15), ('HUILE', 6.52, -.13, .07)): im, r = text(t, RED if t[0] in 'ED' else INK, h=40); decal(ch, im, a, b, w, w / r, s, 1, 0, .8, .25)
     for t, a, b, w in (('TRAIN PRINCIPAL', 8.40, .98, .30), ('NE PAS PEINDRE', 10.82, .84, .2), ('VERIN', 7.28, .92, .12), ('DEMARREUR', 11.0, .52, .2), ('PURGE', 12.65, .80, .10)): label(ch, t, a, b, w, -1, rgb('2f3133'), 0, 0, .65)
     studs(ch, [(q, v_nac(q, w)) for q, w in ((5.90, .05), (6.02, -.05), (6.30, .12), (6.55, .08), (7.6, .06), (8.3, .05), (9.1, -.04))], .0070, .85); ch.mix(ch.dots([(q, v_nac(q, w)) for q, w in ((6.08, .0), (6.12, .03), (7.5, .10))], .006), rgb('c98f94'), .8); ch.mix(ch.dots([(8.42, v_root(8.42, 1.80)), (11.3, v_root(11.3, 1.80))], .02), rgb('c9a53a'), .8)
-    wear(ch, maj, 1.2); streaks(ch, np.where(x < 1.3, 9.24, 99), 1.); streaks(ch, np.where(x < 1.3, 10.46, 99), 1.2); streaks(ch, np.where(x < 1.3, 11.88, 99), 1.); streaks(ch, 6.86, .5)
-    n = np.clip(ch.noise(.055, 15, 63) * .8 + ch.noise(.022, 18, 64) * .3 - .1, 0, 1.3) * np.clip(ch.noise(.5, 2, 65) + .5, 0, 1.2); ch.mix(np.clip(n, 0, 1) * smooth(6.5, 9.6, z) * smooth(1.55, 1.2, x) * .42, rgb('342e29')); m = np.exp(-((y + .05) / .10) ** 2) * smooth(6.7, 7.4, z) * smooth(9.8, 8.2, z) * (x > 1.1); ch.mix(m * np.clip(.2 + ch.noise(.08, 5, 66) * .6, 0, 1) * .40, rgb('51473e')); ch.mix(smooth(13.35, 13.62, z) * np.clip(.45 + ch.noise(.05, 4, 67) * .5, 0, 1) * .55, SOOT); ch.mix(np.exp(-((x - .33) / .07) ** 2) * smooth(6.4, 7.6, z) * np.clip(.4 + ch.noise(.1, 8, 68) * .5, 0, 1) * .4, rgb('332d28'))
+    wear(ch, maj, 1.2); streaks(ch, np.where(w < 1.3, 9.24, 99), 1.); streaks(ch, np.where(w < 1.3, 10.46, 99), 1.2); streaks(ch, np.where(w < 1.3, 11.88, 99), 1.); streaks(ch, 6.86, .5)
+    n = np.clip(ch.noise(.055, 15, 63) * .8 + ch.noise(.022, 18, 64) * .3 - .1, 0, 1.3) * np.clip(ch.noise(.5, 2, 65) + .5, 0, 1.2); ch.mix(np.clip(n, 0, 1) * smooth(6.5, 9.6, z) * smooth(1.55, 1.2, w) * .42, rgb('342e29')); m = np.exp(-((y + .05) / .10) ** 2) * smooth(6.7, 7.4, z) * smooth(9.8, 8.2, z) * (w > 1.1); ch.mix(m * np.clip(.2 + ch.noise(.08, 5, 66) * .6, 0, 1) * .40, rgb('51473e')); ch.mix(smooth(13.35, 13.62, z) * np.clip(.45 + ch.noise(.05, 4, 67) * .5, 0, 1) * .55, SOOT); ch.mix(np.exp(-((x - lerp(.33, .20, smooth(6.6, 9., z))) / .07) ** 2) * smooth(6.4, 7.6, z) * np.clip(.4 + ch.noise(.1, 8, 68) * .5, 0, 1) * .4, rgb('332d28'))
 
 
 # ---------------------------------------------------------------- wings, canards, fin
@@ -292,7 +295,7 @@ def panel(ch):
 
 
 COLOURS = dict(black='17181a', cockpit='474b4e', console='26282b', seat='2b2c2d', cushion='4b4d40', suit='5b6246', glove='4a4a3e', helmet='b9bab5', visor='14120f', mask='34373a', metal='6f6c68', light_l='c01818', light_r='14a048', light_w='e6e4d4', dark='34373a', rail='7f8486', white='d6d6cf', probe='8b8d89', yellow='c29a22', harness='6f6d55', boot='1b1a19', skin='868a8b', frame='85888a', belly='7c7e7c', lens='141d29',
-               red='a01c1c', pod='7f8383', tip='6d7275', rubber='1c1d1e', steel='777168', bronze='6d5227', teal='1c9a90', purple='43298a', curtain='1b1b1d', collar='b9a58c')
+               red='a01c1c', pod='7f8383', tip='6d7275', rubber='1c1d1e', steel='777168', bronze='6d5227', teal='1c9a90', purple='43298a', curtain='1b1b1d', collar='b9a58c', burnt='59524a')
 
 
 def paint(ch):

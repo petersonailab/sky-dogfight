@@ -97,7 +97,7 @@ def intake(F, T, Q):
 
 
 # ---------------------------------------------------------------- wings: fixed part up to the hinge, two elevons on each side
-XE = [(XF + .018, 2.725), (2.735, XT - .022)]          # inner and outer end of the elevons
+XE = [(XF + .018, 2.795), (2.805, XT - .022)]          # inner and outer end of the elevons
 
 
 def surface(name, X, Z, obj='Body', soft=(), flip=False):

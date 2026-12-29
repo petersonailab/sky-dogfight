@@ -9,7 +9,6 @@ const HD_CREDIT = {
   f15: ['F-15EX 鷹 II'],          // made for this game (tools/hd/f15)
   f14: ['F-14A 雄貓'],            // made for this game (tools/hd/f14)
   f4: ['F-4E 幽靈 II'],           // made for this game (tools/hd/f4)
-  su27: ['Sukhoi Su-27M (USSR)', '42manako', 'CC BY-NC 4.0'],
   su30: ['Sukhoi Su-30 flanker c', 'andertan', 'CC BY 4.0'],
   typhoon: ['Eurofighter Typhoon - Fighter Jet - Free', 'bohmerang', 'CC BY-NC-SA 4.0'],
   rafale: ['陣風 F3-R'],          // made for this game (tools/hd/rafale)
@@ -21,7 +20,7 @@ const HD_CREDIT = {
   bf109: ['BF 109 F-2 Messerschmitt', 'GRIP420', 'CC BY 4.0'],
 };
 // what each type is painted with: metal, smoothness, depth of the relief, brightness of the paint. Parts with a name of their own in the file are of another material (HD_PART)
-const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.42, 1], f14: [0.04, 0.4, 0.55, 1], f15: [0.04, 0.4, 0.5, 1], f4: [0.04, 0.3, 0.55, 1], rafale: [0.04, 0.4, 0.45, 1], f22: [0.3, 0.46, 0.36, 1], su27: [0.04, 0.4, 0.55, 0.84], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
+const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.42, 1], f14: [0.04, 0.4, 0.55, 1], f15: [0.04, 0.4, 0.5, 1], f4: [0.04, 0.3, 0.55, 1], rafale: [0.04, 0.4, 0.45, 1], f22: [0.3, 0.46, 0.36, 1], su27: [0.04, 0.4, 0.45, 1], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
 const HD_PART = [[/plume|engine|exhaust/i, [0.85, 0.5, 1, 1]], [/gold/i, [0.95, 0.68, 0, 1]], [/screen/i, [0, 0.88, 0, 1]], [/dark|black/i, [0.02, 0.28, 0.5, 1]], [/pil(ot)?$/i, [0, 0.2, 0.5, 1]]];
 // the exhaust nozzles (tools/hd/nozzles.py): bare metal outside, scorched and sooty inside
 const HD_NOZ = { noz_out: [0.86, 0.56, 1, 1], noz_in: [0.3, 0.3, 1, 1] };
@@ -226,10 +225,11 @@ const MSL_HD = {
   micair: ['mica'], r77: ['p2_r77'], aim7: ['p2_aim7'], aim9m15: ['p2_aim9'],
 };
 
-// measures of the exhaust nozzles for the shaders (GLSL_NOZ) and the flames. exit: radius inside at the end, wide open and closed; holder: z of the flame holder; dz: how far the end moves aft when it closes
+// measures of the exhaust nozzles for the shaders (GLSL_NOZ) and the flames. exit: radius inside at the end, wide open and closed; holder: z of the flame holder; dz: how far the end moves aft when it closes; turn: the points round which the nozzles swivel
 function nozzleData(q) {
   const A = q.axes, L = A[0], R1 = A[A.length - 1];
-  return { u: new Float32Array([L[0], R1[0], R1[1], q.z[0], q.lean[0], q.lean[1], q.n, q.z[1], q.z[2], q.z[3], 0, 0, q.tip[0], q.tip[1], q.throat[0], q.throat[1]]), exit: q.exit, holder: q.holder, dz: q.tip[1], flat: q.flat };
+  return { u: new Float32Array([L[0], R1[0], R1[1], q.z[0], q.lean[0], q.lean[1], q.n, q.z[1], q.z[2], q.z[3], q.turn || 0, 0, q.tip[0], q.tip[1], q.throat[0], q.throat[1]]), exit: q.exit, holder: q.holder, dz: q.tip[1], flat: q.flat,
+    turn: q.turn ? A.map(a => new V3(a[0] + Math.sign(a[0]) * q.lean[0] * (q.turn - q.z[0]), a[1] + q.lean[1] * (q.turn - q.z[0]), q.turn)) : null };
 }
 
 function decodeImage(blob) {

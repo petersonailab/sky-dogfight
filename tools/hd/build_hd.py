@@ -62,14 +62,14 @@ CFG = {
                 flames=[dict(p=[s * 1.49, -0.567, 8.63], r=0.45) for s in (-1, 1)],
                 bones=[dict(kind='swing', side=s, node='^Wing' + 'L R'[s + 1], pivot=(s * 2.718, 0.09, 1.384), rest=20.0) for s in (-1, 1)]
                      + [dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=s, node='^Rudder' + 'L R'[s + 1], mid=True) for s in (-1, 1)]),
-    'su27': dict(yaw=90, tex=1024, credit=dict(title='Sukhoi Su-27M (USSR)', author='42manako', license='CC BY-NC 4.0',
-                                               url='https://sketchfab.com/3d-models/sukhoi-su-27m-ussr-af788ebfb576454ca5eaac2313a30e5b'),
-                 rm_comp=[dict(x=(0, 0.4), z=(-5.4, -2.0), y=(-9, 0.1), smax=3.0),
-                          dict(x=(1.35, 2.35), z=(2.2, 3.4), y=(-9, 0.3), smax=2.5),
-                          dict(x=(2.3, 2.8), z=(0.3, 1.2), y=(-9, 1.0), sxmin=0.6)],
-                 stores=[S('rad', -3.36, 3.32, rail=True), S('rad', 3.36, 3.32, rail=True), S('rad', -1.02, 1.55, rail=True), S('rad', 1.02, 1.55, rail=True),
-                         S('ir', -4.55, 3.32, rail=True), S('ir', 4.55, 3.32, rail=True), S('ir', -6.18, 4.37, rail=True), S('ir', 6.18, 4.37, rail=True)],
-                 bones=[dict(kind='stab', side=s, cbox=dict(x=(1.7, 4.9), z=(5.3, 9.0), y=(-0.7, 0.1), sx=2.0), xsign=s) for s in (-1, 1)]),
+    # built for the game with Blender (tools/hd/su27/make.py writes src/su27.glb); game = drawing - (0, 0.30, 10.97)
+    'su27': dict(yaw=0, tex=2048, q=92, band=0.355, credit=dict(title='Su-27 Flanker', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+                 # R-27R under the inner wing pylons and under the engines, R-73 on the outer pylons and the wing tips
+                 stores=[S('rad', s * x, z, y=y) for x, y, z in ((4.64, -0.317, 3.23), (1.16, -1.380, 1.35)) for s in (-1, 1)] + [S('ir', s * x, z, y=y) for x, y, z in ((6.21, -0.245, 4.23), (7.395, -0.047, 3.58)) for s in (-1, 1)],
+                 flames=[dict(p=[s * 1.175, -0.235, 8.98], r=0.445) for s in (-1, 1)],
+                 bones=[dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]) for s in (-1, 1)]
+                      + [dict(kind='ail', side=s, node='^Ail' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=s, node='^Rud' + 'L R'[s + 1], mid=True) for s in (-1, 1)]
+                      + [dict(kind='brake', side=0, node='^Brake', pivot=(0.0, 1.255, -1.77))]),
     'typhoon': dict(yaw=90, tex=1024, credit=dict(title='Eurofighter Typhoon - Fighter Jet - Free', author='bohmerang', license='CC BY-NC-SA 4.0',
                                                   url='https://sketchfab.com/3d-models/eurofighter-typhoon-fighter-jet-free-992bcc8987964ca09d55410330aa8579'),
                     rm_node=r'^(LandingOn|LandingLight)',
@@ -93,8 +93,8 @@ CFG = {
     # built for the game with Blender (tools/hd/rafale/make.py writes src/rafale.glb); game = drawing - (0, 0.45, 7.94)
     'rafale': dict(yaw=0, tex=2048, q=92, band=0.355, credit=dict(title='Rafale C F3-R', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
                    # 8 MICA IR, fired from the fuselage outward: rear corners of the fuselage, mid and outer wing pylons, wingtip rails
-                   stores=[S('ir', s * x, z, y=y) for x, y, z in ((0.98, -1.010, 2.96), (2.95, -0.880, 2.01), (4.27, -0.913, 2.91), (5.548, -0.550, 3.11)) for s in (-1, 1)],
-                   flames=[dict(p=[s * 0.735, -0.170, 6.26], r=0.377) for s in (-1, 1)],
+                   stores=[S('ir', s * x, z, y=y) for x, y, z in ((1.25, -0.700, 2.96), (2.95, -0.880, 2.01), (4.27, -0.913, 2.91), (5.548, -0.550, 3.11)) for s in (-1, 1)],
+                   flames=[dict(p=[s * 0.4935, -0.170, 6.26], r=0.377) for s in (-1, 1)],
                    bones=[dict(kind='canard', side=s, node='^Canard' + 'L R'[s + 1], z=-1.99) for s in (-1, 1)] + [dict(kind='elevon', side=s, node='^Elevon' + k + 'L R'[s + 1]) for k in 'IO' for s in (-1, 1)] + [dict(kind='rud', side=0, node='^Rudder', mid=True)]),
 
     'su30': dict(yaw=90, tex=2048, credit=dict(title='Sukhoi Su-30 flanker c', author='andertan', license='CC BY 4.0',

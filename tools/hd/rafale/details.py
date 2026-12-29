@@ -7,7 +7,7 @@ from kit import bits, crew, geom as G
 from kit.geom import PATCHES, Patch, add, both, fan, at, cross_x, outward, box
 from kit.bits import sw, one, tube, ball, slab, blade
 
-bits.SW[:] = ['black', 'cockpit', 'console', 'seat', 'cushion', 'suit', 'glove', 'helmet', 'visor', 'mask', 'metal', 'light_l', 'light_r', 'light_w', 'dark', 'rail', 'white', 'probe', 'yellow', 'harness', 'boot', 'skin', 'frame', 'belly', 'lens', 'red', 'pod', 'tip', 'rubber', 'steel', 'bronze', 'teal', 'purple', 'curtain', 'collar']
+bits.SW[:] = ['black', 'cockpit', 'console', 'seat', 'cushion', 'suit', 'glove', 'helmet', 'visor', 'mask', 'metal', 'light_l', 'light_r', 'light_w', 'dark', 'rail', 'white', 'probe', 'yellow', 'harness', 'boot', 'skin', 'frame', 'belly', 'lens', 'red', 'pod', 'tip', 'rubber', 'steel', 'bronze', 'teal', 'purple', 'curtain', 'collar', 'burnt']
 
 
 def top_y(z, x):
@@ -183,14 +183,15 @@ def weapons():
     pylon('pyl1', XP1, ((.060, 9.22, 11.98, .100), (-.030, 9.14, 11.98, .105), (-.150, 9.00, 11.88, .108), (-.235, 8.94, 11.72, .104), (-.268, 8.99, 11.60, .076)), 'pylon'); rail(XP1, -.305, 8.55, 11.55, .038, .040)
     pylon('pyl2', XP2, ((-.010, 10.50, 12.00, .084), (-.090, 10.44, 12.00, .088), (-.200, 10.30, 11.92, .090), (-.275, 10.24, 11.78, .086), (-.305, 10.30, 11.66, .066)), 'pylon'); rail(XP2, -.340, 9.45, 12.40, .036, .038)
     tiprail()
-    for z in (10.35, 11.45): y = low_y(z, .98); slab('foot', (.98, (y + YF + .075) / 2, z), (.115, abs(y - YF - .075) + .03, .34), 'dark', bevel=.012, taper=((.75, .8), (.75, .8)), mirror=True)          # ejectors under the engine bays
+    pylon('pyl3', XF3, ((.130, 9.15, 12.15, .115), (-.060, 9.15, 12.12, .125), (-.120, 9.20, 11.98, .125), (-.150, 9.32, 11.72, .085)), 'pylon'); [slab('foot', (XF3, YF + .098, z), (.070, .045, .26), 'dark', bevel=.010, mirror=True) for z in (10.12, 11.42)]          # launcher along the corner between engine bay and wing, its two ejectors
+    slab('beaver', (0, -.066, 13.86), (.30, .026, .56), 'burnt', bevel=.010, taper=((1, 1), (.80, .55)))          # plate between the nozzles
     # laser designation pod below the outer corner of the right air intake
     x, y = 1.125, -.715; turned('tal', (x, [(5.36, y, .148), (5.36, y, .168), (5.40, y, .176), (6.2, y, .176), (7.05, y, .176), (7.40, y + .004, .168), (7.62, y + .010, .140), (7.72, y + .014, .100), (7.74, y + .015, .001)]), 'pod', 18); turned('talr', (x, [(5.335, y, .150), (5.36, y, .150)]), 'black', 18); turned('talr2', (x, [(7.10, y, .1775), (7.13, y, .1775)]), 'dark', 18)
     turned('talh', (x, [(4.900, y - .005, .001), (4.902, y - .005, .060), (4.930, y - .004, .100), (4.985, y - .002, .136), (5.06, y, .158), (5.16, y, .168), (5.338, y, .168), (5.338, y, .148)]), 'pod', 18); slab('talw', (x - .020, y + .020, 4.952), (.150, .135, .05), 'black', rot=-38, bevel=.012); slab('tall', (x - .020, y + .026, 4.944), (.118, .105, .045), 'purple', rot=-38, bevel=.010); slab('talw2', (x + .085, y - .045, 4.985), (.07, .07, .05), 'lens', rot=-30, bevel=.012)
     c = np.array([1.045, -.495, 6.35]); block('talp', c, (.105, .26, 1.30), 'skin', 28, mirror=False, bevel=.018, taper=((1, .75), (1, .75))); slab('talf', (x, y - .172, 6.55), (.09, .035, .70), 'pod', bevel=.012)
 
 
-YF = -.560          # middle of the missiles under the engine bays
+XF3, YF = 1.250, -.250          # missiles at the lower corners of the body, beside the engine bays
 
 
 # ---------------------------------------------------------------- outside
