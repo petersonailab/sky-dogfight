@@ -60,7 +60,7 @@ const AC_DEFS = [
     id: 'f16', era: 'jet', name: 'F-16V 毒蛇', en: 'F-16V VIPER', country: '美國', first: 1974, len: 15.06, span: 9.96, cg: 7.3, hitL: 15.65,
     gun: 'M61A1 20 mm 機砲', note: '單發動機輕型戰機，腹部進氣口加無框泡型座艙罩，塗裝是台灣空軍新的 6728 號機，背上有適形油箱。最佳轉向速率 41°/秒、滾轉 240°/秒，近距纏鬥最靈活。',
     // the greys of the detailed model: dark on the back and the wings, light in front, below and on the fin; pale low-visibility insignia
-    paint: { pattern: 0, top: '#5a636c', bot: '#9da3a7', c2: '#5a636c', c3: '#535c65', scale: 0.3, rad: '#9fa5a9', radZ: 4.2, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [3.15, 9.4, 0.21] }, { side: [12.2, 0.4, 0.17] }], markCol: '#c6cdd1', markCol2: '#e9edee', plain: 1 },
+    paint: { pattern: 0, top: '#5a636c', bot: '#9da3a7', c2: '#5a636c', c3: '#535c65', scale: 0.3, rad: '#9fa5a9', radZ: 4.2, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [3.15, 9.4, 0.21] }, { side: [12.2, 0.4, 0.17] }], markCol: '#afb5b9', markCol2: '#e9edee', plain: 1 },
     st: { hp: 174, vab: 1388, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 34, wb: 41, wh: 15, roll: 240, resp: 8,
       abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 510 },
     loadout: [['aim120', 4], ['aim9m', 2]],
