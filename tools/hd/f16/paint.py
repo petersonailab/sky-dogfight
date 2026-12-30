@@ -1,5 +1,5 @@
 """F-16V: the paint work (tools: kit/coat.py): the first single-seater of the new Block 70 aircraft of the Republic of China Air Force, "6728". Light grey nose, sides, underside and fin, a medium grey patch
-beside the canopy, dark blue-grey back, conformal tanks and upper sides of wings and tailplanes; the emblem in light tones, a narrow angular number and hardly any other marking.
+beside the canopy, dark blue-grey back, conformal tanks and upper sides of wings and tailplanes; a narrow angular number and hardly any other marking. The emblem is blue and white (see DISC).
 Places and tones were read off photographs whose cameras had been worked out for the shape (shape.py): in linear light the three greys are as 1 : .5 : .25."""
 import os, hashlib
 import numpy as np, cv2
@@ -10,11 +10,12 @@ from kit.coat import BLACK, WHITE, T8, blend, bmap, decal, detail, gap, path, pi
 
 LIGHT, MEDIUM, DARK, RADOME = rgb('9fa5a9'), rgb('747a81'), rgb('515963'), rgb('9da2a4')
 PAPER, INK, SEAL = rgb('dfe3e5'), rgb('4b545e'), rgb('b9c1c6')          # white markings, number and stencils, sealing strips of the tanks
-DISC, SUN = rgb('afb5b9'), rgb('e9edee')                        # the emblem: light grey disc, white sun and rim (the game brings light tones closer together: with a disc of c6cdd1 it was nothing but a white dot)
+DISC, SUN = rgb('123fb0'), rgb('ffffff')                        # the emblem in full colour, as conspicuous as possible: the player's wish. The real aircraft wears it in two light greys, which looked like a white dot in the game
 RED = rgb('a8242c')
 # How strongly things show (see rafale/paint.py). Joints on the photographs: 7-18 % darker than the light paint beside them, 25-36 % on the tanks, with a width of about 2 mm.
-# JOINTS: joints, small covers and rivets, COVERS: outlines of the covers on the tanks, SCREWS: rows of screws, PRINT: stencils
-JOINTS, COVERS, SCREWS, PRINT = .30, .42, .40, .62
+# They are set fainter than that on purpose (see kit/coat.py). JOINTS: joints, small covers and rivets, GAPS: edges of doors and flaps, COVERS: outlines of the covers on the tanks,
+# SCREWS: rows of screws, PRINT: stencils
+JOINTS, GAPS, COVERS, SCREWS, PRINT = .10, .30, .12, .20, .55
 
 # ---------------------------------------------------------------- places on the charts
 CH = None                     # the chart that is being painted
@@ -81,11 +82,11 @@ def screws(ch, L, step=.035, r=.0030, a=.5, off=0., c=BLACK): ch.mix(ch.dots(riv
 
 
 def emblem(n=420):
-    """the emblem of the Republic of China in the light tones of this scheme"""
+    """the emblem of the Republic of China: blue disc, white sun with twelve rays, white rim"""
     def dr(d, k):
-        R = n * k / 2; c = R; d.ellipse([0, 0, 2 * R, 2 * R], fill=T8(SUN)); d.ellipse([.055 * R, .055 * R, 1.945 * R, 1.945 * R], fill=T8(DISC))
-        for i in range(12): t = np.pi * i / 6; d.polygon([(c + R * r * np.sin(t + q), c - R * r * np.cos(t + q)) for r, q in ((.655, 0), (.405, .172), (.405, -.172))], fill=T8(SUN))
-        d.ellipse([c - R * .335, c - R * .335, c + R * .335, c + R * .335], fill=T8(SUN))
+        R = n * k / 2; c = R; d.ellipse([0, 0, 2 * R, 2 * R], fill=T8(SUN)); d.ellipse([.075 * R, .075 * R, 1.925 * R, 1.925 * R], fill=T8(DISC))
+        for i in range(12): t = np.pi * i / 6; d.polygon([(c + R * r * np.sin(t + q), c - R * r * np.cos(t + q)) for r, q in ((.775, 0), (.475, .190), (.475, -.190))], fill=T8(SUN))
+        d.ellipse([c - R * .395, c - R * .395, c + R * .395, c + R * .395], fill=T8(SUN))
     return picture(n, n, dr, 3)
 
 
@@ -139,7 +140,7 @@ def top(ch, side):
     detail(ch, hoops, small + fore, hoops, (), [(6.5, .22), (8.1, .3), (9.8, .18), (10.9, .30), (11.9, .60), (12.4, .20)], small[3:6]); gap(ch, slip, .0052, .34); screws(ch, [q + [.018, 0] for q in hoops], .042, a=.22); ch.mix(ch.lines([np.stack([11.70 + .13 * np.cos(q := np.linspace(0, 6.2832, 33)), .765 + .048 * np.sin(q)], 1)], .0045), BLACK, .16); ch.mix(ch.dots([(11.65, 1.07)], .016), rgb('1b1d20'), .85)
     # guide marks for the refuelling boom
     M = [[(7.39, .285), (7.50, .290)], [(7.392, .285), (7.42, .060)], [(7.68, .250), (7.77, .252)], [(7.684, .250), (7.71, .095)], [(7.97, .212), (8.035, .236)], [(7.974, .212), (8.00, .090)], [(7.44, .052), (8.02, .098)], [(8.03, .234), (8.45, .165), (9.00, .100)], [(8.78, .245), (8.82, .115)]]; ch.mix(ch.lines([F(*q) for q in M], .020), PAPER, .78)
-    if L or True: stick(ch, emblem(), 11.325, .550, .425, -1)
+    if L or True: stick(ch, emblem(), 11.415, .555, .550, -1)
     for q, w, t in ((9.92, .16, 'NO STEP'), (12.30, .12, 'NO STEP'), (6.70, .26, 'NO STEP')): label(ch, t, q, w, .024, PAPER, -1, a=.7)
     J = hoops + fore; wear(ch, J); ch.mix(smooth(12.80, 13.10, z) * np.clip(.3 + ch.noise(.05, 7, 81) * .5, 0, 1) * .25, rgb('2a2928'))
 
@@ -154,7 +155,7 @@ def tank(ch, side):
     L = side == 'L'; z, v = grid(ch); ch.col[:] = DARK; hi = ch.hi[1] + .02; seam = geom_curve(F((5.605, -.02), (5.615, .15), (5.638, .42), (5.66, .70), (5.695, 1.0), (5.74, hi))); hoop = lambda a: F((a, -.02), (a + .044, .52), (a + .075, .90), (a + .09, hi))
     doors = [(5.69, 5.97, .117, .450), (6.22, 6.487, .117, .450), (6.873, 7.123, .103, .433), (7.40, 7.65, .117, .410), (7.683, 7.95, .117, .410), (8.327, 8.633, .120, .430), (9.00, 9.277, .120, .400), (9.59, 9.87, .110, .390)] + ([] if L else [(6.585, 6.745, .070, .380)]); C = [cover(*q, .045) for q in doors]
     J = [hoop(7.983), hoop(8.26), F((10.87, -.02), (10.91, .60), (10.94, hi))]; nose = [geom_curve(F((5.0, .08), (5.007, .21), (5.07, .275), (5.20, .32), (5.377, .377), (5.567, .383)))]; up = [cover(6.05, 6.42, .62, .86, .04), cover(7.05, 7.42, .66, .90, .04), cover(8.75, 9.12, .60, .80, .04), cover(9.95, 10.25, .20, .42, .04)]
-    detail(ch, J, up, J, (), [(6.1, .53), (6.98, .52), (8.48, .50), (9.14, .47), (10.4, .28), (7.31, .273)], C, k=JOINTS); gap(ch, C, .0046, COVERS); gap(ch, J, .0046, COVERS * .8); gap(ch, nose, .0044, COVERS * .7); screws(ch, [F((9.62, .372), (9.84, .372)), F((11.0, .10), (11.04, .55)), J[2] - [.02, 0]], .034, .0032, 1.1); screws(ch, C, .055, .0026, .55, 0.)
+    detail(ch, J, up, J, (), [(6.1, .53), (6.98, .52), (8.48, .50), (9.14, .47), (10.4, .28), (7.31, .273)], k=JOINTS); gap(ch, C, .0046, COVERS); gap(ch, J, .0046, COVERS * .8); gap(ch, nose, .0044, COVERS * .7); screws(ch, [F((9.62, .372), (9.84, .372)), F((11.0, .10), (11.04, .55)), J[2] - [.02, 0]], .034, .0032, 1.1); screws(ch, C, .055, .0026, .55, 0.)
     # sealing strip and screws where the front section joins, seal along its foot
     ch.mix(ch.lines([seam], .016), SEAL, .90); screws(ch, [seam - [.028, 0], seam + [.028, 0]], .034, .0040, 1.6, 0., SEAL); ch.mix(ch.lines([F((4.66, .006), (5.60, .006))], .010), SEAL, .70); ch.mix(ch.lines([F((4.985, .19), (4.985, .33))], .006), SEAL, .55)
     stick(ch, triangle(), 5.424, .185, .205, 1, -11 * (1 if L else -1), .92); label(ch, 'DANGER', 5.424, .245, .022, INK, 1, 11 * (1 if L else -1), 1.2); label(ch, 'EJECT', 5.424, .213, .020, INK, 1, 11 * (1 if L else -1), 1.1); label(ch, 'WARNING', 5.430, .318, .022, PAPER, 1, 11 * (1 if L else -1), .8); label(ch, 'CANOPY', 5.345, .150, .020, PAPER, 1, -64 * (1 if L else -1), .7); label(ch, 'SEAT', 5.500, .175, .020, PAPER, 1, 70 * (1 if L else -1), .7)
@@ -220,10 +221,10 @@ def wing(ch, up, side):
     spars = [line(lambda q: lerp(HINGE(q), hz(q), k), 1.40, 4.58) for k in (.30, .62, .88)]; ribs = [W((float(HINGE(q)), q), (float(hz(q)) - .01, q)) for q in (1.78, 2.40, 3.05, 3.69, 4.25)]; slat = [W((float(le(q)) + .02, q), (float(HINGE(q)), q)) for q in (2.15, 2.95, 3.72)]; small = [closed(W((9.0, 1.95), (9.3, 1.95), (9.3, 2.15), (9.0, 2.15))), closed(W((8.55, 2.60), (8.80, 2.60), (8.80, 2.78), (8.55, 2.78)))]
     te = [W((hz(3.69) + .02, 3.695), (ZT, 3.695)), W((10.02, 3.95), (10.5, 3.95))]; flap = [W((10.10, 1.75), (10.52, 1.75)), W((10.16, 2.55), (10.52, 2.55)), W((10.22, 3.20), (10.52, 3.20)), W((10.42, 1.15), (10.42, 3.66))]
     detail(ch, spars[:1] + ribs[1:4] + te[:1], spars[1:] + slat + flap + small + te[1:], spars[:1] + ribs[1:4], (), [(8.9, 1.7), (9.3, 2.2), (9.55, 2.8), (9.6, 3.6), (9.8, 4.2), (8.4, 2.2)], small); gap(ch, [line(HINGE, 1.39, 4.60)], .0056, .34); screws(ch, [line(lambda q: HINGE(q) + .028, 1.45, 4.55), line(lambda q: hz(q) - .03, 1.45, 4.55)], .042)
-    ch.mix(np.exp(-((z - hz(x) - .004) / .012) ** 2) * (x > A.XK) * (x < A.XJ), BLACK, .42); ch.mix(ch.lines([W((float(hz(k)), k), (ZT, k)) for k in (A.XK + .002, A.XJ)], .009), BLACK, .40)          # around the flaperon
+    ch.mix(np.exp(-((z - hz(x) - .004) / .012) ** 2) * (x > A.XK) * (x < A.XJ), BLACK, .42 * GAPS); ch.mix(ch.lines([W((float(hz(k)), k), (ZT, k)) for k in (A.XK + .002, A.XJ)], .009), BLACK, .40 * GAPS)          # around the flaperon
     if up:
         ch.mix(ch.lines([line(lambda q: float(HINGE(q)) - .055, 1.60, 3.30)], .0070), SEAL, .30)
-        if side == 'L': decal(ch, emblem(), 9.40, h * 3.15, .425, .425, 1, 0)
+        if side == 'L': decal(ch, emblem(), 9.40, h * 3.15, .72, .72, 1, 0)
         label_x(ch, 'NO STEP', 10.36, h * 2.60, .030, PAPER, .6); label_x(ch, 'NO STEP', 7.62, h * 2.05, .026, PAPER, .5)
     else:
         for q in (1.80, S_XP1, S_XP2): gap(ch, [W((8.55 + (q - 1.8) * .12, q), (10.0, q))], .004, .20)
@@ -306,5 +307,5 @@ def paint(ch):
     else: ch.col[:] = LIGHT
 
 
-coat.setup(atlas={'nose': ('front', 'brakeU', 'brakein'), 'wing': ('wingU', 'wingL', 'fin', 'stabU', 'side', 'launch', 'pylon', 'ductin'), 'body': None}, dmax=360, dens=dict(ductin=.30, fan=.5, sw=1.6, panelF=2.2, pylon=.7, launch=.8, dark=.2, skin=.4, brakein=.7, brakeU=.8, brakeL=.8, wingL=.85, stabL=.85, under=.85, vent=.7, side=.8), paint=paint, outline=S.outline, colours=COLOURS, joints=JOINTS,
+coat.setup(atlas={'nose': ('front', 'brakeU', 'brakein'), 'wing': ('wingU', 'wingL', 'fin', 'stabU', 'side', 'launch', 'pylon', 'ductin'), 'body': None}, dmax=360, dens=dict(ductin=.30, fan=.5, sw=1.6, panelF=2.2, pylon=.7, launch=.8, dark=.2, skin=.4, brakein=.7, brakeU=.8, brakeL=.8, wingL=.85, stabL=.85, under=.85, vent=.7, side=.8), paint=paint, outline=S.outline, colours=COLOURS, joints=JOINTS, gaps=GAPS,
            store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'f16_sections.pkl'), mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())

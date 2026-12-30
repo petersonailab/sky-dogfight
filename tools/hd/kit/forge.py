@@ -133,7 +133,7 @@ def views(out, specs, samples=int(os.environ.get('SAMPLES', 8)), look=(0, .1, 7)
 
 def main(argv, name, build, look=(0, .1, 7), tol=0):
     """build() fills geom.PATCHES; tol: closes cracks between patches up to this width in metres. Options: see tools/hd/idf/make.py"""
-    flags = {a for a in argv if a in ('--check', '--keep', '--clay', '--blend')}; t = time.time(); build(); patches = list(G.PATCHES); print(f'{len(patches)} patches, {time.time() - t:.1f} s')
+    flags = {a for a in argv if a in ('--check', '--keep', '--clay', '--blend')}; t = time.time(); build(); patches = G.seal(G.PATCHES); print(f'{len(patches)} patches, {time.time() - t:.1f} s')
     if '--check' in flags: sys.exit(1 if check(patches) else 0)
     L = C.layout(patches); os.makedirs(SRC, exist_ok=True); files = {n: os.path.join(SRC, f'{name}_{n}.png') for n in L}
     if '--clay' not in flags and not ('--keep' in flags and all(os.path.exists(f) for f in files.values())):

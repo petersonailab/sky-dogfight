@@ -5,15 +5,17 @@ from multiprocessing import get_context
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 from . import geom as G, bits as B
-from .geom import smooth
+from .geom import smooth, normals
 
 # HD_SCALE=2 in the environment: textures of twice the size (the canvas as it is painted), for close-ups in the trailer (tools/film)
 BIG = int(os.environ.get('HD_SCALE', 1)); SS = 1 if BIG > 1 or os.environ.get('HD_DRAFT') else 2
 # set by the aircraft: atlas {texture: beginnings of the names of its charts, None = all others}, dens {beginning of a chart's name: relative
 # resolution}, paint(chart), outline(z) of the body (see geom.loft), chart_v(z, features, t, upper), store: file for sections worked out before
 # (not in the repository) and mark, which tells whether it still fits, colours {name: hex} of the plain colours in bits.SW
-# size: side of the textures in pixels, dmax: most pixels per metre, joints: how strongly the panel joints show (see detail)
-JOB = dict(atlas={}, dens={}, paint=None, outline=None, chart_v=None, store=None, mark='', colours={}, size=2048, dmax=260, joints=1.0)
+# size: side of the textures in pixels, dmax: most pixels per metre, joints: how strongly the panel joints show (see detail), gaps: the same for the edges of doors and flaps (see gap).
+# The numbers of the aircraft lie well BELOW what was measured on photographs of the real ones: the player does not want to see a grid on the aircraft and has asked for fainter lines three
+# times (the last time on 2026-12-30). Lines painted by hand (ch.lines, a soft band along a hinge) have to be multiplied by them as well. `python3 test/models.py lines` measures the result.
+JOB = dict(atlas={}, dens={}, paint=None, outline=None, chart_v=None, store=None, mark='', colours={}, size=2048, dmax=260, joints=1.0, gaps=1.0)
 
 
 def setup(**k): JOB.update(k)
@@ -37,6 +39,7 @@ class Chart:
         self.w, self.h = self.size(D); self.s = D * self.k * SS; W, H = self.w * SS, self.h * SS
         self.col = np.zeros((H, W, 3), np.float32); self.cov = np.zeros((H, W), np.uint8); self.pos = np.zeros((H, W, 3), np.float32); self.nor = np.zeros((H, W, 3), np.float32)
         for p in self.patches:
+            if p.ghost: continue
             m, n = p.P.shape[:2]; X = self.px(p.UV); N = normals(p)
             for i in range(m - 1):
                 for j in range(n - 1):
@@ -94,10 +97,6 @@ def hash_(s):
     h = 7
     for c in s: h = (h * 31 + ord(c)) % 1000003
     return h
-
-
-def normals(p):
-    P = p.P; a = np.gradient(P, axis=0); b = np.gradient(P, axis=1); n = np.cross(a, b); n /= np.maximum(np.linalg.norm(n, axis=-1), 1e-12)[..., None]; return -n if p.flip else n
 
 
 # ---------------------------------------------------------------- drawings in the plan and side view, projected on to the charts
@@ -189,7 +188,7 @@ def detail(ch, major=(), minor=(), riv=(), slots=(), holes=(), panels=(), w=.004
     k = JOB['joints'] if k is None else k
     if len(panels):
         g = np.random.default_rng(hash_(ch.name)); f = np.ones(ch.cov.shape, np.float32)
-        for q in panels: f += (ch.poly([q], .002).astype(np.float32) / 255) * float(g.uniform(-.045, .035))
+        for q in panels: f += (ch.poly([q], .002).astype(np.float32) / 255) * float(g.uniform(-.020, .016))
         ch.mul(f)
     r = rivet_rows(list(riv) if len(riv) else list(major)); m = ch.dots(r, .0027) if len(r) else ch.zero(); ch.mix(m, BLACK, .30 * k)
     if len(minor): ch.mix(ch.lines(minor, w * .72), BLACK, .36 * k)
@@ -201,8 +200,8 @@ def detail(ch, major=(), minor=(), riv=(), slots=(), holes=(), panels=(), w=.004
 
 
 def gap(ch, L, w=.0052, a=.32):
-    """edge of something that opens (door, canopy, flap): a thin dark line, clearer than a closed joint"""
-    ch.mix(ch.lines(L, w), BLACK, a)
+    """edge of something that opens (door, canopy, flap): a thin dark line, clearer than a closed joint; a: how dark, times JOB['gaps']"""
+    ch.mix(ch.lines(L, w), BLACK, a * JOB['gaps'])
 
 
 def grille(ch, Q, n=5):
@@ -212,7 +211,7 @@ def grille(ch, Q, n=5):
 
 def weather(ch, amount=1.0, streak=1.0):
     """fading, stains and streaks along the airflow"""
-    f = 1 + amount * (.020 * ch.noise(.55, 1.6, 1) + .013 * ch.noise(.13, 2.2, 2) + .008 * ch.noise(.03, 1.5, 3)); f -= streak * .030 * np.clip(ch.noise(.045, 14, 4) - .35, 0, 1.6) * np.clip(.6 + ch.noise(.7, 1.5, 5), 0, 1.3); ch.mul(f.astype(np.float32))
+    f = 1 + amount * (.020 * ch.noise(.55, 1.6, 1) + .013 * ch.noise(.13, 2.2, 2) + .008 * ch.noise(.03, 1.5, 3)); f -= streak * .022 * np.clip(ch.noise(.085, 9, 4) - .35, 0, 1.6) * np.clip(.6 + ch.noise(.7, 1.5, 5), 0, 1.3); ch.mul(f.astype(np.float32))
     t = np.clip(ch.noise(.35, 2.5, 6) - .5, 0, 1.4) * .035 * amount; ch.col *= 1 - t[..., None] * np.array([.55, .8, 1.15], np.float32)      # yellowish grime
 
 
@@ -264,8 +263,8 @@ def text(t, col, f='sans', h=64, outline=0):
 
 
 def streaks(ch, z0, L):
-    """dark streaks behind a hinge line"""
-    z = ch.pos[..., 2]; m = (z > z0) * (ch.cov > 0) * np.exp(-np.maximum(z - z0, 0) / L) * np.clip(ch.noise(.028, 30, 21) - .1, 0, 1.5); ch.mix(np.clip(m, 0, 1) * .16, BLACK)
+    """soft dirt behind a hinge line: broad and faint, for a comb of fine dark lines looks like panel lines"""
+    z = ch.pos[..., 2]; m = (z > z0) * (ch.cov > 0) * np.exp(-np.maximum(z - z0, 0) / L) * np.clip(ch.noise(.10, 8, 21) + .3, 0, 1.5); ch.mix(np.clip(m, 0, 1) * .055, BLACK)
 
 
 def swatches(ch):

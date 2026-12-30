@@ -401,7 +401,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 0d9cb</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 84b2c</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -438,7 +438,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 0d9cb</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 84b2c</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -2377,7 +2377,7 @@ void main() {
     if (uDecM.w > 0.5) {
       vec2 u = sd > 0.5 ? ts : tt, ux = sd > 0.5 ? bx : ax, uy = sd > 0.5 ? by : ay; float sc = exp2(uLod);
       vec4 k = textureGrad(uDecal, u, ux * sc, uy * sc), t = textureGrad(uMatT, u, ux * sc, uy * sc); base = base * (1.0 - k.a) + k.rgb * k.rgb / max(k.a, 0.02);
-      N = relief(N, px, py, ux, uy, (t.rg - 0.50196) * (1.2 * near)); rough += (t.b - 0.5) * 0.5; ao *= mix(1.0, min(t.a * 2.0, 1.0), 0.5);
+      N = relief(N, px, py, ux, uy, (t.rg - 0.50196) * (0.55 * near)); rough += (t.b - 0.5) * 0.5; ao *= mix(1.0, min(t.a * 2.0, 1.0), 0.5);
     } else {
       vec2 q = abs(on.y) > 0.55 ? vec2(p.z, abs(p.x)) : vec2(p.z, p.y);
       vec3 k = plates(q + 40.0); base *= 1.0 + (k.y - 0.5) * 0.09 * near; base *= 1.0 - (k.x * 0.42 + k.z * 0.25) * near; rough += (k.y - 0.5) * 0.1; ao *= 1.0 - 0.5 * k.x * near;
@@ -3015,13 +3015,14 @@ vec3 C(vec2 o) { return textureLod(uA, vUV + o * uPxl, 0.0).rgb; }
 float hue(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
 float W(float l) { vec4 t = textureLod(uA, vUV, l); return uKind > 0.5 ? 1.0 - t.a : dot(t.rgb, vec3(0.3, 0.55, 0.15)); }
 void main() {
-  float hi = 0.0, lo = 9.0, deep = 0.0, worn = 0.0;
+  float hi = 0.0, lo = 9.0, top = 0.0, deep = 0.0, worn = 0.0;
   // darker than both sides, in any of four directions, at two widths: a groove. An edge between two colours is only darker than one side
-  for (int i = 0; i < 4; i++) { float a = float(i) * 0.785398; vec2 d = vec2(cos(a), sin(a)); for (int j = 0; j < 2; j++) { float r = j == 0 ? 2.4 : 4.6, p = L(d * r), m = L(-d * r); hi = max(hi, min(p, m)); lo = min(lo, max(p, m)); } }
+  for (int i = 0; i < 4; i++) { float a = float(i) * 0.785398; vec2 d = vec2(cos(a), sin(a)); for (int j = 0; j < 2; j++) { float r = j == 0 ? 2.4 : 4.6, p = L(d * r), m = L(-d * r); hi = max(hi, min(p, m)); lo = min(lo, max(p, m)); top = max(top, max(p, m)); } }
   // judged at five places and averaged: a slanting line two pixels wide would look like a string of beads otherwise
   for (int i = 0; i < 5; i++) { float c = L(i > 3 ? vec2(0.0) : i < 2 ? vec2(float(i) * 2.0 - 1.0, 0.0) : vec2(0.0, float(i) * 2.0 - 5.0)); deep += 0.2 * smoothstep(0.05, 0.32, (hi - c) / (hi + 0.16)); worn += 0.2 * smoothstep(0.12, 0.5, (c - lo) / (lo + 0.3)); }
   if (uKind < 0.5) deep *= smoothstep(0.13, 0.04, hue(C(vec2(0.0))) - hue((C(vec2(5.0, 0.0)) + C(vec2(-5.0, 0.0)) + C(vec2(0.0, 5.0)) + C(vec2(0.0, -5.0))) * 0.25));
-  if (uKind > 0.5) worn = 0.0; float mid = W(2.6) - W(6.0);
+  if (uKind > 0.5) worn = 0.0; worn *= smoothstep(0.99, 0.93, max(top, L(vec2(0.0))));   // pure white: the paint of an emblem, not bare metal showing through
+  float mid = W(2.6) - W(6.0);
   gl_FragColor = vec4(1.0 - deep, 0.5 + clamp(-mid * 0.9, -0.3, 0.3) + deep * 0.16 - worn * 0.12, deep, worn); }` };
 SH.slopes = { hdr: true, lazy: true, vs: FS_VS, fs: `varying vec2 vUV; uniform sampler2D uA; uniform vec2 uPxl; uniform float uKind;
 float h(float x, float y) { return textureLod(uA, vUV + vec2(x, y) * uPxl, 0.0).r; }
@@ -3363,7 +3364,7 @@ const AC_DEFS = [
     id: 'f16', era: 'jet', name: 'F-16V 毒蛇', en: 'F-16V VIPER', country: '美國', first: 1974, len: 15.06, span: 9.96, cg: 7.3, hitL: 15.65,
     gun: 'M61A1 20 mm 機砲', note: '單發動機輕型戰機，腹部進氣口加無框泡型座艙罩，塗裝是台灣空軍新的 6728 號機，背上有適形油箱。最佳轉向速率 41°/秒、滾轉 240°/秒，近距纏鬥最靈活。',
     // the greys of the detailed model: dark on the back and the wings, light in front, below and on the fin; pale low-visibility insignia
-    paint: { pattern: 0, top: '#5a636c', bot: '#9da3a7', c2: '#5a636c', c3: '#535c65', scale: 0.3, rad: '#9fa5a9', radZ: 4.2, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [3.15, 9.4, 0.21] }, { side: [12.2, 0.4, 0.17] }], markCol: '#afb5b9', markCol2: '#e9edee', plain: 1 },
+    paint: { pattern: 0, top: '#5a636c', bot: '#9da3a7', c2: '#5a636c', c3: '#535c65', scale: 0.3, rad: '#9fa5a9', radZ: 4.2, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [3.15, 9.4, 0.36] }, { side: [11.415, 0.435, 0.195] }], markCol: '#123fb0', markCol2: '#ffffff' },
     st: { hp: 174, vab: 1388, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 34, wb: 41, wh: 15, roll: 240, resp: 8,
       abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 510 },
     loadout: [['aim120', 4], ['aim9m', 2]],
@@ -3401,7 +3402,7 @@ const AC_DEFS = [
     id: 'f22', era: 'jet', name: 'F-22A 猛禽', en: 'F-22A RAPTOR', country: '美國', first: 1997, len: 18.92, span: 13.56,
     gun: 'M61A2 20 mm 機砲', note: '匿蹤戰機，飛彈全部收在機身裡：機腹左右兩間主彈艙放 6 枚中程彈，進氣道兩側的側彈艙各放 1 枚響尾蛇，發射時艙門才打開。不開後燃器也能飛到 1,361 km/h（超音速巡航）。',
     // the two greys of the detailed model (c3 has the largest share)
-    paint: { pattern: 1, top: '#74787b', bot: '#807e7a', c2: '#5c6064', c3: '#878b8d', scale: 0.3, glass: '#8a6a2c', metal: 0.12, gloss: 0.3, lines: 0.35 },
+    paint: { pattern: 1, top: '#74787b', bot: '#807e7a', c2: '#5c6064', c3: '#878b8d', scale: 0.3, glass: '#8a6a2c', metal: 0.12, gloss: 0.3 },
     st: { hp: 297, vab: 1510, vmax: 1361, vtab: 742, vt: 498, vc: 810, vr: 144, vs: 288, vcl: 603, aab: 47, acc: 28, wb: 40, wh: 16, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 480 },
     loadout: [['aim120', 6], ['aim9m', 2]], bays: true,   // missiles inside (see BAY in 50_plane.js)
@@ -3435,7 +3436,7 @@ const AC_DEFS = [
     id: 'f15', era: 'jet', name: 'F-15EX 鷹 II', en: 'F-15EX EAGLE II', country: '美國', first: 2021, len: 19.43, span: 13.05,
     gun: 'M61A1 20 mm 機砲（加特林）', note: '鷹式戰機家族最新的一型：雙座、雙發，機身兩側貼著適形油箱。極速 1,552 km/h 全場最快、生命值 296；加特林機砲要先轉 0.8 秒才全速，射速每秒 60 發。',
     // two greys in large patches, like the detailed model
-    paint: { pattern: 1, top: '#80868a', bot: '#83898c', c2: '#5a6671', c3: '#7d8387', scale: 0.24, rad: '#69717a', radZ: 1.55, glass: '#6e5a36', metal: 0.06, gloss: 0.32, lines: 0.4 },
+    paint: { pattern: 1, top: '#80868a', bot: '#83898c', c2: '#5a6671', c3: '#7d8387', scale: 0.24, rad: '#69717a', radZ: 1.55, glass: '#6e5a36', metal: 0.06, gloss: 0.32 },
     // M61A1: 60 rounds/s, 511 damage/s, spins up in 0.8 s; overheats after 5.98 s of fire, cools 16 %/s, 6.25 s to recover
     st: { hp: 296, vab: 1552, vmax: 987, vtab: 797, vt: 513, vc: 882, vr: 216, vs: 288, vcl: 620, aab: 49, acc: 30, wb: 36, wh: 15, roll: 190, resp: 6,
       abFuel: 18.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
@@ -3488,7 +3489,7 @@ const AC_DEFS = [
   {
     id: 'f14', era: 'jet', name: 'F-14A 雄貓', en: 'F-14A TOMCAT', country: '美國', first: 1970, len: 19.1, span: 19.55,
     gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大。',
-    paint: { pattern: 0, top: '#a3a7a9', bot: '#b2b6b8', c2: '#a3a7a9', c3: '#a3a7a9', scale: 0.3, rad: '#a9adaf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42, lines: 0.5 },
+    paint: { pattern: 0, top: '#a3a7a9', bot: '#b2b6b8', c2: '#a3a7a9', c3: '#a3a7a9', scale: 0.3, rad: '#a9adaf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
     st: { hp: 251, vab: 1240, vmax: 739, vtab: 580, vt: 431, vc: 666, vr: 180, vs: 288, vcl: 496, aab: 41, acc: 25, wb: 36, wh: 14, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
     loadout: [['aim54', 4], ['aim9m', 4]],
@@ -3524,7 +3525,7 @@ const AC_DEFS = [
     id: 'f4', era: 'jet', name: 'F-4E 幽靈 II', en: 'F-4E PHANTOM II', country: '美國', first: 1958, len: 19.2, span: 11.71, cg: 9.5,
     gun: 'M61A1 20 mm 機砲（加特林）', note: '越戰時期美軍的主力：雙座、雙發，機頭下方有一門每秒 100 發的加特林機砲。爬升全場最快、後燃器燒得最久、火力很重，但是轉彎吃虧，適合衝進去打了就走。',
     // the camouflage of the detailed model: dark green, medium green and tan over light grey
-    paint: { pattern: 1, top: '#3a4638', bot: '#b9bab1', c2: '#596446', c3: '#8d6f55', scale: 0.4, rad: '#1c1d1f', radZ: 1.38, glass: '#3d4a4c', metal: 0.04, gloss: 0.2, vivid: 1, lines: 0.5, marks: [{ wing: [4.92, 12.3, 0.34] }, { side: [11.85, 0.1, 0.27] }] },
+    paint: { pattern: 1, top: '#3a4638', bot: '#b9bab1', c2: '#596446', c3: '#8d6f55', scale: 0.4, rad: '#1c1d1f', radZ: 1.38, glass: '#3d4a4c', metal: 0.04, gloss: 0.2, vivid: 1, marks: [{ wing: [4.92, 12.3, 0.34] }, { side: [11.85, 0.1, 0.27] }] },
     // M61A1: 100 rounds/s, 372 damage/s, spins up in 0.3 s; overheats after 6.53 s of fire, cools 20 %/s, 5 s to recover
     st: { hp: 285, vab: 1500, vmax: 940, vtab: 531, vt: 382, vc: 666, vr: 216, vs: 254, vcl: 756, aab: 52, acc: 28, wb: 34, wh: 15, roll: 180, resp: 6,
       abFuel: 20, abRegen: 16, flareCd: 1.5, flareDur: 1.5, detect: 3.0, radar: 12, scan: 30,
@@ -3567,7 +3568,7 @@ const AC_DEFS = [
     id: 'su27', era: 'jet', name: 'Su-27 側衛', en: 'SU-27 FLANKER', country: '蘇聯／俄羅斯', first: 1977, len: 21.9, span: 14.7, cg: 10.97, flame: 'ru', tv: 1,
     gun: 'GSh-30-1 30 mm 機砲', note: '大型雙發重戰機，兩個發動機艙分開、尾部有長尾錐，向量噴口會跟著操縱桿轉動。生命值 297 和 F-22 並列最高。',
     // dark grey above, light blue-grey below, white radome, light fin caps (the look of the hi-detail model)
-    paint: { pattern: 0, top: '#484d54', bot: '#9aa9b1', c2: '#484d54', c3: '#41464d', scale: 0.3, rad: '#bfc0b4', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.35, marks: [{ wing: [5.44, 14.86, 0.36] }, { side: [16.98, 2.07, 0.36] }] },
+    paint: { pattern: 0, top: '#484d54', bot: '#9aa9b1', c2: '#484d54', c3: '#41464d', scale: 0.3, rad: '#bfc0b4', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [5.44, 14.86, 0.36] }, { side: [16.98, 2.07, 0.36] }] },
     st: { hp: 297, vab: 1496, vmax: 947, vtab: 780, vt: 506, vc: 846, vr: 180, vs: 288, vcl: 598, aab: 43, acc: 27, wb: 37, wh: 16, roll: 180, resp: 6,
       abFuel: 17.3, abRegen: 12.8, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 12, gunDmg: 15, ammo: 240 },
     loadout: [['r27r', 4], ['r73', 4]],
@@ -3605,7 +3606,7 @@ const AC_DEFS = [
     id: 'su30', era: 'jet', name: 'Su-30 側衛-C', en: 'SU-30 FLANKER-C', country: '俄羅斯', first: 1989, len: 21.935, span: 14.7, cg: 10.97, flame: 'ru', tv: 1,
     gun: 'GSh-30-1 30 mm 機砲', note: '側衛家族的雙座多用途型，機頭加了一對鴨翼，向量噴口會跟著操縱桿轉動。生命值 296，掛 6 枚 R-77 主動雷達彈和 4 枚 R-73，加速比較慢但很耐打。',
     // very dark blue above, light blue below, white radome and fin caps (the look of the hi-detail model)
-    paint: { pattern: 0, top: '#2b3242', bot: '#78a4bb', c2: '#2b3242', c3: '#293040', scale: 0.3, rad: '#cbccc6', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [5.53, 15.13, 0.36] }, { side: [17.09, 2.76, 0.36] }] },
+    paint: { pattern: 0, top: '#2b3242', bot: '#78a4bb', c2: '#2b3242', c3: '#293040', scale: 0.3, rad: '#cbccc6', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [5.53, 15.13, 0.36] }, { side: [17.09, 2.76, 0.36] }] },
     // GSh-30-1: 18 rounds/s, 322 damage/s; overheats after 3.45 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 296, vab: 1456, vmax: 927, vtab: 741, vt: 498, vc: 828, vr: 180, vs: 288, vcl: 582, aab: 36, acc: 22, wb: 36, wh: 15, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
@@ -3680,7 +3681,7 @@ const AC_DEFS = [
     id: 'rafale', era: 'jet', name: '陣風 F3-R', en: 'RAFALE F3-R', country: '法國', first: 1986, len: 15.27, span: 10.9,
     gun: 'GIAT 30M791 30 mm 機砲', note: '法國的鴨翼三角翼雙發戰機。全掛 8 枚 MICA IR 紅外線飛彈：中程也能鎖定（11.5 公里），轉向靈活，也不容易被熱焰彈騙走。',
     // the grey of the detailed model with its faint panel lines, French roundels
-    paint: { pattern: 0, top: '#80858a', bot: '#7c8083', c2: '#80858a', c3: '#80858a', scale: 0.3, rad: '#87857f', radZ: 1.45, glass: '#3f4a4e', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [4.5, 11.05, 0.285] }, { side: [6.98, -0.02, 0.2] }] },
+    paint: { pattern: 0, top: '#80858a', bot: '#7c8083', c2: '#80858a', c3: '#80858a', scale: 0.3, rad: '#87857f', radZ: 1.45, glass: '#3f4a4e', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [4.5, 11.05, 0.285] }, { side: [6.98, -0.02, 0.2] }] },
     // GIAT 30: 24 rounds/s, 365 damage/s; overheats after 2.55 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 204, vab: 1389, vmax: 1230, vtab: 680, vt: 422, vc: 792, vr: 144, vs: 198, vcl: 486, aab: 46, acc: 29, wb: 40, wh: 15, roll: 230, resp: 7,
       abFuel: 15.6, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
@@ -3752,7 +3753,7 @@ const AC_DEFS = [
     id: 'idf', era: 'jet', name: 'F-CK-1 經國號', en: 'F-CK-1 CHING-KUO', country: '中華民國', first: 1989, len: 14.21, span: 9.46,
     gun: 'M61A1 20 mm 機砲', note: '臺灣自製的雙發防禦戰機，兩側進氣口加翼端飛彈。轉向和 F-16 一樣利落，機體更耐打、加速更快。',
     // ROC Air Force air-superiority grey as on the AIDC three-view: darker grey on top, light grey sides and belly
-    paint: { pattern: 0, top: '#9ba1a6', bot: '#d3d6d7', c2: '#9ba1a6', c3: '#9ba1a6', scale: 0.25, rad: '#575c60', radZ: 1.3, glass: '#3b5566', metal: 0.06, gloss: 0.36, lines: 0.3,
+    paint: { pattern: 0, top: '#9ba1a6', bot: '#d3d6d7', c2: '#9ba1a6', c3: '#9ba1a6', scale: 0.25, rad: '#575c60', radZ: 1.3, glass: '#3b5566', metal: 0.06, gloss: 0.36,
       marks: [{ wing: [3.2, 8.78, 0.32] }], markStyle: 'roc', markCol: '#22388c', markCol2: '#f2f2ee' },
     st: { hp: 200, vab: 1400, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 38, wb: 41, wh: 15, roll: 240, resp: 8,
       abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 500 },
@@ -4160,14 +4161,15 @@ const HD_CREDIT = {
   bf109: ['BF 109 F-2 Messerschmitt', 'GRIP420', 'CC BY 4.0'],
 };
 // what each type is painted with: metal, smoothness, depth of the relief, brightness of the paint. Parts with a name of their own in the file are of another material (HD_PART)
-const HD_MAT = { def: [0.04, 0.4, 0.55, 1], idf: [0.04, 0.4, 0.42, 1], f14: [0.04, 0.4, 0.55, 1], f16: [0.04, 0.4, 0.45, 1], f15: [0.04, 0.4, 0.5, 1], f4: [0.04, 0.3, 0.55, 1], rafale: [0.04, 0.4, 0.45, 1], f22: [0.3, 0.46, 0.36, 1], su27: [0.04, 0.4, 0.45, 1], su30: [0.04, 0.4, 0.45, 1], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.55, 1], p51: [0.8, 0.62, 0.5, 1] };
+// (the relief is kept shallow: the player does not want to see the panels)
+const HD_MAT = { def: [0.04, 0.4, 0.25, 1], idf: [0.04, 0.4, 0.3, 1], f14: [0.04, 0.4, 0.32, 1], f16: [0.04, 0.4, 0.3, 1], f15: [0.04, 0.4, 0.3, 1], f4: [0.04, 0.3, 0.32, 1], rafale: [0.04, 0.4, 0.3, 1], f22: [0.3, 0.46, 0.26, 1], su27: [0.04, 0.4, 0.3, 1], su30: [0.04, 0.4, 0.3, 1], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.25, 1], p51: [0.8, 0.62, 0.3, 1] };
 const HD_PART = [[/plume|engine|exhaust/i, [0.85, 0.5, 1, 1]], [/gold/i, [0.95, 0.68, 0, 1]], [/screen/i, [0, 0.88, 0, 1]], [/dark|black/i, [0.02, 0.28, 0.5, 1]], [/pil(ot)?$/i, [0, 0.2, 0.5, 1]]];
 // the exhaust nozzles (tools/hd/nozzles.py): bare metal outside, scorched and sooty inside
 const HD_NOZ = { noz_out: [0.86, 0.56, 1, 1], noz_in: [0.3, 0.3, 1, 1] };
 // corrections to the nozzle data stored in the files: flat two-dimensional nozzles (F-22)
 const HD_FLAME = { f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 // fingerprint and size of each file in models/, filled in by build.py
-const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["beecf1b3",2038240],"f15":["c6cab6ac",1893192],"f16":["b2ff8354",1453016],"f22":["3cb73d8e",1380700],"f4":["6163db2d",2115768],"idf":["dfff1207",1237388],"m2000":["c62d9946",2177228],"mig21":["9b13b517",2088468],"missiles":["4113f24f",688172],"p51":["1c8b2f5c",346288],"rafale":["b949db69",1569084],"spit":["c6c0684e",1299060],"su27":["77961b06",2042636],"su30":["59b49cbf",2125060],"typhoon":["4567ca84",915964]};
+const HD_FILES = {"bf109":["0b0f7d5c",1219916],"f14":["d84c7e15",1958544],"f15":["9e1f0e08",1875240],"f16":["61820b8a",1442092],"f22":["0d9d858a",1346404],"f4":["15ee0802",2077812],"idf":["5659bba8",1208384],"m2000":["713f0363",2162536],"mig21":["10ebf74b",2064152],"missiles":["4113f24f",688172],"p51":["0c03ad34",348856],"rafale":["992954da",1525728],"spit":["495a5409",1293900],"su27":["016df424",1997528],"su30":["dce2e183",2088564],"typhoon":["36d7ee9d",906740]};
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -4388,13 +4390,13 @@ const Skins = {
     const lite = typeof GFX !== 'undefined' && GFX.q === 1, N = lite ? 1024 : 2048, sh = m.shift, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); if (!c) return null;
     const d = m.data; let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, hs = 0; for (let i = 0; i < d.length; i += 9) { if (d[i + 6] === MAT.PROP) continue; z0 = Math.min(z0, d[i + 2]); z1 = Math.max(z1, d[i + 2]); y0 = Math.min(y0, d[i + 1]); y1 = Math.max(y1, d[i + 1]); hs = Math.max(hs, Math.abs(d[i])); }
     const L = z1 - z0, hy = y1 - y0, tot = 2 * hs + 2 * hy, a = hs / tot, b = hy / tot, rng = mulberry(def.id.charCodeAt(0) * 131 + def.id.charCodeAt(1)), prop = def.era === 'prop', P = def.paint;
-    const kx = N / L, ka = a * N / hs, kb = b * N / hy, INK = prop ? 'rgba(20,18,12,' : 'rgba(18,22,26,', thin = P.lines === undefined ? 1 : P.lines;
+    const kx = N / L, ka = a * N / hs, kb = b * N / hy, INK = prop ? 'rgba(20,18,12,' : 'rgba(18,22,26,', thin = P.lines === undefined ? 0.18 : P.lines;
     // light wear shows much more on dark paint, so there it is drawn fainter
     const lum = hexRGB(P.top).reduce((p, q) => p + q) / 3, lit = Math.min(1, 1.5 * lum / (1 - lum)), pale = al => `rgba(255,255,255,${al * lit})`;
     // sheets in metres, builder coordinates (z from the nose): 0 top, 1 bottom, 2 right side, 3 left side
     const sheet = i => { if (i < 2) c.setTransform(kx, 0, 0, ka, (-sh - z0) * kx, i * a * N); else c.setTransform(kx, 0, 0, kb, (-sh - z0) * kx, (2 * a + (i - 2) * b) * N - y0 * kb); };
-    // how strongly the joints show (paint.lines, 1 = dark lines); the gaps of flaps and rudders (above 0.6) stay clearer than the rest
-    const line = (pts, w, al) => { c.strokeStyle = INK + al * (al > 0.6 ? 0.4 + 0.6 * thin : thin) + ')'; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); };
+    // how strongly the joints show (paint.lines, 1 = dark lines; the player does not want to see them, so they are hardly there); the gaps of flaps and rudders (above 0.6) are a little clearer
+    const line = (pts, w, al) => { c.strokeStyle = INK + al * (al > 0.6 ? 0.05 + 0.95 * thin : thin) + ')'; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); };
     const rivets = (x0, y0_, x1, y1_) => { if (lite) return; const l = Math.hypot(x1 - x0, y1_ - y0_), n = Math.floor(l / 0.062); c.fillStyle = INK + 0.3 * thin + ')'; for (let i = 0; i <= n; i++) { const t = i / n; c.fillRect(x0 + (x1 - x0) * t - 0.0045, y0_ + (y1_ - y0_) * t - 0.0045, 0.009, 0.009); } };
     const door = (x, y, w, h, tone) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, Math.min(w, h) * 0.18); else c.rect(x, y, w, h); if (tone) { c.fillStyle = tone > 0 ? pale(tone) : `rgba(0,0,0,${-tone})`; c.fill(); } c.strokeStyle = INK + 0.5 * thin + ')'; c.lineWidth = 0.011; c.stroke(); };
     // fuselage outline at a station, from the widest body part
@@ -4402,7 +4404,7 @@ const Skins = {
     const zs = m.bodies.map(q => q.st), zA = Math.min(...zs.map(s => s[0].z)), zB = Math.max(...zs.map(s => s[s.length - 1].z)), len = zB - zA;
     c.lineCap = 'butt'; c.lineJoin = 'round';
     // broad tone changes first: slightly different batches of paint per area
-    for (let i = 0; i < 4; i++) { sheet(i); for (let k = 0; k < 46; k++) { const z = zA + rng() * len, w = 0.3 + rng() * 1.3, y = i < 2 ? rng() * hs : y0 + rng() * hy, h = 0.15 + rng() * 0.6; c.fillStyle = rng() < 0.5 ? pale(0.028) : 'rgba(0,0,0,0.04)'; c.fillRect(z, y, w, h); } }
+    for (let i = 0; i < 4; i++) { sheet(i); for (let k = 0; k < 46; k++) { const z = zA + rng() * len, w = 0.3 + rng() * 1.3, y = i < 2 ? rng() * hs : y0 + rng() * hy, h = 0.15 + rng() * 0.6; c.fillStyle = rng() < 0.5 ? pale(0.018) : 'rgba(0,0,0,0.025)'; c.fillRect(z, y, w, h); } }
     // wings and tails, seen from above and below
     for (const { secs, o } of m.wings) {
       const X = secs.map(s => Math.abs(s[0])), xi = X[0], xo = X[X.length - 1], big = xo - xi > 2.2, at = (x, q) => { let i = 0; while (i < secs.length - 2 && X[i + 1] < x) i++; const A = secs[i], B = secs[i + 1], u = clamp((x - X[i]) / (X[i + 1] - X[i] || 1), 0, 1), le = lerp(A[1], B[1], u), te = lerp(A[2], B[2], u); return le + (te - le) * q; };
@@ -4414,22 +4416,22 @@ const Skins = {
         if (big) { // flap and aileron with their gaps, actuator doors
           const xm = lerp(root, xo, prop ? 0.52 : 0.58), xe = lerp(root, xo, 0.95), xf = lerp(root, xo, 0.04), hg = prop ? 0.77 : 0.76; if (prop && def.id === 'zero') { c.fillStyle = 'rgba(255,255,250,0.1)'; c.beginPath(); for (let i = 0; i <= 8; i++) { const x = lerp(xm, xe, i / 8); c.lineTo(at(x, hg), x); } for (let i = 8; i >= 0; i--) { const x = lerp(xm, xe, i / 8); c.lineTo(at(x, 1), x); } c.fill(); }
           span(hg, 0.03, 0.72, xf, xm - 0.03); span(hg, 0.03, 0.72, xm + 0.03, xe); for (const x of [xf, xm - 0.03, xm + 0.03, xe]) rib(x, hg, 1, 0.024, 0.7); for (let i = 0; i < 4; i++) { const x = lerp(xf, xe, (i + 0.5) / 4); if (s) { c.fillStyle = INK + '0.22)'; c.fillRect(at(x, hg) - 0.3, x - 0.045, 0.62, 0.09); } }
-          for (let i = 0; i < (s ? 9 : 5); i++) { const x = lerp(root + 0.2, xo - 0.5, rng()), w = 0.18 + rng() * 0.24; door(at(x, 0.18 + rng() * 0.45), x, w, 0.12 + rng() * 0.16, (rng() - 0.5) * 0.08); }
+          for (let i = 0; i < (s ? 9 : 5); i++) { const x = lerp(root + 0.2, xo - 0.5, rng()), w = 0.18 + rng() * 0.24; door(at(x, 0.18 + rng() * 0.45), x, w, 0.12 + rng() * 0.16, (rng() - 0.5) * 0.05); }
           if (def.id === 'zero' && !s) { c.strokeStyle = 'rgba(160,36,28,0.75)'; c.lineWidth = 0.022; c.beginPath(); c.moveTo(at(root + 0.55, 0.2), root + 0.55); c.lineTo(at(root + 0.55, 0.72), root + 0.55); c.lineTo(at(xo - 0.9, 0.72), xo - 0.9); c.stroke(); }
           if (!prop && !s) { c.fillStyle = INK + '0.1)'; c.beginPath(); c.moveTo(at(root, 0.24), root); c.lineTo(at(root + 0.52, 0.3), root + 0.52); c.lineTo(at(root + 0.52, 0.72), root + 0.52); c.lineTo(at(root, 0.72), root); c.fill(); } // walkway
         }
-        for (let i = 0; i < (big ? 90 : 24); i++) { const x = lerp(root, xo, rng()), z = at(x, 0.1 + rng() * 0.75), l = 0.15 + rng() * 0.75; c.strokeStyle = rng() < 0.7 ? `rgba(24,20,14,${0.035 + rng() * 0.06})` : pale(0.02 + rng() * 0.05); c.lineWidth = 0.012 + rng() * 0.05; c.beginPath(); c.moveTo(z, x); c.lineTo(z + l, x + (rng() - 0.5) * 0.03); c.stroke(); }
+        for (let i = 0; i < (big ? 90 : 24); i++) { const x = lerp(root, xo, rng()), z = at(x, 0.1 + rng() * 0.75), l = 0.15 + rng() * 0.75; c.strokeStyle = rng() < 0.7 ? `rgba(24,20,14,${0.015 + rng() * 0.03})` : pale(0.01 + rng() * 0.02); c.lineWidth = 0.03 + rng() * 0.07; c.beginPath(); c.moveTo(z, x); c.lineTo(z + l, x + (rng() - 0.5) * 0.03); c.stroke(); }
       }
     }
     // vertical tails on the side sheets
     for (const { secs, o } of m.fins) { const oy = o.y || 0, ch = Math.cos((o.cant || 0) * DEG), at = (h, q) => { let i = 0; while (i < secs.length - 2 && Math.abs(secs[i + 1][0]) < Math.abs(h)) i++; const A = secs[i], B = secs[i + 1], u = clamp((h - A[0]) / (B[0] - A[0] || 1), 0, 1); return lerp(lerp(A[1], B[1], u), lerp(A[2], B[2], u), q); }, H = secs[secs.length - 1][0], big = H > 1; for (const s of [2, 3]) { sheet(s); const curve = (q, w, al, h0 = 0, h1 = H * 0.98) => { const p = []; for (let i = 0; i <= 10; i++) { const h = lerp(h0, h1, i / 10); p.push([at(h, q), oy + h * ch]); } line(p, w, al); }; curve(0.12, 0.011, 0.4); if (big) { curve(0.42, 0.011, 0.4); curve(prop ? 0.55 : 0.72, 0.028, 0.72, H * 0.12, H * 0.86); for (const h of [0.12, 0.86]) line([[at(H * h, prop ? 0.55 : 0.72), oy + H * h * ch], [at(H * h, 1), oy + H * h * ch]], 0.022, 0.68); for (const h of [0.22, 0.42, 0.62, 0.8]) { line([[at(H * h, 0.03), oy + H * h * ch], [at(H * h, 0.7), oy + H * h * ch]], 0.011, 0.36); rivets(at(H * h, 0.05), oy + H * h * ch + 0.03, at(H * h, 0.68), oy + H * h * ch + 0.03); } } } }
-    // fuselage: frames, stringers, doors, streaks
+    // fuselage: frames, stringers, doors, streaks (all of it faint, the dirt broad and soft: the player does not want to see lines on the aircraft)
     const fr = []; for (let z = zA + 0.55; z < zB - 0.2; z += 0.5 + rng() * 0.62) fr.push(z);
     for (const s of [0, 1, 2, 3]) {
       sheet(s); const side = s > 1; fr.forEach((z, i) => { const B = bodyAt(z); if (B.w < 0.05) return; if (side) { line([[z, B.b], [z, B.t]], 0.012, 0.42); rivets(z + 0.035, B.b, z + 0.035, B.t); } else { line([[z, 0], [z, B.w]], 0.012, 0.42); rivets(z + 0.035, 0, z + 0.035, B.w); }
         const zn = fr[i + 1]; if (!zn) return; const C = bodyAt(zn); for (const q of side ? [0.3, 0.56, 0.8] : [0.42]) if (rng() < 0.82) line(side ? [[z, lerp(B.b, B.t, q)], [zn, lerp(C.b, C.t, q)]] : [[z, B.w * q], [zn, C.w * q]], 0.011, 0.34);
-        if (rng() < 0.62) { const w = (zn - z) * (0.35 + rng() * 0.4), h = side ? (B.t - B.b) * (0.12 + rng() * 0.16) : B.w * 0.3; door(z + (zn - z - w) * rng(), side ? lerp(B.b, B.t, 0.16 + rng() * 0.5) : B.w * (0.06 + rng() * 0.2), w, h, (rng() - 0.5) * 0.09); } });
-      for (let i = 0; i < 150; i++) { const z = zA + rng() * len, B = bodyAt(z), y = side ? lerp(B.b, B.t, rng()) : rng() * B.w, l = 0.15 + rng() * 0.9; c.strokeStyle = rng() < 0.68 ? `rgba(24,20,14,${0.03 + rng() * 0.07})` : pale(0.02 + rng() * 0.05); c.lineWidth = 0.01 + rng() * 0.05; c.beginPath(); c.moveTo(z, y); c.lineTo(z + l, y + (rng() - 0.5) * 0.04); c.stroke(); }
+        if (rng() < 0.62) { const w = (zn - z) * (0.35 + rng() * 0.4), h = side ? (B.t - B.b) * (0.12 + rng() * 0.16) : B.w * 0.3; door(z + (zn - z - w) * rng(), side ? lerp(B.b, B.t, 0.16 + rng() * 0.5) : B.w * (0.06 + rng() * 0.2), w, h, (rng() - 0.5) * 0.05); } });
+      for (let i = 0; i < 150; i++) { const z = zA + rng() * len, B = bodyAt(z), y = side ? lerp(B.b, B.t, rng()) : rng() * B.w, l = 0.15 + rng() * 0.9; c.strokeStyle = rng() < 0.68 ? `rgba(24,20,14,${0.015 + rng() * 0.03})` : pale(0.01 + rng() * 0.02); c.lineWidth = 0.03 + rng() * 0.07; c.beginPath(); c.moveTo(z, y); c.lineTo(z + l, y + (rng() - 0.5) * 0.04); c.stroke(); }
       // soot: around the nozzles (jets) or behind the exhaust stubs (piston engines)
       if (!prop) { const zn = Math.min(...m.flames.map(f => f.p[2] + sh)) - 1.6, g = c.createLinearGradient(zn - 0.9, 0, zn + 1.6, 0); g.addColorStop(0, 'rgba(26,22,18,0)'); g.addColorStop(1, 'rgba(26,22,18,0.4)'); c.fillStyle = g; c.fillRect(zn - 0.9, side ? y0 : 0, 3.4, side ? Math.max(0.1, bodyAt(zn).t - y0) : 1.1); }
       else if (side || s === 1) { const z = 2.0, yy = side ? -0.12 : 0.42, g = c.createLinearGradient(z, 0, z + 3.4, 0); g.addColorStop(0, 'rgba(16,14,12,0.6)'); g.addColorStop(0.25, 'rgba(22,19,16,0.34)'); g.addColorStop(1, 'rgba(30,26,22,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(z, yy - 0.05); c.lineTo(z + 3.4, yy - 0.3); c.lineTo(z + 3.4, yy + 0.14); c.lineTo(z, yy + 0.07); c.fill(); }
@@ -4504,7 +4506,7 @@ const Skins = {
   emblem(c, k, r, P) {
     const star = (R2, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R2 * 0.382 : R2; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }, disc = (R2, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.fill(); };
     if (k === 'jp') { disc(r, P.markCol || '#b8241b'); return; }
-    if (k === 'roc') { if (!P.plain) disc(r * 1.06, '#f2f2ee'); disc(r, P.markCol || '#22388c'); c.fillStyle = P.markCol2 || '#f2f2ee'; for (let i = 0; i < 12; i++) { c.save(); c.rotate(i * Math.PI / 6); c.beginPath(); c.moveTo(-r * 0.12, -r * 0.42); c.lineTo(0, -r * 0.8); c.lineTo(r * 0.12, -r * 0.42); c.fill(); c.restore(); } disc(r * 0.4, P.markCol || '#22388c'); disc(r * 0.355, P.markCol2 || '#f2f2ee'); return; }
+    if (k === 'roc') { disc(r * 1.075, P.markCol2 || '#f2f2ee'); disc(r, P.markCol || '#22388c'); c.fillStyle = P.markCol2 || '#f2f2ee'; for (let i = 0; i < 12; i++) { c.save(); c.rotate(i * Math.PI / 6); c.beginPath(); c.moveTo(-r * 0.12, -r * 0.42); c.lineTo(0, -r * 0.8); c.lineTo(r * 0.12, -r * 0.42); c.fill(); c.restore(); } disc(r * 0.4, P.markCol || '#22388c'); disc(r * 0.355, P.markCol2 || '#f2f2ee'); return; }
     if (k === 'ru') { star(r * 1.18, '#f4f2ec'); star(r, '#b5201c'); return; }
     if (k === 'raf' || k === 'raf2') { disc(r, '#1d2f63'); if (k === 'raf2') disc(r * 0.6, '#e8e6df'); disc(r * 0.4, '#a5241f'); return; }
     if (k === 'fr') { disc(r, '#a5241f'); disc(r * 0.68, '#eceae4'); disc(r * 0.34, '#1f3a7a'); return; }

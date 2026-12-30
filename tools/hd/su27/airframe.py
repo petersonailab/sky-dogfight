@@ -120,15 +120,15 @@ def intake():
     IN = .032; W = [lip]
     for g in (.004, .015, .035): W.append(inset(full(Z2 + g), T + (IN - T) * np.sqrt(1 - (1 - min(g / .035, 1)) ** 2)))
     low, wo, wi = ring(np.full(n, 10.3)), np.arange(n) < no - 2, np.arange(n) > ni + 2
-    for g in (.10, .24, .40, .56, .72, .86, 1.):
+    for g in (.15, .42, .70, 1.):
         z = lerp(Z2 + .035, 11.0, g); drop = lambda q: .20 * smooth(9.0, 10.4, q); a, b = .62, 1.44
         for _ in range(8): a, b = float(wall_i(plate(a) - drop(z[n - 1]))), float(wall_o(plate(b) - drop(z[0])))          # corners between the roof and the walls
         yy = np.where(np.arange(n) < (no + ni) / 2, np.minimum(low[:, 1], plate(b) - drop(z[0])), np.minimum(low[:, 1], plate(a) - drop(z[n - 1]))); xx = np.where(wo, wall_o(yy), np.where(wi, wall_i(yy), q[:, 0])); xr = np.linspace(a, b, 9)[1:-1]
         W.append(inset(np.concatenate([np.c_[xx, yy, z[:n]], np.c_[xr, plate(xr) - drop(z[n:]), z[n:]]]), IN)); W[-1][:, 0] += .036 * smooth(9.8, 10.8, z) * np.clip((1.05 - W[-1][:, 0]) / .3, 0, 1)
     E = W[-1]; C = np.array([1.09, -.30]); e = E[:, :2] - C; h = np.arctan2(e[:, 1], e[:, 0])
-    for g in (.10, .24, .42, .62, .82, 1.): w = float(smooth(0, 1, g)); W.append(np.c_[lerp(C, FAN, w) + lerp(e, np.stack([RF * np.cos(h), RF * np.sin(h)], 1), float(smooth(-.05, .8, g))), np.full(len(e), lerp(11.0, ZF, g))])
-    W = np.array(W); W = np.concatenate([W, W[:, :1]], 1); v = length(W[7]); both('duct', W, np.stack([W[..., 2], np.repeat(v[None], len(W), 0)], -1), 'ductin', split=False, flip=True)
-    h = np.linspace(0, 2 * np.pi, 33); P = np.array([np.stack([FAN[0] + r * np.cos(h), FAN[1] + r * np.sin(h), np.full(33, z)], 1) for r, z in ((RF + .01, ZF), (.32, ZF - .01), (.19, ZF - .02), (.12, ZF - .12), (0, ZF - .22))]); both('fan', P, P[..., :2] - FAN, 'fan', split=False)
+    for g in (.16, .40, .68, 1.): w = float(smooth(0, 1, g)); W.append(np.c_[lerp(C, FAN, w) + lerp(e, np.stack([RF * np.cos(h), RF * np.sin(h)], 1), float(smooth(-.05, .8, g))), np.full(len(e), lerp(11.0, ZF, g))])
+    W = np.array(W); W = np.concatenate([W, W[:, :1]], 1); v = length(W[6]); both('duct', W, np.stack([W[..., 2], np.repeat(v[None], len(W), 0)], -1), 'ductin', split=False, flip=True)
+    h = np.linspace(0, 2 * np.pi, 25); P = np.array([np.stack([FAN[0] + r * np.cos(h), FAN[1] + r * np.sin(h), np.full(25, z)], 1) for r, z in ((RF + .01, ZF), (.32, ZF - .01), (.19, ZF - .02), (.12, ZF - .12), (0, ZF - .22))]); both('fan', P, P[..., :2] - FAN, 'fan', split=False)
 
 
 # ---------------------------------------------------------------- wings: fixed part up to the hinge, one flaperon on each side, outer part behind it

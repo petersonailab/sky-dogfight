@@ -10,8 +10,8 @@ from kit.coat import BLACK, WHITE, T8, View, blend, bmap, decal, detail, gap, gr
 LIGHT, DARK, NOSE, TANK, INK = rgb('80868a'), rgb('5a6671'), rgb('69717a'), rgb('868b8d'), rgb('1a1b1d')
 SEAM, STRIP, STEEL, SOOT = rgb('3b4045'), rgb('b3a35a'), rgb('6d675f'), rgb('1e1c1b')
 # Measured on photographs: the painted sides show next to nothing (joints 4-7 % darker than the paint beside them), the underside of the wings 3-10 %, the engine bays up to 15 %.
-# JOINTS: see coat.detail, METAL: the same for the charts with the bare metal and the doors underneath, BOLTS: rows of screws, PRINT: stencils
-JOINTS, METAL, BOLTS, PRINT = .28, .55, .5, .8
+# They are set fainter than that on purpose (see kit/coat.py). JOINTS: see coat.detail, GAPS: see coat.gap, METAL: the same as JOINTS for the charts with the bare metal and the doors underneath, BOLTS: rows of screws, PRINT: stencils
+JOINTS, GAPS, METAL, BOLTS, PRINT = .12, .30, .28, .25, .7
 
 # ---------------------------------------------------------------- places on the charts of the body
 CH = None                     # the chart that is being painted
@@ -158,7 +158,7 @@ def front(ch, side):
     im, r = star(); decal(ch, im, 5.80, .41, .84, .84 / r, s, a=.92); im, r = number('0004', SEAM, .17, .40); decal(ch, im, 2.53, .075, .085 * r, .085, s, a=.8); label(ch, 'PILOT  AF 20-0004', 4.12, 1.055, .62, s, a=.92); label(ch, 'WSO  EAGLE II', 4.05, .985, .48, s, a=.92)
     for z0, y0 in ((5.43, 1.205), (6.70, 1.345)): ch.mix(ch.poly([P((z0 - .045, y0 + .04), (z0 + .045, y0 + .04), (z0, y0 - .045), (z0 - .045, y0 + .04))]), rgb('c9cac6'), .92)
     for t, z0, y0, w in (('RESCUE', 4.98, .985, .20), ('DANGER  CANOPY JETTISON', 5.42, 1.105, .34), ('NO STEP', 6.35, 1.18, .15), ('STATIC PORT KEEP CLEAR', 3.95, -.085, .26), ('GROUND HERE', 4.52, -.085, .15), ('LOX', 5.45, .74, .08), ('PRESS TO OPEN', 2.93, .48, .16), ('NO PUSH', 1.9, .12, .15), ('HYD FLUID', 6.05, .16, .12), ('JACK POINT', 5.0, -.12, .13)): label(ch, t, z0, y0, w, s, SEAM if t != 'RESCUE' else INK, a=.75)
-    ch.mix(ch.poly([P((4.80, .955), (4.86, 1.015), (4.86, .955), (4.80, .955))]), INK, .8); ch.mix(ch.dots([(q, v_side(q, w)) for q, w in ((3.30, .06), (2.98, -.01), (3.62, .50))], .062), rgb('5f656a'), .55); ch.mix(ch.lines([closed([(3.95 + .035 * np.cos(t), v_side(3.95, .60) + .10 * np.sin(t)) for t in np.linspace(0, 6.3, 17)])], .007), BLACK, .34)
+    ch.mix(ch.poly([P((4.80, .955), (4.86, 1.015), (4.86, .955), (4.80, .955))]), INK, .8); ch.mix(ch.dots([(q, v_side(q, w)) for q, w in ((3.30, .06), (2.98, -.01), (3.62, .50))], .062), rgb('5f656a'), .55); gap(ch, [closed([(3.95 + .035 * np.cos(t), v_side(3.95, .60) + .10 * np.sin(t)) for t in np.linspace(0, 6.3, 17)])], .007, .34)
     # below: gear doors, lights, stains; exhaust slots behind the canopy
     ch.mix(ch.poly([P((7.20, 1.20), (7.44, 1.22), (7.44, 1.36), (7.32, 1.33), (7.20, 1.20))]), rgb('17181a'), .93); ch.mix(ch.lines([P((q, 1.215), (q + .01, 1.34)) for q in (7.30, 7.35, 7.40)], .007), rgb('6d7276'), .8)
     wear(ch, maj); streaks(ch, 3.48, .7); streaks(ch, 6.94, .6); m = smooth(-.05, -.22, y) * smooth(4.4, 5.4, z) * np.clip(.15 + ch.noise(.07, 10, 79) * .6, 0, 1); ch.mix(m * .45, rgb('3a352f')); ch.mix(smooth(.35, .02, z) * .35, rgb('3c4044')); f = np.exp(-z / .5) * np.clip(ch.noise(.018, 1.2, 80) - .5, 0, 1); ch.mix(f * .5, rgb('b9bcbd'))
@@ -176,7 +176,7 @@ def top(ch, side):
     for a, b in ((7.62, 7.72), (7.79, 7.89)): [panel_(ch, poly((a, c), (a, c + .20), (b, c + .20), (b, c))[:-1], .82) for c in (.91, 1.165)]
     for q in (vent1, vent2): bolts(ch, q[:-1])
     ch.mix(ch.poly([poly((8.70, .885), (8.70, 1.365), (8.86, 1.365), (8.86, .885))]), rgb('17181a'), .95); ch.mix(ch.lines([T((8.70, q), (8.86, q)) for q in np.arange(.93, 1.35, .048)], .011), rgb('787e82'), .85)
-    q = poly((7.55, .0), (7.55, .255), (7.92, .26), (7.92, .0)); ch.mix(ch.poly([q]), rgb('141518'), .97); ch.mix(ch.lines([T((7.55, w), (7.92, w)) for w in np.arange(.03, .25, .036)] + [T((q_, .0), (q_, .255)) for q_ in (7.67, 7.80)], .008), rgb('676d72'), .85); ch.mix(ch.lines([q], .010), BLACK, .55); ch.mix(ch.dots([(8.08, 0)], .09), rgb('34383b'), .9)
+    q = poly((7.55, .0), (7.55, .255), (7.92, .26), (7.92, .0)); ch.mix(ch.poly([q]), rgb('141518'), .97); ch.mix(ch.lines([T((7.55, w), (7.92, w)) for w in np.arange(.03, .25, .036)] + [T((q_, .0), (q_, .255)) for q_ in (7.67, 7.80)], .008), rgb('676d72'), .85); gap(ch, [q], .010, .55); ch.mix(ch.dots([(8.08, 0)], .09), rgb('34383b'), .9)
     if cowl.any():          # hinged cowl: chart coordinates are z and x
         R = [C((5.62, .78), (5.62, 1.47)), C((6.30, .75), (6.30, 1.50)), C((5.49, 1.12), (6.95, 1.12)), C((6.84, .75), (6.84, 1.51))]; gap(ch, R, .005, .20); ch.mix(ch.dots(coat.rivet_rows(R, .05), .003), BLACK, .14); ch.mix(smooth(5.545, 5.535, z) * cowl, rgb('6c7176'), .8); gap(ch, [C((6.945, .7), (6.945, 1.6))], .009, .44); label(ch, 'NO STEP', 6.05, -s * 1.30, .22, 1, SEAM, 0, 90 * s)
     if side == 'R':          # gun: louvres of its bay, soot in front of the muzzle
@@ -207,7 +207,7 @@ def back(ch, side):
     maj = [T((13.0, 1.41), (14.95, 1.41)), T((13.16, 1.41), (13.16, 1.97)), T((13.87, 1.41), (13.87, 1.97)), T((14.93, .12), (14.93, 2.0)), T((13.0, .20), (13.6, .12), (16.6, .12)), T((14.2, .12), (14.2, 1.40)), T((13.0, 1.32), (14.93, 1.30), (16.6, 1.31)), T((15.62, .12), (15.62, 1.31)), T((16.25, .12), (16.25, 1.31)), T((13.05, 1.60), (14.14, 1.60))]
     mnr = [poly((13.58, .62), (13.58, .93), (13.85, .93), (13.85, .62)), T((13.37, 1.41), (13.37, 1.97)), T((14.4, 1.41), (14.4, 1.97)), T((13.0, .70), (15.6, .70)), T((14.93, 1.0), (15.62, 1.0)), T((15.3, 1.31), (15.3, 1.75)), T((15.95, .12), (15.95, 1.31)), *[T((15.62, q), (16.58, q)) for q in (.42, .70, .98)], T((13.0, .06), (16.3, .06)), T((15.1, 1.55), (16.2, 1.56))]
     P = [poly((13.02, .14), (13.02, .68), (14.18, .68), (14.18, .14)), poly((13.02, .72), (14.18, .72), (14.18, 1.29), (13.02, 1.29)), poly((14.22, .14), (14.91, .14), (14.91, .68), (14.22, .68)), poly((14.22, .72), (14.91, .72), (14.91, 1.28), (14.22, 1.28))]; detail(ch, maj, mnr, maj + mnr[3:5], (), [(q, v_top(q, w)) for q, w in ((13.3, .35), (14.6, 1.12), (13.95, 1.0), (15.2, .45))], P, k=.40); ch.mix(ch.dots(coat.rivet_rows([*maj[6:9], *mnr[6:10]], .035, .014), .0036), BLACK, .36)
-    c = (15.29, v_top(15.29, 1.317)); ch.mix(ch.dots([c], .105), rgb('6b7074'), .6); ch.mix(ch.lines([np.array([(c[0] + .10 * np.cos(t), c[1] + .10 * np.sin(t)) for t in np.linspace(0, 6.3, 25)])], .006), BLACK, .36); q = poly((14.35, .32), (14.35, .56), (14.62, .56), (14.62, .32)); ch.mix(ch.poly([q]), rgb('1a1b1d'), .92); ch.mix(ch.lines([T((14.36, w), (14.61, w)) for w in np.arange(.35, .56, .04)], .009), rgb('72787c'), .85); label(ch, 'NO STEP', 14.05, -s * 1.75, .2, 1, SEAM, 0); label(ch, 'HOT EXHAUST', 15.35, -s * .85, .34, 1, SEAM, 0)
+    c = (15.29, v_top(15.29, 1.317)); ch.mix(ch.dots([c], .105), rgb('6b7074'), .6); gap(ch, [np.array([(c[0] + .10 * np.cos(t), c[1] + .10 * np.sin(t)) for t in np.linspace(0, 6.3, 25)])], .006, .36); q = poly((14.35, .32), (14.35, .56), (14.62, .56), (14.62, .32)); ch.mix(ch.poly([q]), rgb('1a1b1d'), .92); ch.mix(ch.lines([T((14.36, w), (14.61, w)) for w in np.arange(.35, .56, .04)], .009), rgb('72787c'), .85); label(ch, 'NO STEP', 14.05, -s * 1.75, .2, 1, SEAM, 0); label(ch, 'HOT EXHAUST', 15.35, -s * .85, .34, 1, SEAM, 0)
     wear(ch, maj, 1.1); ch.mix(smooth(14.8, 15.7, z) * (1 - a) * np.clip(.25 + ch.noise(.06, 8, 75) * .5, 0, 1) * .4, rgb('4b4640')); ch.mix(np.exp(-((x - A.fin_mid(z) + .10) / .04) ** 2) * smooth(15.2, 15.5, z) * .30, rgb('3a3835')); ch.mix(smooth(16.50, 16.62, z) * np.clip(.5 + ch.noise(.04, 3, 78) * .4, 0, 1) * smooth(1.33, 1.30, x) * .6, SOOT)
 
 
@@ -274,7 +274,7 @@ def wing(ch, up, side):
         if side == 'R': im, r = star(); decal(ch, im, 13.30, 5.18, 1.10, 1.10 / r, -1, 0, -90, .92)
         for a, b in ((12.1, 3.5), (13.5, 3.0)): label(ch, 'NO STEP', a, s * -b, .18, -1, SEAM, 0)
         ch.mix(ch.poly([C((10.6, 2.80), (13.3, 2.80), (13.3, 3.06), (10.75, 3.06))]), rgb('70757a'), .35); ch.mix(ch.poly([C((11.95, 4.02), (13.8, 4.02), (13.8, 4.18), (12.0, 4.18))]), rgb('70757a'), .35)
-    wear(ch, maj); ch.mix(smooth(.05, .012, c) * np.clip(.3 + ch.noise(.014, 9, 41) * .4 + ch.noise(.10, 3, 40) * .2, 0, 1), rgb('b1b2ae'), .45); hz = np.where(x < 3.96, 14.18, 14.23 + (x - 3.96) * .331); streaks(ch, np.where(x < 5.62, hz + .01, 99), .45); ch.mix(smooth(.02, .0, np.abs(z - hz)) * (x < 5.62) * .30, rgb('2c2d2f'))
+    wear(ch, maj); ch.mix(smooth(.05, .012, c) * np.clip(.3 + ch.noise(.014, 9, 41) * .4 + ch.noise(.10, 3, 40) * .2, 0, 1), rgb('b1b2ae'), .45); hz = np.where(x < 3.96, 14.18, 14.23 + (x - 3.96) * .331); streaks(ch, np.where(x < 5.62, hz + .01, 99), .45); ch.mix(smooth(.02, .0, np.abs(z - hz)) * (x < 5.62) * .30 * GAPS, rgb('2c2d2f'))
 
 
 def stab(ch, up):
@@ -344,5 +344,5 @@ def paint(ch):
     else: ch.col[:] = LIGHT
 
 
-coat.setup(atlas={'body': ('front', 'top', 'back'), 'rear': ('nac', 'belly', 'under', 'cft', 'fin', 'boom', 'keel', 'pod'), 'wing': None}, dens=dict(ductin=.30, fan=.6, well=.45, brakein=.35, wedge=.5, sw=1.6, panelF=2., panelR=2., under=.7, keel=.6, pylon=.8, dark=.2, belly=.9, finI=.85, stabL=.8, wingL=.85), paint=paint, outline=S.outline, colours=COLOURS, joints=JOINTS,
+coat.setup(atlas={'body': ('front', 'top', 'back'), 'rear': ('nac', 'belly', 'under', 'cft', 'fin', 'boom', 'keel', 'pod'), 'wing': None}, dens=dict(ductin=.30, fan=.6, well=.45, brakein=.35, wedge=.5, sw=1.6, panelF=2., panelR=2., under=.7, keel=.6, pylon=.8, dark=.2, belly=.9, finI=.85, stabL=.8, wingL=.85), paint=paint, outline=S.outline, colours=COLOURS, joints=JOINTS, gaps=GAPS,
            store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'f15_sections.pkl'), mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())

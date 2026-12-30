@@ -180,6 +180,8 @@ PATCHES = []
 
 
 class Patch:
+    ghost = False          # True: lies on a chart without taking part in painting it (see seal)
+
     def __init__(self, name, P, UV, chart, obj='Body', mat='paint', flip=False, soft=(), skip=None):
         self.name, self.P, self.UV, self.chart, self.obj, self.mat, self.flip, self.soft, self.skip = name, np.asarray(P, float), np.asarray(UV, float), chart, obj, mat, flip, soft, skip
 
@@ -190,6 +192,70 @@ class Patch:
 
 def add(*p):
     PATCHES.extend(p); return p[0]
+
+
+def seal(patches, moves=('Ail', 'Flap', 'Elevon', 'Rud', 'Brake'), over=.007, lift=.0009, off=.03):
+    """The gaps round flaps, ailerons and rudders are a centimetre wide. Left open and dark inside they show as black lines from every distance, so
+    - a lip covers them, as on many real aircraft: the fixed skin goes on across the gap, `over` metres beyond the edge of the moving part and `lift` above it
+    - the faces inside (fronts and ends of the moving parts, what is behind the fixed skin) take the paint of the skin they start from, as if it went on round its
+      edge, from `off` metres inside it (clear of the line drawn along the gap). Each half of such a face goes with the skin whose border it touches
+    moves: how the names of the moving parts begin; flaps that never move are patches of the body called flap…"""
+    base = lambda p: p.chart.split('_')[0]; skin = lambda p: p.mat == 'paint' and base(p) not in ('dark', 'skin', 'sw') and 'n' not in p.name.split('_')[1:]; moving = lambda p: p.obj.startswith(moves) or p.obj == 'Body' and p.name.startswith('flap')
+    along = lambda P: np.concatenate([np.zeros((1, P.shape[1])), np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=2), 0)]); borders = []; out = []; lips = {}; shut = []
+    for p in patches:
+        if not skin(p) or not (moving(p) or p.obj == 'Body'): continue
+        Q, V, N = p.P, p.UV, np.nan_to_num(normals(p)); q, v, n = (a.transpose(1, 0, 2) for a in (Q, V, N))
+        m, k = Q.shape[:2]; cut = [((0, slice(None)), 1, 0), ((m - 1, slice(None)), -1, 0), ((0, slice(None)), 1, 1), ((k - 1, slice(None)), -1, 1)]          # (where it starts, which way it goes inwards, along the rows or the columns)
+        if p.skip is not None:          # the edges of a hole in the skin
+            i, j = np.nonzero(p.skip); i0, i1, j0, j1 = (int(x) for x in (i.min(), i.max() + 1, j.min(), j.max() + 1))
+            if p.skip[i0:i1, j0:j1].all(): r, s = slice(i0, i1 + 1), slice(j0, j1 + 1); cut += [((i0, s), -1, 0)] * (i0 > 0) + [((i1, s), 1, 0)] * (i1 < m - 1) + [((j0, r), -1, 1)] * (j0 > 0) + [((j1, r), 1, 1)] * (j1 < k - 1)
+        for (o, s), d, t in cut:
+            a, b, c = ((q, v, n) if t else (Q, V, N)); a, b, c = (x[o::d, s] for x in (a, b, c))
+            if a.shape[1] > 1 and len(a) > 1: borders.append((p, a, b, c, along(a)))
+
+    def near(A, L):
+        """for every point of A the nearest place on the line L: number of the piece, how far along it, distance"""
+        a, d = L[:-1], np.diff(L, axis=0); t = np.clip(((A[:, None] - a) * d).sum(2) / np.maximum((d ** 2).sum(1), 1e-12), 0, 1); e = np.linalg.norm(A[:, None] - a - t[..., None] * d, axis=2); j = e.argmin(1); i = np.arange(len(A)); return j, t[i, j], e[i, j]
+
+    def inside(m, X, S, d):
+        """X (places, UV, normals) at the distances d (a row for every row) from a border, at the places m along it"""
+        at = lambda c, x: np.stack([np.interp(x, S[:, c], X[:, c, k]) for k in range(X.shape[2])], -1); return np.stack([at(c, d[:, i]) * (1 - w) + at(c + 1, d[:, i]) * w for i, (c, w) in enumerate(zip(*m[:2]))], 1)
+
+    # lips: from every border of the fixed skin to the borders of moving parts that run beside it and face the same way
+    box = lambda P: (P.min(0) - .03, P.max(0) + .03); go = [(c, *box(c[1][0])) for c in borders if moving(c[0])]
+    for b in borders:
+        p, L = b[0], b[1][0]
+        if p.obj != 'Body': continue
+        lo, hi = box(L); best = {}
+        for c, l, h in go:
+            if c[0] is p or c[0].obj == 'Body' and moving(p) or (l > hi).any() or (h < lo).any(): continue
+            e = near(c[1][0][[0, -1]], L); s = np.unique(np.round(np.r_[np.arange(len(L)), (e[0] + e[1])[e[2] < .03]], 3)); A = np.stack([np.interp(s, np.arange(len(L)), L[:, i]) for i in range(3)], 1); k = near(A, c[1][0]); on = (k[2] > .002) & (k[2] < .024)
+            if on.sum() < 2: continue
+            mine = (np.minimum(s.astype(int), len(L) - 2), s - np.minimum(s.astype(int), len(L) - 2)); n = inside(k, c[3], c[4], np.zeros((1, len(A))))[0]; n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
+            if ((n * inside(mine, b[3], b[4], np.zeros((1, len(A))))[0]).sum(1)[on] < .5).any(): continue
+            w, run = np.median(k[2][on]), lambda P, m=None: (np.linalg.norm(np.diff(P, axis=0), axis=1) * (1 if m is None else m[1:] & m[:-1])).sum(); u = run(A, on)
+            if u > min(.15, .5 * run(L), .5 * run(c[1][0])) and (c[0].name not in best or u > best[c[0].name][0]): best[c[0].name] = (u, w, A, mine, k, c, n, on)          # corners that only touch do not count
+        for u, w, A, mine, k, c, n, on in best.values():
+            W = np.where(on[:, None], inside(k, c[1], c[4], np.full((1, len(A)), over))[0] + n * lift, A); q = Patch(p.name + '_lip', np.stack([A, W]), inside(mine, b[2], b[4], np.repeat([[.001], [.004]], len(A), 1)), p.chart); q.ghost = True; q.flip = bool((np.nan_to_num(normals(q)[0]) * n).sum() < 0); out.append(q); lips.setdefault((p.name, c[0].name), int(round(w * 1000))); shut.append(A[on])
+    shut = np.concatenate(shut) if shut else np.zeros((0, 3))
+
+    def beside(p, A):
+        """the border of a skin that a row of the face p lies on"""
+        L = [(near(A, b[1][0]), b) for b in borders if b[0].obj == p.obj and (p.obj != 'Body' or not p.name.startswith('flap') or b[0].name.startswith('flap'))]; L = [(m[2].max(), m, b) for m, b in L]; k = min(range(len(L)), key=lambda i: L[i][0], default=None)
+        return None if k is None or L[k][0] > .002 else L[k][1:]
+
+    for p in patches:
+        a = b = None
+        if p.mat == 'paint' and (moving(p) and base(p) in ('dark', 'skin') or p.obj == 'Body' and base(p) == 'dark' and len(shut) and max((np.linalg.norm(r[:, None] - shut, axis=2).min(1) < .0015).mean() for r in (p.P[0], p.P[-1])) > .7): a, b = beside(p, p.P[0]), beside(p, p.P[-1])
+        if not (a or b): out.append(p); continue
+        P = np.stack([p.P[0], p.P.mean(0), p.P[1]]) if a and b and len(p.P) == 2 else p.P; k = len(P) // 2 if a and b else len(P) - 1 if a else 0; parts = ([(P[:k + 1], a, 1)] if a else []) + ([(P[k:], b, -1)] if b else [])
+        for Q, (m, c), s in parts: Q = Q[::s]; q = Patch(p.name, Q[::s], inside(m, c[2], c[4], off + along(Q))[::s], c[0].chart, p.obj, p.mat, p.flip, p.soft if s > 0 or len(parts) < 2 else ()); q.ghost = True; out.append(q)
+    if lips: print('lips over gaps (mm):', ', '.join(f'{a}>{b} {w}' for (a, b), w in lips.items() if not a.endswith('_L')))
+    return out
+
+
+def normals(p):
+    P = p.P; a = np.gradient(P, axis=0); b = np.gradient(P, axis=1); n = np.cross(a, b); n /= np.maximum(np.linalg.norm(n, axis=-1), 1e-12)[..., None]; return -n if p.flip else n
 
 
 def outward(p):

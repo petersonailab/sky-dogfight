@@ -128,7 +128,7 @@ def front():
     tube('boom', [(0, 0, .14), (0, 0, .02), (0, 0, -.05), (0, 0, -.32), (0, 0, -.34), (0, 0, -.74), (0, 0, -.745)], [.050, .030, .021, .017, .011, .009, .004], 'probe', 10)          # pitot boom on the radome
     # infrared sensor: a ball in a streamlined housing in front of the windscreen, to the right of the middle. The housing runs from a rim round the ball
     # (a little further forward below than above) to a drop-shaped line on the skin; f: angle round the ball, 90 = above, -90 = the chin in front
-    f = np.linspace(-90, 270, 41); u = np.where(f <= 90, f, 180 - f); sx = np.where(f <= 90, 1, -1); r = np.radians(f); w = ((1 + np.sin(r)) / 2)[:, None]; g = [-90, -60, -30, 0, 30, 60, 78, 90]; pc = lambda v: PchipInterpolator(g, v)(u)
+    f = np.linspace(-90, 270, 33); u = np.where(f <= 90, f, 180 - f); sx = np.where(f <= 90, 1, -1); r = np.radians(f); w = ((1 + np.sin(r)) / 2)[:, None]; g = [-90, -60, -30, 0, 30, 60, 78, 90]; pc = lambda v: PchipInterpolator(g, v)(u)
     x, z = .31 + .012 * w[:, 0] ** 2 + sx * pc([0, .062, .106, .130, .128, .092, .046, 0]), pc([3.128, 3.142, 3.200, 3.320, 3.480, 3.655, 3.735, 3.760]); F = np.stack([x, [top_y(c, b) - .006 for b, c in zip(x, z)], z], 1); m = np.array([.31, 1.273, 0.])
     ring = lambda k, dz: m + np.stack([k * np.cos(r), k * np.sin(r), 3.203 + .047 * w[:, 0] + dz], 1); E = ring(.109, .009); d = F - E; up = w ** 2
     B = E + up * [0, .030, .170] + (1 - up) * (np.stack([np.cos(r), np.sin(r), 0 * r], 1) * .012 + d * [.10, .38, .20]); C = F + up * [0, .014, -.160] + (1 - up) * d * [-.10, -.24, -.12]; t = np.linspace(0, 1, 11)[:, None, None]
