@@ -12,8 +12,9 @@ from kit.coat import (BLACK, WHITE, T8, View, blend, bmap, cross, decal, detail,
 LIGHT, LIGHT2, MID, DARK, RADOME = rgb('c6c5bd'), rgb('abafae'), rgb('78858f'), rgb('5f6c78'), rgb('484d54')
 RED, YELLOW, NAVY, STRIPC = rgb('8e2530'), rgb('c89a2c'), rgb('27375f'), rgb('b9b89a')
 # Measured on photographs of 1488 and 1607: a closed joint is 0.5-3 % darker than the paint beside it, the gap at the flaperon 5-7 %, the edge of the nose gear door 12 %.
-# Every thin dark line also becomes a groove in the game (SH.height in src/16_light.js), so a little goes a long way. JOINTS: see coat.detail, PRINT: stencils
-JOINTS, PRINT = .20, .5
+# Every thin dark line also becomes a groove in the game (SH.height in src/16_light.js), so a little goes a long way, and the player wants them fainter than on the photographs (see kit/coat.py).
+# JOINTS: see coat.detail, GAPS: see coat.gap, PRINT: stencils
+JOINTS, GAPS, PRINT = .10, .30, .5
 
 
 # ---------------------------------------------------------------- camouflage, drawn in the plan and side view
@@ -200,7 +201,7 @@ def wing(ch, up, side):
     else: decal(ch, roundel(rgb('232a3a'), WHITE), 8.80, -s * 2.86, .31, .31, 1, 0)
     le_ = smooth(.055, .0, u - S.wing_le(v)); ch.mix(le_ * np.clip(.6 + ch.noise(.03, 1, 41) * .7, 0, 1), rgb('a3a7a8'), .45)
     if up:
-        dash = [F((1.48, 7.60), (3.9, 8.61), 60)]; m = ch.lines([dash[0][i:i + 2] for i in range(0, 60, 2)], .007); ch.mix(m, rgb('3f464e'), .30)
+        dash = [F((1.48, 7.60), (3.9, 8.61), 60)]; m = ch.lines([dash[0][i:i + 2] for i in range(0, 60, 2)], .007); ch.mix(m, rgb('3f464e'), .10)
         for q in (2.0, 3.2): im, r = text('NO STEP', rgb('3f464e'), h=40); decal(ch, im, 7.56 + (q - 1.41) * .424, -s * q, .16, .16 / r, 1, 0, rot=0, a=PRINT)
     else:
         for q in (2.10, 3.05): ch.mix(ch.lines([F((q, 7.9), (q, 9.1))], .05), rgb('8f9598'), .35)
@@ -290,5 +291,5 @@ def paint(ch):
 
 
 coat.setup(atlas={'body': ('front', 'rear', 'duct_', 'spine'), 'wing': None}, dens={'ductin': .40, 'fan': .8, 'panel': 2.2, 'sw': 1.6, 'metal': .5, 'pivot': 1.0, 'shelf': 1.0, 'pylon2': .8, 'rail': 1.0},
-           paint=paint, outline=S.outline, chart_v=S.chart_v, colours=COLOURS, joints=JOINTS, store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'idf_sections.pkl'),
+           paint=paint, outline=S.outline, chart_v=S.chart_v, colours=COLOURS, joints=JOINTS, gaps=GAPS, store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'idf_sections.pkl'),
            mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())

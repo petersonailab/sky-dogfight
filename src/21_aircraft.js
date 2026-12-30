@@ -60,7 +60,7 @@ const AC_DEFS = [
     id: 'f16', era: 'jet', name: 'F-16V 毒蛇', en: 'F-16V VIPER', country: '美國', first: 1974, len: 15.06, span: 9.96, cg: 7.3, hitL: 15.65,
     gun: 'M61A1 20 mm 機砲', note: '單發動機輕型戰機，腹部進氣口加無框泡型座艙罩，塗裝是台灣空軍新的 6728 號機，背上有適形油箱。最佳轉向速率 41°/秒、滾轉 240°/秒，近距纏鬥最靈活。',
     // the greys of the detailed model: dark on the back and the wings, light in front, below and on the fin; pale low-visibility insignia
-    paint: { pattern: 0, top: '#5a636c', bot: '#9da3a7', c2: '#5a636c', c3: '#535c65', scale: 0.3, rad: '#9fa5a9', radZ: 4.2, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [3.15, 9.4, 0.21] }, { side: [12.2, 0.4, 0.17] }], markCol: '#afb5b9', markCol2: '#e9edee', plain: 1 },
+    paint: { pattern: 0, top: '#5a636c', bot: '#9da3a7', c2: '#5a636c', c3: '#535c65', scale: 0.3, rad: '#9fa5a9', radZ: 4.2, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [3.15, 9.4, 0.36] }, { side: [11.415, 0.435, 0.195] }], markCol: '#123fb0', markCol2: '#ffffff' },
     st: { hp: 174, vab: 1388, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 34, wb: 41, wh: 15, roll: 240, resp: 8,
       abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 510 },
     loadout: [['aim120', 4], ['aim9m', 2]],
@@ -98,7 +98,7 @@ const AC_DEFS = [
     id: 'f22', era: 'jet', name: 'F-22A 猛禽', en: 'F-22A RAPTOR', country: '美國', first: 1997, len: 18.92, span: 13.56,
     gun: 'M61A2 20 mm 機砲', note: '匿蹤戰機，飛彈全部收在機身裡：機腹左右兩間主彈艙放 6 枚中程彈，進氣道兩側的側彈艙各放 1 枚響尾蛇，發射時艙門才打開。不開後燃器也能飛到 1,361 km/h（超音速巡航）。',
     // the two greys of the detailed model (c3 has the largest share)
-    paint: { pattern: 1, top: '#74787b', bot: '#807e7a', c2: '#5c6064', c3: '#878b8d', scale: 0.3, glass: '#8a6a2c', metal: 0.12, gloss: 0.3, lines: 0.35 },
+    paint: { pattern: 1, top: '#74787b', bot: '#807e7a', c2: '#5c6064', c3: '#878b8d', scale: 0.3, glass: '#8a6a2c', metal: 0.12, gloss: 0.3 },
     st: { hp: 297, vab: 1510, vmax: 1361, vtab: 742, vt: 498, vc: 810, vr: 144, vs: 288, vcl: 603, aab: 47, acc: 28, wb: 40, wh: 16, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 480 },
     loadout: [['aim120', 6], ['aim9m', 2]], bays: true,   // missiles inside (see BAY in 50_plane.js)
@@ -132,7 +132,7 @@ const AC_DEFS = [
     id: 'f15', era: 'jet', name: 'F-15EX 鷹 II', en: 'F-15EX EAGLE II', country: '美國', first: 2021, len: 19.43, span: 13.05,
     gun: 'M61A1 20 mm 機砲（加特林）', note: '鷹式戰機家族最新的一型：雙座、雙發，機身兩側貼著適形油箱。極速 1,552 km/h 全場最快、生命值 296；加特林機砲要先轉 0.8 秒才全速，射速每秒 60 發。',
     // two greys in large patches, like the detailed model
-    paint: { pattern: 1, top: '#80868a', bot: '#83898c', c2: '#5a6671', c3: '#7d8387', scale: 0.24, rad: '#69717a', radZ: 1.55, glass: '#6e5a36', metal: 0.06, gloss: 0.32, lines: 0.4 },
+    paint: { pattern: 1, top: '#80868a', bot: '#83898c', c2: '#5a6671', c3: '#7d8387', scale: 0.24, rad: '#69717a', radZ: 1.55, glass: '#6e5a36', metal: 0.06, gloss: 0.32 },
     // M61A1: 60 rounds/s, 511 damage/s, spins up in 0.8 s; overheats after 5.98 s of fire, cools 16 %/s, 6.25 s to recover
     st: { hp: 296, vab: 1552, vmax: 987, vtab: 797, vt: 513, vc: 882, vr: 216, vs: 288, vcl: 620, aab: 49, acc: 30, wb: 36, wh: 15, roll: 190, resp: 6,
       abFuel: 18.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
@@ -185,7 +185,7 @@ const AC_DEFS = [
   {
     id: 'f14', era: 'jet', name: 'F-14A 雄貓', en: 'F-14A TOMCAT', country: '美國', first: 1970, len: 19.1, span: 19.55,
     gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大。',
-    paint: { pattern: 0, top: '#a3a7a9', bot: '#b2b6b8', c2: '#a3a7a9', c3: '#a3a7a9', scale: 0.3, rad: '#a9adaf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42, lines: 0.5 },
+    paint: { pattern: 0, top: '#a3a7a9', bot: '#b2b6b8', c2: '#a3a7a9', c3: '#a3a7a9', scale: 0.3, rad: '#a9adaf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
     st: { hp: 251, vab: 1240, vmax: 739, vtab: 580, vt: 431, vc: 666, vr: 180, vs: 288, vcl: 496, aab: 41, acc: 25, wb: 36, wh: 14, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
     loadout: [['aim54', 4], ['aim9m', 4]],
@@ -221,7 +221,7 @@ const AC_DEFS = [
     id: 'f4', era: 'jet', name: 'F-4E 幽靈 II', en: 'F-4E PHANTOM II', country: '美國', first: 1958, len: 19.2, span: 11.71, cg: 9.5,
     gun: 'M61A1 20 mm 機砲（加特林）', note: '越戰時期美軍的主力：雙座、雙發，機頭下方有一門每秒 100 發的加特林機砲。爬升全場最快、後燃器燒得最久、火力很重，但是轉彎吃虧，適合衝進去打了就走。',
     // the camouflage of the detailed model: dark green, medium green and tan over light grey
-    paint: { pattern: 1, top: '#3a4638', bot: '#b9bab1', c2: '#596446', c3: '#8d6f55', scale: 0.4, rad: '#1c1d1f', radZ: 1.38, glass: '#3d4a4c', metal: 0.04, gloss: 0.2, vivid: 1, lines: 0.5, marks: [{ wing: [4.92, 12.3, 0.34] }, { side: [11.85, 0.1, 0.27] }] },
+    paint: { pattern: 1, top: '#3a4638', bot: '#b9bab1', c2: '#596446', c3: '#8d6f55', scale: 0.4, rad: '#1c1d1f', radZ: 1.38, glass: '#3d4a4c', metal: 0.04, gloss: 0.2, vivid: 1, marks: [{ wing: [4.92, 12.3, 0.34] }, { side: [11.85, 0.1, 0.27] }] },
     // M61A1: 100 rounds/s, 372 damage/s, spins up in 0.3 s; overheats after 6.53 s of fire, cools 20 %/s, 5 s to recover
     st: { hp: 285, vab: 1500, vmax: 940, vtab: 531, vt: 382, vc: 666, vr: 216, vs: 254, vcl: 756, aab: 52, acc: 28, wb: 34, wh: 15, roll: 180, resp: 6,
       abFuel: 20, abRegen: 16, flareCd: 1.5, flareDur: 1.5, detect: 3.0, radar: 12, scan: 30,
@@ -264,7 +264,7 @@ const AC_DEFS = [
     id: 'su27', era: 'jet', name: 'Su-27 側衛', en: 'SU-27 FLANKER', country: '蘇聯／俄羅斯', first: 1977, len: 21.9, span: 14.7, cg: 10.97, flame: 'ru', tv: 1,
     gun: 'GSh-30-1 30 mm 機砲', note: '大型雙發重戰機，兩個發動機艙分開、尾部有長尾錐，向量噴口會跟著操縱桿轉動。生命值 297 和 F-22 並列最高。',
     // dark grey above, light blue-grey below, white radome, light fin caps (the look of the hi-detail model)
-    paint: { pattern: 0, top: '#484d54', bot: '#9aa9b1', c2: '#484d54', c3: '#41464d', scale: 0.3, rad: '#bfc0b4', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.35, marks: [{ wing: [5.44, 14.86, 0.36] }, { side: [16.98, 2.07, 0.36] }] },
+    paint: { pattern: 0, top: '#484d54', bot: '#9aa9b1', c2: '#484d54', c3: '#41464d', scale: 0.3, rad: '#bfc0b4', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [5.44, 14.86, 0.36] }, { side: [16.98, 2.07, 0.36] }] },
     st: { hp: 297, vab: 1496, vmax: 947, vtab: 780, vt: 506, vc: 846, vr: 180, vs: 288, vcl: 598, aab: 43, acc: 27, wb: 37, wh: 16, roll: 180, resp: 6,
       abFuel: 17.3, abRegen: 12.8, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 12, gunDmg: 15, ammo: 240 },
     loadout: [['r27r', 4], ['r73', 4]],
@@ -302,7 +302,7 @@ const AC_DEFS = [
     id: 'su30', era: 'jet', name: 'Su-30 側衛-C', en: 'SU-30 FLANKER-C', country: '俄羅斯', first: 1989, len: 21.935, span: 14.7, cg: 10.97, flame: 'ru', tv: 1,
     gun: 'GSh-30-1 30 mm 機砲', note: '側衛家族的雙座多用途型，機頭加了一對鴨翼，向量噴口會跟著操縱桿轉動。生命值 296，掛 6 枚 R-77 主動雷達彈和 4 枚 R-73，加速比較慢但很耐打。',
     // very dark blue above, light blue below, white radome and fin caps (the look of the hi-detail model)
-    paint: { pattern: 0, top: '#2b3242', bot: '#78a4bb', c2: '#2b3242', c3: '#293040', scale: 0.3, rad: '#cbccc6', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [5.53, 15.13, 0.36] }, { side: [17.09, 2.76, 0.36] }] },
+    paint: { pattern: 0, top: '#2b3242', bot: '#78a4bb', c2: '#2b3242', c3: '#293040', scale: 0.3, rad: '#cbccc6', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [5.53, 15.13, 0.36] }, { side: [17.09, 2.76, 0.36] }] },
     // GSh-30-1: 18 rounds/s, 322 damage/s; overheats after 3.45 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 296, vab: 1456, vmax: 927, vtab: 741, vt: 498, vc: 828, vr: 180, vs: 288, vcl: 582, aab: 36, acc: 22, wb: 36, wh: 15, roll: 180, resp: 6,
       abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
@@ -377,7 +377,7 @@ const AC_DEFS = [
     id: 'rafale', era: 'jet', name: '陣風 F3-R', en: 'RAFALE F3-R', country: '法國', first: 1986, len: 15.27, span: 10.9,
     gun: 'GIAT 30M791 30 mm 機砲', note: '法國的鴨翼三角翼雙發戰機。全掛 8 枚 MICA IR 紅外線飛彈：中程也能鎖定（11.5 公里），轉向靈活，也不容易被熱焰彈騙走。',
     // the grey of the detailed model with its faint panel lines, French roundels
-    paint: { pattern: 0, top: '#80858a', bot: '#7c8083', c2: '#80858a', c3: '#80858a', scale: 0.3, rad: '#87857f', radZ: 1.45, glass: '#3f4a4e', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [4.5, 11.05, 0.285] }, { side: [6.98, -0.02, 0.2] }] },
+    paint: { pattern: 0, top: '#80858a', bot: '#7c8083', c2: '#80858a', c3: '#80858a', scale: 0.3, rad: '#87857f', radZ: 1.45, glass: '#3f4a4e', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [4.5, 11.05, 0.285] }, { side: [6.98, -0.02, 0.2] }] },
     // GIAT 30: 24 rounds/s, 365 damage/s; overheats after 2.55 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 204, vab: 1389, vmax: 1230, vtab: 680, vt: 422, vc: 792, vr: 144, vs: 198, vcl: 486, aab: 46, acc: 29, wb: 40, wh: 15, roll: 230, resp: 7,
       abFuel: 15.6, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
@@ -449,7 +449,7 @@ const AC_DEFS = [
     id: 'idf', era: 'jet', name: 'F-CK-1 經國號', en: 'F-CK-1 CHING-KUO', country: '中華民國', first: 1989, len: 14.21, span: 9.46,
     gun: 'M61A1 20 mm 機砲', note: '臺灣自製的雙發防禦戰機，兩側進氣口加翼端飛彈。轉向和 F-16 一樣利落，機體更耐打、加速更快。',
     // ROC Air Force air-superiority grey as on the AIDC three-view: darker grey on top, light grey sides and belly
-    paint: { pattern: 0, top: '#9ba1a6', bot: '#d3d6d7', c2: '#9ba1a6', c3: '#9ba1a6', scale: 0.25, rad: '#575c60', radZ: 1.3, glass: '#3b5566', metal: 0.06, gloss: 0.36, lines: 0.3,
+    paint: { pattern: 0, top: '#9ba1a6', bot: '#d3d6d7', c2: '#9ba1a6', c3: '#9ba1a6', scale: 0.25, rad: '#575c60', radZ: 1.3, glass: '#3b5566', metal: 0.06, gloss: 0.36,
       marks: [{ wing: [3.2, 8.78, 0.32] }], markStyle: 'roc', markCol: '#22388c', markCol2: '#f2f2ee' },
     st: { hp: 200, vab: 1400, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 38, wb: 41, wh: 15, roll: 240, resp: 8,
       abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 500 },

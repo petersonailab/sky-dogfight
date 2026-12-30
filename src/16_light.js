@@ -103,13 +103,14 @@ vec3 C(vec2 o) { return textureLod(uA, vUV + o * uPxl, 0.0).rgb; }
 float hue(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
 float W(float l) { vec4 t = textureLod(uA, vUV, l); return uKind > 0.5 ? 1.0 - t.a : dot(t.rgb, vec3(0.3, 0.55, 0.15)); }
 void main() {
-  float hi = 0.0, lo = 9.0, deep = 0.0, worn = 0.0;
+  float hi = 0.0, lo = 9.0, top = 0.0, deep = 0.0, worn = 0.0;
   // darker than both sides, in any of four directions, at two widths: a groove. An edge between two colours is only darker than one side
-  for (int i = 0; i < 4; i++) { float a = float(i) * 0.785398; vec2 d = vec2(cos(a), sin(a)); for (int j = 0; j < 2; j++) { float r = j == 0 ? 2.4 : 4.6, p = L(d * r), m = L(-d * r); hi = max(hi, min(p, m)); lo = min(lo, max(p, m)); } }
+  for (int i = 0; i < 4; i++) { float a = float(i) * 0.785398; vec2 d = vec2(cos(a), sin(a)); for (int j = 0; j < 2; j++) { float r = j == 0 ? 2.4 : 4.6, p = L(d * r), m = L(-d * r); hi = max(hi, min(p, m)); lo = min(lo, max(p, m)); top = max(top, max(p, m)); } }
   // judged at five places and averaged: a slanting line two pixels wide would look like a string of beads otherwise
   for (int i = 0; i < 5; i++) { float c = L(i > 3 ? vec2(0.0) : i < 2 ? vec2(float(i) * 2.0 - 1.0, 0.0) : vec2(0.0, float(i) * 2.0 - 5.0)); deep += 0.2 * smoothstep(0.05, 0.32, (hi - c) / (hi + 0.16)); worn += 0.2 * smoothstep(0.12, 0.5, (c - lo) / (lo + 0.3)); }
   if (uKind < 0.5) deep *= smoothstep(0.13, 0.04, hue(C(vec2(0.0))) - hue((C(vec2(5.0, 0.0)) + C(vec2(-5.0, 0.0)) + C(vec2(0.0, 5.0)) + C(vec2(0.0, -5.0))) * 0.25));
-  if (uKind > 0.5) worn = 0.0; float mid = W(2.6) - W(6.0);
+  if (uKind > 0.5) worn = 0.0; worn *= smoothstep(0.99, 0.93, max(top, L(vec2(0.0))));   // pure white: the paint of an emblem, not bare metal showing through
+  float mid = W(2.6) - W(6.0);
   gl_FragColor = vec4(1.0 - deep, 0.5 + clamp(-mid * 0.9, -0.3, 0.3) + deep * 0.16 - worn * 0.12, deep, worn); }` };
 SH.slopes = { hdr: true, lazy: true, vs: FS_VS, fs: `varying vec2 vUV; uniform sampler2D uA; uniform vec2 uPxl; uniform float uKind;
 float h(float x, float y) { return textureLod(uA, vUV + vec2(x, y) * uPxl, 0.0).r; }

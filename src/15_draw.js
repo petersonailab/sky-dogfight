@@ -150,7 +150,7 @@ void main() {
     if (uDecM.w > 0.5) {
       vec2 u = sd > 0.5 ? ts : tt, ux = sd > 0.5 ? bx : ax, uy = sd > 0.5 ? by : ay; float sc = exp2(uLod);
       vec4 k = textureGrad(uDecal, u, ux * sc, uy * sc), t = textureGrad(uMatT, u, ux * sc, uy * sc); base = base * (1.0 - k.a) + k.rgb * k.rgb / max(k.a, 0.02);
-      N = relief(N, px, py, ux, uy, (t.rg - 0.50196) * (1.2 * near)); rough += (t.b - 0.5) * 0.5; ao *= mix(1.0, min(t.a * 2.0, 1.0), 0.5);
+      N = relief(N, px, py, ux, uy, (t.rg - 0.50196) * (0.55 * near)); rough += (t.b - 0.5) * 0.5; ao *= mix(1.0, min(t.a * 2.0, 1.0), 0.5);
     } else {
       vec2 q = abs(on.y) > 0.55 ? vec2(p.z, abs(p.x)) : vec2(p.z, p.y);
       vec3 k = plates(q + 40.0); base *= 1.0 + (k.y - 0.5) * 0.09 * near; base *= 1.0 - (k.x * 0.42 + k.z * 0.25) * near; rough += (k.y - 0.5) * 0.1; ao *= 1.0 - 0.5 * k.x * near;

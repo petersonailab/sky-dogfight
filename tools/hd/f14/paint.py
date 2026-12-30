@@ -12,8 +12,8 @@ from kit.coat import (BLACK, WHITE, T8, blend, bmap, decal, detail, gap, grille,
 UP, SIDE, LOW, RADOME = rgb('969b9c'), rgb('9fa3a3'), rgb('aaadab'), rgb('a5a69f')
 TAR, RED, YELLOW, BLUE, INK, GOLD = rgb('232528'), rgb('9a2a2b'), rgb('cfa336'), rgb('1f2b45'), rgb('1d1e20'), rgb('c9c2a2')
 # An old aircraft shows its joints more than the new ones do: on photographs of 1987 they are 4-11 % darker than the paint beside them (0.5-3 % on the Ching-kuo).
-# JOINTS: see coat.detail, PRINT: stencils
-JOINTS, PRINT = .42, .8
+# They are set fainter than that on purpose (see kit/coat.py). JOINTS: see coat.detail, GAPS: see coat.gap, PRINT: stencils
+JOINTS, GAPS, PRINT = .18, .30, .8
 
 
 # ---------------------------------------------------------------- places on the charts of the body
@@ -174,7 +174,7 @@ def top(ch, side):
     detail(ch, maj, mnr, (), [box(v_top, 10.345, 10.40, 1.02, 1.515)], hole, P + [bleed]); grille(ch, np.array([(8.73, v_top(8.73, .845)), (8.73, v_top(8.73, 1.02)), (9.27, v_top(9.27, 1.02)), (9.27, v_top(9.27, .845))])[[0, 3, 2, 1]], 12)
     # walkway, seal round the wing root with its folds
     q = np.concatenate([T((6.14, .93), (7.2, .915), (8.33, .90)), T((8.33, 1.27), (7.2, 1.29), (6.14, 1.30))]); ch.mix(ch.poly([q], .0015), rgb('4a4d50'), .86); ch.mix(np.clip(ch.noise(.010, 1, 37) - .2, 0, 1) * (ch.poly([q]) / 255.) * .35, rgb('7d8081'))
-    e = [(float(q), float(_t['ex'](q))) for q in np.linspace(10.98, 12.74, 14)] + [(13.0, 2.29), (13.4, 2.275), (13.88, 2.262)]; I = [(a, b - w) for (a, b), w in zip(e, np.interp([a for a, _ in e], [10.98, 11.4, 12.4, 13.88], [.02, .20, .30, .34]))]; q = np.array([(a, v_top(a, b - .006)) for a, b in e] + [(a, v_top(a, b)) for a, b in I[::-1]]); m = ch.poly([q], .003); ch.mix(m, rgb('7f8485'), .85); ch.mix(ch.lines([q[len(e):]], .010), BLACK, .38)
+    e = [(float(q), float(_t['ex'](q))) for q in np.linspace(10.98, 12.74, 14)] + [(13.0, 2.29), (13.4, 2.275), (13.88, 2.262)]; I = [(a, b - w) for (a, b), w in zip(e, np.interp([a for a, _ in e], [10.98, 11.4, 12.4, 13.88], [.02, .20, .30, .34]))]; q = np.array([(a, v_top(a, b - .006)) for a, b in e] + [(a, v_top(a, b)) for a, b in I[::-1]]); m = ch.poly([q], .003); ch.mix(m, rgb('7f8485'), .85); gap(ch, [q[len(e):]], .010, .38)
     for (a, b), (c, d) in zip(e[1:-1], I[1:-1]): ch.mix(ch.lines([np.array([(a, v_top(a, b - .01)), (c + .03, v_top(c + .03, d))])], .012), rgb('4c5052'), .42)
     ch.mix(ch.dots([(8.56, v_top(8.56, 2.03)), (8.60, v_top(8.60, 2.03))], .032), rgb('2a2c30'), .9); q = np.concatenate([T((6.16, 1.70), (6.62, 1.70)), T((6.62, 1.775), (6.16, 1.775))]); ch.mix(ch.poly([q]), rgb('bdb285'), .9)
     # turbine line, words, dirt that flows back from the wing's pivot
@@ -269,11 +269,11 @@ def fin(ch, outer, side):
     if outer:
         im, r = text('AJ', WHITE, h=120); decal(ch, im, 16.62, 1.06, .42, .42 / r, s, a=.95); im, r = number('101', INK, .17, .42); h = .085; decal(ch, im, 18.42, 2.548, h * r, h, s); words(ch, 'NAVY', 18.52, .56, .26, s, WHITE, a=.85); words(ch, 'F-14A', 18.50, .465, .16, s, WHITE, a=.8)
     maj = [F((15.62, .66), (17.92, 2.64), (18.05, 2.70)), F((14.95, .40), (18.28, .40)), F((A.fin_hinge(.31), .31), (A.fin_hinge(2.44), 2.44)), F((17.60, 2.50), (18.90, 2.50)), F((A.fin_hinge(2.44), 2.448), (18.92, 2.448))]; mnr = [F((15.9, .42), (17.95, 2.5)), F((16.5, .42), (18.15, 2.5)), F((17.25, .72), (18.36, .72)), F((17.62, 1.30), (18.54, 1.30)), F((18.02, 1.90), (18.70, 1.90)), F((17.98, 2.5), (18.0, 2.70))]
-    lum = np.float32(.13) * smooth(.40, .404, y) * smooth(2.5, 2.496, y); ch.mix(ch.lines(maj + mnr, .005) / 255. * lum * 1.3, WHITE); detail(ch, maj, mnr, maj[:1] + maj[2:3] + mnr[:2], (), [(16.4, .75), (17.3, 1.4), (18.0, 2.2)], []); gap(ch, [maj[2], maj[4]], .0100, .46)
+    lum = np.float32(.13) * smooth(.40, .404, y) * smooth(2.5, 2.496, y); ch.mix(ch.lines(maj + mnr, .005) / 255. * lum * .35, WHITE); detail(ch, maj, mnr, maj[:1] + maj[2:3] + mnr[:2], (), [(16.4, .75), (17.3, 1.4), (18.0, 2.2)], []); gap(ch, [maj[2], maj[4]], .0100, .46)
     ch.mix(ch.lines([F((17.98, 2.575), (18.42, 2.575))], .055), rgb('aeb09a'), .9) if not outer else None; wear(ch, (), .9); ch.mix(smooth(.030, .0, z - A.fin_le(y)) * (y < 2.8) * np.clip(.4 + ch.noise(.05, 2, 47) * .5, 0, 1) * .45, rgb('85898a')); f = np.clip(ch.noise(.30, 1.6, 48) * .5 + .5, 0, 1) * .10 * (ch.col.mean(-1) < .25); ch.mix(f, rgb('8a8c8c'))
 
 
-def pod(ch): ch.col[:] = GOLD; z = ch.pos[..., 2]; ch.mix(ch.lines([ring(q, -.1, .7) for q in (18.02, 18.95)], .005), BLACK, .36); ch.mix(smooth(18.96, 18.99, z), rgb('3a3b3c'), .85); ch.mix(smooth(17.93, 17.90, z), rgb('55595a'), .5); weather(ch)
+def pod(ch): ch.col[:] = GOLD; z = ch.pos[..., 2]; gap(ch, [ring(q, -.1, .7) for q in (18.02, 18.95)], .005, .36); ch.mix(smooth(18.96, 18.99, z), rgb('3a3b3c'), .85); ch.mix(smooth(17.93, 17.90, z), rgb('55595a'), .5); weather(ch)
 
 
 def ventral(ch):
@@ -336,4 +336,4 @@ def paint(ch):
 
 
 coat.setup(atlas={'body': ('front', 'top', 'back'), 'rear': ('nac', 'inner', 'under', 'finO', 'finI', 'stabU', 'tail'), 'wing': None}, dens={'ductin': .34, 'fan': .7, 'panelF': 2., 'panelR': 2., 'sw': 1.6, 'ceil': .5, 'wedge': .5, 'step': .5},
-           paint=paint, outline=S.outline, colours=COLOURS, joints=JOINTS, store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'f14_sections.pkl'), mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())
+           paint=paint, outline=S.outline, colours=COLOURS, joints=JOINTS, gaps=GAPS, store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'f14_sections.pkl'), mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())

@@ -163,7 +163,9 @@ def wing():
     # the raked tip with the piece behind the outer end of the aileron
     zh = np.interp(XTI, [XA, 6.58], [hinge(XA), 14.15]); g2 = np.array([.25, .5, .72, .88, .96, 1.]); Zt = np.concatenate([S.wing_le(XTI) + GW[:, None] * (zh - S.wing_le(XTI)), zh + g2[:, None] * (S.wing_te(XTI) - zh)]); Xt = np.repeat(XTI[None], len(Zt), 0); U, L = surface('tip', Xt, Zt, soft=('row0',)); i = len(GW) - 1; edge('tip_in', U[i:, 0], L[i:, 0]); edge('tip_te', U[-1], L[-1], chart='skin'); edge('tip_end', U[:, -1], L[:, -1], flip=True, chart='skin')
     for n, x, obj in (('flap', np.array([2.052, 2.25, 2.6, 3.0, 3.45, XJ - GAP]), 'Body'), ('ail', np.array([XJ + GAP, 4.35, 4.8, 5.25, XA - GAP]), 'Ail')):
-        g = np.array([0, .10, .28, .5, .72, .89, 1.]); z0 = hinge(x) + .012; Zf = z0 + g[:, None] * (S.wing_te(x) - z0); u, l = surface(n, np.repeat(x[None], len(g), 0), Zf, obj); nose_of(n + '_n', u[0], l[0], obj, .55); edge(n + '_e0', u[:, 0], l[:, 0], obj); edge(n + '_e1', u[:, -1], l[:, -1], obj, True); edge(n + '_te', u[-1], l[-1], obj, chart='skin')
+        g = np.array([0, .10, .28, .5, .72, .89, 1.]); z0 = hinge(x) + .012; Zf = z0 + g[:, None] * (S.wing_te(x) - z0); Xf = np.repeat(x[None], len(g), 0)
+        if n == 'flap': Xf[:, 0] = _t['ex'](Zf[:, 0]) - .004          # its inner end follows the side of the body, or a black gap shows between them
+        u, l = surface(n, Xf, Zf, obj); nose_of(n + '_n', u[0], l[0], obj, .55); edge(n + '_e0', u[:, 0], l[:, 0], obj); edge(n + '_e1', u[:, -1], l[:, -1], obj, True); edge(n + '_te', u[-1], l[-1], obj, chart='skin')
 
 
 # ---------------------------------------------------------------- tailplanes with the saw tooth in the leading edge

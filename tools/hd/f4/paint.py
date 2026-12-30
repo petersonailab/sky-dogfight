@@ -13,9 +13,9 @@ TAN, MED, DARK, UNDER = rgb('8d6f55'), rgb('596446'), rgb('3a4638'), rgb('b9bab1
 INK, PAPER, RED, STEEL, SOOT = rgb('16171a'), rgb('dcdbd3'), rgb('9c1f1c'), rgb('8a8377'), rgb('1b1917')
 RADOME, INSIDE = rgb('1c1d1f'), rgb('c6c8c1')
 # Measured on photographs of the war: the joints under the paint are next to invisible (0-3 % darker than the paint beside them), the gap of the rudder is 22 %, and the bare metal
-# round the engines shows its rows of screws. JOINTS: see coat.detail (an old aircraft: clearer than the others), METAL: the same for the bare sheets, BOLTS, SCREWS: rows of screws in
-# paint and in bare metal, PRINT: stencils
-JOINTS, METAL, BOLTS, SCREWS, PRINT = .40, .65, .40, .70, .9
+# round the engines shows its rows of screws. They are set fainter than that on purpose (see kit/coat.py). JOINTS: see coat.detail, GAPS: see coat.gap, METAL: the same as JOINTS for the
+# bare sheets, BOLTS, SCREWS: rows of screws in paint and in bare metal, PRINT: stencils
+JOINTS, GAPS, METAL, BOLTS, SCREWS, PRINT = .17, .30, .32, .20, .38, .8
 
 # ---------------------------------------------------------------- places on the charts
 CH = None                     # the chart that is being painted
@@ -291,7 +291,7 @@ def side_(ch, side):
     cone = [np.array([(q, v_duct(q, w)) for w in np.linspace(1.36, b, 9)]) for q, b in ((14.62, .92), (15.56, 1.0), (16.42, 1.02), (17.22, 1.06), (17.86, 1.16))]; crease = np.array([(q, v_duct(q, float(np.interp(q, [14.3, 15.4, 16.2, 17.2, 18.2], [1.02, 1.14, 1.27, 1.32, 1.33])))) for q in np.arange(14.3, 18.2, .1)]); maj += cone[:4]; mnr += [cone[4], crease]
     lines_(ch, maj, mnr, [*maj[:10], *cone, dr_], [(q, v_duct(q, w)) for q, w in ((6.4, .5), (7.4, .9), (8.6, .5), (9.2, .95), (10.9, .52), (11.6, .45), (12.4, .92), (13.1, .6), (13.6, .9), (15.0, 1.15))], [dr_, *mnr[1:4], D((8.94, .44), (8.94, .72), (10.08, .72), (10.08, .44)), D((10.16, .32), (10.16, .72), (11.26, .72), (11.26, .32)), D((12.66, .24), (12.66, .72), (13.30, .72), (13.30, .24))]); bolts(ch, [q + [d, 0] for q in (maj[4], maj[5], maj[6]) for d in (-.026, .026)], .036, .0036, .5)
     # tail cone below: bare metal with many screws, painted above
-    e = lv(z[0])[None] - t; lim = np.interp(z[0], [ZN, 14.2, 14.8, 15.6, 16.4, 17.3, 18.0, 18.42], [.10, .11, .13, .16, .20, .26, .20, .16])[None] + .012 * ch.noise(.4, 1.5, 55); a = smooth(ZN + .002, ZN + .012, z) * smooth(lim + .006, lim - .006, e); a = np.maximum(a, smooth(13.70, 13.712, z) * (z <= ZN) * smooth(1.12, 1.10, y)); bare(ch, a); bolts(ch, [np.array([(q, np.interp(q, [ZN, 14.2, 14.8, 15.6, 16.4, 17.3, 18.0], [.10, .11, .13, .16, .20, .26, .20]) - .02) for q in np.arange(13.96, 18.0, .1)]), *[c[-5:] for c in cone]], .034, .0040, .6, SCREWS); ch.mix(ch.lines([np.array([(13.706, v_duct(13.706, w)) for w in np.linspace(1.10, -.2, 14)])], .006), BLACK, .44)
+    e = lv(z[0])[None] - t; lim = np.interp(z[0], [ZN, 14.2, 14.8, 15.6, 16.4, 17.3, 18.0, 18.42], [.10, .11, .13, .16, .20, .26, .20, .16])[None] + .012 * ch.noise(.4, 1.5, 55); a = smooth(ZN + .002, ZN + .012, z) * smooth(lim + .006, lim - .006, e); a = np.maximum(a, smooth(13.70, 13.712, z) * (z <= ZN) * smooth(1.12, 1.10, y)); bare(ch, a); bolts(ch, [np.array([(q, np.interp(q, [ZN, 14.2, 14.8, 15.6, 16.4, 17.3, 18.0], [.10, .11, .13, .16, .20, .26, .20]) - .02) for q in np.arange(13.96, 18.0, .1)]), *[c[-5:] for c in cone]], .034, .0040, .6, SCREWS); gap(ch, [np.array([(13.706, v_duct(13.706, w)) for w in np.linspace(1.10, -.2, 14)])], .006, .44)
     q = [D((a, .775), (a + .035, .895)) for a in (13.970, 14.015, 14.060, 14.105)]; ch.mix(ch.lines(q, .017), rgb('0f1011'), .95)          # louvres above the nozzle
     ch.mix(ch.lines([np.concatenate([[(11.78, lv(11.78) - np.interp(11.78, *K['H']) + .04)], [(11.79 + (1.2 - w) * .10, v_duct(11.80, w)) for w in np.linspace(1.18, .84, 9)]])], .034), rgb('a02a22'), .88); label(ch, 'TURBINE DISC', 11.58, .93, .20, s, rgb('a02a22'), a=.85, rot=0)
     # intake lip, warnings, insignia
@@ -359,7 +359,7 @@ def wing(ch, up, side):
     gap(ch, [fold], .006, .34)
     if up: gap(ch, [sp], .007, .38)
     else: gap(ch, [door, brake], .0075, .42); ch.mix(ch.dots([(a, b) for a in (11.2, 11.45, 11.7) for b in (1.7, 1.95, 2.2, 2.45)], .022), rgb('77786f'), .45)
-    bolts(ch, [fold + [0, d] for d in (-.05, .05, .09)], .040, .0038, .5); k = [((float(S.wing_le(XF, True)) + .20 + i * .26), XF + .012) for i in range(12)]; ch.mix(ch.lines([F((a, b - .055), (a, b + .055)) for a, b in k], .008), BLACK, .34)          # hinge of the fold
+    bolts(ch, [fold + [0, d] for d in (-.05, .05, .09)], .040, .0038, .5); k = [((float(S.wing_le(XF, True)) + .20 + i * .26), XF + .012) for i in range(12)]; gap(ch, [F((a, b - .055), (a, b + .055)) for a, b in k], .008, .34)          # hinge of the fold
     if up:
         ch.mix(ch.lines([W(le(1.55, .98), le(3.95, .92)), W((11.02, 1.32), (11.02, 1.32))], .016), rgb('9c2f27'), .75); ch.mix(ch.lines([W((11.52, 1.30), (11.93, 2.55))], .012), rgb('9c2f27'), .6)          # limits of the walkway
         for a, b in ((8.62, 1.84), (9.72, 2.76), (12.72, 1.95), (12.98, 3.25), (12.3, 4.9)): label(ch, 'NO STEP', a, -s * b, .20, 1, PAPER, 0, a=.62)
@@ -449,5 +449,5 @@ def paint(ch):
     else: ch.col[:] = DARK
 
 
-coat.setup(atlas={'body': ('front', 'spine', 'side'), 'rear': ('belly', 'heat', 'fin', 'plate', 'pod'), 'wing': None}, dens=dict(ductin=.30, fan=.6, sw=1.6, panelF=2., panelR=2., dark=.2, belly=.9, stabL=.8, wingL=.85, heat=.9), paint=paint, outline=S.outline, colours=COLOURS, joints=JOINTS,
+coat.setup(atlas={'body': ('front', 'spine', 'side'), 'rear': ('belly', 'heat', 'fin', 'plate', 'pod'), 'wing': None}, dens=dict(ductin=.30, fan=.6, sw=1.6, panelF=2., panelR=2., dark=.2, belly=.9, stabL=.8, wingL=.85, heat=.9), paint=paint, outline=S.outline, colours=COLOURS, joints=JOINTS, gaps=GAPS,
            store=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'f4_sections.pkl'), mark=hashlib.md5(b''.join(open(f, 'rb').read() for f in (S.__file__, geom.__file__))).hexdigest())

@@ -203,8 +203,8 @@ def outside():
     for x, z, l in ((.86, 12.72, .16), (.96, 9.05, .14)): slab('scoopt', (x, top_y(z, x) + .012, z), (.10, .040, l), 'dgreen', bevel=.006, taper=((1, .25), 1), mirror=True)
     for x, z in ((.40, 9.05), (.36, 13.5)): slab('scoopb', (x, low_y(z, x) - .012, z), (.09, .040, .16), 'under', bevel=.006, taper=((1, .25), 1), mirror=True)
     tube('drain', [(.62, low_y(13.2, .62) + .01, 13.2), (.62, low_y(13.2, .62) - .075, 13.26)], [.014, .011], 'dark', 6, mirror=True)
-    # low bulges over the main wheels on the upper side of the wings
-    X, Z = np.meshgrid(np.linspace(1.24, 2.20, 9), np.linspace(9.35, 11.45, 13)); f = np.clip(1 - np.abs((X - 1.60) / .60) ** 3, 0, 1) * np.clip(1 - np.abs((Z - 10.4) / 1.05) ** 2.6, 0, 1); f = f * f * (3 - 2 * f); u, _ = S.wing_y(X, Z, False); P = np.stack([X, u - .003 + .046 * f, Z], -1); both('bulge', P, P[..., [2, 0]], 'wingU')
+    # low bulges over the main wheels on the upper side of the wings; they start inside the body, or a dark gap shows along it
+    X, Z = np.meshgrid(np.linspace(1.10, 2.20, 10), np.linspace(9.35, 11.45, 13)); f = np.clip(1 - np.abs((X - 1.60) / .60) ** 3, 0, 1) * np.clip(1 - np.abs((Z - 10.4) / 1.05) ** 2.6, 0, 1); f = f * f * (3 - 2 * f); u, _ = S.wing_y(X, Z, False); P = np.stack([X, u - .003 + .046 * f, Z], -1); both('bulge', P, P[..., [2, 0]], 'wingU')
     # static dischargers
     for q in (4.9, 5.3, 5.62): z = float(S.wing_te(q)); a, b = S.wing_y(q, z - .005, True); tube('wick', [(q, (a + b) / 2, z - .01), (q, (a + b) / 2 - .004, z + .12)], [.0045, .0028], 'black', 3, mirror=True)
     for q in (1.9, 2.3): n = len(PATCHES); z = float(A.stab_te(q)); tube('wicks', [(q, float(A.stab_y(q)), z - .01), (q, float(A.stab_y(q)) - .004, z + .12)], [.0045, .0028], 'black', 3, mirror=True); PATCHES[n].obj, PATCHES[n + 1].obj = 'StabR', 'StabL'
