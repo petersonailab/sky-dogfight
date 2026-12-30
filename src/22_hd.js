@@ -12,7 +12,7 @@ const HD_CREDIT = {
   su30: ['Su-30 側衛'],            // made for this game (tools/hd/su30)
   typhoon: ['Eurofighter Typhoon - Fighter Jet - Free', 'bohmerang', 'CC BY-NC-SA 4.0'],
   rafale: ['陣風 F3-R'],          // made for this game (tools/hd/rafale)
-  m2000: ['Mirage 2000-5F', 'Jeyhun1985', 'CC BY 4.0'],
+  m2000: ['幻象 2000-5'],          // made for this game (tools/hd/m2000)
   idf: ['F-CK-1 經國號'],      // made for this game (tools/hd/idf)
   mig21: ['1972 MiG-21bis', 'OUTPISTON', 'CC BY-NC-SA 4.0'],
   p51: ['P-51 Mustang', 'ACshibu', 'CC BY-NC 4.0'],
@@ -21,7 +21,7 @@ const HD_CREDIT = {
 };
 // what each type is painted with: metal, smoothness, depth of the relief, brightness of the paint. Parts with a name of their own in the file are of another material (HD_PART)
 // (the relief is kept shallow: the player does not want to see the panels)
-const HD_MAT = { def: [0.04, 0.4, 0.25, 1], idf: [0.04, 0.4, 0.3, 1], f14: [0.04, 0.4, 0.32, 1], f16: [0.04, 0.4, 0.3, 1], f15: [0.04, 0.4, 0.3, 1], f4: [0.04, 0.3, 0.32, 1], rafale: [0.04, 0.4, 0.3, 1], f22: [0.3, 0.46, 0.26, 1], su27: [0.04, 0.4, 0.3, 1], su30: [0.04, 0.4, 0.3, 1], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.25, 1], p51: [0.8, 0.62, 0.3, 1] };
+const HD_MAT = { def: [0.04, 0.4, 0.25, 1], idf: [0.04, 0.4, 0.3, 1], f14: [0.04, 0.4, 0.32, 1], f16: [0.04, 0.4, 0.3, 1], f15: [0.04, 0.4, 0.3, 1], f4: [0.04, 0.3, 0.32, 1], rafale: [0.04, 0.4, 0.3, 1], m2000: [0.04, 0.4, 0.3, 1], f22: [0.3, 0.46, 0.26, 1], su27: [0.04, 0.4, 0.3, 1], su30: [0.04, 0.4, 0.3, 1], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.25, 1], p51: [0.8, 0.62, 0.3, 1] };
 const HD_PART = [[/plume|engine|exhaust/i, [0.85, 0.5, 1, 1]], [/gold/i, [0.95, 0.68, 0, 1]], [/screen/i, [0, 0.88, 0, 1]], [/dark|black/i, [0.02, 0.28, 0.5, 1]], [/pil(ot)?$/i, [0, 0.2, 0.5, 1]]];
 // the exhaust nozzles (tools/hd/nozzles.py): bare metal outside, scorched and sooty inside
 const HD_NOZ = { noz_out: [0.86, 0.56, 1, 1], noz_in: [0.3, 0.3, 1, 1] };
@@ -171,7 +171,7 @@ const HD = {
       pc: new Float32Array(H.pc), ph: new Float32Array(H.ph), uvo: new Float32Array(H.uvmin), uvs: new Float32Array(H.uvrange),
       groups: H.groups.map(g => ({ inner: g.name === 'noz_in', start: g.start, count: g.count, tex: g.tex, color: new Float32Array(g.color), mode: g.mode, double: !!g.double, cutoff: g.cutoff,
         mat: new Float32Array(g.mode === 2 ? [0, 0.95, 0, 1] : HD_NOZ[g.name] || ((g.tex < 0 || H.tex[g.tex].w < 512) && HD_PART.find(q => q[0].test(g.name || '')) || [0, mats])[1]), name: g.name })),
-      radius: M.radius || 3, accY: M.accY !== undefined ? M.accY : 99, top: [0, 1, 2].map(k => H.pc[k] + H.ph[k] * V[top + k] / 32767),
+      radius: M.radius || 3, accY: M.accY !== undefined ? M.accY : 99, top: M.lamps ? M.lamps[1] : [0, 1, 2].map(k => H.pc[k] + H.ph[k] * V[top + k] / 32767),
     };
     if (id === 'missiles') { m.missiles = M.missiles; this.msl = m; this.models[id] = m; return; }
     const st = buildStores(M.stores || []);
@@ -186,8 +186,9 @@ const HD = {
         props: (M.props || []).map(p => ({ z: p.z, y: p.y, r: p.r })),
         // wingtips (vortex trails) follow the swing-wing bone they belong to
         tips: M.tips.map(t => ({ p: [t[0], t[1], t[2]], bone: t[3] || 0 })),
-        pylR: M.internal ? M.internal.rad : (M.launch && M.launch.rad.length ? M.launch.rad : st.pylR),
-        pylI: M.internal ? M.internal.ir : (M.launch && M.launch.ir.length ? M.launch.ir : st.pylI),   // one place for every missile the type carries (test/stores.py)
+        lamps: M.lamps && [1, -1].map(s => ({ p: [s * M.lamps[0][0], M.lamps[0][1], M.lamps[0][2]], bone: 0 })),   // position lights that are not at the end of the wingtips
+        pylR: M.internal ? M.internal.rad : st.pylR,
+        pylI: M.internal ? M.internal.ir : st.pylI,   // one place for every missile the type carries (test/stores.py)
       },
     });
     m.bones.forEach(b => { if (b && b.kind === 'slide') (m.slides = m.slides || [])[b.bay] = b.move; });   // launchers that move out of their weapon bay

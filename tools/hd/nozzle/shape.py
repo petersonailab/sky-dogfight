@@ -19,10 +19,10 @@ from kit.geom import Patch, PATCHES, add, lerp, smooth
 # (z of that point, radius of the ball it turns in, radius in front of the convergent flaps, where the ball begins that covers the gap to the liner: degrees)
 # waist: how the petals narrow between hinge (1) and exit (0): (part of the length, width); comb: a ribbed dark block between the ends of the petals (from this part of the length on);
 # slots: the ring in front is one of fine lamellae in two rows with a polished hoop behind them
+# groove: between the ring in front and the petals runs a dark gap with a thin hoop behind it
 # skirt: the front row is one of broad plates which reach forward of the hinge by this length and lie on top of the long petals, some shorter than others
 RIB = {'spine': [(-1, -9), (-1, 0), (-.80, 1.5), (-.16, 2), (-.09, 9), (.09, 9), (.16, 2), (.80, 1.5), (1, 0), (1, -9)],
        'flat': [(-1, -8), (-1, 0), (-.86, 2), (0, 3), (.86, 2), (1, 0), (1, -8)],
-       'edge': [(-1, -8), (-1, 3), (-.84, 4), (-.76, 0), (0, 1), (.76, 0), (.84, 4), (1, 3), (1, -8)],
        'thin': [(-1, -6), (-1, 0), (-.5, 1.5), (.5, 1.5), (1, 0), (1, -6)],
        'fold': [(-1, -8), (-1, 0), (-.93, 2), (-.10, 2.8), (-.06, 5), (.06, 5), (.10, 2.8), (.93, 2), (1, 0), (1, -8)],
        'strips': [(-1, -8), (-1, 0), (-.95, 1.5), (-.38, 2.5), (-.34, 4.5), (.34, 4.5), (.38, 2.5), (.95, 1.5), (1, 0), (1, -8)],
@@ -37,7 +37,7 @@ T = {
     'su30': dict(n=16, band=.30, r0=.572, rh=.547, l=.90, ro=.462, rc=.384, rt=.392, tc=.292, zt=.37, rl=.450, deep=1.10, gap=.035, bow=0, look='al31', rib='strips', at=(1.175, -.235, 8.08), lean=(0, 0), fold=(.20, .528), turn=(-.18, .572, .512, -13.5), skirt=.150),
     'typhoon': dict(n=12, band=.06, r0=.443, rh=.440, l=.60, ro=.378, rc=.268, rt=.312, tc=.232, zt=.36, rl=.372, deep=.90, gap=.08, bow=.012, look='ej200', rib='flat', at=(.494, .007, 5.98), lean=(0, 0)),
     'rafale': dict(n=10, band=.11, r0=.434, rh=.429, l=.46, ro=.394, rc=.292, rt=.322, tc=.240, zt=.34, rl=.372, deep=.85, gap=.035, bow=.008, look='m88', rib='plain', at=(.505, -.170, 5.80), lean=(-.025, 0), cover=(.10, .915, .74), latch=8),
-    'm2000': dict(n=16, band=.10, r0=.586, rh=.572, l=.55, ro=.530, rc=.415, rt=.420, tc=.345, zt=.34, rl=.475, deep=1.10, gap=.08, bow=.006, look='m53', rib='edge', at=(0, -.004, 6.34), lean=(0, .033)),
+    'm2000': dict(n=16, band=.14, r0=.592, rh=.590, l=.49, ro=.512, rc=.405, rt=.430, tc=.335, zt=.36, rl=.492, deep=1.10, gap=.024, bow=.011, look='m53', rib='flat', at=(0, .002, 6.39), lean=(0, .016), groove=True),
     'idf': dict(n=14, band=.09, r0=.408, rh=.404, l=.56, ro=.366, rc=.262, rt=.290, tc=.218, zt=.36, rl=.325, deep=.72, gap=.08, bow=.012, look='f125', rib='flat', at=(.4226, -.0362, 6.26), lean=(-.037, -.064)),
     'f4': dict(n=16, band=.10, r0=.472, rh=.466, l=.56, ro=.432, rc=.318, rt=.345, tc=.258, zt=.34, rl=.402, deep=1.05, gap=.05, bow=.010, look='j79', rib='pads', at=(.66, -.196, 4.535), lean=(0, -.0787), tilt=.0787, tip=.74, clips=True),
     'mig21': dict(n=18, band=.10, r0=.392, rh=.386, l=.52, ro=.362, rc=.285, rt=.318, tc=.250, zt=.34, rl=.345, deep=.85, gap=.10, bow=.004, look='r25', rib='thin', at=(0, .117, 4.98), lean=(0, 0)),
@@ -170,6 +170,7 @@ def band(t):
         return ring('lip', 'lip', [(-t['band'] - .012, R - .010), (-t['band'] + .006, R - .008), (-t['band'] + .010, R - .003), (-t['band'] + .008, R + .008), (-t['band'] - .010, R + .012)][::-1], m)
     r0, rh, b = t['r0'], t['rh'], t['band']; m = 4 * (t['n'] if t['n'] > 11 else 12)
     if t.get('slots'): q = [(-b - .05, r0 - .010), (-b, r0 - .008), (-b + .004, r0), (-.098, lerp(r0, rh, .4) + .002), (-.095, lerp(r0, rh, .4) - .005), (-.089, lerp(r0, rh, .5) - .005), (-.086, lerp(r0, rh, .5) + .002), (-.030, rh + .003), (-.027, rh - .007), (-.017, rh - .007), (-.014, rh + .009), (.004, rh + .010), (.010, rh + .005), (.010, rh - .014)]
+    elif t.get('groove'): q = [(-b - .05, r0 - .010), (-b, r0 - .008), (-b + .005, r0), (-.040, lerp(r0, rh, .8) + .006), (-.035, rh + .002), (-.033, rh - .012), (-.019, rh - .012), (-.016, rh + .008), (.003, rh + .011), (.010, rh + .006), (.010, rh - .014)]
     elif b > .3:
         q = [(-b - .05, r0 - .010), (-b, r0 - .008), (-b + .004, r0), (-b * .62, lerp(r0, rh, .30) + .004), (-b * .60, lerp(r0, rh, .32) + .009), (-b * .53, lerp(r0, rh, .40) + .009), (-b * .515, lerp(r0, rh, .42) + .002), (-.135, lerp(r0, rh, .85) + .004), (-.130, rh - .006), (-.112, rh - .006), (-.106, rh + .011), (-.06, rh + .013), (.014, rh + .011), (.021, rh + .006), (.021, rh - .014)]
     else: q = [(-b - .05, r0 - .008), (-b, r0 - .006), (-b + .004, r0), (-b * .5, lerp(r0, rh, .5) + .006), (.008, rh + .008), (.014, rh + .004), (.014, rh - .014)]

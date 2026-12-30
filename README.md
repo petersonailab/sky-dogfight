@@ -160,7 +160,7 @@
 
 ## 3D 模型來源
 
-六架戰機和大部分的飛彈使用 Sketchfab 上的精細模型（轉成遊戲格式放在 `models/`）。F-16V、F-22、F-15EX、F-4E、Su-27、Su-30、陣風、經國號和 F-14 是為這個遊戲用 Blender 從頭做的精細模型，形狀依三視圖和照片量測，塗裝、面板線、機徽和標示也都是自己畫的（F-14 座艙旁的飛行員名字、陣風垂尾上的隊徽是虛構的）。零戰是依三視圖重做的程式模型。
+五架戰機和大部分的飛彈使用 Sketchfab 上的精細模型（轉成遊戲格式放在 `models/`）。F-16V、F-22、F-15EX、F-4E、Su-27、Su-30、陣風、幻象 2000、經國號和 F-14 是為這個遊戲用 Blender 從頭做的精細模型，形狀依三視圖和照片量測，塗裝、面板線、機徽和標示也都是自己畫的（F-14 座艙旁的飛行員名字、陣風垂尾上的隊徽是虛構的）。零戰是依三視圖重做的程式模型。
 
 | 戰機 | 模型 | 作者 | 授權 |
 |---|---|---|---|
@@ -173,7 +173,7 @@
 | Su-30 | Su-30SM（建模程式在 [`tools/hd/su30/`](tools/hd/su30/)） | 為這個遊戲自製 | — |
 | 颱風 | [Eurofighter Typhoon - Fighter Jet - Free](https://sketchfab.com/3d-models/eurofighter-typhoon-fighter-jet-free-992bcc8987964ca09d55410330aa8579) | bohmerang | CC BY-NC-SA 4.0 |
 | 陣風 | Rafale C F3-R（建模程式在 [`tools/hd/rafale/`](tools/hd/rafale/)） | 為這個遊戲自製 | — |
-| 幻象 2000 | [Mirage 2000-5F](https://sketchfab.com/3d-models/mirage-2000-5f-3894c147f6474d5eb6308b8d2724a914) | Jeyhun1985 | CC BY 4.0 |
+| 幻象 2000 | Mirage 2000-5EI（台灣空軍塗裝，建模程式在 [`tools/hd/m2000/`](tools/hd/m2000/)） | 為這個遊戲自製 | — |
 | 經國號 | F-CK-1 Ching-Kuo（建模程式在 [`tools/hd/idf/`](tools/hd/idf/)） | 為這個遊戲自製 | — |
 | MiG-21 | [1972 MiG-21bis](https://sketchfab.com/3d-models/1972-mig-21bis-0fdbda95ec1a4121863fff5065c2fc51) | OUTPISTON | CC BY-NC-SA 4.0 |
 | P-51D | [P-51 Mustang](https://sketchfab.com/3d-models/p-51-mustang-4250635c2df54edc8c29f532bc5bac3b) | ACshibu | CC BY-NC 4.0 |
@@ -190,8 +190,8 @@
 
 † 沒有專屬模型的飛彈用外型相近的代替：IRIS-T、Magic、R-3R 用 AIM-9L，Meteor 用改成淺灰色的 AIM-120D，R-60 用縮小的 R-73。
 
-- 所有噴射機的發動機噴口也是用 Blender 另外做的（建模程式在 [`tools/hd/nozzle/`](tools/hd/nozzle/)），上表來自 Sketchfab 的颱風、幻象、MiG-21 都把原本的噴口換成了這些會開合的新噴口。
-- 其他修改內容：轉正方向與比例、移除起落架、火箭與部分座艙內裝、MiG-21 拿掉翼下副油箱、幻象的 MICA 換成遊戲裡的 Super 530D、Magic 和掛架多複製一對到翼下內側的掛點（數值表是 4 枚，原模型只有 2 枚）、減面、貼圖縮小並轉成 WebP、貼圖上的面板線調淡（上表六架戰機）、舵面與螺旋槳拆成可動零件、機尾頂端改成玩家顏色。
+- 所有噴射機的發動機噴口也是用 Blender 另外做的（建模程式在 [`tools/hd/nozzle/`](tools/hd/nozzle/)），上表來自 Sketchfab 的颱風和 MiG-21 都把原本的噴口換成了這些會開合的新噴口。
+- 其他修改內容：轉正方向與比例、移除起落架、火箭與部分座艙內裝、MiG-21 拿掉翼下副油箱、減面、貼圖縮小並轉成 WebP、貼圖上的面板線調淡（上表來自 Sketchfab 的五架戰機）、舵面與螺旋槳拆成可動零件、機尾頂端改成玩家顏色。
 - 標示 NC 的模型不可用於商業用途；標示 SA 的模型，改作後的檔案（`models/typhoon.bin`、`models/mig21.bin`，以及 `models/missiles.bin` 裡的 AIM-7、AIM-9、R-77）同樣以 CC BY-NC-SA 4.0 釋出。
 - 網址加 `?lowpoly` 會全部改用程式產生的模型（不下載模型檔）。
 

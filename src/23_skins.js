@@ -2,7 +2,7 @@
 // Aircraft without a textured model file get their surface detail from a canvas: panel joints, rivets, hinge gaps,
 // access doors, stencils, insignia, numbers, exhaust stains. The sheet is projected onto the model from above / below
 // (one half each, mirrored) and from both sides; everything is placed from the model's own dimensions.
-const EMBLEM = { f16: 'roc', f22: 'us', f15: 'us', f14: 'us', f4: 'us', p51: 'us', su27: 'ru', su30: 'ru', mig21: 'ru', typhoon: 'raf', spit: 'raf2', rafale: 'fr', m2000: 'fr', idf: 'roc', zero: 'jp', bf109: 'de' };
+const EMBLEM = { f16: 'roc', f22: 'us', f15: 'us', f14: 'us', f4: 'us', p51: 'us', su27: 'ru', su30: 'ru', mig21: 'ru', typhoon: 'raf', spit: 'raf2', rafale: 'fr', m2000: 'roc', idf: 'roc', zero: 'jp', bf109: 'de' };
 const Skins = {
   make(def, m) {
     const lite = typeof GFX !== 'undefined' && GFX.q === 1, N = lite ? 1024 : 2048, sh = m.shift, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); if (!c) return null;
@@ -112,6 +112,13 @@ const Skins = {
       sheet(0); c.fillStyle = '#a3957f'; c.fillRect(15.95, 0.62, 2.8, 1.1); c.fillStyle = '#b6b8ae'; c.beginPath(); c.ellipse(13.0, 0, 0.36, 0.2, 0, 0, TAU); c.fill();
     } else if (def.id === 'f16') { // number of the detailed model, light fin with the player's colour on top, white lines on the tailplanes
       fins('#9fa5a9', [8.9, 0.74], [9.8, 0.92], [10.9, 1.25], [12.8, 3.1], [14.3, 3.1], [13.55, 1.3], [14.2, 1.3], [14.2, 0.8]); both('6728', 12.2, 1.52, 0.31, '#4b545e'); sheet(0); c.strokeStyle = '#dfe3e5'; c.lineWidth = 0.05; for (const k of [0.02, 0.4]) { c.beginPath(); c.moveTo(11.72 + k, 1.12); c.lineTo(13.2 + k * 0.3, 2.88); c.stroke(); }
+    } else if (def.id === 'm2000') { // camouflage of the detailed model in soft curves (the sheet from above serves both wings), number, name, arrow and warning at the cockpit, strips of light
+      const area = (i, ...p) => { sheet(i); c.fillStyle = '#8b8f98'; c.beginPath(); const m = k => { const a = p[(k + p.length) % p.length], b = p[(k + 1) % p.length]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }, s0 = m(-1); c.moveTo(s0[0], s0[1]); p.forEach((q, k) => { const e = m(k); c.quadraticCurveTo(q[0], q[1], e[0], e[1]); }); c.fill(); };
+      area(0, [2.4, -0.3], [6.03, -0.3], [6.03, 0.2], [6.42, 0.6], [6.95, 1.05], [7.38, 1.4], [7.2, 1.78], [6.2, 2.1], [5.2, 1.5], [4.5, 1.0], [2.4, 0.8]); area(0, [7.24, -0.4], [7.24, 0.2], [7.4, 0.4], [8.3, 0.5], [9.4, 0.72], [10.05, 0.66], [10.28, 0.1], [10.3, -0.4]);
+      area(0, [7.6, 3.3], [8.2, 2.42], [9.1, 2.38], [10.1, 2.62], [10.72, 2], [10.78, 1.1], [11.2, 0.72], [11.9, 0.66], [12.12, 0.1], [12.1, -0.4], [13.7, -0.4], [13.4, 0.3], [12.8, 0.8], [12.6, 1.9], [11.3, 2.3], [10.9, 3], [9.95, 3.4], [9.4, 4.3]);
+      for (const i of [2, 3]) { area(i, [2.3, 0.7], [2.45, -0.1], [2.75, -0.68], [3.6, -0.86], [5.6, -0.86], [6.6, -0.2], [6.05, 0.4], [6, 0.8], [4, 1]); area(i, [10.6, -0.7], [10.8, 0.1], [11.3, 0.42], [11.9, 0.45], [12.5, 0.05], [12.5, -0.7]); area(i, [11.9, 0.3], [11.95, 1.1], [12.1, 1.62], [12.5, 1.95], [11.9, 2.25], [11.6, 2.7], [12.9, 2.68], [13.9, 2.2], [14, 0.3]); }
+      both('2040', 12.295, 1.325, 0.285, INK + '0.92)'); both('E140', 12.29, 1.012, 0.162, INK + '0.88)'); both('Mirage 2000-5', 3.55, -0.42, 0.17, INK + '0.8)', { f: '"Snell Roundhand", "Brush Script MT", cursive', w: 600 });
+      for (const i of [2, 3]) { sheet(i); const poly = (col, ...p) => { c.fillStyle = col; c.beginPath(); p.forEach(q => c.lineTo(q[0], q[1])); c.fill(); }; poly('#d9a51c', [4.9, 0.335], [5.07, 0.43], [5.07, 0.39], [5.6, 0.3], [5.6, 0.2], [5.07, 0.27], [5.07, 0.23]); poly('#e4e5e4', [3.86, 0.07], [4.14, 0.07], [4, -0.18]); poly('#a8242c', [3.89, 0.055], [4.11, 0.055], [4, -0.145]); c.fillStyle = 'rgba(116,120,111,0.9)'; c.fillRect(2.7, -0.7, 0.36, 0.07); T.write('RESCUE', 5.33, 0.295, 0.055, INK + '0.9)', i); }
     } else if (def.id === 'su30') { // outlined number, black round the canopy, bare steel at the gun, flag of the navy, light strips along the fins, bare metal over the engines
       const L2 = '#d3d5da', S2 = '#cbc9c2', fin = { f: 'Arial, sans-serif' }; fins('#363c4b', [14.32, 0.28], [14.6, 0.61], [17.0, 3.53], [18.31, 3.53], [18.2, 0.61], [18.12, 0.28]); both('38', 4.3, 0.465, 0.6, L2, { w: 800 }); both('38', 4.3, 0.465, 0.51, '#1e2641', { w: 700 }); both('МА ВМФ РОССИИ', 16.36, 1.12, 0.15, '#aeb5c4', fin);
       for (const i of [2, 3]) {
@@ -119,7 +126,7 @@ const Skins = {
         if (i === 2) poly('#a99f92', [4.78, 0.2], [4.74, 0.35], [5.52, 0.63], [5.61, 0.95], [6.36, 1.1], [7.17, 1.06], [7.08, 0.62], [7.55, 0.65], [7.6, 0.2]); poly(S2, [7.25, 1.26], [7.56, 1.19], [7.8, 1.1], [7.81, 0.88], [7.56, 0.91], [7.34, 0.95]); c.strokeStyle = '#141d33'; c.lineWidth = 0.05; c.beginPath(); for (const p of [[7.25, 1.26], [7.59, 1.05], [7.81, 0.88]]) c.lineTo(p[0], p[1]); c.moveTo(7.34, 0.96); c.lineTo(7.59, 1.05); c.lineTo(7.8, 1.1); c.stroke();
       }
       sheet(0); c.fillStyle = '#6b5a50'; c.fillRect(15.95, 0.62, 2.8, 1.12); c.fillStyle = '#98929a'; for (const [z0, z1, x0, x1] of [[16.05, 16.22, 1.1, 1.33], [16.46, 16.62, 1.04, 1.25], [17.28, 17.47, 0.91, 1.16], [17.64, 17.94, 0.925, 1.17]]) c.fillRect(z0, x0, z1 - z0, x1 - x0); c.fillStyle = S2; c.beginPath(); c.ellipse(12.94, 0, 0.33, 0.25, 0, 0, TAU); c.fill(); c.fillStyle = '#1c1d21'; c.fillRect(2.9, 0, 4.5, 0.42);
-    } else if (def.era === 'jet') { const n = { typhoon: 'ZK 344', m2000: '2-EY', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
+    } else if (def.era === 'jet') { const n = { typhoon: 'ZK 344', mig21: '40' }[def.id] || '01', B = bodyAt(zA + len * 0.2); both(n, zA + len * 0.2, lerp(B.b, B.t, 0.48), 0.24, def.flame === 'ru' ? 'rgba(190,40,34,0.88)' : INK + '0.72)'); }
   },
   emblem(c, k, r, P) {
     const star = (R2, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R2 * 0.382 : R2; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }, disc = (R2, col) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.fill(); };

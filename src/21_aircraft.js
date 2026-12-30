@@ -415,34 +415,41 @@ const AC_DEFS = [
     },
   },
   {
-    id: 'm2000', era: 'jet', name: '幻象 2000-5', en: 'MIRAGE 2000-5', country: '法國', first: 1978, len: 14.36, span: 9.13,
-    gun: 'DEFA 554 30 mm 機砲 ×2', note: '沒有水平尾翼的純三角翼，中華民國空軍也有服役。加速和爬升最快，但急轉彎掉速很兇。',
-    paint: { pattern: 1, top: '#8796a5', bot: '#a6b3be', c2: '#9eacb9', c3: '#7a8a99', scale: 0.24, rad: '#6a7176', radZ: 1.75, glass: '#2d3944', metal: 0.06, gloss: 0.34 },
+    id: 'm2000', era: 'jet', name: '幻象 2000-5', en: 'MIRAGE 2000-5', country: '法國', first: 1978, len: 14.36, span: 9.13, cg: 7.11, hitL: 14.4,
+    gun: 'DEFA 554 30 mm 機砲 ×2', note: '沒有水平尾翼的純三角翼，塗裝是台灣空軍的 2040 號機。加速和爬升最快，但急轉彎掉速很兇。',
+    // the two light greys of the detailed model (its camouflage is drawn in 23_skins.js) and the national emblem in full colour
+    paint: { pattern: 0, top: '#bdbfc3', bot: '#b6b7b8', c2: '#bdbfc3', c3: '#b9bbbf', scale: 0.3, rad: '#7a7f87', radZ: 1.89, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [2.87, 10.02, 0.36] }, { side: [12.36, 0.14, 0.28] }], markStyle: 'roc', markCol: '#123fb0', markCol2: '#ffffff' },
     st: { hp: 223, vab: 1509, vmax: 907, vtab: 558, vt: 362, vc: 810, vr: 144, vs: 216, vcl: 653, aab: 57, acc: 34, wb: 40, wh: 15, roll: 175, resp: 6,
       abFuel: 14.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 18, gunDmg: 12, ammo: 270 },
     loadout: [['s530d', 4], ['magic', 4]],
     build(a) {
+      // after the hi-detail model (same origin): slim fuselage with the spine behind the canopy, half-round intakes with their cones beside it, further aft one body with the engine;
+      // delta wing with rounded tips, fin with the housing of the brake parachute at its foot
       a.body([
-        { z: 0, w: 0.03, h: 0.03, y: 0.1 }, { z: 0.6, w: 0.22, h: 0.22, y: 0.1 }, { z: 2.0, w: 0.42, h: 0.42, y: 0.08 },
-        { z: 3.4, w: 0.52, h: 0.56, hb: 0.5, y: 0.08 }, { z: 5.2, w: 0.58, h: 0.58, hb: 0.55 }, { z: 7.0, w: 0.62, h: 0.56, hb: 0.58, n: 2.2 },
-        { z: 10.0, w: 0.62, h: 0.52, hb: 0.55 }, { z: 12.6, w: 0.56, h: 0.5 }, { z: 13.5, w: 0.53, h: 0.48 },
+        { z: 0, w: 0.02, h: 0.02, y: -0.6 }, { z: 0.3, w: 0.094, h: 0.1, hb: 0.09, y: -0.582 }, { z: 0.6, w: 0.156, h: 0.173, hb: 0.16, y: -0.556 }, { z: 1, w: 0.246, h: 0.256, hb: 0.254, y: -0.524 }, { z: 1.5, w: 0.331, h: 0.349, y: -0.492 },
+        { z: 2.1, w: 0.404, h: 0.423, y: -0.443 }, { z: 2.6, w: 0.437, h: 0.49, hb: 0.46, y: -0.4, n: 2.2 }, { z: 3.2, w: 0.444, h: 0.485, hb: 0.475, y: -0.387, n: 2.5 }, { z: 3.8, w: 0.444, h: 0.49, hb: 0.46, y: -0.385, n: 2.5 }, { z: 4.15, w: 0.436, h: 0.7, hb: 0.457, y: -0.383, n: 2.4 }, { z: 4.6, w: 0.424, h: 1.02, hb: 0.456, y: -0.381, n: 2.3 },
+        { z: 5.2, w: 0.42, h: 0.95, hb: 0.456, y: -0.31, n: 2.3 }, { z: 5.8, w: 0.42, h: 0.862, hb: 0.456, y: -0.24, n: 2.3 }, { z: 7, w: 0.43, h: 0.788, hb: 0.4, y: -0.22, n: 2.3 }, { z: 8.6, w: 0.42, h: 0.66, hb: 0.4, y: -0.145, n: 2.2 },
+      ]);
+      a.body([
+        { z: 6.5, w: 0.86, h: 0.61, hb: 0.5, y: -0.235 }, { z: 7.04, w: 0.892, h: 0.726, hb: 0.561, y: -0.22 }, { z: 7.7, w: 0.784, h: 0.691, hb: 0.623, y: -0.18 }, { z: 8.41, w: 0.69, h: 0.659, hb: 0.672, y: -0.145, n: 1.9 }, { z: 9.3, w: 0.666, h: 0.667, hb: 0.694, y: -0.135, n: 2.1 },
+        { z: 10.25, w: 0.65, h: 0.671, hb: 0.7, y: -0.125, n: 2.2 }, { z: 11.04, w: 0.694, h: 0.66, hb: 0.685, y: -0.1, n: 2.3 }, { z: 11.8, w: 0.71, h: 0.661, hb: 0.653, y: -0.075, n: 2.3 }, { z: 12.4, w: 0.698, h: 0.642, hb: 0.625, y: -0.045, n: 2.3 }, { z: 12.97, w: 0.652, h: 0.617, hb: 0.605, y: -0.015, n: 2.1 }, { z: 13.38, w: 0.596, h: 0.59, y: 0.002 },
       ], { cap1: false });
       for (const s of [1, -1]) {
-        a.loft([{ z: 5.4, w: 0.34, h: 0.48, y: -0.06 }, { z: 6.6, w: 0.4, h: 0.5, y: -0.06 }, { z: 9.6, w: 0.34, h: 0.44, y: -0.06 }], { x: 0.74 * s, cap0: false, seg: 14 });
-        a.face([0.74 * s, -0.06, 5.48], 0.3, 0.42);
-        a.mat(MAT.GRAY); a.b.cyl([0.62 * s, -0.06, 4.95], [0.62 * s, -0.06, 5.7], 0.005, 0.2, { seg: 10 }); a.mat(MAT.PAINT);
+        a.loft([{ z: 4.66, w: 0.425, h: 0.412, hb: 0.42, x: 0.52 * s, y: -0.255 }, { z: 5.1, w: 0.503, h: 0.48, hb: 0.453, x: 0.48 * s, y: -0.245, n: 2.1 }, { z: 5.6, w: 0.53, h: 0.559, hb: 0.478, x: 0.445 * s, y: -0.242, n: 2.2 }, { z: 6.2, w: 0.654, h: 0.635, hb: 0.512, x: 0.29 * s, y: -0.238, n: 2.2 }, { z: 7.04, w: 0.89, h: 0.724, hb: 0.559, y: -0.22 }], { cap0: false, cap1: false, seg: 20 });
+        a.face([0.52 * s, -0.255, 4.76], 0.405, 0.39); a.mat(MAT.GRAY); a.b.cyl([0.47 * s, -0.255, 4.26], [0.47 * s, -0.255, 4.8], 0.008, 0.27, { seg: 14 }); a.mat(MAT.PAINT);
+        a.b.box([2.33 * s, -0.75, 8.42], 0.09, 0.36, 1.9); a.b.box([3.32 * s, -0.75, 9.5], 0.08, 0.36, 1.6); a.b.box([0.74 * s, -0.83, 5.79], 0.09, 0.32, 1.9); a.b.box([0.95 * s, -0.8, 9.95], 0.09, 0.32, 1.9);
+        for (const [x, r] of [[1.09, 0.046], [2.24, 0.04], [2.53, 0.04], [3.72, 0.034]]) a.b.box([x * s, -0.62, 11.0], r * 1.8, r * 2.2, 0.9);
       }
-      a.wing([[0.5, 6.0, 13.7, 0.36], [4.56, 12.6, 13.45, 0.06]], { y: -0.26 });
-      a.wing([[0.9, 5.6, 7.0, 0.04], [1.28, 6.6, 7.0, 0.02]], { y: 0.16 });
-      a.fin([[0, 8.6, 13.7, 0.26], [3.75, 12.4, 13.8, 0.08]], { y: 0.4, accentFrom: 2.6 });
-      a.nozzle(0, 0.05, 13.4, 0.53, 0.5, 1.0);
-      a.canopy(4.4, 0.55, 0.4, 0.5, 1.55);
-      a.gun(0.5, -0.42, 6.6); a.gun(-0.5, -0.42, 6.6);
-      a.missile(-2.25, -0.62, 9.8, 'rad', true); a.missile(2.25, -0.62, 9.8, 'rad', true);
-      a.missile(-0.42, -0.74, 7.4, 'rad'); a.missile(0.42, -0.74, 7.4, 'rad');
-      a.missile(-3.45, -0.6, 11.0, 'ir', true); a.missile(3.45, -0.6, 11.0, 'ir', true);
-      a.missile(-4.1, -0.52, 11.4, 'ir', true); a.missile(4.1, -0.52, 11.4, 'ir', true);
-      a.tip(4.6, -0.26, 13.4); a.tip(-4.6, -0.26, 13.4);
+      a.wing([[0.6, 4.73, 11.887, 0.29], [1.18, 5.664, 11.854, 0.288], [2, 6.981, 11.807, 0.221], [3, 8.587, 11.75, 0.142], [4.2, 10.514, 11.681, 0.053], [4.4, 10.792, 11.669, 0.037], [4.5, 10.985, 11.664, 0.026], [4.565, 11.37, 11.66, 0.012]], { y: -0.485, dih: -2 });
+      a.wing([[0.8, 4.93, 5.785, 0.02], [1.0, 5, 5.76, 0.02], [1.065, 5.34, 5.7, 0.012]], { y: -0.04 });
+      a.fin([[0, 9.35, 13.13, 0.17], [0.33, 9.866, 13.2, 0.165], [0.64, 10.41, 13.27, 0.15], [1, 10.94, 13.35, 0.125], [1.94, 12.18, 13.55, 0.066], [2.34, 12.708, 13.64, 0.044], [2.5, 12.95, 13.55, 0.02]], { y: 0.46, accentFrom: 2.147 });
+      a.loft([{ z: 10.1, w: 0.03, h: 0.06, hb: 0.2, y: 0.65 }, { z: 10.8, w: 0.114, h: 0.114, hb: 0.3, y: 0.655 }, { z: 13.62, w: 0.114, h: 0.114, y: 0.72 }, { z: 13.785, w: 0.065, h: 0.065, y: 0.72 }], { seg: 14 });
+      a.nozzle(0, 0.002, 13.35, 0.585, 0.475, 0.64);
+      a.canopy(3.61, 0.13, 0.385, 0.575, 1.065);
+      a.gun(0.3, -0.79, 4.49); a.gun(-0.3, -0.79, 4.49);
+      // Super 530D at the corners of the fuselage, Magic II under the wings, the outer ones first (same stations and order as the hi-detail model)
+      for (const [x, y, z, k] of [[0.74, -1.075, 3.925, 'rad'], [0.95, -1.04, 8.085, 'rad'], [3.32, -1.014, 7.93, 'ir'], [2.33, -1.01, 6.93, 'ir']]) { a.missile(-x, y, z, k); a.missile(x, y, z, k); }
+      a.tip(4.55, -0.635, 11.47); a.tip(-4.55, -0.635, 11.47);
     },
   },
   {
@@ -734,8 +741,8 @@ function buildAircraftModel(def, fine) {
   let zmin = 1e9, zmax = -1e9;
   for (let i = 0; i < arr.length; i += 9) { if (arr[i + 2] < zmin) zmin = arr[i + 2]; if (arr[i + 2] > zmax) zmax = arr[i + 2]; }
   const shift = def.cg !== undefined ? def.cg : zmin + (zmax - zmin) * 0.52;
-  let rad = 0;
-  for (let i = 0; i < arr.length; i += 9) { arr[i + 2] -= shift; rad = Math.max(rad, Math.hypot(arr[i], arr[i + 1], arr[i + 2])); }
+  let rad = 0, top = 0;
+  for (let i = 0; i < arr.length; i += 9) { arr[i + 2] -= shift; rad = Math.max(rad, Math.hypot(arr[i], arr[i + 1], arr[i + 2])); if (arr[i + 2] > 0 && arr[i + 1] > arr[top + 1]) top = i; }
   const sh = p => [p[0], p[1], p[2] - shift];
   meta.bones = meta.bones.map(bn => bn && Object.assign({}, bn, { pivot: sh(bn.pivot) }));
   meta.guns = meta.guns.map(sh); meta.pylR = meta.pylR.map(sh); meta.pylI = meta.pylI.map(sh);
@@ -743,7 +750,7 @@ function buildAircraftModel(def, fine) {
   meta.tips = meta.tips.map(t => ({ p: sh(t.p), bone: t.bone }));
   meta.props = meta.props.map(p => ({ z: p.z - shift, y: p.y, r: p.r }));
   meta.stores = meta.stores.map(s => Object.assign({}, s, { z: s.z - shift }));
-  meta.shift = shift; meta.radius = rad; meta.length = zmax - zmin;
+  meta.shift = shift; meta.radius = rad; meta.length = zmax - zmin; meta.top = [arr[top], arr[top + 1], arr[top + 2]];   // highest point of the rear half: the tip of a fin, place of the strobe light
   meta.data = b.data();
   if (fine) { // glass last: it is blended over what is behind it
     const d = meta.data, out = new Float32Array(d.length); let o = 0; for (const g of [0, 1]) { for (let i = 0; i < d.length; i += 27) if ((d[i + 6] === MAT.GLASS ? 1 : 0) === g) { out.set(d.subarray(i, i + 27), o); o += 27; } if (!g) meta.nOpaque = o / 9; } meta.data = out;
