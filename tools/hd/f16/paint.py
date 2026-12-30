@@ -10,7 +10,7 @@ from kit.coat import BLACK, WHITE, T8, blend, bmap, decal, detail, gap, path, pi
 
 LIGHT, MEDIUM, DARK, RADOME = rgb('9fa5a9'), rgb('747a81'), rgb('515963'), rgb('9da2a4')
 PAPER, INK, SEAL = rgb('dfe3e5'), rgb('4b545e'), rgb('b9c1c6')          # white markings, number and stencils, sealing strips of the tanks
-DISC, SUN = rgb('c6cdd1'), rgb('e9edee')                        # the emblem: light grey disc, white sun
+DISC, SUN = rgb('afb5b9'), rgb('e9edee')                        # the emblem: light grey disc, white sun and rim (the game brings light tones closer together: with a disc of c6cdd1 it was nothing but a white dot)
 RED = rgb('a8242c')
 # How strongly things show (see rafale/paint.py). Joints on the photographs: 7-18 % darker than the light paint beside them, 25-36 % on the tanks, with a width of about 2 mm.
 # JOINTS: joints, small covers and rivets, COVERS: outlines of the covers on the tanks, SCREWS: rows of screws, PRINT: stencils
@@ -83,7 +83,7 @@ def screws(ch, L, step=.035, r=.0030, a=.5, off=0., c=BLACK): ch.mix(ch.dots(riv
 def emblem(n=420):
     """the emblem of the Republic of China in the light tones of this scheme"""
     def dr(d, k):
-        R = n * k / 2; c = R; d.ellipse([0, 0, 2 * R, 2 * R], fill=T8(SUN)); d.ellipse([.035 * R, .035 * R, 1.965 * R, 1.965 * R], fill=T8(DISC))
+        R = n * k / 2; c = R; d.ellipse([0, 0, 2 * R, 2 * R], fill=T8(SUN)); d.ellipse([.055 * R, .055 * R, 1.945 * R, 1.945 * R], fill=T8(DISC))
         for i in range(12): t = np.pi * i / 6; d.polygon([(c + R * r * np.sin(t + q), c - R * r * np.cos(t + q)) for r, q in ((.655, 0), (.405, .172), (.405, -.172))], fill=T8(SUN))
         d.ellipse([c - R * .335, c - R * .335, c + R * .335, c + R * .335], fill=T8(SUN))
     return picture(n, n, dr, 3)
@@ -146,7 +146,7 @@ def top(ch, side):
 
 # ---------------------------------------------------------------- conformal tanks (from the outer edge upwards)
 def triangle(n=260):
-    def dr(d, k): q = n * k / 100; d.polygon([(2 * q, 6 * q), (98 * q, 6 * q), (50 * q, 97 * q)], fill=T8(DISC))
+    def dr(d, k): q = n * k / 100; d.polygon([(2 * q, 6 * q), (98 * q, 6 * q), (50 * q, 97 * q)], fill=T8(rgb('c6cdd1')))
     return picture(n, n, dr, 3)
 
 

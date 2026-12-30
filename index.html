@@ -401,7 +401,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 ff4e3</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 0d9cb</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -438,7 +438,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 ff4e3</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 0d9cb</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -3363,7 +3363,7 @@ const AC_DEFS = [
     id: 'f16', era: 'jet', name: 'F-16V 毒蛇', en: 'F-16V VIPER', country: '美國', first: 1974, len: 15.06, span: 9.96, cg: 7.3, hitL: 15.65,
     gun: 'M61A1 20 mm 機砲', note: '單發動機輕型戰機，腹部進氣口加無框泡型座艙罩，塗裝是台灣空軍新的 6728 號機，背上有適形油箱。最佳轉向速率 41°/秒、滾轉 240°/秒，近距纏鬥最靈活。',
     // the greys of the detailed model: dark on the back and the wings, light in front, below and on the fin; pale low-visibility insignia
-    paint: { pattern: 0, top: '#5a636c', bot: '#9da3a7', c2: '#5a636c', c3: '#535c65', scale: 0.3, rad: '#9fa5a9', radZ: 4.2, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [3.15, 9.4, 0.21] }, { side: [12.2, 0.4, 0.17] }], markCol: '#c6cdd1', markCol2: '#e9edee', plain: 1 },
+    paint: { pattern: 0, top: '#5a636c', bot: '#9da3a7', c2: '#5a636c', c3: '#535c65', scale: 0.3, rad: '#9fa5a9', radZ: 4.2, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, lines: 0.3, marks: [{ wing: [3.15, 9.4, 0.21] }, { side: [12.2, 0.4, 0.17] }], markCol: '#afb5b9', markCol2: '#e9edee', plain: 1 },
     st: { hp: 174, vab: 1388, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 34, wb: 41, wh: 15, roll: 240, resp: 8,
       abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 510 },
     loadout: [['aim120', 4], ['aim9m', 2]],
@@ -4167,7 +4167,7 @@ const HD_NOZ = { noz_out: [0.86, 0.56, 1, 1], noz_in: [0.3, 0.3, 1, 1] };
 // corrections to the nozzle data stored in the files: flat two-dimensional nozzles (F-22)
 const HD_FLAME = { f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 // fingerprint and size of each file in models/, filled in by build.py
-const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["beecf1b3",2038240],"f15":["c6cab6ac",1893192],"f16":["c134b527",1452036],"f22":["3cb73d8e",1380700],"f4":["6163db2d",2115768],"idf":["dfff1207",1237388],"m2000":["c62d9946",2177228],"mig21":["9b13b517",2088468],"missiles":["4113f24f",688172],"p51":["1c8b2f5c",346288],"rafale":["b949db69",1569084],"spit":["c6c0684e",1299060],"su27":["77961b06",2042636],"su30":["59b49cbf",2125060],"typhoon":["4567ca84",915964]};
+const HD_FILES = {"bf109":["8cd21c9f",1243944],"f14":["beecf1b3",2038240],"f15":["c6cab6ac",1893192],"f16":["b2ff8354",1453016],"f22":["3cb73d8e",1380700],"f4":["6163db2d",2115768],"idf":["dfff1207",1237388],"m2000":["c62d9946",2177228],"mig21":["9b13b517",2088468],"missiles":["4113f24f",688172],"p51":["1c8b2f5c",346288],"rafale":["b949db69",1569084],"spit":["c6c0684e",1299060],"su27":["77961b06",2042636],"su30":["59b49cbf",2125060],"typhoon":["4567ca84",915964]};
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
