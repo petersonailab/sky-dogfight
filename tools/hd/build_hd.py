@@ -3,9 +3,8 @@
 Convert the source GLBs into the game's compact hi-detail model format (models/<id>.bin).
 
 Per model: orient into the game frame, drop parts that should not be seen in flight (landing gear, cockpit
-clutter, tanks), tag the missiles that are part of the model with launch slots, simplify heavy meshes with
-meshoptimizer, shrink/re-encode textures to power-of-two WebP, and measure where procedural missiles hang,
-where the afterburner flames start and where the wingtips are.
+clutter, tanks), simplify heavy meshes with meshoptimizer, shrink/re-encode textures to power-of-two WebP,
+and measure where the missiles hang, where the afterburner flames start and where the wingtips are.
 """
 import sys, os, io, json, re, struct, subprocess, tempfile
 import numpy as np
@@ -13,7 +12,7 @@ from PIL import Image
 from glb import image_bytes, material_info
 from parts import to_game
 from stores import comp_table
-import calm, twin, nozzles
+import calm, nozzles
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get('HD_OUT') or os.path.join(HERE, '..', '..', 'models')
@@ -77,14 +76,12 @@ CFG = {
                     stores=[S('rad', -3.65, 1.6), S('rad', 3.65, 1.6), S('rad', -0.75, 1.0), S('rad', 0.75, 1.0),
                             S('ir', -4.45, 1.05), S('ir', 4.45, 1.05), S('ir', -2.7, 2.3, pylon=True), S('ir', 2.7, 2.3, pylon=True)],
                     bones=[dict(kind='canard', side=s, cbox=dict(x=(0.4, 2.2), z=(-6.3, -4.0), y=(-0.4, 0.45), sx=1.0), xsign=s) for s in (-1, 1)]),
-    'm2000': dict(yaw=180, tex=1024, target=44000, err=0.01, opts=32, credit=dict(title='Mirage 2000-5F', author='Jeyhun1985', license='CC BY 4.0',
-                                                               url='https://sketchfab.com/3d-models/mirage-2000-5f-3894c147f6474d5eb6308b8d2724a914'),
-                  # the model's four MICAs make way for the game's Super 530D (hi-detail missile library); Magic IIs stay
-                  glb_drop=[dict(c=(-0.74, -1.04, -1.36), L=3.13), dict(c=(0.74, -1.04, -1.36), L=3.13),
-                            dict(c=(-0.95, -0.98, 2.8), L=3.11), dict(c=(0.95, -0.98, 2.8), L=3.11)],
-                  stores=[S('rad', -0.74, -1.36, rail=True), S('rad', 0.74, -1.36, rail=True), S('rad', -0.95, 2.8, rail=True), S('rad', 0.95, 2.8, rail=True)],
-                  glb_stores=[dict(k='ir', c=(-3.32, -1.0, 2.27), L=2.76), dict(k='ir', c=(3.32, -1.0, 2.27), L=2.76)],
-                  bones=[dict(kind='elevon', side=s, cbox=dict(x=(0.8, 2.4), z=(3.7, 4.9), y=(-0.75, -0.3), sx=1.0, mintris=50), xsign=s) for s in (-1, 1)]),
+    # built for the game with Blender (tools/hd/m2000/make.py writes src/m2000.glb); game = drawing - (0, 0.60, 7.11)
+    'm2000': dict(yaw=0, tex=2048, q=92, band=0.40, credit=dict(title='Mirage 2000-5EI', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+                  # Super 530D at the four corners of the fuselage, Magic II under the wings, the outer ones first
+                  stores=[S('rad', s * x, z, y=y) for x, y, z in ((0.74, -1.075, -1.36), (0.95, -1.040, 2.80)) for s in (-1, 1)] + [S('ir', s * x, z, y=y) for x, y, z in ((3.32, -1.014, 2.27), (2.33, -1.010, 1.27)) for s in (-1, 1)],
+                  flames=[dict(p=[0.0, 0.010, 6.88], r=0.495)], lamps=[(4.36, -0.638, 3.53), (0, 2.545, 6.24)],
+                  bones=[dict(kind='elevon', side=s, node='^Elevon' + k + 'L R'[s + 1]) for k in 'IO' for s in (-1, 1)] + [dict(kind='rud', side=0, node='^Rudder', mid=True)]),
     'mig21': dict(yaw=180, tex=1024, target=46000, credit=dict(title='1972 MiG-21bis', author='OUTPISTON', license='CC BY-NC-SA 4.0',
                                                                url='https://sketchfab.com/3d-models/1972-mig-21bis-0fdbda95ec1a4121863fff5065c2fc51'),
                   rm_comp=[dict(x=(2.2, 2.8), z=(-1.6, 3.8), y=(-0.8, -0.15), ymaxmax=-0.2)],
@@ -262,34 +259,8 @@ def build(name):
             if 'ymaxmax' in rule and mx[c][1] > rule['ymaxmax']:
                 continue
             removed_comps.add(c)
-    # missiles that come with the model but are replaced by the game's own (same selection as glb_stores)
-    for st in cfg.get('glb_drop', []):
-        cx, cy, cz = st['c']; L = st['L']
-        for c in range(len(cnt)):
-            x, y, z = ctr[c]
-            if abs(x - cx) < 0.3 and abs(z - cz) < L / 2 + 0.25 and cy - 0.32 < y < cy + 0.1 and mx[c][1] < cy + 0.2:
-                removed_comps.add(c)
     if removed_comps:
         tri_keep &= ~np.isin(lab, list(removed_comps))
-    # ---------- missiles that are part of the model: slots ----------
-    tri_slot = np.zeros(len(F), np.int16)
-    glb_launch = {'rad': [], 'ir': []}
-    nR = nI = 0
-    for st in cfg.get('glb_stores', []):
-        cx, cy, cz = st['c']; L = st['L']
-        sel = []
-        for c in range(len(cnt)):
-            x, y, z = ctr[c]
-            if abs(x - cx) < 0.3 and abs(z - cz) < L / 2 + 0.25 and cy - 0.32 < y < cy + 0.1 and mx[c][1] < cy + 0.2:
-                sel.append(c)
-        slot = (++0)
-        if st['k'] == 'ir':
-            nI += 1; slot = 20 + nI; glb_launch['ir'].append([cx, cy, cz])
-        else:
-            nR += 1; slot = nR; glb_launch['rad'].append([cx, cy, cz])
-        m = np.isin(lab, sel) & tri_keep
-        tri_slot[m] = slot
-        print(f'  glb store {st["k"]} at {st["c"]}: {len(sel)} parts, {m.sum()} tris -> slot {slot}')
     # ---------- control surfaces: bone per triangle, hinge pivot + axis ----------
     tri_bone = np.zeros(len(F), np.uint8)
     bone_meta = [None]; props = []
@@ -418,7 +389,7 @@ def build(name):
         for i, p in enumerate(prims):
             if any(rn.search(n or '') for n in p['path'].split('/')): m[offs[i]:offs[i + 1]] = True
         assert m.any(), nc; tri_bone[m & tri_keep] = 100 + nc['part'] + (8 if nc['side'] > 0 else 0)
-    Fk = F[tri_keep]; Gk = G[tri_keep]; Sk = tri_slot[tri_keep]; Bk = tri_bone[tri_keep]
+    Fk = F[tri_keep]; Gk = G[tri_keep]; Sk = np.zeros(len(Fk), np.int16); Bk = tri_bone[tri_keep]
     print(f'{name}: kept {len(Fk)} / {len(F)} tris, removed comps {len(removed_comps)}')
     # ---------- measurements on the kept geometry ----------
     used_v = np.unique(Fk)
@@ -487,8 +458,9 @@ def build(name):
         tips.append([round(float(s * xm), 3), round(float(VK[m, 1].mean()), 3), round(float(VK[m, 2].max() - 0.2), 3), tb])
     radius = float(np.linalg.norm(VK, axis=1).max())
     acc_y = float(VK[:, 1].max()) - cfg.get('band', 0.5)  # fin-tip band painted in the player's / team colour
-    return dict(js=js, binc=binc, prims=prims, V=V, F=Fk, G=Gk, S=Sk, B=Bk, meta=dict(bones=bone_meta, 
-        flames=flames, tips=tips, stores=stores, launch=glb_launch, internal=cfg.get('internal'), radius=round(radius, 3), accY=round(acc_y, 3), props=props), info=info)
+    more = dict(lamps=cfg['lamps']) if cfg.get('lamps') else {}   # position light on the right (the left one mirrors it), strobe light on the fin; without it: end of the wingtips, highest point
+    return dict(js=js, binc=binc, prims=prims, V=V, F=Fk, G=Gk, S=Sk, B=Bk, meta=dict(more, bones=bone_meta, 
+        flames=flames, tips=tips, stores=stores, internal=cfg.get('internal'), radius=round(radius, 3), accY=round(acc_y, 3), props=props), info=info)
 
 
 def pot_floor(n):
@@ -636,7 +608,6 @@ if __name__ == '__main__':
     for n in names:
         R = build(n)
         write_model(n, R)
-        if n in twin.PLAN: twin.run(n, os.path.join(OUT, n + '.bin'))   # a second pair of missiles that belong to the model
         if n in nozzles.FLAT: nozzles.flat(n, os.path.join(OUT, n + '.bin'))
         if n in nozzles.PLAN: nozzles.run(n, os.path.join(OUT, n + '.bin'))   # the exhaust nozzles (made by nozzle/make.py)
         if n in calm.PLAN: calm.run(n, os.path.join(OUT, n + '.bin'))         # fainter panel lines on the models made by other people

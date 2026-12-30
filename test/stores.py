@@ -55,13 +55,6 @@ def geometry():
         got = {'rad': 0, 'ir': 0}; gaps = []
         for s in M['stores']:
             L, r = DIM[s['k']]; k = 'ir' if s['k'] == 'ir' else 'rad'; got[k] += 1; g = min(near(s['x'], s['y'], s['z'] + L * f) for f in np.linspace(0.3, 0.7, 13)) - r; ph = s.get('ph') or (0.46 if s.get('pylon') else 0); gaps.append(round(float(g - ph), 2))
-        for k, base in (('rad', 0), ('ir', 20)):   # missiles that belong to the model: is there one at each launch place?
-            for i, q in enumerate(M['launch'][k]):
-                got[k] += 1; m = V['slot'] == base + i + 1
-                if not m.any(): BAD.append(f'{name}: no missile at launch place {q}'); continue
-                box = P[m]; mid = (box.min(0) + box.max(0)) / 2
-                if abs(mid[0] - q[0]) > 0.05 or abs(mid[2] - q[2]) > 0.12: BAD.append(f'{name}: missile at {mid.round(2)}, launch place {q}')
-                gaps.append(round(float(min(near(q[0], q[1], q[2] + f) for f in np.linspace(-0.6, 0.6, 13)) - 0.08), 2))
         if (got['rad'], got['ir']) != (nr, ni): BAD.append(f'{name}: places {got}, missiles {nr} + {ni}')
         far = [g for g in gaps if not -0.12 < g < 0.12] if not M.get('internal') else []
         if far: BAD.append(f'{name}: a gap of {far} m between missile and aircraft')

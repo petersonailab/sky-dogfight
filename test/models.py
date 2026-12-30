@@ -10,8 +10,8 @@ VERT = np.dtype([('p', '<i2', 3), ('slot', '<i2'), ('n', 'i1', 3), ('bone', 'u1'
 
 
 # The panel lines: how much there is of them in the paint, see grid(). A little above what was measured on 2026-12-30, when they were toned down for the third time; before that:
-# bf109 1.84, f14 0.72, f15 1.01, f16 0.91, f22 1.45, f4 1.06, idf 0.75, m2000 2.24, mig21 1.88, p51 0.05, rafale 0.91, spit 1.18, su27 1.18, su30 0.74, typhoon 1.83
-LINES = dict(bf109=2.05, f14=.42, f15=.62, f16=.32, f22=.68, f4=.50, idf=.22, m2000=2.10, mig21=1.35, p51=.08, rafale=.35, spit=.42, su27=.65, su30=.40, typhoon=1.00)
+# bf109 1.84, f14 0.72, f15 1.01, f16 0.91, f22 1.45, f4 1.06, idf 0.75, m2000 2.24 (another model), mig21 1.88, p51 0.05, rafale 0.91, spit 1.18, su27 1.18, su30 0.74, typhoon 1.83
+LINES = dict(bf109=2.05, f14=.42, f15=.62, f16=.32, f22=.68, f4=.50, idf=.22, m2000=.35, mig21=1.35, p51=.08, rafale=.35, spit=.42, su27=.65, su30=.40, typhoon=1.00)
 
 
 def grid(path):

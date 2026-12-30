@@ -131,7 +131,7 @@ void other(float m, vec3 on, out vec3 base, out float metal, out float rough) {
   else { base = vec3(0.028, 0.026, 0.024); rough = 0.7; }
 }
 #ifdef CUT
-uniform vec4 uCutS;
+uniform vec4 uCutS; uniform float uHull;
 #endif
 `;
 // ---------- normal path: what the surface is made of ----------
@@ -158,6 +158,9 @@ void main() {
     }
   } else other(m, on, base, metal, rough);
   if (m < 1.5 || m > 2.5) { N = dent(N, px, py, dx, dy, gd * (m > 3.5 && m < 4.5 ? 0.0 : 0.1) * near); rough += (g.x - 0.5) * 0.34; base *= 1.0 + (g.y - 0.5) * 0.16; }
+#ifdef CUT
+  base *= smoothstep(0.12, 0.17, vMat.y); if (uHull > 0.5) { base = vec3(0.007); metal = 0.0; rough = 0.95; ao = 0.5; }
+#endif
   put(1.0, s, base * (1.0 - uFlash), ao, N, rough, metal, vec3(0.5, 0.35, 0.2) * uFlash);
 }`,
 };
@@ -218,7 +221,7 @@ uniform sampler2D uTex; uniform float uHasTex; uniform vec4 uColor; uniform floa
 uniform float uAccY; uniform vec3 uAccent;
 float lum(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
 #ifdef CUT
-uniform vec4 uCutS;
+uniform vec4 uCutS; uniform float uHull;
 #endif
 `;
 SH.hdG = {
@@ -240,6 +243,9 @@ void main() {
   // very dark parts (tyres, intakes, insides of nozzles) stay matt
   float hole = smoothstep(0.03, 0.004, lum(base.rgb)); vec3 gd; vec2 g = grain(q, dx, dy, 1.1, gd);
   N = dent(N, px, py, dx, dy, gd * (0.1 * near * (1.0 - hole))); rough += (g.x - 0.5) * 0.34 + 0.2 * hole; metal *= 1.0 - hole * 0.7; base.rgb *= 1.0 + (g.y - 0.5) * 0.14;
+#ifdef CUT
+  base.rgb *= smoothstep(0.12, 0.17, vO.w); if (uHull > 0.5) { base.rgb = vec3(0.007); metal = 0.0; rough = 0.95; ao = 0.5; }
+#endif
   put(1.0, s, base.rgb * (1.0 - uFlash), ao, N, clamp(rough, 0.06, 1.0), metal, vec3(0.5, 0.35, 0.2) * uFlash + ember());
 }`,
 };
@@ -325,6 +331,9 @@ void main() {
     if (uLite < 0.5) { float a = clamp(0.2 + F, 0.0, 0.95); vec3 d = -V, t = through(vec3(0.0), d, s), q = through(vec3(1.0), d, s) - t; gl_FragColor = outPre(c * q + t * a, a); return; }
     gl_FragColor = outSolid(through(c, -V, s), s); return;
   }
+#ifdef CUT
+  if (uHull > 0.5) { base = vec3(0.007); metal = 0.0; rough = 0.95; ao = 0.3; }
+#endif
   vec3 c = surface(vW, N, V, base, metal, clamp(rough, 0.08, 0.95), ao * 1.8);
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
@@ -356,6 +365,9 @@ void main() {
   }
   // flat military paint, a little uneven; very dark parts (tyres, intakes, nozzle insides) stay matt, bright bare metal shines
   float n = fb(vec2(vO.z * 1.7, vO.y * 1.9 + vO.x * 2.3) + 9.0); rough = clamp(rough + (n - 0.5) * 0.16 + (0.35 - l0) * 0.1, 0.1, 0.95);
+#ifdef CUT
+  if (uHull > 0.5) { base.rgb = vec3(0.007); metal = 0.0; rough = 0.95; }
+#endif
   vec3 c = surface(vW, N, V, base.rgb, metal, rough, vO.w * 1.8) + ember();
   c = mix(c, vec3(0.5, 0.35, 0.2), uFlash);
   gl_FragColor = outSolid(through(c, -V, s), s);
@@ -458,6 +470,13 @@ Object.assign(R, {
   sunVis: 1, panes: [], spare: [],
   // Which program draws this now: the solid parts or the glass, with or without the part around the pilot's head
   variant(kind, look, glass) { const n = this.direct ? kind : kind + (glass ? 'T' : 'G'); return this.use(look.cut ? this.get(n + 'C') : this.P[n]); },
+  // In the cockpit the part of the airframe round the pilot's head is missing. Through that hole one looks into the aircraft: its walls are drawn once more
+  // from the inside, dark, a hair behind the skin (some parts have a second sheet in the same place). Parts that lie inside, where no light comes from
+  // anywhere (ambient occlusion 0.12, the least there is), are dark as well
+  hull(u, m, draw) {
+    const gl = this.gl, v = this.cam.view; if (v[2] * m[8] + v[6] * m[9] + v[10] * m[10] > 0.5) return;   // looking ahead, the cockpit itself hides the hole
+    gl.uniform1f(u.uHull, 1); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 4); draw(); gl.disable(gl.POLYGON_OFFSET_FILL); gl.cullFace(gl.BACK); gl.uniform1f(u.uHull, 0);
+  },
   // the model matrix as the program wants it: relative to the camera on the normal path
   place(u, model, look) {
     const gl = this.gl, c = this.cam.pos;
@@ -493,6 +512,7 @@ Object.assign(R, {
     const sk = pt.skin; if (u.uDecM) { gl.uniform4fv(u.uDecM, sk ? sk.m : NO_SKIN); if (sk) { gl.uniform4fv(u.uDecS, sk.s); this.bindTex(15, sk.tex); if (u.uMatT) this.bindTex(25, sk.mat); gl.activeTexture(gl.TEXTURE0); } }
     gl.uniform1f(u.uFlash, look.flash || 0); if (u.uSunVis) gl.uniform1f(u.uSunVis, this.sunVis);
     this.bind(p, mesh); this.aoAttr(p, mesh.ao); if (u.uLite) gl.uniform1f(u.uLite, g ? 0 : 1); gl.drawArrays(gl.TRIANGLES, 0, g || mesh.n);
+    if (look.cut && u.uHull) this.hull(u, model, () => gl.drawArrays(gl.TRIANGLES, 0, g || mesh.n));
     if (!g || g >= mesh.n) return; if (!this.direct) { this.later({ mesh }, model, look); return; }
     this.blend('over'); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, g, mesh.n - g); gl.depthMask(true); this.blend(null);
   },
@@ -538,7 +558,7 @@ Object.assign(R, {
     const it = m.idx32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, isz = m.idx32 ? 4 : 2, C = this.cam.pos;
     const front = m.noz && (C.x - model[12]) * model[8] + (C.y - model[13]) * model[9] + (C.z - model[14]) * model[10] < m.noz.u[3] - (m.noz.turn ? 0.28 * Math.hypot(C.x - model[12], C.y - model[13], C.z - model[14]) : 0);   // seen from there, the inside of the nozzles is hidden
     for (let gi = a0; gi < a1; gi++) {
-      const g = m.groups[gi], pane = g.mode === 2; if (g.inner && front) continue; if (pane) panes = true; if (!this.direct && pane !== glass) continue;
+      const g = m.groups[gi], pane = g.mode === 2, hid = g.inner && front; if (hid && !look.cut) continue; if (pane) panes = true; if (!this.direct && pane !== glass) continue;
       if (pane && !glass && !blend) { blend = true; this.blend('over'); gl.depthMask(false); }
       if (g.double) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
       const t = g.tex >= 0 ? m.tex[g.tex] : null;
@@ -548,7 +568,8 @@ Object.assign(R, {
       else gl.uniform4fv(u.uColor, g.color);
       if (u.uMode) { gl.uniform1f(u.uMode, g.mode); gl.uniform1f(u.uCut, g.cutoff || 0.5); }
       gl.uniform4fv(u.uMat, g.mat);
-      gl.drawElements(gl.TRIANGLES, g.count, it, g.start * isz);
+      if (!hid) gl.drawElements(gl.TRIANGLES, g.count, it, g.start * isz);
+      if (look.cut && !g.mode && !g.double && u.uHull) this.hull(u, model, () => gl.drawElements(gl.TRIANGLES, g.count, it, g.start * isz));
     }
     return panes;
   },

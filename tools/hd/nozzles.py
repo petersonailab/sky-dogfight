@@ -13,19 +13,31 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, 'nozzle')]
 from glb import load_scene, image_bytes
-from twin import VERT, parts
 import shape as S
 
 SRC = os.environ.get('HD_SRC') or os.path.join(HERE, 'src'); OUT = os.environ.get('HD_OUT') or os.path.join(HERE, '..', '..', 'models')
 # what to cut away, in cylinders round the axis of each engine: (from z aft, radius) in the frame of the game. Triangles that pass through the
 # front of the cylinder are cut there. whole: (from z, radius): connected parts that lie inside altogether. dx: the model sits off the centre line
 PLAN = {
-    'f16': {}, 'f15': {}, 'f14': {}, 'idf': {}, 'f4': {}, 'rafale': {}, 'su27': {}, 'su30': {},
+    'f16': {}, 'f15': {}, 'f14': {}, 'idf': {}, 'f4': {}, 'rafale': {}, 'su27': {}, 'su30': {}, 'm2000': {},
     'typhoon': dict(cut=[(5.95, .50)], whole=[(4.8, .43)]),
-    'm2000': dict(cut=[(6.27, .66)], whole=[(4.3, .575)]),
     'mig21': dict(cut=[(4.9, .398)], whole=[(4.3, .43)]),
 }
+VERT = np.dtype([('p', '<i2', 3), ('slot', '<i2'), ('n', 'i1', 3), ('bone', 'u1'), ('uv', '<u2', 2)])
 GLOW = {'Petal': 0, 'Seal': 0, 'Body': 0, 'Ring': 0, 'Collar': 95, 'Flap': 60, 'Fseal': 60, 'Conv': 90, 'Hot': 110}
+
+
+def parts(P, I):
+    """number of the connected part each triangle belongs to (corners closer than 2 mm count as one)"""
+    _, w = np.unique(np.round(P * 500).astype(int), axis=0, return_inverse=True)
+    w = w.ravel(); up = np.arange(w.max() + 1)
+
+    def root(a):
+        while up[a] != a: up[a] = up[up[a]]; a = up[a]
+        return a
+    for a, b, c in w[I]:
+        a, b, c = root(a), root(b), root(c); up[b] = a; up[c] = a
+    return np.array([root(a) for a in range(len(up))])[w][I[:, 0]]
 
 
 def read(path):
