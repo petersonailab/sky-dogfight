@@ -2,13 +2,14 @@
 
 python3 test/keys.py [-v]       every aircraft at 60 pictures per second, some also at 20 and 144; -v prints the figures of all
 
-- D or right arrow: the nose moves at once, a hard turn within half a second, the climb angle is kept; letting go ends the turn
+- D (or the right arrow, if set to fly): the nose moves at once, a hard turn within half a second, the climb angle is kept; letting go ends the turn
 - a tap is a small correction; S goes up (held: a whole loop), W down (never over the vertical); both together with a turn
 - the camera follows without jumps, also when the mouse and the keys take turns; the throttle keys; the other two ways to use the keys
 - the hand on the gun: the nose follows an enemy it is nearly pointing at, and leaves all others alone"""
 import asyncio, json, sys
 from playwright.async_api import async_playwright
-JS = r'''() => { const d = window.__df, G = d.Game, UI = d.UI, I = d.Input, K = d.Keys, C = d.CAM, V = d.V3, D = 180 / Math.PI; d.Main.frame = () => {}; d.GFX.most = () => 0.05; UI.prefs.pBots = 1; UI.prefs.pMode = 'ffa'; UI.prefs.kaid = false; UI.prefs.reduceMotion = false;
+JS = r'''() => { const d = window.__df, G = d.Game, UI = d.UI, I = d.Input, K = d.Keys, C = d.CAM, V = d.V3, D = 180 / Math.PI; d.Main.frame = () => {}; d.GFX.most = () => 0.05; UI.prefs.pBots = 1; UI.prefs.pMode = 'ffa'; UI.prefs.kaid = false; UI.prefs.reduceMotion = false; UI.prefs.karr = true;   // (the arrow keys fly, too; usually they turn the head: hmstest.py head)
+ 
   document.getElementById('tabPractice').click(); document.getElementById('goBtn').click(); const me = G.me, foe = G.bots[0]; G.brains.clear(); foe.pos.set(0, 1000, 20000); I.scheme = 'keys'; I.locked = false; C.mode = 0; UI.paused = false; let now = performance.now();
   const ang = (a, b) => Math.acos(Math.min(1, Math.max(-1, a.dot(b)))) * D, wrap = a => { while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
   const start = (def, o = {}) => { me.setAircraft(def); me.alive = true; me.wreck = null; me.pos.set(0, o.alt || 3000, 0); me.q.ident(); if (o.up) me.q.axisAngle(1, 0, 0, o.up / D); const P = me.perf; me.speed = o.v || Math.min(P.vmax, P.vc); me.fwd(me.vel).scale(me.speed); me.rate.set(0, 0, 0); Object.assign(me.ctrl, { pitch: 0, roll: 0, yaw: 0, thr: 0.85, ab: false }); I.keys = Object.create(null); I.stale = Object.create(null); I.cruise = 0.85; I.dev = 'keys'; C.reset(); };

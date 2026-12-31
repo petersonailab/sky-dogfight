@@ -35,7 +35,7 @@ const HUD = {
     this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive; this.eyes = Input.look.on && me.alive;
     this.warns = []; this.bayR = null; if (me.alive) { this.frame(me); this.seeker(me, dt); } else { this.sk.key = ''; this.sk.a = 0; AU.setLock(0); }
     this.drawTargets(now, small); this.marks = [];
-    if (me.alive) { if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); }
+    if (me.alive) { if (prop) this.drawSight(me, now, small); else { this.drawSelf(now, small); if (!this.eyes) this.ring(me); } this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); }
     this.blocks = []; if (me.alive && !this.inside) this.corners(me, now, small);
     this.drawFeed(now, small);
     this.drawHurts(now);
@@ -85,11 +85,6 @@ const HUD = {
     n.t((me.vel.y >= 0 ? '+' : '-') + Math.abs(Math.round(me.vel.y)), xb, ty - (small ? 26 : half / u + 16) * u, fs);
     n.end(g, lw, dk);
     this.ladder(me, f, vx, vy, u, dk);
-    // seeker limits: dashed = target must be inside to start a lock, thin = keep it inside while locking
-    if (w && this.nose && !this.eyes && me.mslLeft(w.m.type) > 0) {
-      const K = this.sk, r0 = Math.tan(w.m.fov0R) * this.ppx, r1 = Math.tan(w.m.fov1R) * this.ppx; c.setLineDash([4 * u, 7 * u]); n.begin().arc(this.bx, this.by, r0).end(`rgba(92,255,149,${(0.75 * K.rest).toFixed(3)})`, 1.2); c.setLineDash([]);
-      if (K.cone > 0.02 && r1 > r0 + 2) n.begin().arc(this.bx, this.by, r1).end(`rgba(255,207,74,${(0.42 * K.cone).toFixed(3)})`, 1.1);
-    }
     this.zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs);
     this.gun(me, now, u, lw, dk);
     c.restore();
@@ -99,9 +94,9 @@ const HUD = {
     const n = this.pen, k = sp / span; for (let d = Math.ceil((hdg - span) / 5) * 5; d <= hdg + span; d += 5) { const x = cx + (d - hdg) * k, dd = ((d % 360) + 360) % 360; n.l(x, y, x, y - (dd % 10 === 0 ? 8 : 4) * u); if (dd % 10 === 0 && Math.abs(x - cx) > 0) n.t(String(dd / 10).padStart(2, '0'), x, y - 16 * u, 9 * u, 'center'); }
     n.p(cx, y + 3 * u, cx - 5 * u, y + 11 * u, cx + 5 * u, y + 11 * u, cx, y + 3 * u).t(String(Math.round(hdg) % 360).padStart(3, '0'), cx, y + 21 * u, 11 * u, 'center');
   },
-  // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon. They keep clear of the target, its figures and words (`gap`)
+  // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon. They keep clear of the target, its figures and words (`gap`), and of the scales at both sides: the nose may be 40 degrees from where the mouse points
   ladder(me, f, vx, vy, u, dk) {
-    const c = this.c, n = this.pen, P = this.tmp, P2 = this.tmp2, yaw = Math.atan2(-f.x, -f.z), pt = Math.asin(clamp(f.y, -1, 1)) * RAD, lim = (this.inside ? 0.92 : 1) * (this.small ? 120 : 168) * u, o = this.cam1 ? ZERO3 : _e.copy(me.pos).sub(R.cam.pos), gap = this.gap, line = (a, b, c, d) => this.cut(a, b, c, d, gap, 3 * u);
+    const c = this.c, n = this.pen, P = this.tmp, P2 = this.tmp2, yaw = Math.atan2(-f.x, -f.z), pt = Math.asin(clamp(f.y, -1, 1)) * RAD, lim = (this.inside ? 0.92 : 1) * (this.small ? 120 : 168) * u, o = this.cam1 ? ZERO3 : _e.copy(me.pos).sub(R.cam.pos), gap = this.inside ? this.gap : this.gap.concat(this.scales), line = (a, b, c, d) => this.cut(a, b, c, d, gap, 3 * u);
     for (const neg of [0, 1]) {
       n.begin(); let any = false;
       for (let p = neg ? -85 : 0; p <= (neg ? -5 : 85); p += 5) {
@@ -144,17 +139,17 @@ const HUD = {
     this.c.globalAlpha = K.word.a; this.pen.begin().t(s, x, y, h, 'center').end(hot ? `rgb(${white(120)},255,${white(165)})` : L.locked ? this.warn : this.col, clamp((hot ? 2.1 : 1.8) * u, 1.3, 2.6), hot ? 0.75 : 0.45); this.c.globalAlpha = 1;
   },
   // ---------- the seeker ----------
-  // One symbol for the whole way to a lock, and it never jumps. With nothing to lock it is the ring in the middle (around the nose, or around the eyes). It glides onto the aircraft that is to
+  // One symbol for the whole way to a lock, and it never jumps. With nothing to lock it is the ring in the middle (around the mouse or the eyes, or around the nose while the keys fly). It glides onto the aircraft that is to
   // be locked, closes round it while the lock builds up (infrared missiles: a ring in four parts, radar missiles: a box), stays on it, glides on to the next one, and back to the middle
   // when the target is gone. at: where it is (x, y, radius); d, v: what is still missing to where it belongs, and how fast that shrinks (a spring: starts and arrives softly; once there it does not lag
   // behind the aircraft at all); r1: radius at the end of the way; g: 0 .. 1 since it set out; sq: 0 ring .. 1 box; w: how far closed; wide: how much larger than the aircraft; c: 0 amber .. 1 green; hit: s since the lock was complete;
-  // rest, cone: brightness of the ring in the middle and of the cone the target has to stay in; word: is the word (SHOOT ...) below the symbol or at its place on the HUD; fig: distance and closing speed, right (1) or left (-1) of it
-  sk: { key: '', at: [0, 0, 0], d: [0, 0, 0], v: [0, 0, 0], r1: 0, g: 1, a: 0, sq: 0, w: 0.4, wide: 0, c: 0, pale: 0, hit: 9, full: false, rest: 1, cone: 0, col: '#ffcf4a', word: { on: false, a: 0 }, fig: { on: 1, a: 0 } }, nobody: 0,
+  // rest: brightness of the ring in the middle; far: the mouse points further off the nose than the seeker can look; word: is the word (SHOOT ...) below the symbol or at its place on the HUD; fig: distance and closing speed, right (1) or left (-1) of it
+  sk: { key: '', at: [0, 0, 0], d: [0, 0, 0], v: [0, 0, 0], r1: 0, g: 1, a: 0, sq: 0, w: 0.4, wide: 0, c: 0, pale: 0, hit: 9, full: false, rest: 1, far: 0, home: false, col: '#ffcf4a', word: { on: false, a: 0 }, fig: { on: 1, a: 0 } }, nobody: 0,
   seeker(me, dt) {
     const K = this.sk, L = me.lock, W1 = me.curW(), M = W1 && W1.m, t = M ? L.t : null, u = this.u, P = this.tmp, to = r => 1 - Math.exp(-dt * r), done = !!t && L.p >= 1, lost = done && L.out > 0.12;
     let x = this.bx, y = this.by, r = M ? Math.tan(M.fov0R) * this.ppx : 40 * u, home = this.nose, key = '';
-    if (this.eyes && R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(Input.look.dir, 1000), P) && P.on) { x = P.x; y = P.y; r = Math.max(r, 26 * u); home = true; }
-    K.cx = x; K.cy = y; K.cr = r; K.wide += ((t && !done ? 1 - smooth(0, 1, L.p) : 0) - K.wide) * to(14);
+    if (me.hms) { home = R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(me.hms, 1000), P) && P.on; if (home) { x = P.x; y = P.y; r = Math.max(r, 26 * u); } }
+    K.home = !!home; K.far += ((M && me.hms && !(done && !lost) && Math.acos(clamp(me.hms.dot(me.fwd(_a)), -1, 1)) > W.hmsLimit(me, M) ? 1 : 0) - K.far) * to(9); K.cx = x; K.cy = y; K.cr = r; K.wide += ((t && !done ? 1 - smooth(0, 1, L.p) : 0) - K.wide) * to(14);
     if (t) {
       if (R.project(t.pos, P) && P.on) { key = t.key; x = P.x; y = P.y; r = Math.max(clamp(t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx, 8 * u, 64 * u) + 7 * u, 17 * u) * lerp(1.12, 1, K.sq) + 24 * u * K.wide; }
       else { key = t.key + '>'; const e = this.rim(t.pos, 10 * u); x = e.x; y = e.y; r = 16 * u; }
@@ -164,13 +159,19 @@ const HUD = {
       K.key = key; K.d = [K.at[0] - x, K.at[1] - y, K.at[2] - r]; K.g = K.fig.a = 0; K.fig.on = 1;
       if (t && UI.prefs.hintT > 0 && !UI.toastT && !Input.touch && R.time > (this.hintAt || 0) && W.inReach(me).length > 1) { this.hintAt = R.time + 40; UI.prefs.hintT--; UI.save(); UI.toast('想改鎖另一架敵機，按 T（或按下滑鼠滾輪）'); }
     }
-    const e = Math.exp(-16 * dt); [x, y, r].forEach((p, i) => { const f = K.v[i] + 16 * K.d[i]; K.d[i] = (K.d[i] + f * dt) * e; K.v[i] = (K.v[i] - 16 * f * dt) * e; K.at[i] = p + K.d[i]; }); K.g = Math.min(1, K.g + dt / 0.36); K.r1 = r; K.a = t ? Math.min(1, K.a + dt / 0.08) : Math.min(K.a, 1 - smooth(0.3, 1, K.g));
+    // (there in about 0.15 s, when the lock is complete)
+    const h = 30, e = Math.exp(-h * dt); [x, y, r].forEach((p, i) => { const f = K.v[i] + h * K.d[i]; K.d[i] = (K.d[i] + f * dt) * e; K.v[i] = (K.v[i] - h * f * dt) * e; K.at[i] = p + K.d[i]; }); K.g = Math.min(1, K.g + dt / 0.2); K.r1 = r; K.a = t ? Math.min(1, K.a + dt / 0.08) : Math.min(K.a, 1 - smooth(0.3, 1, K.g));
     if (done && L.locked && !K.full) K.hit = 0; else K.hit += dt; K.full = done && L.locked;
-    K.sq += ((t && M.type !== 'ir' ? 1 : 0) - K.sq) * to(13); K.w += ((lost ? lerp(0.8, 0.2, L.out / SEEK.hold) : done ? 1 : t ? lerp(0.34, 0.9, L.p) : 0.4) - K.w) * to(18); K.c += ((done && !lost ? 1 : 0) - K.c) * to(16); K.pale += ((t && L.p <= 0 && L.out > 0.12 ? 1 : 0) - K.pale) * to(10);
-    K.rest += ((t ? 0.3 : 1) - K.rest) * to(9); K.cone += ((t && !done && !L.cue && !this.eyes ? 1 : 0) - K.cone) * to(9);
-    if (!t) K.word.a = 0; else { const F = this.F, X = K.at[0], Y = K.at[1] + K.at[2] + 16 * u; this.shift(K.word, key === t.key && this.free([X - 30 * u, Y - 9 * u, X + 30 * u, Y + 9 * u]) && (this.eyes || (Math.abs(X - F.x) < F.w - 45 * F.u && (!this.inside || Math.abs(Y - F.gy) < (HUDG.up + HUDG.dn) * this.ppx / 2 - 12 * F.u)))); }
+    K.sq += ((t && M.type !== 'ir' ? 1 : 0) - K.sq) * to(13); K.w += ((lost ? lerp(0.8, 0.2, L.out / SEEK.hold) : done ? 1 : t ? lerp(0.34, 0.9, L.p) : 0.4) - K.w) * to(26); K.c += ((done && !lost ? 1 : 0) - K.c) * to(24); K.pale += ((t && L.p <= 0 && L.out > 0.12 ? 1 : 0) - K.pale) * to(10);
+    K.rest += ((t ? 0.3 : 1) - K.rest) * to(9);
+    if (!t) K.word.a = 0; else { const F = this.F, X = K.at[0], Y = K.at[1] + K.at[2] + 16 * u; this.shift(K.word, key === t.key && this.free([X - 30 * u, Y - 9 * u, X + 30 * u, Y + 9 * u]) && (me.hms || (Math.abs(X - F.x) < F.w - 45 * F.u && (!this.inside || Math.abs(Y - F.gy) < (HUDG.up + HUDG.dn) * this.ppx / 2 - 12 * F.u)))); }
     const f = Math.max(0, 1 - K.hit / 0.25) * 0.8, mix = (a, g, p) => Math.round(lerp(lerp(lerp(a, g, K.c), p, K.pale), 255, f)); K.col = `rgb(${mix(255, 92, 176)},${mix(207, 255, 224)},${mix(74, 149, 196)})`;
     AU.setLock(!t || (UI.paused && Game.kind === 'practice') || me.mslLeft(M.type) <= 0 || L.p <= 0 ? 0 : done ? 2 : 1, M && M.type, L.p, lost);
+  },
+  // how far the seeker sees: whoever is inside is locked at once. It goes wherever the mouse goes, no button needed; while the keys fly it sits around the nose
+  ring(me) {
+    const K = this.sk, w = me.curW(), c = this.c, u = this.u; if (!w || !K.home || me.mslLeft(w.m.type) <= 0) return; const mix = (a, b) => Math.round(lerp(a, b, K.far));
+    c.setLineDash([4 * u, 7 * u]); this.pen.begin().arc(K.cx, K.cy, K.cr).end(`rgba(${mix(92, 255)},${mix(255, 207)},${mix(149, 74)},${(lerp(0.8, 0.45, K.far) * K.rest).toFixed(3)})`, 1.3); c.setLineDash([]);
   },
   // four parts of a ring (sq = 0) or a box (sq = 1); w: how far they reach towards each other (1: closed)
   clasp(n, x, y, r, sq, w) {

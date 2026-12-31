@@ -15,10 +15,10 @@ const UI = {
       acProp: AC_BY_ID[S.acProp] && AC_BY_ID[S.acProp].era === 'prop' ? S.acProp : 'p51',
       era: S.era === 'prop' ? 'prop' : 'jet', tab: S.tab === 'practice' ? 'practice' : 'online',
       code: Net.cleanCode(S.code) || Net.newCode(),
-      sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false,
+      sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false, karr: !!S.karr,
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, hintT: clamp(num(S.hintT, 3) | 0, 0, 3), blur: S.blur !== false, dof: S.dof !== false,
+      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, hintT: clamp(num(S.hintT, 3) | 0, 0, 3), hintG: clamp(num(S.hintG, 2) | 0, 0, 2), blur: S.blur !== false, dof: S.dof !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -83,6 +83,7 @@ const UI = {
     const inv = $('invIn'); inv.checked = P.invert; inv.addEventListener('change', () => { P.invert = inv.checked; this.save(); });
     const kin = $('kinvIn'); kin.checked = P.kinv; kin.addEventListener('change', () => { P.kinv = kin.checked; this.save(); });
     const aid = $('kaidIn'); aid.checked = P.kaid; aid.addEventListener('change', () => { P.kaid = aid.checked; this.save(); });
+    const arr = $('karrIn'); arr.checked = P.karr; arr.addEventListener('change', () => { P.karr = arr.checked; this.scheme(); this.save(); });
     const mot = $('motionIn'); mot.checked = P.reduceMotion; mot.addEventListener('change', () => { P.reduceMotion = mot.checked; this.save(); });
     // settings and help: the same sheets from the main menu and in flight
     const sheet = (ov, open, close) => { const el = $(ov), set = on => { el.hidden = !on; if (on && Input.releaseLock) Input.releaseLock(); }; open.forEach(b => $(b).addEventListener('click', () => { set(true); AU.click(); })); $(close).addEventListener('click', () => set(false)); el.addEventListener('pointerdown', e => { if (e.target === el) set(false); }); return set; };
@@ -95,9 +96,8 @@ const UI = {
     const bayIn = $('bayIn'); bayIn.checked = P.bayCam; bayIn.addEventListener('change', () => { P.bayCam = bayIn.checked; this.save(); });
     for (const [id, k, on] of [['blurIn', 'blur', 'blurOn'], ['dofIn', 'dof', 'dofOn']]) { const b = $(id); b.checked = Post[on] = P[k]; b.parentNode.hidden = R.direct; b.addEventListener('change', () => { P[k] = Post[on] = b.checked; this.save(); }); }
     this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; }); this.seg('distSeg', String(P.dist), v => { P.dist = +v; this.save(); });
-    this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; Input.dev = v; this.save(); });
-    const kNote = () => { $('kmodeNote').textContent = { easy: 'WASD 或方向鍵：左右是轉彎，飛機自己傾斜和拉桿，放開就改平。', stick: 'WASD 或方向鍵就是操縱桿：左右滾轉、上下推拉，畫面跟著飛機傾斜。', old: '方向鍵是操縱桿，W／S 油門，A／D 方向舵。' }[P.kmode]; $('kaidIn').parentNode.hidden = P.kmode !== 'easy'; }; kNote();
-    this.seg('kmodeSeg', P.kmode, v => { P.kmode = v; kNote(); this.save(); });
+    this.seg('schemeSeg', P.scheme, v => { this.scheme(v); this.save(); });
+    this.seg('kmodeSeg', P.kmode, v => { P.kmode = v; this.scheme(); this.save(); });
     this.seg('qualSeg', String(P.quality), v => { P.quality = +v; P.autoQ = false; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.qualNote(); this.save(); HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
     this.seg('teamSeg', '1', v => { const me = Game.me; if (me && Game.rules.mode === 'tdm') { me.team = +v; me.updateAccent(); if (me.alive) Game.spawnLocal(me, performance.now()); this.refreshPause(); } });
     const hostSet = (k, v) => { if (!this.canEditRules()) return; const r = {}; r[k] = v; Game.setRules(r, performance.now()); };
@@ -107,7 +107,7 @@ const UI = {
     $('rBotPlus').addEventListener('click', () => hostSet('bots', Math.min(8, Game.rules.bots + 1)));
     window.addEventListener('keydown', e => { if (e.code === 'Tab' && Game.active) { e.preventDefault(); if (!this.boardHeld) { this.boardHeld = true; this.showBoard(true); } } });
     window.addEventListener('keyup', e => { if (e.code === 'Tab' && this.boardHeld) { this.boardHeld = false; if (!(Game.rstate === 'over')) this.showBoard(false); } });
-    Input.scheme = Input.touch ? 'touch' : P.scheme; Input.dev = P.scheme; window.addEventListener('resize', () => this.fit()); setTimeout(() => this.fit(), 0);
+    this.scheme(P.scheme); window.addEventListener('resize', () => this.fit()); setTimeout(() => this.fit(), 0);
     FX.budget = P.quality === 1 ? 0.5 : 1;
     this.qualNote(); this.renderRooms(); this.netStatus();
   },
@@ -140,6 +140,19 @@ const UI = {
   lowerQuality() { const P = this.prefs; if (!P.autoQ || P.quality <= 1) return; P.quality--; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; $('qualSeg')._set(String(P.quality)); this.qualNote(); this.save(); this.toast('為了保持順暢，畫質已自動調成「' + ['', '流暢', '標準', '精緻'][P.quality] + '」，可以在設定裡改回來。'); },
   boot(p, note) { const b = $('bootBar'); if (b) b.style.width = Math.round(p * 100) + '%'; if (note && $('bootNote')) $('bootNote').textContent = note; if (p >= 1) $('boot').classList.add('done'); },
   save() { const P = this.prefs; Store.write(Object.assign({}, P)); },
+  // Who flies: the mouse (v = 'mouse'), or only the keys, and then the mouse turns the head (v = 'keys'). Without v: only the notes below the settings
+  scheme(v) {
+    const P = this.prefs, keys = (v || P.scheme) === 'keys', arr = P.kmode !== 'old' && !P.karr; if (v) { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; Input.dev = v; }
+    $('schemeNote').textContent = keys ? `鍵盤飛，滑鼠${arr ? '或方向鍵' : ''}直接轉頭看（頭瞄），不用按住任何鍵；停一下、眼前沒有敵機就自己轉回前方。飛行中按 G 隨時切換。` : '飛機飛向滑鼠指的地方，鎖定用的虛線圈也跟著滑鼠走；按住右鍵可以轉頭看別的方向。飛行中按 G 換成全鍵盤。';
+    $('kmodeNote').textContent = { easy: '左右是轉彎，飛機自己傾斜和拉桿，放開就改平。', stick: 'WASD 就是操縱桿：左右滾轉、上下推拉，畫面跟著飛機傾斜。', old: '方向鍵是操縱桿，W／S 油門，A／D 方向舵。' }[P.kmode]; $('kaidIn').parentNode.hidden = P.kmode !== 'easy'; $('karrIn').parentNode.hidden = P.kmode === 'old';
+  },
+  // G in flight: the other of the two
+  flipScheme() {
+    if (Input.touch) return; const keys = this.prefs.scheme !== 'keys'; $('schemeSeg')._set(keys ? 'keys' : 'mouse'); this.scheme(keys ? 'keys' : 'mouse'); this.prefs.hintG = 0; this.save(); Input.look.free = Input.look.latch = false; if (!keys) { Keys.reset(); Input.syncAim(); } Input.capture(); AU.click();
+    this.toast(keys ? '全鍵盤：滑鼠和方向鍵直接轉頭看（頭瞄），不會動到飛機。再按 G 換回滑鼠瞄準' : '滑鼠瞄準：飛機飛向滑鼠指的地方');
+  },
+  // somebody has been flying with the keys for a while although the mouse is set to steer
+  hintKeys() { if (this.prefs.hintG > 0 && !this.toastT) { this.prefs.hintG--; this.save(); this.toast('都用鍵盤飛嗎？按 G，滑鼠就變成直接轉頭看（頭瞄），不用按住右鍵'); } },
   seg(id, val, cb) {
     const el = $(id); if (!el) return;
     const set = v => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v))));
@@ -294,7 +307,7 @@ const UI = {
     $('touch').hidden = !Input.touch; this.fit();
     this.netStatus(); this.refreshInfo(true);
     const K = this.prefs.kmode === 'old' ? '方向鍵操縱，A／D 方向舵，W／S 油門' : `A／D ${this.prefs.kmode === 'easy' ? '左右轉彎' : '左右滾轉'}，${this.prefs.kinv ? 'W 抬頭、S 低頭' : 'S 抬頭、W 低頭'}`;
-    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? `用滑鼠指向要去的地方，或用鍵盤飛：${K}。空白鍵發射飛彈，按住右鍵轉頭看，Esc 開選單。` : `${K}。J 或 F 機砲，K 或空白鍵飛彈，按住 Shift 加速、R 看向最近的敵機。`);
+    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? `滑鼠指向哪裡就飛向哪裡，虛線圈套到敵機就按空白鍵發射。按住右鍵轉頭看；只想用鍵盤飛就按 G。` : `${K}。滑鼠${this.prefs.kmode !== 'old' && !this.prefs.karr ? '或方向鍵' : ''}直接轉頭看，虛線圈套到敵機就按 K 或空白鍵發射。`);
     this.cut(); Input.capture();
     if (Input.touch && innerHeight > innerWidth) $('rotateHint').hidden = false;
   },
