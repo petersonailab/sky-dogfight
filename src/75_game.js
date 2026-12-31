@@ -34,7 +34,7 @@ const Game = {
     const i = this.planes.indexOf(pl); if (i >= 0) this.planes.splice(i, 1);
     if (this.byKey.get(pl.key) === pl) this.byKey.delete(pl.key);
     this.brains.delete(pl);
-    for (const q of this.planes) if (q.lock.t === pl) { q.lock.t = null; q.lock.p = 0; q.lock.locked = false; }
+    for (const q of this.planes) if (q.lock.t === pl) W.unlock(q.lock);
     for (const m of W.missiles) if (m.target === pl) m.target = null;
   },
   rekey(oldPeer, newPeer) {
@@ -248,6 +248,7 @@ const Game = {
       const other = pl.wsel === 'ir' ? 'rad' : 'ir';
       if (other === 'ir' ? d.wI : d.wR) { pl.wsel = other; if (pl === this.me) AU.click(); }
     }
+    if (pl.ctrl.next) { pl.ctrl.next = false; const t = W.nextTarget(pl); if (pl === this.me) Input.turned(t, now); }
     const n = Math.max(1, Math.ceil(dt / 0.02));
     for (let i = 0; i < n; i++) pl.physics(dt / n);
     W.updateLock(pl, dt, now);

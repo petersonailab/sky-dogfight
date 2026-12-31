@@ -48,7 +48,7 @@ const Input = {
     cv.addEventListener('mousedown', e => {
       if (!Game.active || UI.paused || !Game.me || !Game.me.alive) return;
       AU.init();
-      if (e.button === 0) this.lmb = true; else if (e.button === 2) this.rmb = true; else return;
+      if (e.button === 0) this.lmb = true; else if (e.button === 2) this.rmb = true; else if (e.button === 1) { this.edge.Mouse1 = true; this.wheelT = e.timeStamp || performance.now(); this.wheelDone = true; e.preventDefault(); } else return;   // (the wheel pressed down: some browsers would start to scroll, and turning it a little by accident is not meant to change the missile)
       if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock(true);
     });
     window.addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; if (e.button === 2) this.rmb = false; });
@@ -153,6 +153,7 @@ const Input = {
     if (hit('Space', 'KeyK')) c.msl = true;
     if (hit('KeyE', 'KeyX', 'KeyL')) c.flare = true;
     if (hit('KeyQ', 'KeyI') || this.wheelEdge) c.swap = true;
+    if (hit('KeyT', 'KeyU', 'Mouse1')) c.next = true;
     this.wheelEdge = false;
   },
   // ---------- free look and helmet sight ----------
@@ -163,7 +164,7 @@ const Input = {
     const S = this.look, D = this.drag, auto = this.on('KeyR') || this.on('KeyO') || this.tHms, alive = pl && pl.alive && !UI.paused;
     if (!D.on && D.left > 0 && !(pl && pl.lock.hms && pl.lock.t && !pl.lock.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
     const on = alive && (this.rmb || auto || D.left > 0);
-    if (!on) { S.on = S.auto = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) pl.hms = null; return; }
+    if (!on) { S.on = S.auto = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) pl.hms = pl.gaze = null; return; }
     if (!S.on) { S.on = true; S.dir.copy(CAM.vd); S.tgt = S.pt = null; S.push = 0; S.idle = 1; }
     if (auto && !S.auto) { S.push = 0; S.wait = 0; S.tgt = this.nearestFoe(pl); }
     S.auto = auto;
@@ -186,7 +187,11 @@ const Input = {
       if (Math.abs(az) > 158 * DEG && el < 62 * DEG) az = 158 * DEG * Math.sign(az);
       S.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).rot(pl.q);
     }
-    pl.hms = S.dir.norm();
+    pl.hms = S.dir.norm(); pl.gaze = S.tgt;
+  },
+  // the key for the next target: the seeker has gone to t (null: nobody in reach). Whoever is looking around looks there, too
+  turned(t, now) {
+    const S = this.look; if (t && S.on) { S.tgt = Game.me.gaze = t; S.push = 0; S.idle = 1; } AU.click(); HUD.nobody = t || !Game.me.curW() ? 0 : now; if (t) HUD.sk.hit = 0; if (t && UI.prefs.hintT) { UI.prefs.hintT = 0; UI.save(); }
   },
   // the enemy the head turns to: the one being locked, else the nearest one in sight (those in front count a little more)
   nearestFoe(pl) {

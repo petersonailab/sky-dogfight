@@ -44,7 +44,7 @@ const AU = {
   buildLock() {
     const ctx = this.ctx, o = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(), f = ctx.createBiquadFilter(), am = ctx.createGain(), ag = ctx.createGain();
     f.type = 'lowpass'; f.frequency.value = 1600; lfo.frequency.value = 11; lg.gain.value = 0; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency); ag.gain.value = 0; lfo.connect(ag); ag.connect(am.gain); am.gain.value = 1;
-    g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(am); am.connect(g); g.connect(this.al.duck); o.start(); o2.start(); lfo.start(); this.lock = { o, o2, lfo, lg, ag, f, g, state: 0, kind: '' };
+    g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(am); am.connect(g); g.connect(this.al.duck); o.start(); o2.start(); lfo.start(); this.lock = { o, o2, lfo, lg, ag, f, g, state: 0, kind: '', at: 0 };
   },
   // per frame: sounds of the viewer's own aircraft and of whatever passes close by
   frame(me, alive, inside) {
@@ -63,12 +63,17 @@ const AU = {
   },
   // silence everything continuous (menu, pause)
   engine() { if (!this.ctx) return; const E = this.eng, t = this.ctx.currentTime; for (const p of [E.g, E.og, E.gun.g, E.wind.g, E.buf.g, E.cab.g, E.br.g]) p.gain.setTargetAtTime(0, t, 0.12); this.world.frequency.setTargetAtTime(18000, t, 0.1); },
-  // seeker of the selected missile. Infrared: a low growl that sharpens into a singing tone; radar: pulses, then steady
-  setLock(state, kind) {
-    if (!this.ctx) return; const L = this.lock; kind = kind || L.kind || 'rad'; if (L.state === state && L.kind === kind) return;
-    const t = this.ctx.currentTime, S = (p, v, k = 0.02) => p.setTargetAtTime(v, t, k); L.state = state; L.kind = kind; if (state === 0) { S(L.g.gain, 0, 0.03); return; }
-    if (kind === 'ir') { L.o.type = L.o2.type = 'sawtooth'; const hot = state === 2; S(L.o.frequency, hot ? 640 : 165); S(L.o2.frequency, hot ? 652 : 171); S(L.lfo.frequency, hot ? 34 : 23); S(L.lg.gain, hot ? 14 : 26); S(L.ag.gain, hot ? 0.12 : 0.35); S(L.f.frequency, hot ? 2100 : 620); S(L.g.gain, hot ? 0.05 : 0.085, 0.03); }
-    else { L.o.type = L.o2.type = 'sine'; const hot = state === 2; S(L.o.frequency, hot ? 1050 : 760); S(L.o2.frequency, hot ? 1050 : 760); S(L.lfo.frequency, 7.5); S(L.lg.gain, 0); S(L.ag.gain, hot ? 0 : 0.95); S(L.f.frequency, 3000); S(L.g.gain, 0.036, 0.03); }
+  // Seeker of the chosen missile, once per picture. state: 0 silent, 1 the lock builds up (p: how far), 2 complete; lost: the target is out of its sight for the moment.
+  // Infrared: a growl that climbs and sharpens into a singing tone; radar: beeps that come faster and faster until they run together. A complete lock can last long, so after a
+  // moment its tone steps back behind the engine; losing sight brings it out again, wavering
+  setLock(state, kind, p = 0, lost = false) {
+    if (!this.ctx) return; const L = this.lock, t = this.ctx.currentTime, S = (q, v, k = 0.03) => q.setTargetAtTime(v, t, k), hot = state === 2;
+    if (!state) { if (L.state) { S(L.g.gain, 0, 0.04); L.state = 0; } return; }
+    if (kind !== L.kind) { L.kind = kind; L.o.type = L.o2.type = kind === 'ir' ? 'sawtooth' : 'sine'; }
+    if (hot && L.state !== 2) { L.at = t; this.tone(1320, 0.05, 0.05, 'sine', 0, 0, this.al.duck); this.tone(1760, 0.09, 0.05, 'sine', 0, 0.055, this.al.duck); } L.state = state;
+    const calm = hot && !lost ? 0.3 + 0.7 * Math.exp(-Math.max(0, t - L.at - 0.5) / 0.5) : 1;
+    if (kind === 'ir') { const f = hot ? (lost ? 540 : 640) : 165 + 215 * p * p; S(L.o.frequency, f); S(L.o2.frequency, f * 1.02 + 3); S(L.lfo.frequency, lost ? 9 : 23 + 11 * p); S(L.lg.gain, lost ? 60 : hot ? 14 : 26); S(L.ag.gain, hot ? 0.12 : 0.35 - 0.15 * p); S(L.f.frequency, hot ? 2100 : 620 + 900 * p); S(L.g.gain, (hot ? 0.05 : 0.085 - 0.03 * p) * calm); }
+    else { const f = hot ? 1050 : 760 + 160 * p; S(L.o.frequency, f); S(L.o2.frequency, f); S(L.lfo.frequency, lost ? 4 : 5 + 11 * p); S(L.lg.gain, 0); S(L.ag.gain, hot && !lost ? 0 : 0.95); S(L.f.frequency, 3000); S(L.g.gain, 0.036 * calm); }
   },
   // ---------- warning receiver and cockpit voice ----------
   buildAlarm() {
