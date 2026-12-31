@@ -13,8 +13,8 @@ ZD = 5.02                                        # here the intake has joined th
 XR, ZH, XF, ZN = 1.56, 12.165, 1.268, 13.68       # root of the wing, hinge of the flaperons at the root, side of the fairing behind it, rear end of the painted body
 ZT = 13.115                                      # trailing edge at the root
 NOZ = np.array([.4875, -.108])                   # centre of the right nozzle
-MSL = [(1.005, -.755, 5.12, 8.80), (1.095, -.592, 9.72, 13.40)]          # the half-buried missiles: axis (x, y), front and rear end of the hollow
-RM, OUT = .114, np.array([.574, -.819])          # its radius; direction in which the hollow is open
+MSL = [((.863, -.8145, 5.12), (1.0005, -.766, 8.99)), ((1.007, -.789, 9.80), (1.090, -.528, 13.62))]          # hollows of the half-buried missiles on the lower corners of the body: front and rear end of the axis. They follow the body, so the missiles hang a little askew
+RM, OUT = .105, np.array([.42, -.9075])          # radius; direction in which they are open
 
 # ---------------------------------------------------------------- outline in the side view with canopy and spine; bottom of the forebody
 TOP = {0: .004, .003: .010, .01: .018, .03: .034, .07: .058, .166: .097, .287: .154, .469: .233, .68: .314, .922: .402, 1.194: .493, 1.496: .580, 1.799: .656, 2.041: .701, 2.16: .720, ZWS: .752, 2.31: .784, 2.403: .838, 2.645: .964, 2.947: 1.115, 3.25: 1.267, 3.49: 1.372, 3.703: 1.445, 3.915: 1.499,
@@ -36,29 +36,29 @@ CAN_N = {ZWS: 2., 3.0: 2.05, 3.5: 2.3, 4.0: 2.25, 4.6: 2.2, 5.3: 2.1, 6.3: 2., 7
 BOX_C = {ZD: -.972, 5.2: -.930, 5.5: -.905, 6.1: -.895, 7.5: -.874, 8.7: -.838, 9.9: -.785, 10.5: -.748, 11.2: -.693, 12.0: -.625, 12.85: -.555, 13.3: -.500, ZN: -.435}
 BOX_L = {ZD: -.972, 5.2: -.930, 5.5: -.905, 6.1: -.895, 7.5: -.874, 8.7: -.842, 9.9: -.814, 10.5: -.793, 11.41: -.760, 12.47: -.728, 12.85: -.700, 13.23: -.672, ZN: -.630}
 BOX_E = {ZD: 0., 7.5: .02, 8.7: .20, 9.9: .36, 11.2: .46, 12.85: .478, ZN: .4875}
-CORNER_X = {ZD: .945, 5.7: .962, 6.3: .985, 7.0: 1.018, 7.7: 1.052, 8.5: 1.092, 9.7: 1.140, 11.2: 1.172, 12.2: 1.160, 12.85: 1.085, 13.3: .960, ZN: .800}
+CORNER_X = {ZD: .876, 5.4: .908, 5.7: .940, 6.1: .971, 6.3: .985, 7.0: 1.018, 7.7: 1.052, 8.5: 1.092, 9.7: 1.140, 11.2: 1.172, 12.2: 1.160, 12.85: 1.085, 13.3: .960, ZN: .800}
 CORNER_Y = {ZD: -.812, 5.7: -.800, 6.3: -.790, 7.7: -.768, 8.5: -.752, 9.9: -.712, 11.2: -.655, 12.2: -.590, 12.85: -.530, 13.3: -.470, ZN: -.400}
 CORNER_R = {ZD: .045, 5.4: .065, 6.3: .085, 8.5: .10, 11.2: .13, 12.85: .16, ZN: .16}
-SIDE_X = {ZD: .885, 5.4: .905, 5.7: .928, 6.3: .970, 7.0: 1.030, 7.7: 1.087, 8.5: 1.140, 9.9: 1.200, 11.2: 1.240, 12.2: 1.215, 12.85: 1.120, 13.3: .980, ZN: .80}
-SIDE_Y = {ZD: -.250, 5.3: -.268, 5.45: -.290, 5.56: -.322, 5.65: -.342, 5.8: -.350, ZN: -.350}
+SIDE_X = {ZD: .786, 5.4: .842, 5.7: .889, 5.85: .911, 6.3: .970, 7.0: 1.030, 7.7: 1.087, 8.5: 1.140, 9.9: 1.200, 11.2: 1.240, 12.2: 1.215, 12.85: 1.120, 13.3: .980, ZN: .80}
+SIDE_Y = {ZD: -.250, 5.3: -.262, 5.5: -.280, 5.68: -.306, 5.82: -.334, 6.0: -.350, ZN: -.350}
 # ---------------------------------------------------------------- hollows: foot of canopy and spine, dome against box and wing (above), box against wing (below)
 KC = {ZWS: .008, 3.0: .014, 5.6: .016, 6.6: .030, 9.0: .040, ZN: .04}
 KV = {ZD: .030, 5.3: .06, 5.7: .10, 6.2: .12, 11.0: .10, 12.85: .05, ZN: .03}
 KU = {5.6: .03, 6.0: .09, 6.5: .13, 7.1: .15, 8.3: .16, 9.2: .19, 10.4: .23, 11.9: .24, 12.6: .20, 13.2: .13, 13.5: .08, ZN: .05}
-KL = {5.6: .001, 5.72: .004, 5.85: .085, 6.0: .195, 6.18: .325, 6.4: .36, 7.0: .28, 7.8: .16, 11.0: .12, 12.5: .14, 13.2: .12, ZN: .05}          # (height of the flat facet that takes the corner off)
+KL = {5.80: .001, 5.86: .002, 5.90: .022, 5.95: .085, 6.0: .158, 6.07: .262, 6.10: .31, 6.2: .36, 6.45: .36, 7.0: .28, 7.8: .16, 11.0: .12, 11.9: .065, ZH: .045, 12.5: .075, 12.85: .11, 13.2: .12, ZN: .05}          # (height of the flat facet that takes the corner off)
 POST = {ZD: .700, 5.2: .745, 5.4: .780, 5.7: .808, 6.2: .84, ZN: .84}          # what fills the slot between the forebody and the intake: half width
 _t = {k: K(v) for k, v in dict(top=TOP, bot=BOT, w=HALF_W, yw=WIDE_Y, fx=FOOT_X, fy=FOOT_Y, nu=NU, nd=ND, ex=EX, db=DOME_B, cn=CAN_N, bc=BOX_C, bl=BOX_L, be=BOX_E, cx=CORNER_X, cy=CORNER_Y, cr=CORNER_R, sx=SIDE_X, sy=SIDE_Y, kc=KC, kv=KV, ku=KU, kl=KL, po=POST).items()}
 
 
 # ---------------------------------------------------------------- wing: a delta with 53 degrees of sweep. Its leading edge begins at the upper corner of the intake with the rounded cover of the missile warner; the lower side is almost flat
 XT = 5.36                                        # wing tip, where the pod begins
-_fx, _fz = np.array([.40, .930, .965, 1.020, 1.070, 1.100, 1.125, 1.142, 1.162, 1.190, 1.224]), np.array([5.08, 5.60, 5.665, 5.745, 5.830, 5.905, 5.985, 6.050, 6.115, 6.200, 6.2990])
+_fx, _fz = np.array([.40, .900, .932, .970, 1.006, 1.040, 1.072, 1.100, 1.125, 1.142, 1.162, 1.190, 1.224]), np.array([5.30, 5.800, 5.820, 5.840, 5.863, 5.893, 5.930, 5.972, 6.022, 6.066, 6.121, 6.202, 6.2990])
 _front = K(dict(zip(_fx, _fz)))
 def wing_le(x): x = np.asarray(x, float); return np.where(x < 1.224, _front(np.minimum(x, 1.224)), 6.424 + (x - 1.321) / .7795)
 def edge_front(z): return float(np.interp(z, *_edge)) if z < 6.299 else 1.321 + (z - 6.424) * .7795
 _q = np.linspace(.40, 1.224, 400); _edge = (_front(_q), _q)
 def wing_te(x): return ZT - (np.asarray(x, float) - 1.28) * .0500
-def hinge(x): return ZH + (np.asarray(x, float) - XR) * .0745
+def hinge(x): return ZH + np.maximum(np.asarray(x, float) - XR, 0) * .0745
 _ley, _tey, _cam, _thk = K({.9: -.345, 1.3: -.360, 1.6: -.366, 3.3: -.366, XT: -.362}), K({.9: -.415, 1.6: -.410, 3.3: -.355, XT: -.300}), K({.9: .125, 1.4: .118, 2.0: .092, 2.8: .062, 3.8: .034, XT: .012}), K({.9: .315, 1.3: .312, 1.6: .300, 2.4: .244, 3.3: .184, 4.3: .118, 4.9: .082, XT: .062})
 
 
@@ -68,14 +68,14 @@ def camber(f): f = np.clip(f, 0, 1); return np.where(f < .30, 1 - ((.30 - np.min
 def wing_y(x, z):
     """upper and lower surface of the wing"""
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); le = wing_le(x); c = wing_te(x) - le; f = np.clip((z - le) / c, 0, 1); d = np.clip(z - le, 0, None); m = lerp(_ley(x), _tey(x), f) + _cam(x) * camber(f)
-    h = .5 * _thk(x) * G.foil(f) + .0032 * G.tail_edge(f); b = (1 - smooth(1.20, 1.60, x)) * (1 - smooth(.20, 1.0, d)) * .074 * np.sqrt(np.clip(1 - (1 - np.minimum(d / .15, 1)) ** 2, 0, 1)); h = np.sqrt(h * h + b * b); return m + h, m - h          # (b: blunt front of the missile warner's cover)
+    h = .5 * _thk(x) * G.foil(f) + .0032 * G.tail_edge(f); b = (1 - smooth(1.20, 1.60, x)) * (1 - smooth(.25, 1.1, d)) * .090 * np.sqrt(np.clip(1 - (1 - np.minimum(d / .14, 1)) ** 2, 0, 1)); h = np.sqrt(h * h + b * b); return m + h, m - h          # (b: blunt front of the missile warner's cover)
 
 
 # ---------------------------------------------------------------- fairing beside the engine bay behind the hinge of the flaperons, it ends as a rounded body behind the trailing edge
 FAIR_X = {ZH: XF, 13.30: XF, 13.40: 1.260, 13.48: 1.240, 13.55: 1.200, 13.61: 1.140, 13.65: 1.080, ZN: 1.036}
 FAIR_U = {ZH: 0., 12.5: -.313, 12.85: -.326, 13.3: -.322, 13.5: -.316, ZN: -.312}          # upper and lower corner of its side (the first value: that of the wing)
 FAIR_L = {ZH: 0., 12.5: -.424, 12.85: -.430, 13.3: -.430, 13.5: -.420, ZN: -.400}
-_u, _l = wing_y(XF, ZH); FAIR_U[ZH], FAIR_L[ZH] = float(_u), float(_l); _t.update(ax=K(FAIR_X), au=K(FAIR_U), al=K(FAIR_L)); ZW = float(wing_le(XR)); ZE = 5.60          # leading edge at the root; there it leaves the side of the intake
+_u, _l = wing_y(XF, ZH); FAIR_U[ZH], FAIR_L[ZH] = float(_u), float(_l); _t.update(ax=K(FAIR_X), au=K(FAIR_U), al=K(FAIR_L)); ZW = float(wing_le(XR)); ZE = 5.80          # leading edge at the root; there it leaves the side of the intake
 
 
 # ---------------------------------------------------------------- shapes in the plane of a section
@@ -111,7 +111,7 @@ def root(z, X, Y):
     """the wing between the body and its edge, further aft the fairing"""
     xe, u, l = edge(z)
     if z <= ZH: x = xe - (xe - .45) * np.linspace(0, 1, 40) ** 2; a, b = wing_y(x, z); P = np.concatenate([np.stack([x, a], 1), np.stack([x, b], 1)[::-1]])
-    else: s = lerp(.03, .22, float(smooth(ZH, 12.9, z))); P = np.array([(xe, u), (.45, u + s * (xe - .45)), (.45, l - .5 * s * (xe - .45)), (xe, l)])
+    else: x = np.linspace(xe, .45, 24); a, b = wing_y(x, ZH); g = float(smooth(ZH, 12.8, z)); a, b = lerp(a - a[0] + u, u + .22 * (xe - x), g), lerp(b - b[0] + l, l - .11 * (xe - x), g); P = np.concatenate([np.stack([x, a], 1), np.stack([x, b], 1)[::-1]])          # (it begins as the wing ends)
     return d_poly(X, Y, P)
 
 
@@ -125,14 +125,15 @@ def well(x, y):
     a, c = x * OUT[0] + y * OUT[1], x * OUT[1] - y * OUT[0]; return np.where(a > 0, np.abs(c), np.hypot(a, c))
 
 
-def depth(z, a, c): return RM * float(np.sqrt(np.clip(1 - (1 - min(z - a, c - z, .34) / .34) ** 2, 0, 1)))          # radius of a hollow at z: its ends are round
+def axis(m, z): (x0, y0, a), (x1, y1, c) = m; t = (z - a) / (c - a); return lerp(x0, x1, t), lerp(y0, y1, t)
+def depth(z, m): return RM * float(np.sqrt(np.clip(1 - (1 - min((z - m[0][2]) / .34, (m[1][2] - z) / .13, 1)) ** 2, 0, 1)))          # radius of a hollow at z: its front end is pointed, its rear end round
 
 
 def lips(z):
     """the two edges of the missile's hollow, outer (upper) and inner one, exactly where its wall comes out of the body; None: no hollow here"""
-    for x, y, a, c in MSL:
-        if a < z < c:
-            r = depth(z, a, c); e = np.array([OUT[1], -OUT[0]]); q = np.linspace(.36, 0, 91)[:-1, None]; w = np.radians(np.linspace(-90, 90, 91))[:, None]; p = np.concatenate([q * OUT - r * e, -r * np.cos(w) * OUT + r * np.sin(w) * e, q[::-1] * OUT + r * e]) + [x, y]; f = section_field(z, p[:, 0], p[:, 1], False); i = np.flatnonzero(f < 0)
+    for m in MSL:
+        if m[0][2] < z < m[1][2]:
+            (x, y), r = axis(m, z), depth(z, m); e = np.array([OUT[1], -OUT[0]]); q = np.linspace(.36, 0, 91)[:-1, None]; w = np.radians(np.linspace(-90, 90, 91))[:, None]; p = np.concatenate([q * OUT - r * e, -r * np.cos(w) * OUT + r * np.sin(w) * e, q[::-1] * OUT + r * e]) + [x, y]; f = section_field(z, p[:, 0], p[:, 1], False); i = np.flatnonzero(f < 0)
             if len(i) < 3 or i[0] == 0 or i[-1] == len(p) - 1: return None
             u = lambda j, k: p[j] + (p[k] - p[j]) * (f[j] / (f[j] - f[k])); return u(i[0] - 1, i[0]), u(i[-1] + 1, i[-1])
     return None
@@ -149,8 +150,8 @@ def section_field(z, X, Y, hollow=True):
     if z > ZE + .002: w = root(z, X, Y); e = np.minimum(np.minimum(e, smin(d, w, t('ku'))), np.minimum(b, facet(z, X, Y, b, w)))
     if z > 12.2: q = np.array([(-.3, -.15), (.30, -.15), (.18, t('bc') + .035), (.0, t('bc')), (-.3, t('bc'))]); e = smin(e, d_poly(X, Y, q), .10 * float(1 - smooth(13.2, ZN, z)) + .04)
     if hollow:
-        for x, y, a, c in MSL:
-            if a < z < c: e = np.maximum(e, depth(z, a, c) - well(X - x, Y - y))
+        for m in MSL:
+            if m[0][2] < z < m[1][2]: x, y = axis(m, z); e = np.maximum(e, depth(z, m) - well(X - x, Y - y))
     return e
 
 
@@ -162,9 +163,9 @@ def section(z, h=.006, hollow=True):
     top, f = float(_t['top'](z)), lambda X, Y: section_field(z, X, Y, hollow)
     if z <= ZD: w, b = float(_t['w'](z)), float(_t['bot'](z)); h = min(h, max(.0006, .03 * w)); return G.trace(f, w + 6 * h, b - 6 * h, top + 6 * h, h)
     xe, u, l = edge(z); lo = min(float(_t['bc'](z)), float(_t['bl'](z)), float(_t['db'](z))) - .05
-    q = lips(z) if hollow else None; cut = (lambda P: put(P, list(q), .007)) if q else (lambda P: P)
+    q = lips(z) if hollow else None; cut = (lambda P: put(put(P, q[:1], .007), q[1:], .007)) if q else (lambda P: P)
     if z <= ZE + .01: return cut(G.trace(f, 1.1, lo, top + .05, h))
-    P = cut(G.trace(lambda X, Y: np.maximum(f(X, Y), X - xe), xe + .05, lo, top + .05, h)); return put(P, [(xe, u), (xe, l)] if u - l > .003 else [(xe, u)], .010 if z > ZW else .006)
+    P = cut(G.trace(lambda X, Y: np.maximum(f(X, Y), np.where(Y > l - .12, X - xe, -9.)), max(xe, float(_t['cx'](z))) + .05, lo, top + .05, h)); return put(P, [(xe, u), (xe, l)] if u - l > .003 else [(xe, u)], .010 if z > ZW else .006)
 
 
 # ---------------------------------------------------------------- glass
@@ -197,7 +198,7 @@ def _deep(P, s, a, b):
 
 def missile(z):
     """the axis of the missile that the corner of the box carries at z (between the two: on the way from one to the other)"""
-    a, b = MSL; g = float(smooth(8.80, 9.72, z)); return lerp(a[0], b[0], g), lerp(a[1], b[1], g)
+    a, b = MSL; g = float(smooth(a[1][2], b[0][2], z)); p, q = axis(a, z), axis(b, z); return lerp(p[0], q[0], g), lerp(p[1], q[1], g)
 
 
 FAIR = K({ZE: 1.0, 6.2: 1.06, 7.09: 1.232, 8.3: 1.262, 8.75: 1.330, 9.2: 1.395, 9.8: 1.465, 10.4: 1.500, 11.7: 1.500, ZH: 1.262})          # line on the root of the wing up to which the hollow beside the body reaches
@@ -216,19 +217,17 @@ def outline(z):
         else: xe, u, l = edge(z); f['E'] = near(P, s, (xe, u)); f['E2'] = near(P, s, (xe, l), f['E'] + 1e-6) if u - l > .003 else f['E']
         q = lips(z)
         if q: f['M'], f['Q'] = near(P, s, q[0], f['E2']), near(P, s, q[1], f['E2'])
-        else: ax, ay = missile(z); j = int(np.argmin(np.hypot(P[:, 0] - ax, P[:, 1] - ay) + 9 * ((P[:, 1] > -.36) | (s < f['E2'])))); f['M'], f['Q'] = float(s[j]) - .10, float(s[j]) + .10
-        if f['Q'] - f['M'] < .16: m = (f['Q'] + f['M']) / 2; f['M'], f['Q'] = m - .08, m + .08
+        else: ax, ay = missile(z); j = int(np.argmin(np.hypot(P[:, 0] - ax, P[:, 1] - ay) + 9 * ((P[:, 1] > -.36) | (s < f['E2'])))); f['M'], f['Q'] = float(s[j]) - .03, float(s[j]) + .03
+        if f['Q'] - f['M'] < .06: m = (f['Q'] + f['M']) / 2; f['M'], f['Q'] = m - .03, m + .03
         if f['M'] < f['E2'] + .10: m = f['E2'] + .10 - f['M']; f['M'], f['Q'] = f['M'] + m, f['Q'] + m
         w, yw = float(_t['w'](z)), float(_t['yw'](z)); i = np.flatnonzero((s < f['E']) & (P[:, 1] < yw + .14) & (P[:, 1] > yw - .02)); f['W'] = near(P, s, (w, yw + .03), 0, f['E']); f['S'] = cross_x(P, s, float(_t['fx'](z)), 0, f['W'])
         f['J'] = float(np.clip(_deep(P, s, f['W'], f['E']), f['W'] + .02, f['E'] - .02)) if f['E'] - f['W'] > .06 else (f['W'] + f['E']) / 2
         g = float(smooth(5.35, 5.75, z)); v = lerp(f['W'], f['J'], .5); f['V'] = lerp(min(cross_x(P, s, float(_t['po'](z)) + .006, f['W'], f['J']), f['J'] - .03) if g < 1 else v, v, g)
         x = at(P, s, f['E'])[0]; q = float(FAIR(z)); f['X'] = cross_x(P, s, q, f['J'], f['E']) if q < x - .03 and z > 6.2 else lerp(f['J'], f['E'], .5); lo = f['M'] - f['E2']
-        f['N'] = f['E2'] + lo * .55; f['Y'] = f['E2'] + lo * .30
+        g = float(smooth(5.3, ZE, z)); f['N'] = f['E2'] + lo * lerp(.55, .07, g); f['Y'] = f['E2'] + lo * lerp(.30, .035, g)          # (they gather at the front end of the wing)
         if z > ZE + .01:          # both edges of the facet
-            b = box(z, P[:, 0], P[:, 1]); w = root(z, P[:, 0], P[:, 1]); i = np.flatnonzero((np.abs(facet(z, P[:, 0], P[:, 1], b, w)) < 1.5e-3) & (s > f['E2']) & (s < f['M'] - .002)); g = float(smooth(ZE, 5.80, z))
-            if len(i) > 2: y, n = float(s[i[0]]), float(s[i[-1]])
-            else: y = n = _deep(P, s, f['E2'], f['M'])
-            n = float(np.clip(n, f['E2'] + .12 * lo, f['M'] - .10 * lo)); y = float(np.clip(y, f['E2'] + .06 * lo, n - .04 * lo)); f['N'], f['Y'] = lerp(f['N'], n, g), lerp(f['Y'], y, g)
+            b = box(z, P[:, 0], P[:, 1]); w = root(z, P[:, 0], P[:, 1]); i = np.flatnonzero((np.abs(facet(z, P[:, 0], P[:, 1], b, w)) < 1.5e-3) & (s > f['E2']) & (s < f['M'] - .002)); y, n = (float(s[i[0]]), float(s[i[-1]])) if len(i) > 2 else (_deep(P, s, f['E2'], f['M']),) * 2
+            f['N'] = float(np.clip(n, f['E2'] + .045 * lo, f['M'] - .05 * lo)); f['Y'] = float(np.clip(y, f['E2'] + .02 * lo, f['N'] - .015 * lo))
         f['R'] = f['E'] - min(.055, .4 * (f['E'] - f['X'])); f['R2'] = f['E2'] + min(.055, .4 * (f['Y'] - f['E2']))
     _cache[key] = (P, s, f); return _cache[key]
 

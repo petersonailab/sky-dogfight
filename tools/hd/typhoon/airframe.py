@@ -7,13 +7,13 @@ from kit.geom import PATCHES, Patch, add, both, fan, at, foil, softened
 from kit.bits import sw
 
 # ---------------------------------------------------------------- rows (z); neighbouring patches use the same ones, so that no gaps appear
-GW = np.array([0, .0015, .006, .016, .036, .07, .12, .18, .25, .318, .349, .381, .46, .550, .581, .613, .70, .80, .90, 1.])          # along the chord of the wing, from the leading edge to the hinge (the ends of the missiles' hollows among them)
+GW = np.array([0, .0015, .006, .016, .036, .07, .12, .18, .25, .32, .385, .4035, .4115, .4150, .4170, .48, .5630, .5660, .5705, .5810, .60, .64, .70, .80, .90, 1.])          # along the chord of the wing, from the leading edge to the hinge (the ends of the missiles' hollows among them)
 GT = np.array([0, .10, .28, .5, .72, .89, 1.])                                                                 # along the chord of a control surface
 R_NOSE = [0, .003, .01, .03, .07, .12, .19, .29, .42, .60, .82, 1.08, 1.36, 1.64, 1.90, 2.05, 2.16, S.ZWS]
 R_COCK = [S.ZWS, 2.253, 2.26, 2.272, 2.29, 2.32, 2.36, S.ZG0, 2.408, 2.42, 2.44, 2.47, 2.52, 2.60, 2.70, 2.82, 2.98, 3.15, 3.32, 3.48, 3.62, 3.76, 3.90, 4.05, 4.20, 4.35, 4.5, 4.64, 4.78, 4.9, ZD]
-R_BODY = [ZD + 1e-4, 5.07, 5.12, 5.135, 5.17, 5.23, 5.32, 5.42, 5.51, 5.585, 5.612, 5.65, 5.70, 5.76, 5.83, 5.91, 6.0, 6.07, 6.12, 6.155, S.ZG1, 6.25, 6.33, 6.43, 6.53, 6.63]
+R_BODY = [ZD + 1e-4, 5.07, 5.12, 5.135, 5.17, 5.23, 5.32, 5.42, 5.52, 5.62, 5.71, 5.77, 5.805, 5.818, 5.835, 5.86, 5.90, 5.95, 6.0, 6.07, 6.12, 6.155, S.ZG1, 6.25, 6.33, 6.43, 6.53, 6.63]
 R_MID = [6.63] + [float(z) for z in ZW + GW * (ZH - ZW)]
-R_AFT = [ZH + 1e-4, 12.30, 12.50, 12.72, 12.92, 13.06, 13.20, 13.30, 13.36, 13.42, 13.48, 13.53, 13.58, 13.62, 13.65, ZN]
+R_AFT = [ZH + 1e-4, 12.30, 12.50, 12.72, 12.92, 13.06, 13.115, 13.125, 13.20, 13.30, 13.36, 13.42, 13.48, 13.53, 13.57, 13.60, 13.614, 13.624, 13.65, ZN]
 MROOT = R_MID.index(float(ZW))             # row in which the wing begins
 
 
@@ -45,14 +45,14 @@ def body():
     T, UT = loft(R_BODY + R_MID[1:], UP, c_top); m = len(R_BODY) - 1 + MROOT; T[m:, -1] = np.stack([np.full(len(GW), XR), S.wing_y(XR, np.array(R_MID[MROOT:]))[0], R_MID[MROOT:]], 1)
     L, UL = loft(R_BODY + R_MID[1:], LO, c_low); L[m:, 0] = np.stack([np.full(len(GW), XR), S.wing_y(XR, np.array(R_MID[MROOT:]))[1], R_MID[MROOT:]], 1)
     N[0] = [0, 0, -.001]; F[-1, :IV + 1] = T[0, :IV + 1]; both('nose', N, UN, 'front'); both('front', F, UF, 'front'); both('top', T, UT, 'top'); both('low', L, UL, 'low')
-    B, UB = loft(R_AFT, UP, c_top); C, UC = loft(R_AFT, LO, c_low); B[0, :IJ + 1] = T[-1, :IJ + 1]; C[0, CY + CN:] = L[-1, CY + CN:]
+    B, UB = loft(R_AFT, UP, c_top); C, UC = loft(R_AFT, LO, c_low); B[0, :IV + 1] = T[-1, :IV + 1]; C[0, CY + CN:] = L[-1, CY + CN:]
     k = np.argmin(np.abs(T[-1, :, 0] - XF)); both('back', B, UB, 'top'); both('tail', C, UC, 'low')
     a, b = T[:m + 1, -1], L[:m + 1, 0]; both('strake_e', np.stack([a, b]), np.stack([a, b])[..., [2, 1]] * .3, 'skin', split=False, flip=True)
-    a, b = B[:, -1], C[:, 0]; W = np.stack([a, (a + b) / 2 + np.outer(np.interp(a[:, 2], [ZH, 12.9, 13.5, ZN], [0, .012, .022, 0]), [1, 0, 0]), b]); both('fairing_e', W, np.stack([W[..., 2], np.repeat([[UC[0, 0, 1]], [UC[0, 0, 1] + .05], [UC[0, 0, 1] + .10]], len(a), 1)], -1), 'low', flip=True, soft=('row0',))
+    a, b = B[:, -1], C[:, 0]; w = np.radians([90, 45, 0, -45, -90])[:, None, None]; W = (a + b) / 2 + (a - b) / 2 * np.sin(w) + np.outer(np.interp(a[:, 2], [ZH, 12.9, 13.3, 13.5, ZN], [0, .012, .020, .045, 0]), [1, 0, 0]) * np.cos(w); both('fairing_e', W, np.stack([W[..., 2], np.repeat(UC[0, 0, 1] + np.arange(5)[:, None] * .025, len(a), 1)], -1), 'low', flip=True, soft=('row0',))
     q = np.concatenate([T[-1, IJ:], L[-1, :CY + CN + 1]]); w = np.concatenate([B[0, IJ:], C[0, :CY + CN + 1]]); edge('hinge_r', q, w)          # behind the hinge of the flaperons the body is narrower
     # rear end: the wall round the engines, the dark gap round their shrouds
-    e = np.concatenate([B[-1, CG + CS:], C[-1]]); h = np.linspace(0, 1, 9)[1:, None]; o = np.array([0, e[0, 1], ZN]); e = np.concatenate([e, e[-1] + (o - e[-1]) * h, (o + (e[0] - o) * np.linspace(0, 1, 5)[1:, None])]); d = e[:, :2] - NOZ; r = np.linalg.norm(d, axis=1)[:, None]; h = np.unwrap(np.arctan2(d[:, 0], d[:, 1])); h = np.maximum.accumulate(h) + np.arange(len(h)) * 1e-4; i = np.c_[NOZ[0] + .536 * np.sin(h), NOZ[1] + .536 * np.cos(h), e[:, 2]]; k = i[:, 0] < 0; c = np.sqrt(.536 ** 2 - NOZ[0] ** 2); i[k, 1] = NOZ[1] + np.where(i[k, 1] > NOZ[1], c, -c); i[k, 0] = 0
-    both('rim', np.stack([e, i]), np.stack([e, i])[..., :2], 'rear', split=False); j = i - [0, 0, .12]; both('gap', np.stack([i, j]), np.stack([i, j])[..., [2, 1]] * .3, 'dark', split=False); fan('gap_e', np.array([*NOZ, ZN - .12]), j, 'dark', flip=True)
+    e = np.concatenate([B[-1, CG + CS:], C[-1]]); h = np.linspace(0, 1, 9)[1:, None]; o = np.array([0, e[0, 1], ZN]); e = np.concatenate([e, e[-1] + (o - e[-1]) * h, (o + (e[0] - o) * np.linspace(0, 1, 5)[1:, None])]); d = e[:, :2] - NOZ; r = np.linalg.norm(d, axis=1)[:, None]; h = np.unwrap(np.arctan2(d[:, 0], d[:, 1])); h = np.maximum.accumulate(h) + np.arange(len(h)) * 1e-4; i = np.c_[NOZ[0] + .536 * np.sin(h), NOZ[1] + .536 * np.cos(h), e[:, 2]]; k = i[:, 0] < 0; c = np.sqrt(.536 ** 2 - NOZ[0] ** 2); i[k, 1] = NOZ[1] + np.where(i[k, 1] > NOZ[1], c, -c); i[k, 0] = 0; i[-1] = i[0]
+    both('rim', np.stack([e, i]), np.stack([e, i])[..., :2], 'rear', split=False); j = i - [0, 0, .12]; both('gap', np.stack([i, j]), np.stack([i, j])[..., [2, 1]] * .3, 'dark', split=False, skip=((i[:-1, 0] < 1e-6) & (i[1:, 0] < 1e-6))[None]); fan('gap_e', np.array([*NOZ, ZN - .12]), j, 'dark', flip=True)
     return F, T, L, B
 
 
@@ -66,13 +66,13 @@ def chute(B):
 
 
 # ---------------------------------------------------------------- air intake: from the lips to where it joins the body, the slot above it, the two ducts
-LIP = np.array([(0, -.337, 4.15), (.15, -.332, 4.15), (.308, -.318, 4.15), (.459, -.297, 4.15), (.58, -.262, 4.15), (.67, -.224, 4.15), (.71, -.215, 4.155),          # front edge of the plate, half of it
-                (.73, -.213, 4.19), (.742, -.217, 4.28), (.770, -.226, 4.38), (.803, -.240, 4.44), (.840, -.268, 4.50),                                                      # its side
-                (.868, -.330, 4.545), (.890, -.42, 4.585), (.915, -.55, 4.65), (.932, -.70, 4.72), (.936, -.775, 4.755), (.925, -.815, 4.775), (.90, -.835, 4.785),               # side lip, corner
-                (.807, -.859, 4.80), (.67, -.90, 4.82), (.52, -.934, 4.835), (.369, -.967, 4.843), (.218, -.980, 4.848), (0, -.985, 4.85)])                                   # lower lip
-FRONT, TOPC, LOWC = 6, 11, 17          # numbers of the plate's front corner, of the corner between plate and side, of the lower corner
+LIP = np.array([(0, -.337, 4.15), (.15, -.332, 4.15), (.308, -.318, 4.15), (.459, -.297, 4.15), (.58, -.262, 4.15), (.67, -.224, 4.15), (.709, -.213, 4.152),          # front edge of the plate, half of it
+                (.7175, -.226, 4.26), (.728, -.241, 4.385), (.745, -.265, 4.59), (.758, -.284, 4.75), (.766, -.296, 4.845),                                                 # its side: straight back to the side lip
+                (.773, -.350, 4.848), (.780, -.418, 4.852), (.798, -.544, 4.856), (.816, -.670, 4.860), (.832, -.765, 4.862), (.838, -.795, 4.863), (.834, -.820, 4.864), (.815, -.840, 4.866),          # side lip, corner
+                (.75, -.861, 4.868), (.67, -.888, 4.871), (.52, -.927, 4.875), (.369, -.959, 4.878), (.218, -.977, 4.880), (0, -.985, 4.881)])                               # lower lip
+FRONT, TOPC, LOWC = 6, 11, 18          # numbers of the plate's front corner, of the corner between plate and side, of the lower corner
 FAN, RF, ZF, ZC = np.array([.4875, -.100]), .355, 10.1, 5.12                                 # face of the engine's fan; plane in which each duct is a closed box
-SPLIT = np.array([(0, -.965, 4.855), (0, -.90, 4.815), (0, -.78, 4.738), (0, -.64, 4.645), (0, -.52, 4.565), (0, -.435, 4.50)])          # front edge of the wall between the ducts
+SPLIT = np.array([(0, -.970, 4.868), (0, -.950, 4.822), (0, -.912, 4.780), (0, -.803, 4.680), (0, -.659, 4.592), (0, -.507, 4.524), (0, -.392, 4.477)])          # front edge of the wall between the ducts
 
 
 def along(P, a, b, n):
@@ -88,7 +88,7 @@ def inset(p, off):
 
 
 def intake(F, T, L):
-    na = 9; J, side = T[0, IJ:], L[0]; s = length(side); c = int(np.argmin(np.hypot(side[:, 0] - .935, side[:, 1] + .82))); u = lambda a, b: (s[a:b + 1] - s[a]) / (s[b] - s[a])
+    na = 9; J, side = T[0, IJ:], L[0]; s = length(side); c = int(np.argmin(np.hypot(side[:, 0] - .872, side[:, 1] + .800))); u = lambda a, b: (s[a:b + 1] - s[a]) / (s[b] - s[a])
     def part(a, b, t): q = LIP[a:b + 1]; w = length(q); return np.stack([np.interp(t * w[-1], w, q[:, k]) for k in range(3)], 1)
     A = np.concatenate([along(LIP, 0, FRONT, na), along(LIP, FRONT, TOPC, CX + CE)[1:], part(TOPC, LOWC, u(0, c))[1:], part(LOWC, len(LIP) - 1, u(c, len(side) - 1))[1:]])          # front edge, a point for every column
     x = np.linspace(0, J[0, 0], na + 1); roof = np.stack([x, lerp(-.300, J[0, 1], (x / J[0, 0]) ** 2), np.full(na + 1, ZD)], 1); D = np.concatenate([roof[:-1], J, side[1:]]); n = len(A); np_ = na + CX + CE          # the same points where the intake joins the body
@@ -99,16 +99,16 @@ def intake(F, T, L):
     v = length(D); both('plate', Q[:, :np_ + 1], Q[:, :np_ + 1][..., [2, 0]], 'plate', soft=('row0',)); both('cowl', Q[:, np_:], np.stack([Q[:, np_:, 2], np.repeat(v[-1] - v[None, np_:], len(Q), 0)], -1), 'low', soft=('row0',))
     # the slot between plate and forebody ends in a wall with a rounded front
     from scipy.interpolate import LinearNDInterpolator
-    q = Q[:, :np_ + 1].reshape(-1, 3); fy = LinearNDInterpolator(q[:, [0, 2]], q[:, 1]); z = np.array([4.42, 4.425, 4.445, 4.48, 4.54, 4.62, 4.72, 4.83, 4.93, ZD]); x = np.array([0, .07, .16, .26, .37, .475, .565, .635, .680, T[0, IV, 0]]); P = []
-    for a, c_ in zip(x, z): o, w, f = S.outline(c_); k = o[:, 1][w > f['W']]; h = o[:, 0][w > f['W']]; top = float(np.interp(a, h[::-1], k[::-1])) + .012; low = float(fy(a, c_)) - .012; P.append([(a, lerp(top, low, t), c_) for t in np.linspace(0, 1, CJ + 1)])
+    q = Q[:, :np_ + 1].reshape(-1, 3); fy = LinearNDInterpolator(q[:, [0, 2]], q[:, 1]); z = np.array([4.42, 4.425, 4.445, 4.48, 4.54, 4.62, 4.72, 4.82, 4.91, 4.97, ZD]); x = np.interp([0, .09, .21, .34, .49, .63, .75, .85, .93, .975, 1], [0, 1], [0, T[0, IV, 0]]); P = []
+    for a, c_ in zip(x, z): o, w, f = S.outline(c_); k = o[:, 1][w > f['W']]; h = o[:, 0][w > f['W']]; top = float(np.interp(a, h[::-1], k[::-1])) + .012 * min((ZD - c_) / .05, 1); low = float(fy(a, c_)) - .012; P.append([(a, lerp(top, low, t), c_) for t in np.linspace(0, 1, CJ + 1)])
     P = np.array(P); P[-1] = T[0, IV:IJ + 1]; both('wedge', P, P[..., [2, 1]], 'plate')
     # one duct on each side of the dividing wall: rounded lips, the box behind them, then up and round to the face of the engine
-    ns = 8; sp = along(SPLIT, 0, len(SPLIT) - 1, ns); A2 = np.concatenate([lip, sp[1:], lip[:1]]); m = len(A2); box_ = np.concatenate([[(.045, -.432)], G.rounded([(.045, -.432), (.862, -.345), (.893, -.770), (.80, -.808), (.34, -.893), (.045, -.905)], [0, .035, .05, .12, .10, .07], 6)[1:], [(.045, -.432)]]); w = length(box_)
-    near = lambda p: float(w[int(np.argmin(np.hypot(*(box_ - p).T)))]); a0, a1, a2, a3 = near((.60, -.375)), near((.85, -.352)), near((.875, -.778)), near((.052, -.87)); ts = np.concatenate([np.linspace(0, a0, na + 1), np.linspace(a0, a1, CX + CE + 1)[1:], lerp(a1, a2, u(0, c))[1:], lerp(a2, a3, u(c, len(side) - 1))[1:], np.linspace(a3, w[-1], ns + 1)[1:], [w[-1]]]); E = np.stack([np.interp(ts, w, box_[:, 0]), np.interp(ts, w, box_[:, 1]), np.full(m, ZC)], 1)
-    lead = lambda y: np.interp(y, SPLIT[:, 1], SPLIT[:, 2]); split = np.arange(m) >= n; split[0] = True; W = [A2]
-    for g in (.004, .013, .030, .10, .22, .38, .56, .78, 1.):          # the first three: metres, the others: part of the way
-        z = np.minimum(A2[:, 2] + g, ZC) if g < .05 else lerp(A2[:, 2] + .030, ZC, (g - .06) / .94 if g < 1 else 1); k = np.clip((z - A2[:, 2]) / (ZC - A2[:, 2]), 0, 1); o = T0 + (IN - T0) * np.sqrt(1 - (1 - min(g / .030, 1)) ** 2); r = np.concatenate([inset(ring(lip), o)[:n], A2[n:]]); r = lerp(r, E, (k ** .8)[:, None]); r[:, 2] = z
-        r[split, 0] = .045 * smooth(lead(r[split, 1]), lead(r[split, 1]) + .30, z[split]); r[:n, 0] = np.maximum(r[:n, 0], .045 * smooth(4.50, 4.80, z[:n]) * (r[:n, 1] > -.6) + .045 * smooth(4.86, 5.10, z[:n]) * (r[:n, 1] <= -.6)); r[-1] = r[0]; W.append(r)
+    ns = 8; sp = along(SPLIT, 0, len(SPLIT) - 1, ns); A2 = np.concatenate([lip, sp[1:], lip[:1]]); m = len(A2); box_ = np.concatenate([[(.045, -.432)], G.rounded([(.045, -.432), (.768, -.345), (.828, -.672), (.725, -.780), (.34, -.885), (.045, -.905)], [0, .035, .07, .09, .10, .07], 6)[1:], [(.045, -.432)]]); w = length(box_)
+    near = lambda p: float(w[int(np.argmin(np.hypot(*(box_ - p).T)))]); a0, a1, a2, a3 = near((.60, -.375)), near((.765, -.352)), near((.780, -.730)), near((.052, -.87)); ts = np.concatenate([np.linspace(0, a0, na + 1), np.linspace(a0, a1, CX + CE + 1)[1:], lerp(a1, a2, u(0, c))[1:], lerp(a2, a3, u(c, len(side) - 1))[1:], np.linspace(a3, w[-1], ns + 1)[1:], [w[-1]]]); E = np.stack([np.interp(ts, w, box_[:, 0]), np.interp(ts, w, box_[:, 1]), np.full(m, ZC)], 1)
+    lead = lambda y: np.interp(y, SPLIT[:, 1], SPLIT[:, 2]); half = lambda y, z: .0035 * np.clip((z - lead(y)) / .01, 0, 1) + .0415 * np.clip((z - lead(y)) / .19, 0, 1); split = np.arange(m) >= n; split[0] = True; W = [A2]; far = ZC - A2[split, 2]          # (half thickness of the dividing wall: a wedge up to 19 cm behind its front edge; the middle of the plate opens exactly where that begins)
+    for i, g in enumerate((.004, .013, .030, .128, .316, .355, .515, .73, 1.)):          # the first three: metres, the others: part of the way (the fifth in the middle of the plate: where the dividing wall begins)
+        z = np.minimum(A2[:, 2] + g, ZC) if i < 3 else lerp(A2[:, 2] + .030, ZC, g); z[split] = A2[split, 2] + ((.004, .013, .030, .055, .11, .19)[i] if i < 6 else lerp(.19, far, (i - 5) / 3)); z[[0, -1]] = A2[0, 2] + (.004, .013, .030, .11, .22, .327, .517, .74, .97)[i]; k = np.clip((z - A2[:, 2]) / (ZC - A2[:, 2]), 0, 1); o = T0 + (IN - T0) * np.sqrt(1 - (1 - min(g / .030, 1)) ** 2); r = np.concatenate([inset(ring(lip), o)[:n], A2[n:]]); r = lerp(r, E, (k ** .8)[:, None]); r[:, 2] = z
+        r[split, 0] = half(r[split, 1], z[split]); r[:n, 0] = np.maximum(r[:n, 0], half(r[:n, 1], z[:n])); r[-1] = r[0]; W.append(r)
     o = E[:, :2] - E[:-1, :2].mean(0); C = E[:-1, :2].mean(0); h = np.unwrap(np.arctan2(o[:, 1], o[:, 0]))
     for g in (.06, .13, .22, .32, .44, .56, .68, .80, .90, 1.): a = float(smooth(-.10, 1, g) - .026 * (1 - g)); r = lerp(o, np.stack([RF * np.cos(h), RF * np.sin(h)], 1), float(smooth(0, .75, g))); W.append(np.c_[lerp(C, FAN, a) + r, np.full(m, lerp(ZC, ZF, g))])
     W = np.array(W); v = length(W[9]); both('duct', W, np.stack([W[..., 2], np.repeat(v[None], len(W), 0)], -1), 'ductin', split=False, flip=True)
@@ -116,7 +116,7 @@ def intake(F, T, L):
 
 
 # ---------------------------------------------------------------- wings: fixed part up to the hinge, two flaperons on each side
-XE = [(XF + .014, 3.322), (3.336, XT - .014)]          # inner and outer end of the flaperons
+XE = [(XF - .012, 3.322), (3.336, XT - .014)]          # inner and outer end of the flaperons (the inner one begins inside the fairing: no gap)
 
 
 def surface(name, X, Z, obj='Body', soft=(), flip=False):
