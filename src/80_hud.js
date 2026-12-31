@@ -33,9 +33,9 @@ const HUD = {
     const W = this.W, H = this.H, small = this.small = Input.touch || W < 760 || H < 480, prop = !!me.st.prop; this.prop = prop;
     this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.75); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
     this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive; this.eyes = Input.look.on && me.alive;
-    this.warns = []; this.bayR = null; if (me.alive) this.frame(me);
+    this.warns = []; this.bayR = null; if (me.alive) { this.frame(me); this.seeker(me, dt); } else { this.sk.key = ''; this.sk.a = 0; AU.setLock(0); }
     this.drawTargets(now, small); this.marks = [];
-    if (me.alive) { if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); } else AU.setLock(0);
+    if (me.alive) { if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); }
     this.blocks = []; if (me.alive && !this.inside) this.corners(me, now, small);
     this.drawFeed(now, small);
     this.drawHurts(now);
@@ -46,7 +46,14 @@ const HUD = {
     if (R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(me.fwd(_a), 1000), P) && P.on) { this.bx = P.x; this.by = P.y; this.nose = true; }
     if (this.inside) { F.x = this.bx; F.y = this.by; F.w = HUDG.w * this.ppx * 0.655; F.h = HUDG.up * this.ppx; F.u = Math.min(this.u, F.w / 172); const g = _b.set(0, (HUDG.up - HUDG.dn) * 0.3, -0.585).applyM(Cockpit.m); F.gx = this.bx; F.gy = this.by; if (R.project(g, P)) { F.gx = P.x; F.gy = P.y; } }
     else { F.x = W / 2; F.y = H * 0.5; F.u = this.u; F.w = Math.min(290 * this.u, W / 2 - (this.small ? 66 : 96)); if (Input.touch) F.w = Math.max(84, Math.min(F.w, W / 2 - UI.pad - 66 * this.u - 4)); F.h = H * 0.5 - (this.small ? 58 : 46); }   // phones: numbers left of the buttons, compass below the bar at the top
+    const u = F.u, h = (this.inside ? 74 : 104) * u, w = 80 * u, y = F.y - F.h + (this.inside ? 26 * u : 10);   // the scales and figures: no place for other lettering
+    this.scales = this.prop || this.small || (this.inside && !this.nose) ? [] : [[F.x - F.w - w, F.y - h - 30 * u, F.x - F.w + 4, F.y + h + 72 * u], [F.x + F.w - 34 * u, F.y - h, F.x + F.w + 12, F.y + h], [F.x + F.w + 10, F.y - h - 30 * u, F.x + F.w + w, F.y + h + 72 * u], [F.x - 154 * u, y - 22 * u, F.x + 154 * u, y + 29 * u]];
+    this.slot = [F.x - 36 * u, F.y - (this.inside ? 68 : 110) * u, F.x + 36 * u, F.y - (this.inside ? 48 : 86) * u];   // where the word for the lock is while it can't be at the target
   },
+  // nothing else there: neither scales nor displays, nor the edge of the screen, nor any of `more`
+  free([x0, y0, x1, y1], more = this.blocks) { const f = b => x1 <= b[0] || x0 >= b[2] || y1 <= b[1] || y0 >= b[3]; return x0 > 4 && x1 < this.W - 4 && y1 < this.H - 4 && this.scales.every(f) && more.every(f); },
+  // lettering that belongs somewhere else from now on fades out where it is and comes back there. o.on: its place, o.a: its brightness
+  shift(o, to) { if (o.on !== to) { o.a -= this.dt * 9; if (o.a <= 0) { o.on = to; o.a = 0; } } else o.a = Math.min(1, o.a + this.dt * 7); return o.on; },
   // ---------- jet HUD ----------
   drawSelf(now, small) {
     const c = this.c, me = Game.me, F = this.F, u = F.u, g = this.col, n = this.pen, P = this.tmp, dk = this.inside ? 0.3 : 0.4, f = me.fwd(_a).clone(), w = me.curW(), L = me.lock, lw = clamp(1.5 * u, 1.1, 2);
@@ -80,8 +87,8 @@ const HUD = {
     this.ladder(me, f, vx, vy, u, dk);
     // seeker limits: dashed = target must be inside to start a lock, thin = keep it inside while locking
     if (w && this.nose && !this.eyes && me.mslLeft(w.m.type) > 0) {
-      const r0 = Math.tan(w.m.fov0R) * this.ppx, r1 = Math.tan(w.m.fov1R) * this.ppx; c.setLineDash([4 * u, 7 * u]); n.begin().arc(this.bx, this.by, r0).end(L.t ? 'rgba(92,255,149,0.4)' : 'rgba(92,255,149,0.75)', 1.2); c.setLineDash([]);
-      if (L.t && r1 > r0 + 2) n.begin().arc(this.bx, this.by, r1).end('rgba(255,207,74,0.42)', 1.1);
+      const K = this.sk, r0 = Math.tan(w.m.fov0R) * this.ppx, r1 = Math.tan(w.m.fov1R) * this.ppx; c.setLineDash([4 * u, 7 * u]); n.begin().arc(this.bx, this.by, r0).end(`rgba(92,255,149,${(0.75 * K.rest).toFixed(3)})`, 1.2); c.setLineDash([]);
+      if (K.cone > 0.02 && r1 > r0 + 2) n.begin().arc(this.bx, this.by, r1).end(`rgba(255,207,74,${(0.42 * K.cone).toFixed(3)})`, 1.1);
     }
     this.zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs);
     this.gun(me, now, u, lw, dk);
@@ -92,9 +99,9 @@ const HUD = {
     const n = this.pen, k = sp / span; for (let d = Math.ceil((hdg - span) / 5) * 5; d <= hdg + span; d += 5) { const x = cx + (d - hdg) * k, dd = ((d % 360) + 360) % 360; n.l(x, y, x, y - (dd % 10 === 0 ? 8 : 4) * u); if (dd % 10 === 0 && Math.abs(x - cx) > 0) n.t(String(dd / 10).padStart(2, '0'), x, y - 16 * u, 9 * u, 'center'); }
     n.p(cx, y + 3 * u, cx - 5 * u, y + 11 * u, cx + 5 * u, y + 11 * u, cx, y + 3 * u).t(String(Math.round(hdg) % 360).padStart(3, '0'), cx, y + 21 * u, 11 * u, 'center');
   },
-  // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon
+  // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon. They keep clear of the target, its figures and words (`gap`)
   ladder(me, f, vx, vy, u, dk) {
-    const c = this.c, n = this.pen, P = this.tmp, P2 = this.tmp2, yaw = Math.atan2(-f.x, -f.z), pt = Math.asin(clamp(f.y, -1, 1)) * RAD, lim = (this.inside ? 0.92 : 1) * (this.small ? 120 : 168) * u, o = this.cam1 ? ZERO3 : _e.copy(me.pos).sub(R.cam.pos);
+    const c = this.c, n = this.pen, P = this.tmp, P2 = this.tmp2, yaw = Math.atan2(-f.x, -f.z), pt = Math.asin(clamp(f.y, -1, 1)) * RAD, lim = (this.inside ? 0.92 : 1) * (this.small ? 120 : 168) * u, o = this.cam1 ? ZERO3 : _e.copy(me.pos).sub(R.cam.pos), gap = this.gap, line = (a, b, c, d) => this.cut(a, b, c, d, gap, 3 * u);
     for (const neg of [0, 1]) {
       n.begin(); let any = false;
       for (let p = neg ? -85 : 0; p <= (neg ? -5 : 85); p += 5) {
@@ -102,11 +109,22 @@ const HUD = {
         if (!R.project(_b.copy(R.cam.pos).add(o).addS(dir, 1000), P) || !P.on) continue; const x = P.x, y = P.y; if (Math.hypot(x - vx, y - vy) > lim) continue;
         if (!R.project(_b.copy(R.cam.pos).add(o).addS(dir, 1000).addS(_d.set(Math.cos(yaw), 0, -Math.sin(yaw)), 40), P2)) continue;
         const dx = P2.x - x, dy = P2.y - y, l = Math.hypot(dx, dy) || 1, ax = dx / l, ay = dy / l, a0 = (p ? 26 : 30) * u, a1 = (p ? 68 : 150) * u, k = p > 0 ? 7 * u : -7 * u, a = Math.atan2(ay, ax); any = true;
-        n.l(x - ax * a1, y - ay * a1, x - ax * a0, y - ay * a0).l(x + ax * a0, y + ay * a0, x + ax * a1, y + ay * a1);
-        if (p) { n.l(x - ax * a1, y - ay * a1, x - ax * a1 - ay * k, y - ay * a1 + ax * k).l(x + ax * a1, y + ay * a1, x + ax * a1 - ay * k, y + ay * a1 + ax * k); if (!neg) for (const s of [1, -1]) { const X = x + ax * s * (a1 + 13 * u), Y = y + ay * s * (a1 + 13 * u); n.t(Math.abs(p), X, Y, 8.5 * u, 'center', a); this.marks.push([X - 9 * u, Y - 6 * u, X + 9 * u, Y + 6 * u]); } }
+        line(x - ax * a1, y - ay * a1, x - ax * a0, y - ay * a0); line(x + ax * a0, y + ay * a0, x + ax * a1, y + ay * a1);
+        if (p) { line(x - ax * a1, y - ay * a1, x - ax * a1 - ay * k, y - ay * a1 + ax * k); line(x + ax * a1, y + ay * a1, x + ax * a1 - ay * k, y + ay * a1 + ax * k); if (!neg) for (const s of [1, -1]) { const X = x + ax * s * (a1 + 13 * u), Y = y + ay * s * (a1 + 13 * u); if (gap.some(b => X > b[0] - 11 * u && X < b[2] + 11 * u && Y > b[1] - 8 * u && Y < b[3] + 8 * u)) continue; n.t(Math.abs(p), X, Y, 8.5 * u, 'center', a); this.marks.push([X - 9 * u, Y - 6 * u, X + 9 * u, Y + 6 * u]); } }
       }
       if (any) { if (neg) c.setLineDash([7 * u, 5 * u]); n.end(this.inside ? this.col : 'rgba(92,255,149,0.62)', 1.25, dk * 0.7); c.setLineDash([]); }
     }
+  },
+  // a line without the parts that lie inside the rectangles `gap` or closer than e to them
+  cut(x0, y0, x1, y1, gap, e, i = 0) {
+    const dx = x1 - x0, dy = y1 - y0;
+    for (; i < gap.length; i++) {
+      const b = gap[i]; let s = 0, t = 1;
+      for (const [p, d, lo, hi] of [[x0, dx, b[0] - e, b[2] + e], [y0, dy, b[1] - e, b[3] + e]]) if (Math.abs(d) < 1e-6) { if (p <= lo || p >= hi) t = 0; } else { const a = (lo - p) / d, c = (hi - p) / d; s = Math.max(s, Math.min(a, c)); t = Math.min(t, Math.max(a, c)); }
+      if (s >= t) continue;
+      if (s > 0) this.cut(x0, y0, x0 + dx * s, y0 + dy * s, gap, e, i + 1); if (t < 1) this.cut(x0 + dx * t, y0 + dy * t, x1, y1, gap, e, i + 1); return;
+    }
+    this.pen.l(x0, y0, x1, y1);
   },
   // launch zone scale for the selected missile, range and closure of the target, shoot cue
   zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs) {
@@ -117,11 +135,56 @@ const HUD = {
     n.t('F ' + (dist / 1000).toFixed(1), xb, y0 + ls, fs).t('T ' + flightTime(M, me.speed, dist * M.v / (M.v + Math.max(0, vc - me.speed))).toFixed(0) + 'S', xb, y0 + ls * 2, fs).end(L.locked ? '#eafff0' : this.col, lw, dk);
     if (!this.eyes && (this.inside || !this.small)) this.cue(me, now, this.F.x, this.F.y - (this.inside ? 58 : 98) * u, u);
   },
-  // state of the lock in one word; SHOOT flashes while the target is in range
+  // state of the lock in one word, below the symbol wherever that goes, or at (x, y) while the target is out of view. SHOOT: in range, going softly from white to green and back (and never fainter: it has to stand out from a cloud); MEM: the target is out of the seeker's sight, the lock lives on for a moment; TOO FAR: the other kind of missile still
+  // holds the target, this one can't reach it yet
   cue(me, now, x, y, u) {
-    const L = me.lock; if (!L.t) return; const hot = L.locked && L.t.pos.dist(me.pos) < L.w.range * 0.96;
-    const b = this.box, w = 34 * u; if (b && x + w > b[0] && x - w < b[2] && y + 11 * u > b[1] && y - 11 * u < b[3]) { x = (b[0] + b[2]) / 2; y = b[3] + 15 * u; }
-    if (!hot || Math.floor(now / 130) % 2 === 0) this.pen.begin().t(hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ', x, y, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, clamp(1.9 * u, 1.3, 2.5), 0.4);
+    const L = me.lock; if (!L.t) return; const d = L.t.pos.dist(me.pos), hot = L.locked && L.out < 0.12 && d < L.w.range * 0.96, s = hot ? 'SHOOT' : L.locked ? (L.out < 0.12 ? 'LOCK' : 'MEM') : me.mslLeft(L.w.type) <= 0 ? 'TRACK' : d > L.w.range ? 'TOO FAR' : 'ACQ';
+    const K = this.sk, on = K.word.on, h = on ? 12.5 * this.u : 15 * u; if (on) { x = K.at[0]; y = K.at[1] + K.at[2] + 16 * this.u; }
+    const v = 0.5 + 0.5 * Math.cos(K.hit * 8), white = p => Math.round(lerp(p, 255, v));
+    this.c.globalAlpha = K.word.a; this.pen.begin().t(s, x, y, h, 'center').end(hot ? `rgb(${white(120)},255,${white(165)})` : L.locked ? this.warn : this.col, clamp((hot ? 2.1 : 1.8) * u, 1.3, 2.6), hot ? 0.75 : 0.45); this.c.globalAlpha = 1;
+  },
+  // ---------- the seeker ----------
+  // One symbol for the whole way to a lock, and it never jumps. With nothing to lock it is the ring in the middle (around the nose, or around the eyes). It glides onto the aircraft that is to
+  // be locked, closes round it while the lock builds up (infrared missiles: a ring in four parts, radar missiles: a box), stays on it, glides on to the next one, and back to the middle
+  // when the target is gone. at: where it is (x, y, radius); d, v: what is still missing to where it belongs, and how fast that shrinks (a spring: starts and arrives softly; once there it does not lag
+  // behind the aircraft at all); r1: radius at the end of the way; g: 0 .. 1 since it set out; sq: 0 ring .. 1 box; w: how far closed; wide: how much larger than the aircraft; c: 0 amber .. 1 green; hit: s since the lock was complete;
+  // rest, cone: brightness of the ring in the middle and of the cone the target has to stay in; word: is the word (SHOOT ...) below the symbol or at its place on the HUD; fig: distance and closing speed, right (1) or left (-1) of it
+  sk: { key: '', at: [0, 0, 0], d: [0, 0, 0], v: [0, 0, 0], r1: 0, g: 1, a: 0, sq: 0, w: 0.4, wide: 0, c: 0, pale: 0, hit: 9, full: false, rest: 1, cone: 0, col: '#ffcf4a', word: { on: false, a: 0 }, fig: { on: 1, a: 0 } }, nobody: 0,
+  seeker(me, dt) {
+    const K = this.sk, L = me.lock, W1 = me.curW(), M = W1 && W1.m, t = M ? L.t : null, u = this.u, P = this.tmp, to = r => 1 - Math.exp(-dt * r), done = !!t && L.p >= 1, lost = done && L.out > 0.12;
+    let x = this.bx, y = this.by, r = M ? Math.tan(M.fov0R) * this.ppx : 40 * u, home = this.nose, key = '';
+    if (this.eyes && R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(Input.look.dir, 1000), P) && P.on) { x = P.x; y = P.y; r = Math.max(r, 26 * u); home = true; }
+    K.cx = x; K.cy = y; K.cr = r; K.wide += ((t && !done ? 1 - smooth(0, 1, L.p) : 0) - K.wide) * to(14);
+    if (t) {
+      if (R.project(t.pos, P) && P.on) { key = t.key; x = P.x; y = P.y; r = Math.max(clamp(t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx, 8 * u, 64 * u) + 7 * u, 17 * u) * lerp(1.12, 1, K.sq) + 24 * u * K.wide; }
+      else { key = t.key + '>'; const e = this.rim(t.pos, 10 * u); x = e.x; y = e.y; r = 16 * u; }
+    }
+    if (K.key !== key) { // somewhere else to go: from where it is now
+      if (K.a < 0.02) { K.at = home ? [K.cx, K.cy, K.cr] : [x, y, r + 40 * u]; K.v.fill(0); K.w = 0.4; K.sq = K.c = 0; }
+      K.key = key; K.d = [K.at[0] - x, K.at[1] - y, K.at[2] - r]; K.g = K.fig.a = 0; K.fig.on = 1;
+      if (t && UI.prefs.hintT > 0 && !UI.toastT && !Input.touch && R.time > (this.hintAt || 0) && W.inReach(me).length > 1) { this.hintAt = R.time + 40; UI.prefs.hintT--; UI.save(); UI.toast('想改鎖另一架敵機，按 T（或按下滑鼠滾輪）'); }
+    }
+    const e = Math.exp(-16 * dt); [x, y, r].forEach((p, i) => { const f = K.v[i] + 16 * K.d[i]; K.d[i] = (K.d[i] + f * dt) * e; K.v[i] = (K.v[i] - 16 * f * dt) * e; K.at[i] = p + K.d[i]; }); K.g = Math.min(1, K.g + dt / 0.36); K.r1 = r; K.a = t ? Math.min(1, K.a + dt / 0.08) : Math.min(K.a, 1 - smooth(0.3, 1, K.g));
+    if (done && L.locked && !K.full) K.hit = 0; else K.hit += dt; K.full = done && L.locked;
+    K.sq += ((t && M.type !== 'ir' ? 1 : 0) - K.sq) * to(13); K.w += ((lost ? lerp(0.8, 0.2, L.out / SEEK.hold) : done ? 1 : t ? lerp(0.34, 0.9, L.p) : 0.4) - K.w) * to(18); K.c += ((done && !lost ? 1 : 0) - K.c) * to(16); K.pale += ((t && L.p <= 0 && L.out > 0.12 ? 1 : 0) - K.pale) * to(10);
+    K.rest += ((t ? 0.3 : 1) - K.rest) * to(9); K.cone += ((t && !done && !L.cue && !this.eyes ? 1 : 0) - K.cone) * to(9);
+    if (!t) K.word.a = 0; else { const F = this.F, X = K.at[0], Y = K.at[1] + K.at[2] + 16 * u; this.shift(K.word, key === t.key && this.free([X - 30 * u, Y - 9 * u, X + 30 * u, Y + 9 * u]) && (this.eyes || (Math.abs(X - F.x) < F.w - 45 * F.u && (!this.inside || Math.abs(Y - F.gy) < (HUDG.up + HUDG.dn) * this.ppx / 2 - 12 * F.u)))); }
+    const f = Math.max(0, 1 - K.hit / 0.25) * 0.8, mix = (a, g, p) => Math.round(lerp(lerp(lerp(a, g, K.c), p, K.pale), 255, f)); K.col = `rgb(${mix(255, 92, 176)},${mix(207, 255, 224)},${mix(74, 149, 196)})`;
+    AU.setLock(!t || (UI.paused && Game.kind === 'practice') || me.mslLeft(M.type) <= 0 || L.p <= 0 ? 0 : done ? 2 : 1, M && M.type, L.p, lost);
+  },
+  // four parts of a ring (sq = 0) or a box (sq = 1); w: how far they reach towards each other (1: closed)
+  clasp(n, x, y, r, sq, w) {
+    for (let i = 0; i < 4; i++) { const p = []; for (let j = -8; j <= 8; j++) { const a = (i + 0.5 + j / 16 * w) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), k = r / Math.max(Math.abs(c), Math.abs(s)) ** sq; p.push(x + c * k, y + s * k); } n.p(...p); }
+    return n;
+  },
+  drawSeeker(me, now, small) {
+    const K = this.sk, [x, y, r] = K.at, L = me.lock, c = this.c, n = this.pen, u = this.u, lost = L.p >= 1 && L.out > 0.12;
+    if (K.a > 0.01) {
+      c.globalAlpha = K.a * (lost ? 0.65 + 0.35 * Math.cos(L.out * 13) : 1); if (lost) c.setLineDash([5 * u, 5 * u]); this.clasp(n.begin(), x, y, r, K.sq, K.w).end(K.col, lerp(1.9, 2.4, K.c) * Math.max(1, u * 0.9), 0.35); c.setLineDash([]);
+      if (K.full && K.hit < 0.4 && !UI.prefs.reduceMotion) { const e = 1 - (1 - K.hit / 0.4) ** 2; c.globalAlpha = 0.5 * (1 - e) * K.a; this.clasp(n.begin(), x, y, r * (1 + 0.55 * e), K.sq, 1).end('#d6ffe4', 1.4); }   // complete: one ripple
+      c.globalAlpha = 1;
+    }
+    const ago = now - this.nobody; if (this.nobody && ago < 1500) { c.globalAlpha = Math.min(1, (1500 - ago) / 400); this.text(me.curW() && me.mslLeft(me.curW().m.type) <= 0 ? '飛彈補充中' : '這枚飛彈鎖得到的範圍內沒有敵機', K.cx, K.cy + K.cr + (this.eyes ? 56 : 24) * u, small ? 11 : 13 * clamp(u, 0.95, 1.4), this.warn, 'center', 600); c.globalAlpha = 1; }
   },
   // ---------- helmet sight ----------
   // Follows the pilot's eyes while looking around: aiming cross, lock ring of the selected missile, how far the eyes are off
@@ -132,7 +195,8 @@ const HUD = {
     if (this.inside && !T && !S.tgt && S.dir.dot(me.up(_b)) < -0.42) { n.begin().l(x - 9 * u, y, x - 3 * u, y).l(x + 3 * u, y, x + 9 * u, y).end('rgba(92,255,149,0.5)', lw); return; }   // eyes on the instruments: out of the way
     n.begin().l(x - 17 * u, y, x - 5 * u, y).l(x + 5 * u, y, x + 17 * u, y).l(x, y - 17 * u, x, y - 5 * u).l(x, y + 5 * u, x, y + 17 * u).end(g, lw, dk); let r = 40 * u;
     if (M) {
-      const lim = W.hmsLimit(me, M), far = off > lim; r = Math.max(Math.tan(M.fov0R) * this.ppx, 26 * u); c.setLineDash([4 * u, 7 * u]); n.begin().arc(x, y, r).end(far ? 'rgba(255,207,74,0.6)' : T ? 'rgba(92,255,149,0.45)' : 'rgba(92,255,149,0.85)', 1.3); c.setLineDash([]);
+      const lim = T && me.lock.p >= 1 ? Math.max(M.gimR, M.fov1R) : W.hmsLimit(me, M), far = off > lim;   // (a complete lock holds as far as the seeker turns)
+      r = Math.max(Math.tan(M.fov0R) * this.ppx, 26 * u); c.setLineDash([4 * u, 7 * u]); n.begin().arc(x, y, r).end(far ? 'rgba(255,207,74,0.6)' : `rgba(92,255,149,${(0.85 * Math.max(0.4, this.sk.rest)).toFixed(3)})`, 1.3); c.setLineDash([]);
       n.begin(); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; n.l(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + 8 * u), y + Math.sin(a) * (r + 8 * u)); } n.t('HMS ' + Math.round(off * RAD) + '°/' + Math.round(lim * RAD) + '°', x, y + r + 17 * u, 9.5 * u, 'center').end(far ? this.warn : g, lw * 0.9, dk);
       if (far) this.text(M.type === 'rad' && me.mI > 0 && off < me.def.wI.m.gimR ? (Input.touch ? '按「換彈」改用紅外線彈' : '按 Q 改用紅外線彈') : '離機頭太遠，鎖不到', x, y + r + 35 * u, small ? 11 : 13, this.warn, 'center', 600);
       if (!small) this.cue(me, now, x, y - r - 17 * u, u);
@@ -286,11 +350,11 @@ const HUD = {
     return out;
   },
   // ---------- targets (helmet display: visible in every direction) ----------
-  // Next to an aircraft: its type above, the distance below, nothing else. The target of the radar sits in corners (amber and closing in while the
-  // lock builds up, then green) with distance and closing speed beside them. The lettering comes last and looks for a free place
+  // Next to an aircraft: its type above, the distance below, nothing else. The target of the missile has the symbol of the seeker around it (see there), with
+  // distance and closing speed beside it. The lettering comes last and looks for a free place
   drawTargets(now, small) {
-    const c = this.c, me = Game.me, P = this.tmp, n = this.pen, u = this.u, offs = [], seen = []; this.box = null; const busy = this.busy = this.blocks.concat(this.marks), L = me.lock;
-    for (const t of Game.planes) {
+    const c = this.c, me = Game.me, P = this.tmp, n = this.pen, u = this.u, offs = [], seen = [], busy = this.busy = this.blocks.slice(), L = me.lock; this.gap = [];
+    for (const t of L.t ? Game.planes.filter(p => p !== L.t).concat(L.t) : Game.planes) {   // (the target last: it knows where the others are)
       if (t === me || !t.alive || t.wreck) continue;
       const ally = !!(me.team && t.team === me.team), lk = me.alive && L.t === t;
       // enemies only get a marker when my radar or eyes pick them up
@@ -298,58 +362,64 @@ const HUD = {
       const col = ally ? this.ally : this.foe, dist = R.cam.pos.dist(t.pos);
       if (!R.project(t.pos, P) || !P.on) { if (!ally) offs.push([t, dist]); continue; }
       const s = clamp(t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx, 8 * u, 64 * u), x = P.x, y = P.y, q = { t, ally, col, dist, x, y, s, lk };
-      if (lk) {
-        const on = L.locked, r1 = Math.max(s + 7 * u, 17 * u), r = on ? r1 : lerp(r1 + 44 * u, r1, smooth(0, 1, L.p)), g = on ? this.col : this.warn, X = x + r + 9 * u, fs = 9.6 * u, a = (dist / 1000).toFixed(1) + ' KM', b = Math.round(W.closing(me, t)) + ' M/S';
-        MFD.corner(n.begin(), x, y, r, Math.max(6 * u, r * 0.38)).end(g, (on ? 2.5 : 2) * Math.max(1, u * 0.9), 0.35);
-        if (!on) { c.fillStyle = 'rgba(0,10,6,0.5)'; c.fillRect(x - r, y + r + 5 * u, r * 2, 3 * u); c.fillStyle = g; c.fillRect(x - r, y + r + 5 * u, r * 2 * L.p, 3 * u); }
-        n.begin().t(a, X, y - 7.5 * u, fs).t(b, X, y + 7.5 * u, fs).end(g, clamp(1.5 * u, 1.2, 2), 0.45); q.s = r; this.box = [x - r, y - r - 18 * u, x + r, y + r + 8 * u]; busy.push([x - r, y - r, x + r, y + r + 8 * u], [X - 4, y - 14 * u, X + n.width(a.length > b.length ? a : b, fs) + 4, y + 14 * u]); AU.setLock(on ? 2 : 1, L.w && L.w.type);
+      if (lk) { // its symbol (seeker) glides here; the lettering makes room and the figures appear just as fast (k: the same spring, 16 / s for 0.36 s)
+        const K = this.sk, k = Math.min(1, (1 - (1 + 5.76 * K.g) * Math.exp(-5.76 * K.g)) / 0.978), r = q.s = lerp(s, K.r1, k), fs = 9.6 * u, a = (dist / 1000).toFixed(1) + ' KM', b = Math.round(W.closing(me, t)) + ' M/S', wf = n.width(a.length > b.length ? a : b, fs), h = 14 * u, side = i => [i > 0 ? x + r + 5 * u : x - r - 13 * u - wf, y - h, i > 0 ? x + r + 13 * u + wf : x - r - 5 * u, y + h];
+        const f0 = K.fig.on, on = this.shift(K.fig, !this.free(side(f0), busy) && this.free(side(-f0), busy) ? -f0 : f0), B = side(on), X = on > 0 ? x + r + 9 * u : x - r - 9 * u, al = on > 0 ? 'left' : 'right';
+        c.globalAlpha = k * K.a * K.fig.a; n.begin().t(a, X, y - 7.5 * u, fs, al).t(b, X, y + 7.5 * u, fs, al).end(K.col, clamp(1.5 * u, 1.2, 2), 0.45); c.globalAlpha = 1;
+        const O = [x - r, y - r, x + r, y + r + 2 * u], wd = [x - 30 * u, y + r + 6 * u, x + 30 * u, y + r + 26 * u]; this.gap.push(O, B); busy.push(O, B); if (K.word.on) { this.gap.push(wd); busy.push(wd); }
       } else { // far away an aircraft is no more than a dot: four short arcs around it
         const al = smooth(1100, 2400, dist) * (ally ? 0.6 : 0.95); if (al > 0.03) { c.globalAlpha = al; n.begin(); for (let i = 0; i < 4; i++) n.arc(x, y, 6.5 * u, i * Math.PI / 2 + 0.32, (i + 1) * Math.PI / 2 - 0.32); n.end(col, 1.25, 0.3); c.globalAlpha = 1; } busy.push([x - s, y - s, x + s, y + s]);
       }
       seen.push(q);
     }
-    if (!L.t || !me.alive) AU.setLock(0);
+    if (me.alive) this.drawSeeker(me, now, small); if (me.alive && L.t && !small && !this.eyes && !this.sk.word.on) { this.gap.push(this.slot); busy.push(this.slot); }
     const v = me.alive && !offs.length && !seen.some(q => !q.ally) && W.vector(me, now); if (v) { // nobody found yet: where the ground station has the nearest one
       const d = me.pos.dist(v.pos); if (R.project(v.pos, P) && P.on) { const x = P.x, y = P.y, r = 5.5 * u; n.begin().p(x, y - r, x + r, y, x, y + r, x - r, y, x, y - r).end('rgba(255,111,95,0.75)', 1.2, 0.3); this.text((d / 1000).toFixed(0) + ' km', x, y + 17 * u, small ? 11 : 11.5 * clamp(u, 0.95, 1.35), 'rgba(255,150,136,0.9)', 'center', 500); busy.push([x - 22 * u, y - r, x + 22 * u, y + 25 * u]); } else this.edgeArrow(v.pos, 'rgba(255,111,95,0.7)', 10 * u, now, false, d);
     }
     this.labels(seen, me, now, small);
-    offs.sort((a, b) => a[1] - b[1]);
-    offs.slice(0, 4).forEach(([t, d]) => this.edgeArrow(t.pos, L.t === t ? this.warn : this.foe, 10 * u, now, false, d));
+    offs.sort((a, b) => (b[0] === L.t) - (a[0] === L.t) || a[1] - b[1]);
+    offs.slice(0, 4).forEach(([t, d]) => this.edgeArrow(t.pos, L.t === t ? this.sk.col : this.foe, 10 * u, now, false, d, L.t === t ? 2.9 : 1.9));
   },
   // Places in order of preference: type above and distance below the aircraft, everything to the right, to the left, above, below. The nearest
   // ones choose first; a place that was good on the last picture is kept for a moment, so that nothing jumps about. Where nothing is free only the type stays
   labels(seen, me, now, small) {
     const F = this.F, u = this.u, k = small ? 0.9 : clamp(u, 0.95, 1.4), busy = this.busy, c = this.c, f1 = 12.5 * k, f2 = 12 * k, lh = 14.5 * k;
     if (F && me.alive && this.prop && this.nose) { const r = 0.0575 * this.ppx + 2; busy.push([this.bx - r, this.by - r, this.bx + r, this.by + r]); }   // the ring of the gunsight
-    if (F && me.alive && !small && !this.prop) { // the scales and figures of the HUD
-      const h = (this.inside ? 74 : 104) * F.u, w = 80 * F.u; if (!this.inside || this.nose) busy.push([F.x - F.w - w, F.y - h - 30 * F.u, F.x - F.w + 4, F.y + h + 72 * F.u], [F.x + F.w - 34 * F.u, F.y - h, F.x + F.w + 12, F.y + h], [F.x + F.w + 10, F.y - h - 30 * F.u, F.x + F.w + w, F.y + h + 72 * F.u]); { const y = F.y - F.h + (this.inside ? 26 * F.u : 10); if (!this.inside || this.nose) busy.push([F.x - 154 * F.u, y - 22 * F.u, F.x + 154 * F.u, y + 29 * F.u]); }
-      if (me.lock.t && !this.eyes) busy.push([F.x - 36 * F.u, F.y - (this.inside ? 68 : 110) * F.u, F.x + 36 * F.u, F.y - (this.inside ? 48 : 86) * F.u]);
-    }
+    if (me.alive) busy.push(...this.scales);
     const W1 = this.tw || (this.tw = new Map()), width = (s, font) => { const q = font + s; let w = W1.get(q); if (w === undefined) { if (W1.size > 600) W1.clear(); c.font = font; w = c.measureText(s).width; W1.set(q, w); } return w; };
     const A = `600 ${f1.toFixed(1)}px ${this.cjk}`, B = `500 ${f2.toFixed(1)}px ${this.cjk}`, hit = r => { let a = 0; for (const b of busy) { const x = Math.min(r[2], b[2]) - Math.max(r[0], b[0]), y = Math.min(r[3], b[3]) - Math.max(r[1], b[1]); if (x > 0 && y > 0) a += x * y; } if (r[0] < 4 || r[2] > this.W - 4 || r[1] < 50) a += 400; return a; };
-    seen.sort((a, b) => (b.lk - a.lk) || a.dist - b.dist);
+    seen.sort((a, b) => (b.lk - a.lk) || a.dist - b.dist); let lines = false;
     for (const q of seen) {
+      if (!q.lk && !lines) { lines = true; busy.push(...this.marks); }   // the figures of the pitch lines: they make way for the target of the radar, the others make way for them
       const { t, x, y, s } = q, L = [[(AC_TAG[t.def.id] || [t.def.name])[0], A]]; if (!q.lk) L.push([q.dist < 1000 ? Math.round(q.dist / 10) * 10 + ' m' : (q.dist / 1000).toFixed(q.dist < 9950 ? 1 : 0) + ' km', B]); if (t.invUntil > now) L.push(['重生保護', B]);
       for (const l of L) l.w = width(l[0], l[1]);
       const wa = L[0].w, wb = Math.max(0, ...L.slice(1).map(l => l.w)), wm = Math.max(wa, wb), n = L.length, g = s + 7 * k, mid = y - (n - 1) * lh / 2;
       // rectangles taken by each place, and where its first line goes
       const at = i => (i === 0 ? [[x - wa / 2, y - s - 3 - lh, x + wa / 2, y - s - 2]].concat(n > 1 ? [[x - wb / 2, y + s + 2, x + wb / 2, y + s + 2 + (n - 1) * lh]] : []) : i === 1 ? [[x + g, mid - lh / 2, x + g + wm, mid + (n - 0.5) * lh]] : i === 2 ? [[x - g - wm, mid - lh / 2, x - g, mid + (n - 0.5) * lh]] : i === 3 ? [[x - wm / 2, y - s - 3 - n * lh, x + wm / 2, y - s - 3]] : [[x - wm / 2, y + s + 3, x + wm / 2, y + s + 3 + n * lh]]);
       if (t.lab) { let a = 0; for (const r of at(0)) a += hit(r); if (a) t.labT = R.time; else if (R.time - (t.labT || 0) > 0.5) t.lab = 0; }
-      let best = 0, ba = 1e9; for (const i of [t.lab || 0, 0, 1, 2, 3, 4]) { let a = 0; for (const r of at(i)) a += hit(r); if (a < ba) { ba = a; best = i; } if (!a) break; }
+      let best = t.lab || 0, ba = 1e9; for (const i of [best, 0, 1, 2, 3, 4]) { let a = 0; for (const r of at(i)) a += hit(r); if (ba === 1e9) { ba = a; if (a < 40 * k * k) break; } else if (a < ba - (a && 60 * k * k)) { ba = a; best = i; } if (!a) break; }   // (just touching something, or hardly better elsewhere, is no reason to go there)
       t.lab = best; const bare = ba > 60 * k * k && !q.lk, R2 = at(best); for (const r of bare && !best ? R2.slice(0, 1) : R2) busy.push(r);
-      const al = best === 1 ? 'left' : best === 2 ? 'right' : 'center', X = best === 1 ? x + g : best === 2 ? x - g : x, y0 = best === 0 ? y - s - 2 - lh / 2 : best === 3 ? y - s - 3 - (n - 0.5) * lh : best === 4 ? y + s + 3 + lh / 2 : mid; let Y = y0;
-      c.textAlign = al; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,6,12,0.55)'; c.lineWidth = 2.4 * k; c.fillStyle = q.col; c.globalAlpha = q.ally ? 0.88 : 1;
-      for (let i = 0; i < (bare ? 1 : n); i++) { const l = L[i]; Y = best === 0 && i ? y + s + 2 + (i - 0.5) * lh : y0 + i * lh; c.font = l[1]; c.strokeText(l[0], X, Y); c.fillText(l[0], X, Y); } c.globalAlpha = 1;
-      const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!q.ally && t.local && hp < 1 && q.dist < 6000) { const w = 32 * k, bx = best === 1 ? X : best === 2 ? X - w : X - w / 2, by = q.lk && !best ? y - s - 3 - lh - 3 * k : Y + lh / 2 + 1; c.fillStyle = 'rgba(0,6,12,0.55)'; c.fillRect(bx - 0.5, by - 0.5, w + 1, 3 * k + 1); c.fillStyle = q.col; c.fillRect(bx, by, w * hp, 3 * k); }   // how much is left of a damaged one
+      const m = t.lm && R.time - t.lm.at < 0.25 ? t.lm : (t.lm = { on: best, a: 0, at: 0 }), w = this.shift(m, best); m.at = R.time; if (q.lk) this.gap.push(...at(w));
+      const y0 = w === 0 ? y - s - 2 - lh / 2 : w === 3 ? y - s - 3 - (n - 0.5) * lh : w === 4 ? y + s + 3 + lh / 2 : mid; let X = 0, Y = 0, end = 0;
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,6,12,0.55)'; c.lineWidth = 2.4 * k; c.fillStyle = q.col; c.globalAlpha = (q.ally ? 0.88 : 1) * m.a;
+      for (let i = 0; i < (bare ? 1 : n); i++) {
+        const l = L[i]; end = l.w; X = w === 1 ? x + g + l.w / 2 : w === 2 ? x - g - l.w / 2 : x; Y = w === 0 && i ? y + s + 2 + (i - 0.5) * lh : y0 + i * lh; c.font = l[1]; c.strokeText(l[0], X, Y); c.fillText(l[0], X, Y);
+      }
+      const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!q.ally && t.local && hp < 1 && q.dist < 6000) { const wd = 32 * k, bx = X + (w === 1 ? -end / 2 : w === 2 ? end / 2 - wd : -wd / 2), by = Y + (q.lk && !w ? -lh / 2 - 1 - 3 * k : lh / 2 + 1); c.fillStyle = 'rgba(0,6,12,0.55)'; c.fillRect(bx - 0.5, by - 0.5, wd + 1, 3 * k + 1); c.fillStyle = q.col; c.fillRect(bx, by, wd * hp, 3 * k); }   // how much is left of a damaged one
+      c.globalAlpha = 1;
     }
   },
   // the lowest place at x, not below y, that is not behind one of the displays
   above(x, y, r) { for (const b of this.blocks) if (x > b[0] - r && x < b[2] + r && y > b[1] - r) y = Math.min(y, b[1] - r); return y; },
-  edgeArrow(p, color, size, now, urgent, dist) {
-    const c = this.c, W = this.W, H = this.H, v = _b.subV(p, R.cam.pos).irot(R.cam.q); let ax = v.x, ay = -v.y; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
-    const rx = W * 0.5 - (this.small ? 40 : 60), ry = H * 0.5 - (this.small ? 44 : 64), k = 1 / Math.sqrt((ax / rx) ** 2 + (ay / ry) ** 2), x = W / 2 + ax * k, y = this.above(x, H / 2 + ay * k, size * 2.6), a = Math.atan2(ay, ax), z = urgent ? size * (1 + 0.18 * Math.sin(now * 0.02)) : size;
+  // the place at the edge of the picture that stands for something outside it, a: the direction from there
+  rim(p, size) {
+    const W = this.W, H = this.H, v = _b.subV(p, R.cam.pos).irot(R.cam.q); let ax = v.x, ay = -v.y; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
+    const rx = W * 0.5 - (this.small ? 40 : 60), ry = H * 0.5 - (this.small ? 44 : 64), k = 1 / Math.sqrt((ax / rx) ** 2 + (ay / ry) ** 2), x = W / 2 + ax * k; return { x, y: this.above(x, H / 2 + ay * k, size * 2.6), a: Math.atan2(ay, ax) };
+  },
+  edgeArrow(p, color, size, now, urgent, dist, gap = 1.9) {
+    const c = this.c, { x, y, a } = this.rim(p, size), z = urgent ? size * (1 + 0.18 * Math.sin(now * 0.02)) : size;
     c.beginPath(); c.moveTo(x + Math.cos(a) * z, y + Math.sin(a) * z); c.lineTo(x + Math.cos(a + 2.55) * z * 0.85, y + Math.sin(a + 2.55) * z * 0.85); c.lineTo(x - Math.cos(a) * z * 0.25, y - Math.sin(a) * z * 0.25); c.lineTo(x + Math.cos(a - 2.55) * z * 0.85, y + Math.sin(a - 2.55) * z * 0.85); c.closePath(); c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 3; c.stroke(); c.fillStyle = color; c.fill();
-    if (dist && !this.small) this.pen.begin().t((dist / 1000).toFixed(1), x - Math.cos(a) * size * 1.9, y - Math.sin(a) * size * 1.9, 7.5 * this.u, 'center').end(color, 1.1, 0.35);
+    if (dist && !this.small) this.pen.begin().t((dist / 1000).toFixed(1), x - Math.cos(a) * size * gap, y - Math.sin(a) * size * gap, 7.5 * this.u, 'center').end(color, 1.1, 0.35);
   },
   drawFeed(now, small) {
     const W = this.W - UI.notch[1], c = this.c, fs = small ? 11 : 12.5, h = small ? 19 : 23; let y = small ? 62 : 78;

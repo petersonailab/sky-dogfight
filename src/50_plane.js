@@ -15,15 +15,15 @@ class Plane {
     this.name = cleanName(o.name) || '無名'; this.color = okColor(o.color); this.team = o.team || 0;
     this.pos = new V3(0, 1500, 0); this.q = new Q(); this.vel = new V3(0, 0, -200); this.speed = 200;
     this.rate = new V3();
-    this.ctrl = { pitch: 0, roll: 0, yaw: 0, thr: 0.85, ab: false, gun: false, msl: false, flare: false, swap: false };
+    this.ctrl = { pitch: 0, roll: 0, yaw: 0, thr: 0.85, ab: false, gun: false, msl: false, flare: false, swap: false, next: false };
     this.alive = false; this.hp = 100; this.kills = 0; this.deaths = 0;
     this.ammo = 0; this.gunT = 0; this.mslCd = 0; this.gunIdle = 0; this.heat = 0; this.gunLock = 0; this.spin = 0;
     this.mR = 0; this.mI = 0; this.reloadR = 0; this.reloadI = 0; this.wsel = 'rad';
     this.flareCdT = 0; this.flareT = 0; this.abFuel = 0; this.abLock = false; this.abOn = false;
-    this.lock = { t: null, p: 0, locked: false, w: null, hms: false, keep: 0 }; // hms: locked with the helmet sight
+    this.lock = W.newLock(); // what the seeker of the chosen missile is doing
     this.salvo = null; // flares still to be thrown
     this.evaded = -1e9; // when a missile last lost this aircraft (only kept for the player)
-    this.hms = null; // where the pilot's eyes point (unit vector) while the helmet sight is in use
+    this.hms = this.gaze = null; // where the pilot's eyes point (unit vector) while the helmet sight is in use, and the aircraft the head turns to by itself
     this.rLockKey = ''; this.rLockState = 0; // what a REMOTE aircraft reports it is locking (for warnings)
     this.lat = LAT;
     this.lastHitBy = null; this.lastHitT = -1e9; this.invUntil = 0; this.respawnAt = 0; this.g = 1; this.flash = 0;
@@ -63,7 +63,7 @@ class Plane {
     this.mR = d.wR ? d.wR.n : 0; this.mI = d.wI ? d.wI.n : 0; this.reloadR = 0; this.reloadI = 0;
     if (!this.curW()) this.wsel = d.wR ? 'rad' : 'ir';
     this.flareCdT = 0; this.flareT = 0; this.abFuel = P.abFuel; this.abLock = false; this.abOn = false; this.abK = 0;
-    this.lock.t = null; this.lock.p = 0; this.lock.locked = this.lock.hms = false; this.lock.keep = 0; this.hms = null; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
+    W.unlock(this.lock); this.lock.again = 0; this.hms = this.gaze = null; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
     this.ctrl.thr = 0.85; this.ctrl.ab = false; this.lastHitBy = null; this.lastHitT = -1e9; this.g = 1; this.flash = 0;
     this.gunIdle = 0; this.firing = false;
     this.hasSnap = false; this.corr.set(0, 0, 0); this.bay.fill(0); this.bayT.fill(0); this.cut(); this.fresh = true;

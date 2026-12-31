@@ -132,7 +132,7 @@ const MFD = {
     for (const { t, x, y, ally, a, lk } of L) {
       const col = ally ? this.C : this.RED, v = 10 + Math.min(12, t.speed * 0.026), sa = Math.sin(a), ca = Math.cos(a); n.begin().l(x + sa * 9, y - ca * 9, x + sa * v, y - ca * v).end(col, 0.9);
       Shape.stamp(c, Shape.of(t), x, y, 21, a, { halo: 'rgba(3,9,10,0.8)', body: ally ? 'rgba(30,104,138,0.9)' : 'rgba(146,30,22,0.9)', line: col, w: 0.9 });
-      if (lk) { if (K.locked || Math.floor(now / 160) % 2) this.corner(n.begin(), x, y, 13, 4.5).end(this.W, 1.2); const l = Math.hypot(x - cx, y - cy); if (l > 36) { c.setLineDash([2, 2.4]); n.begin().l(cx + (x - cx) / l * 19, cy + (y - cy) / l * 19, x - (x - cx) / l * 15, y - (y - cy) / l * 15).end('rgba(234,255,240,0.75)', 0.8); c.setLineDash([]); } }
+      if (lk) { if ((K.locked && K.out < 0.12) || Math.floor(now / 160) % 2) this.corner(n.begin(), x, y, 13, 4.5).end(this.W, 1.2); const l = Math.hypot(x - cx, y - cy); if (l > 36) { c.setLineDash([2, 2.4]); n.begin().l(cx + (x - cx) / l * 19, cy + (y - cy) / l * 19, x - (x - cx) / l * 15, y - (y - cy) / l * 15).end('rgba(234,255,240,0.75)', 0.8); c.setLineDash([]); } }
     }
     for (let i = L.length - 1; i >= 0; i--) { // how much higher or lower (km)
       const { t, x, y, ally, lk } = L[i], dy = t.pos.y - me.pos.y; if (Math.abs(dy) < 150) continue; const s = Math.min(9.9, Math.abs(dy) / 1000).toFixed(1), w = n.width(s, 7.2) + 7, g = lk ? 15 : 11, at = [[x + g, y - 4], [x - g - w, y - 4], [x - w / 2, y + g], [x - w / 2, y - g - 8], [x + g - 2, y + g - 3], [x + g - 2, y - g - 5], [x - g + 2 - w, y + g - 3], [x - g + 2 - w, y - g - 5]].find(p => free(p[0], p[1], p[0] + w, p[1] + 8)); if (!at) continue;
@@ -165,16 +165,16 @@ const MFD = {
     const t = (now / 1400) % 2, q = t < 1 ? 1 : -1, sw = x0 + w * (t < 1 ? t : 2 - t); c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip(); for (let i = 0; i < 8; i++) { c.fillStyle = `rgba(110,255,160,${(0.3 * (1 - i / 8) ** 1.6).toFixed(3)})`; c.fillRect(Math.min(sw - q * i * 4, sw - q * (i + 1) * 4), y0, 4, h); } n.begin().l(sw, y0, sw, y0 + h).end('rgba(170,255,200,0.8)', 1.2); c.restore();
     let T = null; const f = me.fwd(_a), yaw = Math.atan2(f.x, -f.z), busy = [], tags = [], L2 = [];
     for (const p of Game.planes) {
-      if (p === me || !p.alive || p.wreck) continue; const ally = me.team && p.team === me.team; if (!ally && !W.detects(me, p)) continue; const v = _b.subV(p.pos, me.pos), d = v.len(); v.irot(me.q); const az = Math.atan2(v.x, -v.z); if (Math.abs(az) > sc || d > rg) continue;
+      if (p === me || !p.alive || p.wreck) continue; const ally = me.team && p.team === me.team; if (!ally && !W.detects(me, p)) continue; const v = _b.subV(p.pos, me.pos), d = v.len(); v.irot(me.q); let az = Math.atan2(v.x, -v.z); if (L.t === p) az = clamp(az, -sc * 0.98, sc * 0.98); if (Math.abs(az) > sc || d > rg) continue;   // (the seeker turns farther than this page shows: its target waits at the edge)
       const tf = p.fwd(_b); L2.push({ t: p, ally, d, x: X(az), y: Y(d), a: Math.atan2(tf.x, -tf.z) - yaw });
     }
     this.apart('fcr', L2, 15, 18); for (const { t: p, ally, d, x, y, a } of L2) {
       Shape.stamp(c, Shape.of(p), x, y, 19, a, { halo: 'rgba(3,20,12,0.7)', body: ally ? 'rgba(30,104,138,0.9)' : '#4dff86', line: ally ? this.C : this.W, w: 0.8 });
-      if (L.t === p) { T = [p, d]; if (L.locked || Math.floor(now / 160) % 2) n.begin().l(x - 14, y - 9, x - 14, y + 9).l(x + 14, y - 9, x + 14, y + 9).end(L.locked ? this.W : this.Y, 1.8); } else tags.push([x, y, (p.pos.y / 1000).toFixed(1), ally]); const h = L.t === p ? 15 : 8; busy.push([x - h, y - 9, x + h, y + 9]);
+      if (L.t === p) { T = [p, d]; if ((L.locked && L.out < 0.12) || Math.floor(now / 160) % 2) n.begin().l(x - 14, y - 9, x - 14, y + 9).l(x + 14, y - 9, x + 14, y + 9).end(L.locked ? this.W : this.Y, 1.8); } else tags.push([x, y, (p.pos.y / 1000).toFixed(1), ally]); const h = L.t === p ? 15 : 8; busy.push([x - h, y - 9, x + h, y + 9]);
     }
     for (const [x, y, s, ally] of tags) { const w = n.width(s, 7) / 2, at = [[x, y + 14], [x, y - 14], [x + 11 + w, y], [x - 11 - w, y]].find(p => p[0] - w > x0 && p[0] + w < S - 28 && !busy.some(b => p[0] - w < b[2] && p[0] + w > b[0] && p[1] - 4 < b[3] && p[1] + 4 > b[1])); if (!at) continue; busy.push([at[0] - w, at[1] - 4, at[0] + w, at[1] + 4]); n.begin().t(s, at[0], at[1], 7, 'center').end(ally ? this.C : G, 1.05); }
     if (w2) { const y = Y(Math.min(rg, w2.m.range)); n.begin().p(x0 - 9, y - 4, x0 - 2, y, x0 - 9, y + 4).l(x0 - 5, y0 + h, x0 - 5, y + 4).end(G, 1.1); }   // reach of the selected missile
-    if (T) { const vc = W.closing(me, T[0]); n.begin().t((AC_TAG[T[0].def.id] || [])[1] || '', x0, S - 24, 8).t((T[1] / 1000).toFixed(1) + ' KM', x0, S - 10, 8).t((T[0].pos.y / 1000).toFixed(1) + ' ALT', cx + 6, S - 24, 8, 'center').t(Math.round(vc) + ' M/S', cx + 6, S - 10, 8, 'center').t(L.locked ? 'TRACK' : 'ACQ', S - 12, S - 17, 8, 'right').end(L.locked ? this.W : this.Y, 1.15); }
+    if (T) { const vc = W.closing(me, T[0]); n.begin().t((AC_TAG[T[0].def.id] || [])[1] || '', x0, S - 24, 8).t((T[1] / 1000).toFixed(1) + ' KM', x0, S - 10, 8).t((T[0].pos.y / 1000).toFixed(1) + ' ALT', cx + 6, S - 24, 8, 'center').t(Math.round(vc) + ' M/S', cx + 6, S - 10, 8, 'center').t(L.p < 1 ? 'ACQ' : L.out < 0.12 ? 'TRACK' : 'MEM', S - 12, S - 17, 8, 'right').end(L.locked ? this.W : this.Y, 1.15); }
     n.begin().t('FCR', 10, 12, 8.5).t(me.hms ? 'TWS HMS' : 'TWS HDN', cx, 12, 8.5, 'center').t('12 KM', S - 10, 12, 8.5, 'right').end(G, 1.15);
   },
   // where the missiles go in a drawing from above with `k` pixels per metre: at their stations, those side by side at least `w` apart

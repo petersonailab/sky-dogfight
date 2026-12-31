@@ -18,7 +18,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false,
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, blur: S.blur !== false, dof: S.dof !== false,
+      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, hintT: clamp(num(S.hintT, 3) | 0, 0, 3), blur: S.blur !== false, dof: S.dof !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;

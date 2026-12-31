@@ -3,9 +3,14 @@ const MSL_DROP = 0.2;          // s of free fall after release before the motor 
 const MSL_SEE = 120 * DEG;     // in flight the seeker loses a target further off the missile's axis than this
 // Helmet sight: while the pilot looks around (pl.hms = line of sight), the lock cone of the missile table sits around the
 // eyes instead of the nose, as far off it as the seeker can look (radar missiles: as far as the radar scans).
-// `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
-// eyes went back to the front; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view;
-const HMS = { hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG };
+// `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `slack`: a lock holds this much further out than it can be
+// begun; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view
+const HMS = { hold: 12 * DEG, slack: 5 * DEG, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG };
+// The seeker of a player (s). Once the lock is complete it turns with its target wherever the nose goes, as far as it can look (`gim` of the missile table).
+// blink: how long an unfinished lock waits for a target that slips out of the cone; after that it runs backwards, in `fade` x the time it takes to build up;
+// hold: how long a complete one lives on without its target; turn: another aircraft has to be in the middle this long to take over (twice as long from a complete lock);
+// again: the key for the next target goes on through the list when it is pressed again within this time. AI pilots keep to simpler rules (lockBot): the game gets no harder
+const SEEK = { blink: 0.4, fade: 0.8, hold: 2, turn: 0.25, again: 4 };
 // "Three-nine" manoeuvre: a missile that a player keeps at the 3 or 9 o'clock position loses them. ang: how far from exactly
 // abeam still counts, time: s it has to stay there, fall: s until the progress is gone again. AI pilots cannot do this.
 const BEAM = { ang: 30 * DEG, time: 0.35, fall: 0.35 };
@@ -106,10 +111,10 @@ const W = {
     }
   },
   // ---------- radar / detection ----------
-  // seen when inside the all-round detection range, or inside radar range AND the radar's scan cone
+  // seen when inside the all-round detection range, or inside radar range AND the radar's scan cone; a player also keeps in sight whom the seeker holds
   detects(pl, t) {
     const P = pl.perf, d = _w1.subV(t.pos, pl.pos), dist = d.len();
-    if (dist <= P.detect) return true;
+    if (dist <= P.detect || (!pl.bot && pl.lock.t === t && pl.lock.p >= 1)) return true;
     if (pl.hms && dist <= HMS.see && Math.acos(clamp(d.dot(pl.hms) / (dist || 1), -1, 1)) <= HMS.eye) return true;
     if (!P.radar || dist > P.radar) return false;
     return Math.acos(clamp(d.dot(pl.fwd(_w2)) / (dist || 1), -1, 1)) <= P.scan;
@@ -131,32 +136,61 @@ const W = {
   // how far off the nose the helmet sight can lock with this missile
   hmsLimit(pl, M) { return M.type === 'ir' ? M.gimR : Math.min(M.gimR, pl.perf.scan); },
   // ---------- lock-on ----------
+  // pl.lock: t target, w missile, p how far its seeker has got (1 = locked), q the same for the other kind of missile, which stays on the target too. out, outQ: s since these two last
+  // saw it. hms: found with the eyes; cue: the seeker has been shown the target (by the eyes, the key or the other missile) and need not have it ahead; pin: chosen with the key
+  newLock() { return this.unlock({ w: null, had: [], again: 0 }); },
+  unlock(L) { L.t = L.next = null; L.p = L.q = L.out = L.outQ = L.turn = 0; L.locked = L.hms = L.cue = L.pin = false; return L; },
+  foe(pl, t) { return t !== pl && t.alive && !t.wreck && !(pl.team && t.team === pl.team); },
   updateLock(pl, dt, now) {
-    const L = pl.lock, w = pl.curW(), eyes = pl.hms, set = (t, hms) => { L.t = t; L.p = 0; L.locked = false; L.hms = hms; };
-    if (!pl.alive || !w || pl.mslLeft(w.m.type) <= 0) { set(null, false); L.w = w ? w.m : null; return; }
-    const M = w.m;
-    if (L.w !== M) { set(null, false); L.w = M; }
-    L.keep = eyes ? HMS.keep : Math.max(0, L.keep - dt);
+    const L = pl.lock, w = pl.curW(); if (!pl.alive || !w) { this.unlock(L); L.w = null; return; }
+    if (pl.bot) this.lockBot(pl, w.m, dt); else this.seek(pl, w.m, dt);
+  },
+  seek(pl, M, dt) {
+    const near = eyes => { const q = this.pickLock(pl, M, eyes), g = eyes && pl.gaze; return g && g !== q && g.pos.dist(pl.pos) <= M.range ? null : q; };   // while the head is on its way to somebody, nobody else will do
+    const L = pl.lock, eyes = pl.hms, armed = pl.mslLeft(M.type) > 0, W2 = M.type === 'ir' ? pl.def.wR : pl.def.wI, O = W2 && W2.m; L.again = Math.max(0, L.again - dt);
+    if (L.w !== M) { if (L.w === O) { [L.p, L.q] = [L.q, L.p]; [L.out, L.outQ] = [L.outQ, L.out]; if (L.q >= 1) L.cue = true; } else this.unlock(L); L.w = M; }
+    if (L.t && !(this.foe(pl, L.t) && Game.byKey.get(L.t.key) === L.t)) this.unlock(L);
     if (L.t) {
-      const t = L.t;
-      let ok = t.alive && !t.wreck && !(pl.team && t.team === pl.team) && Game.byKey.get(t.key) === t;
-      if (ok) {
-        const dist = t.pos.dist(pl.pos), off = this.offAngle(pl, t), side = off <= this.hmsLimit(pl, M) + HMS.slack;
-        const seen = !!eyes && side && this.offAngle(pl, t, eyes) <= HMS.hold, kept = L.hms && L.locked && L.keep > 0 && side;
-        ok = dist <= M.range && dist > 150 && (off <= M.fov1R || seen || kept) && (this.detects(pl, t) || (L.hms && dist <= HMS.see));
-        if (seen) L.hms = true;
-        else if (ok && eyes) { const q = this.pickLock(pl, M, eyes); if (q) set(q, true); }   // looking at somebody else: the eyes decide
-      }
-      if (!ok) set(null, false);
+      const t = L.t, dist = t.pos.dist(pl.pos), off = this.offAngle(pl, t), seen = !!eyes && off <= this.hmsLimit(pl, M) + HMS.slack && this.offAngle(pl, t, eyes) <= HMS.hold;
+      const sees = (X, done) => dist <= X.range && dist > 150 && (done ? off <= Math.max(X.gimR, X.fov1R) + HMS.slack
+        : (off <= X.fov1R || seen || (L.cue && off <= this.hmsLimit(pl, X) + HMS.slack)) && (this.detects(pl, t) || ((L.hms || L.cue) && dist <= HMS.see)));
+      if (seen) L.hms = true;
+      if (sees(M, L.p >= 1)) { L.out = 0; if (armed) L.p = Math.min(1, L.p + dt / lockTime(M, dist)); }
+      else if ((L.out += dt) > SEEK.hold && L.p >= 1) L.p = 0; else if (L.p < 1 && L.out > SEEK.blink) L.p = Math.max(0, L.p - dt / (lockTime(M, dist) * SEEK.fade));
+      if (O && L.q > 0 && sees(O, L.q >= 1)) L.outQ = 0; else if ((L.outQ += dt) > SEEK.hold) L.q = 0;
+      // somebody else is being looked at, or is ahead while this one is well outside the cone
+      const full = L.p >= 1, q = armed && (eyes ? !seen && pl.gaze !== t : !L.pin && off > (full ? Math.max(M.fov1R, 15 * DEG) : M.fov0R)) ? near(eyes) : null;
+      if (q && q !== t) { L.turn = L.next === q ? L.turn + dt : dt; L.next = q; if (L.turn >= (full ? 2 : 1) * SEEK.turn) this.take(L, q, !!eyes); } else { L.turn = 0; L.next = null; }
+      if (L.p <= 0 && L.q < 1 && L.out > 0) this.unlock(L);   // neither of the two has it any more
     }
-    if (!L.t) { const t = this.pickLock(pl, M, eyes); if (t) set(t, !!eyes); }
+    if (!L.t && armed) { const t = near(eyes); if (t) { this.take(L, t, !!eyes); L.p = Math.min(1, dt / lockTime(M, t.pos.dist(pl.pos))); } }
+    L.locked = armed && L.p >= 1;
+  },
+  take(L, t, eyes) { this.unlock(L); L.t = t; L.hms = eyes; },
+  // every enemy the seeker could be sent to at the moment, those in the middle of the view first
+  inReach(pl) {
+    const w = pl.curW(); if (!pl.alive || !w || pl.mslLeft(w.m.type) <= 0) return []; const M = w.m, lim = this.hmsLimit(pl, M), out = [];
+    for (const t of Game.planes) { if (!this.foe(pl, t)) continue; const d = t.pos.dist(pl.pos); if (d <= M.range && d > 150 && this.offAngle(pl, t) <= lim && this.detects(pl, t)) out.push([t, this.offAngle(pl, t, pl.hms) + d / M.range * 0.05]); }
+    return out.sort((a, b) => a[1] - b[1]).map(a => a[0]);
+  },
+  // the key for the target: the seeker goes to the enemy nearest to the middle of the view, wherever the nose points; pressed again, to the next one
+  nextTarget(pl) {
+    const L = pl.lock, C = this.inReach(pl); if (!L.again) L.had.length = 0; if (L.t && !L.had.includes(L.t)) L.had.push(L.t); L.again = SEEK.again;
+    let t = C.find(p => !L.had.includes(p)); if (!t) { t = C.find(p => p !== L.t) || (C.includes(L.t) ? L.t : null); L.had.length = 0; } if (!t) return null;
+    if (t !== L.t) this.take(L, t, false); L.had.push(t); L.cue = L.pin = true; return t;
+  },
+  // AI pilots: the target has to stay in the cone, otherwise it starts all over again
+  lockBot(pl, M, dt) {
+    const L = pl.lock; if (pl.mslLeft(M.type) <= 0 || L.w !== M) this.unlock(L); L.w = M; if (pl.mslLeft(M.type) <= 0) return;
+    if (L.t) { const t = L.t, d = t.pos.dist(pl.pos); if (!(this.foe(pl, t) && Game.byKey.get(t.key) === t && d <= M.range && d > 150 && this.offAngle(pl, t) <= M.fov1R && this.detects(pl, t))) this.unlock(L); }
+    if (!L.t) L.t = this.pickLock(pl, M, null);
     if (L.t) { L.p = Math.min(1, L.p + dt / lockTime(M, L.t.pos.dist(pl.pos))); L.locked = L.p >= 1; }
   },
   // the aircraft closest to the middle of the lock cone (around the nose, or around the pilot's eyes)
   pickLock(pl, M, eyes) {
     let best = null, bs = 1e9; const lim = eyes ? this.hmsLimit(pl, M) : 0;
     for (const t of Game.planes) {
-      if (t === pl || !t.alive || t.wreck || (pl.team && t.team === pl.team)) continue;
+      if (!this.foe(pl, t)) continue;
       const dist = t.pos.dist(pl.pos);
       if (dist > M.range || dist < 150) continue;
       const ang = this.offAngle(pl, t, eyes);

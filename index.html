@@ -401,7 +401,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 ee184</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 c894e</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -438,7 +438,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 ee184</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 c894e</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -468,10 +468,11 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（起飛後滑鼠會自動鎖定；沒有的話點一下畫面。Esc 放開並開選單）。滑鼠和鍵盤可以隨時輪流用，誰最後動就聽誰的</dd>
       <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或 <kbd>↑↓←→</kbd></dt><dd>只用鍵盤飛：A／D 左轉、右轉，S 抬頭、W 低頭。飛機會自己傾斜和拉桿，放開就自動改平、朝著原來的方向直飛；輕點一下是微調，按住 S 可以翻一整圈。想要更直接的操縱，或讓 W／S 變回油門，可以在設定的「鍵盤怎麼飛」改</dd>
       <dt><kbd>左鍵</kbd><kbd>F</kbd><kbd>J</kbd></dt><dd>機砲</dd>
-      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：先把目標放進虛線圈，等目標四周的框角從黃色變成綠色（鎖定完成）再發射</dd>
-      <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭，飛機照原方向飛。看向敵機、把它放進虛線圈就能鎖定，不用轉機頭；放開後鎖定會再保留 3 秒</dd>
+      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：先把敵機放進虛線圈，黃色的圈會自己滑過去套住它並慢慢收緊，提示音也越來越急；變成綠色（鎖定完成）就可以發射。鎖定完成後會自動跟著目標，不用一直對準：飛彈的導引頭轉得到的角度內都有效，短暫看不到也會記住 2 秒</dd>
+      <dt><kbd>T</kbd><kbd>U</kbd><kbd>按下滾輪</kbd></dt><dd>改鎖另一架敵機：每按一次換下一架，從離機頭最近的開始</dd>
+      <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭，飛機照原方向飛。看向敵機、把它放進虛線圈就能鎖定，不用轉機頭；放開後鎖定還在，可以先看回前方再發射</dd>
       <dt><kbd>R</kbd><kbd>O</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）</dd>
-      <dt><kbd>Q</kbd><kbd>I</kbd><kbd>滾輪</kbd></dt><dd>切換雷達彈（遠）和紅外線彈（近）</dd>
+      <dt><kbd>Q</kbd><kbd>I</kbd><kbd>滾輪</kbd></dt><dd>切換雷達彈（遠）和紅外線彈（近），鎖定的目標會留著</dd>
       <dt><kbd>E</kbd><kbd>L</kbd></dt><dd>熱焰彈：按一次灑出一整排，有機會把飛彈騙走。飛彈在 3.5 公里內才有效，冷卻 1.5 秒</dd>
       <dt><kbd>警告聲</kbd></dt><dd>嗶嗶聲越急代表越危險。慢慢交替的兩個音：有敵機正在瞄準你。快一倍：已經被鎖定，隨時會發射。很急促：飛彈來了。最急：飛彈不到 2 秒就會打到</dd>
       <dt><kbd>三九機動</kbd></dt><dd>躲飛彈：轉彎讓飛彈落在你的正左或正右（9 點或 3 點鐘方向），維持一下子（約 0.4 秒）就會脫鎖。畫面上的紅箭頭是飛彈，讓它進入左右的綠色弧線。飛彈在 5 公里外時最好用，太近來不及轉就用熱焰彈</dd>
@@ -5019,7 +5020,7 @@ const AU = {
   buildLock() {
     const ctx = this.ctx, o = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(), f = ctx.createBiquadFilter(), am = ctx.createGain(), ag = ctx.createGain();
     f.type = 'lowpass'; f.frequency.value = 1600; lfo.frequency.value = 11; lg.gain.value = 0; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency); ag.gain.value = 0; lfo.connect(ag); ag.connect(am.gain); am.gain.value = 1;
-    g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(am); am.connect(g); g.connect(this.al.duck); o.start(); o2.start(); lfo.start(); this.lock = { o, o2, lfo, lg, ag, f, g, state: 0, kind: '' };
+    g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(am); am.connect(g); g.connect(this.al.duck); o.start(); o2.start(); lfo.start(); this.lock = { o, o2, lfo, lg, ag, f, g, state: 0, kind: '', at: 0 };
   },
   // per frame: sounds of the viewer's own aircraft and of whatever passes close by
   frame(me, alive, inside) {
@@ -5038,12 +5039,17 @@ const AU = {
   },
   // silence everything continuous (menu, pause)
   engine() { if (!this.ctx) return; const E = this.eng, t = this.ctx.currentTime; for (const p of [E.g, E.og, E.gun.g, E.wind.g, E.buf.g, E.cab.g, E.br.g]) p.gain.setTargetAtTime(0, t, 0.12); this.world.frequency.setTargetAtTime(18000, t, 0.1); },
-  // seeker of the selected missile. Infrared: a low growl that sharpens into a singing tone; radar: pulses, then steady
-  setLock(state, kind) {
-    if (!this.ctx) return; const L = this.lock; kind = kind || L.kind || 'rad'; if (L.state === state && L.kind === kind) return;
-    const t = this.ctx.currentTime, S = (p, v, k = 0.02) => p.setTargetAtTime(v, t, k); L.state = state; L.kind = kind; if (state === 0) { S(L.g.gain, 0, 0.03); return; }
-    if (kind === 'ir') { L.o.type = L.o2.type = 'sawtooth'; const hot = state === 2; S(L.o.frequency, hot ? 640 : 165); S(L.o2.frequency, hot ? 652 : 171); S(L.lfo.frequency, hot ? 34 : 23); S(L.lg.gain, hot ? 14 : 26); S(L.ag.gain, hot ? 0.12 : 0.35); S(L.f.frequency, hot ? 2100 : 620); S(L.g.gain, hot ? 0.05 : 0.085, 0.03); }
-    else { L.o.type = L.o2.type = 'sine'; const hot = state === 2; S(L.o.frequency, hot ? 1050 : 760); S(L.o2.frequency, hot ? 1050 : 760); S(L.lfo.frequency, 7.5); S(L.lg.gain, 0); S(L.ag.gain, hot ? 0 : 0.95); S(L.f.frequency, 3000); S(L.g.gain, 0.036, 0.03); }
+  // Seeker of the chosen missile, once per picture. state: 0 silent, 1 the lock builds up (p: how far), 2 complete; lost: the target is out of its sight for the moment.
+  // Infrared: a growl that climbs and sharpens into a singing tone; radar: beeps that come faster and faster until they run together. A complete lock can last long, so after a
+  // moment its tone steps back behind the engine; losing sight brings it out again, wavering
+  setLock(state, kind, p = 0, lost = false) {
+    if (!this.ctx) return; const L = this.lock, t = this.ctx.currentTime, S = (q, v, k = 0.03) => q.setTargetAtTime(v, t, k), hot = state === 2;
+    if (!state) { if (L.state) { S(L.g.gain, 0, 0.04); L.state = 0; } return; }
+    if (kind !== L.kind) { L.kind = kind; L.o.type = L.o2.type = kind === 'ir' ? 'sawtooth' : 'sine'; }
+    if (hot && L.state !== 2) { L.at = t; this.tone(1320, 0.05, 0.05, 'sine', 0, 0, this.al.duck); this.tone(1760, 0.09, 0.05, 'sine', 0, 0.055, this.al.duck); } L.state = state;
+    const calm = hot && !lost ? 0.3 + 0.7 * Math.exp(-Math.max(0, t - L.at - 0.5) / 0.5) : 1;
+    if (kind === 'ir') { const f = hot ? (lost ? 540 : 640) : 165 + 215 * p * p; S(L.o.frequency, f); S(L.o2.frequency, f * 1.02 + 3); S(L.lfo.frequency, lost ? 9 : 23 + 11 * p); S(L.lg.gain, lost ? 60 : hot ? 14 : 26); S(L.ag.gain, hot ? 0.12 : 0.35 - 0.15 * p); S(L.f.frequency, hot ? 2100 : 620 + 900 * p); S(L.g.gain, (hot ? 0.05 : 0.085 - 0.03 * p) * calm); }
+    else { const f = hot ? 1050 : 760 + 160 * p; S(L.o.frequency, f); S(L.o2.frequency, f); S(L.lfo.frequency, lost ? 4 : 5 + 11 * p); S(L.lg.gain, 0); S(L.ag.gain, hot && !lost ? 0 : 0.95); S(L.f.frequency, 3000); S(L.g.gain, 0.036 * calm); }
   },
   // ---------- warning receiver and cockpit voice ----------
   buildAlarm() {
@@ -5127,15 +5133,15 @@ class Plane {
     this.name = cleanName(o.name) || '無名'; this.color = okColor(o.color); this.team = o.team || 0;
     this.pos = new V3(0, 1500, 0); this.q = new Q(); this.vel = new V3(0, 0, -200); this.speed = 200;
     this.rate = new V3();
-    this.ctrl = { pitch: 0, roll: 0, yaw: 0, thr: 0.85, ab: false, gun: false, msl: false, flare: false, swap: false };
+    this.ctrl = { pitch: 0, roll: 0, yaw: 0, thr: 0.85, ab: false, gun: false, msl: false, flare: false, swap: false, next: false };
     this.alive = false; this.hp = 100; this.kills = 0; this.deaths = 0;
     this.ammo = 0; this.gunT = 0; this.mslCd = 0; this.gunIdle = 0; this.heat = 0; this.gunLock = 0; this.spin = 0;
     this.mR = 0; this.mI = 0; this.reloadR = 0; this.reloadI = 0; this.wsel = 'rad';
     this.flareCdT = 0; this.flareT = 0; this.abFuel = 0; this.abLock = false; this.abOn = false;
-    this.lock = { t: null, p: 0, locked: false, w: null, hms: false, keep: 0 }; // hms: locked with the helmet sight
+    this.lock = W.newLock(); // what the seeker of the chosen missile is doing
     this.salvo = null; // flares still to be thrown
     this.evaded = -1e9; // when a missile last lost this aircraft (only kept for the player)
-    this.hms = null; // where the pilot's eyes point (unit vector) while the helmet sight is in use
+    this.hms = this.gaze = null; // where the pilot's eyes point (unit vector) while the helmet sight is in use, and the aircraft the head turns to by itself
     this.rLockKey = ''; this.rLockState = 0; // what a REMOTE aircraft reports it is locking (for warnings)
     this.lat = LAT;
     this.lastHitBy = null; this.lastHitT = -1e9; this.invUntil = 0; this.respawnAt = 0; this.g = 1; this.flash = 0;
@@ -5175,7 +5181,7 @@ class Plane {
     this.mR = d.wR ? d.wR.n : 0; this.mI = d.wI ? d.wI.n : 0; this.reloadR = 0; this.reloadI = 0;
     if (!this.curW()) this.wsel = d.wR ? 'rad' : 'ir';
     this.flareCdT = 0; this.flareT = 0; this.abFuel = P.abFuel; this.abLock = false; this.abOn = false; this.abK = 0;
-    this.lock.t = null; this.lock.p = 0; this.lock.locked = this.lock.hms = false; this.lock.keep = 0; this.hms = null; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
+    W.unlock(this.lock); this.lock.again = 0; this.hms = this.gaze = null; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
     this.ctrl.thr = 0.85; this.ctrl.ab = false; this.lastHitBy = null; this.lastHitT = -1e9; this.g = 1; this.flash = 0;
     this.gunIdle = 0; this.firing = false;
     this.hasSnap = false; this.corr.set(0, 0, 0); this.bay.fill(0); this.bayT.fill(0); this.cut(); this.fresh = true;
@@ -5537,9 +5543,14 @@ const MSL_DROP = 0.2;          // s of free fall after release before the motor 
 const MSL_SEE = 120 * DEG;     // in flight the seeker loses a target further off the missile's axis than this
 // Helmet sight: while the pilot looks around (pl.hms = line of sight), the lock cone of the missile table sits around the
 // eyes instead of the nose, as far off it as the seeker can look (radar missiles: as far as the radar scans).
-// `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `keep`: s a finished lock survives after the
-// eyes went back to the front; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view;
-const HMS = { hold: 12 * DEG, slack: 5 * DEG, keep: 3, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG };
+// `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `slack`: a lock holds this much further out than it can be
+// begun; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view
+const HMS = { hold: 12 * DEG, slack: 5 * DEG, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG };
+// The seeker of a player (s). Once the lock is complete it turns with its target wherever the nose goes, as far as it can look (`gim` of the missile table).
+// blink: how long an unfinished lock waits for a target that slips out of the cone; after that it runs backwards, in `fade` x the time it takes to build up;
+// hold: how long a complete one lives on without its target; turn: another aircraft has to be in the middle this long to take over (twice as long from a complete lock);
+// again: the key for the next target goes on through the list when it is pressed again within this time. AI pilots keep to simpler rules (lockBot): the game gets no harder
+const SEEK = { blink: 0.4, fade: 0.8, hold: 2, turn: 0.25, again: 4 };
 // "Three-nine" manoeuvre: a missile that a player keeps at the 3 or 9 o'clock position loses them. ang: how far from exactly
 // abeam still counts, time: s it has to stay there, fall: s until the progress is gone again. AI pilots cannot do this.
 const BEAM = { ang: 30 * DEG, time: 0.35, fall: 0.35 };
@@ -5640,10 +5651,10 @@ const W = {
     }
   },
   // ---------- radar / detection ----------
-  // seen when inside the all-round detection range, or inside radar range AND the radar's scan cone
+  // seen when inside the all-round detection range, or inside radar range AND the radar's scan cone; a player also keeps in sight whom the seeker holds
   detects(pl, t) {
     const P = pl.perf, d = _w1.subV(t.pos, pl.pos), dist = d.len();
-    if (dist <= P.detect) return true;
+    if (dist <= P.detect || (!pl.bot && pl.lock.t === t && pl.lock.p >= 1)) return true;
     if (pl.hms && dist <= HMS.see && Math.acos(clamp(d.dot(pl.hms) / (dist || 1), -1, 1)) <= HMS.eye) return true;
     if (!P.radar || dist > P.radar) return false;
     return Math.acos(clamp(d.dot(pl.fwd(_w2)) / (dist || 1), -1, 1)) <= P.scan;
@@ -5665,32 +5676,61 @@ const W = {
   // how far off the nose the helmet sight can lock with this missile
   hmsLimit(pl, M) { return M.type === 'ir' ? M.gimR : Math.min(M.gimR, pl.perf.scan); },
   // ---------- lock-on ----------
+  // pl.lock: t target, w missile, p how far its seeker has got (1 = locked), q the same for the other kind of missile, which stays on the target too. out, outQ: s since these two last
+  // saw it. hms: found with the eyes; cue: the seeker has been shown the target (by the eyes, the key or the other missile) and need not have it ahead; pin: chosen with the key
+  newLock() { return this.unlock({ w: null, had: [], again: 0 }); },
+  unlock(L) { L.t = L.next = null; L.p = L.q = L.out = L.outQ = L.turn = 0; L.locked = L.hms = L.cue = L.pin = false; return L; },
+  foe(pl, t) { return t !== pl && t.alive && !t.wreck && !(pl.team && t.team === pl.team); },
   updateLock(pl, dt, now) {
-    const L = pl.lock, w = pl.curW(), eyes = pl.hms, set = (t, hms) => { L.t = t; L.p = 0; L.locked = false; L.hms = hms; };
-    if (!pl.alive || !w || pl.mslLeft(w.m.type) <= 0) { set(null, false); L.w = w ? w.m : null; return; }
-    const M = w.m;
-    if (L.w !== M) { set(null, false); L.w = M; }
-    L.keep = eyes ? HMS.keep : Math.max(0, L.keep - dt);
+    const L = pl.lock, w = pl.curW(); if (!pl.alive || !w) { this.unlock(L); L.w = null; return; }
+    if (pl.bot) this.lockBot(pl, w.m, dt); else this.seek(pl, w.m, dt);
+  },
+  seek(pl, M, dt) {
+    const near = eyes => { const q = this.pickLock(pl, M, eyes), g = eyes && pl.gaze; return g && g !== q && g.pos.dist(pl.pos) <= M.range ? null : q; };   // while the head is on its way to somebody, nobody else will do
+    const L = pl.lock, eyes = pl.hms, armed = pl.mslLeft(M.type) > 0, W2 = M.type === 'ir' ? pl.def.wR : pl.def.wI, O = W2 && W2.m; L.again = Math.max(0, L.again - dt);
+    if (L.w !== M) { if (L.w === O) { [L.p, L.q] = [L.q, L.p]; [L.out, L.outQ] = [L.outQ, L.out]; if (L.q >= 1) L.cue = true; } else this.unlock(L); L.w = M; }
+    if (L.t && !(this.foe(pl, L.t) && Game.byKey.get(L.t.key) === L.t)) this.unlock(L);
     if (L.t) {
-      const t = L.t;
-      let ok = t.alive && !t.wreck && !(pl.team && t.team === pl.team) && Game.byKey.get(t.key) === t;
-      if (ok) {
-        const dist = t.pos.dist(pl.pos), off = this.offAngle(pl, t), side = off <= this.hmsLimit(pl, M) + HMS.slack;
-        const seen = !!eyes && side && this.offAngle(pl, t, eyes) <= HMS.hold, kept = L.hms && L.locked && L.keep > 0 && side;
-        ok = dist <= M.range && dist > 150 && (off <= M.fov1R || seen || kept) && (this.detects(pl, t) || (L.hms && dist <= HMS.see));
-        if (seen) L.hms = true;
-        else if (ok && eyes) { const q = this.pickLock(pl, M, eyes); if (q) set(q, true); }   // looking at somebody else: the eyes decide
-      }
-      if (!ok) set(null, false);
+      const t = L.t, dist = t.pos.dist(pl.pos), off = this.offAngle(pl, t), seen = !!eyes && off <= this.hmsLimit(pl, M) + HMS.slack && this.offAngle(pl, t, eyes) <= HMS.hold;
+      const sees = (X, done) => dist <= X.range && dist > 150 && (done ? off <= Math.max(X.gimR, X.fov1R) + HMS.slack
+        : (off <= X.fov1R || seen || (L.cue && off <= this.hmsLimit(pl, X) + HMS.slack)) && (this.detects(pl, t) || ((L.hms || L.cue) && dist <= HMS.see)));
+      if (seen) L.hms = true;
+      if (sees(M, L.p >= 1)) { L.out = 0; if (armed) L.p = Math.min(1, L.p + dt / lockTime(M, dist)); }
+      else if ((L.out += dt) > SEEK.hold && L.p >= 1) L.p = 0; else if (L.p < 1 && L.out > SEEK.blink) L.p = Math.max(0, L.p - dt / (lockTime(M, dist) * SEEK.fade));
+      if (O && L.q > 0 && sees(O, L.q >= 1)) L.outQ = 0; else if ((L.outQ += dt) > SEEK.hold) L.q = 0;
+      // somebody else is being looked at, or is ahead while this one is well outside the cone
+      const full = L.p >= 1, q = armed && (eyes ? !seen && pl.gaze !== t : !L.pin && off > (full ? Math.max(M.fov1R, 15 * DEG) : M.fov0R)) ? near(eyes) : null;
+      if (q && q !== t) { L.turn = L.next === q ? L.turn + dt : dt; L.next = q; if (L.turn >= (full ? 2 : 1) * SEEK.turn) this.take(L, q, !!eyes); } else { L.turn = 0; L.next = null; }
+      if (L.p <= 0 && L.q < 1 && L.out > 0) this.unlock(L);   // neither of the two has it any more
     }
-    if (!L.t) { const t = this.pickLock(pl, M, eyes); if (t) set(t, !!eyes); }
+    if (!L.t && armed) { const t = near(eyes); if (t) { this.take(L, t, !!eyes); L.p = Math.min(1, dt / lockTime(M, t.pos.dist(pl.pos))); } }
+    L.locked = armed && L.p >= 1;
+  },
+  take(L, t, eyes) { this.unlock(L); L.t = t; L.hms = eyes; },
+  // every enemy the seeker could be sent to at the moment, those in the middle of the view first
+  inReach(pl) {
+    const w = pl.curW(); if (!pl.alive || !w || pl.mslLeft(w.m.type) <= 0) return []; const M = w.m, lim = this.hmsLimit(pl, M), out = [];
+    for (const t of Game.planes) { if (!this.foe(pl, t)) continue; const d = t.pos.dist(pl.pos); if (d <= M.range && d > 150 && this.offAngle(pl, t) <= lim && this.detects(pl, t)) out.push([t, this.offAngle(pl, t, pl.hms) + d / M.range * 0.05]); }
+    return out.sort((a, b) => a[1] - b[1]).map(a => a[0]);
+  },
+  // the key for the target: the seeker goes to the enemy nearest to the middle of the view, wherever the nose points; pressed again, to the next one
+  nextTarget(pl) {
+    const L = pl.lock, C = this.inReach(pl); if (!L.again) L.had.length = 0; if (L.t && !L.had.includes(L.t)) L.had.push(L.t); L.again = SEEK.again;
+    let t = C.find(p => !L.had.includes(p)); if (!t) { t = C.find(p => p !== L.t) || (C.includes(L.t) ? L.t : null); L.had.length = 0; } if (!t) return null;
+    if (t !== L.t) this.take(L, t, false); L.had.push(t); L.cue = L.pin = true; return t;
+  },
+  // AI pilots: the target has to stay in the cone, otherwise it starts all over again
+  lockBot(pl, M, dt) {
+    const L = pl.lock; if (pl.mslLeft(M.type) <= 0 || L.w !== M) this.unlock(L); L.w = M; if (pl.mslLeft(M.type) <= 0) return;
+    if (L.t) { const t = L.t, d = t.pos.dist(pl.pos); if (!(this.foe(pl, t) && Game.byKey.get(t.key) === t && d <= M.range && d > 150 && this.offAngle(pl, t) <= M.fov1R && this.detects(pl, t))) this.unlock(L); }
+    if (!L.t) L.t = this.pickLock(pl, M, null);
     if (L.t) { L.p = Math.min(1, L.p + dt / lockTime(M, L.t.pos.dist(pl.pos))); L.locked = L.p >= 1; }
   },
   // the aircraft closest to the middle of the lock cone (around the nose, or around the pilot's eyes)
   pickLock(pl, M, eyes) {
     let best = null, bs = 1e9; const lim = eyes ? this.hmsLimit(pl, M) : 0;
     for (const t of Game.planes) {
-      if (t === pl || !t.alive || t.wreck || (pl.team && t.team === pl.team)) continue;
+      if (!this.foe(pl, t)) continue;
       const dist = t.pos.dist(pl.pos);
       if (dist > M.range || dist < 150) continue;
       const ang = this.offAngle(pl, t, eyes);
@@ -6776,7 +6816,7 @@ const Game = {
     const i = this.planes.indexOf(pl); if (i >= 0) this.planes.splice(i, 1);
     if (this.byKey.get(pl.key) === pl) this.byKey.delete(pl.key);
     this.brains.delete(pl);
-    for (const q of this.planes) if (q.lock.t === pl) { q.lock.t = null; q.lock.p = 0; q.lock.locked = false; }
+    for (const q of this.planes) if (q.lock.t === pl) W.unlock(q.lock);
     for (const m of W.missiles) if (m.target === pl) m.target = null;
   },
   rekey(oldPeer, newPeer) {
@@ -6990,6 +7030,7 @@ const Game = {
       const other = pl.wsel === 'ir' ? 'rad' : 'ir';
       if (other === 'ir' ? d.wI : d.wR) { pl.wsel = other; if (pl === this.me) AU.click(); }
     }
+    if (pl.ctrl.next) { pl.ctrl.next = false; const t = W.nextTarget(pl); if (pl === this.me) Input.turned(t, now); }
     const n = Math.max(1, Math.ceil(dt / 0.02));
     for (let i = 0; i < n; i++) pl.physics(dt / n);
     W.updateLock(pl, dt, now);
@@ -7149,7 +7190,7 @@ const MFD = {
     for (const { t, x, y, ally, a, lk } of L) {
       const col = ally ? this.C : this.RED, v = 10 + Math.min(12, t.speed * 0.026), sa = Math.sin(a), ca = Math.cos(a); n.begin().l(x + sa * 9, y - ca * 9, x + sa * v, y - ca * v).end(col, 0.9);
       Shape.stamp(c, Shape.of(t), x, y, 21, a, { halo: 'rgba(3,9,10,0.8)', body: ally ? 'rgba(30,104,138,0.9)' : 'rgba(146,30,22,0.9)', line: col, w: 0.9 });
-      if (lk) { if (K.locked || Math.floor(now / 160) % 2) this.corner(n.begin(), x, y, 13, 4.5).end(this.W, 1.2); const l = Math.hypot(x - cx, y - cy); if (l > 36) { c.setLineDash([2, 2.4]); n.begin().l(cx + (x - cx) / l * 19, cy + (y - cy) / l * 19, x - (x - cx) / l * 15, y - (y - cy) / l * 15).end('rgba(234,255,240,0.75)', 0.8); c.setLineDash([]); } }
+      if (lk) { if ((K.locked && K.out < 0.12) || Math.floor(now / 160) % 2) this.corner(n.begin(), x, y, 13, 4.5).end(this.W, 1.2); const l = Math.hypot(x - cx, y - cy); if (l > 36) { c.setLineDash([2, 2.4]); n.begin().l(cx + (x - cx) / l * 19, cy + (y - cy) / l * 19, x - (x - cx) / l * 15, y - (y - cy) / l * 15).end('rgba(234,255,240,0.75)', 0.8); c.setLineDash([]); } }
     }
     for (let i = L.length - 1; i >= 0; i--) { // how much higher or lower (km)
       const { t, x, y, ally, lk } = L[i], dy = t.pos.y - me.pos.y; if (Math.abs(dy) < 150) continue; const s = Math.min(9.9, Math.abs(dy) / 1000).toFixed(1), w = n.width(s, 7.2) + 7, g = lk ? 15 : 11, at = [[x + g, y - 4], [x - g - w, y - 4], [x - w / 2, y + g], [x - w / 2, y - g - 8], [x + g - 2, y + g - 3], [x + g - 2, y - g - 5], [x - g + 2 - w, y + g - 3], [x - g + 2 - w, y - g - 5]].find(p => free(p[0], p[1], p[0] + w, p[1] + 8)); if (!at) continue;
@@ -7182,16 +7223,16 @@ const MFD = {
     const t = (now / 1400) % 2, q = t < 1 ? 1 : -1, sw = x0 + w * (t < 1 ? t : 2 - t); c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip(); for (let i = 0; i < 8; i++) { c.fillStyle = `rgba(110,255,160,${(0.3 * (1 - i / 8) ** 1.6).toFixed(3)})`; c.fillRect(Math.min(sw - q * i * 4, sw - q * (i + 1) * 4), y0, 4, h); } n.begin().l(sw, y0, sw, y0 + h).end('rgba(170,255,200,0.8)', 1.2); c.restore();
     let T = null; const f = me.fwd(_a), yaw = Math.atan2(f.x, -f.z), busy = [], tags = [], L2 = [];
     for (const p of Game.planes) {
-      if (p === me || !p.alive || p.wreck) continue; const ally = me.team && p.team === me.team; if (!ally && !W.detects(me, p)) continue; const v = _b.subV(p.pos, me.pos), d = v.len(); v.irot(me.q); const az = Math.atan2(v.x, -v.z); if (Math.abs(az) > sc || d > rg) continue;
+      if (p === me || !p.alive || p.wreck) continue; const ally = me.team && p.team === me.team; if (!ally && !W.detects(me, p)) continue; const v = _b.subV(p.pos, me.pos), d = v.len(); v.irot(me.q); let az = Math.atan2(v.x, -v.z); if (L.t === p) az = clamp(az, -sc * 0.98, sc * 0.98); if (Math.abs(az) > sc || d > rg) continue;   // (the seeker turns farther than this page shows: its target waits at the edge)
       const tf = p.fwd(_b); L2.push({ t: p, ally, d, x: X(az), y: Y(d), a: Math.atan2(tf.x, -tf.z) - yaw });
     }
     this.apart('fcr', L2, 15, 18); for (const { t: p, ally, d, x, y, a } of L2) {
       Shape.stamp(c, Shape.of(p), x, y, 19, a, { halo: 'rgba(3,20,12,0.7)', body: ally ? 'rgba(30,104,138,0.9)' : '#4dff86', line: ally ? this.C : this.W, w: 0.8 });
-      if (L.t === p) { T = [p, d]; if (L.locked || Math.floor(now / 160) % 2) n.begin().l(x - 14, y - 9, x - 14, y + 9).l(x + 14, y - 9, x + 14, y + 9).end(L.locked ? this.W : this.Y, 1.8); } else tags.push([x, y, (p.pos.y / 1000).toFixed(1), ally]); const h = L.t === p ? 15 : 8; busy.push([x - h, y - 9, x + h, y + 9]);
+      if (L.t === p) { T = [p, d]; if ((L.locked && L.out < 0.12) || Math.floor(now / 160) % 2) n.begin().l(x - 14, y - 9, x - 14, y + 9).l(x + 14, y - 9, x + 14, y + 9).end(L.locked ? this.W : this.Y, 1.8); } else tags.push([x, y, (p.pos.y / 1000).toFixed(1), ally]); const h = L.t === p ? 15 : 8; busy.push([x - h, y - 9, x + h, y + 9]);
     }
     for (const [x, y, s, ally] of tags) { const w = n.width(s, 7) / 2, at = [[x, y + 14], [x, y - 14], [x + 11 + w, y], [x - 11 - w, y]].find(p => p[0] - w > x0 && p[0] + w < S - 28 && !busy.some(b => p[0] - w < b[2] && p[0] + w > b[0] && p[1] - 4 < b[3] && p[1] + 4 > b[1])); if (!at) continue; busy.push([at[0] - w, at[1] - 4, at[0] + w, at[1] + 4]); n.begin().t(s, at[0], at[1], 7, 'center').end(ally ? this.C : G, 1.05); }
     if (w2) { const y = Y(Math.min(rg, w2.m.range)); n.begin().p(x0 - 9, y - 4, x0 - 2, y, x0 - 9, y + 4).l(x0 - 5, y0 + h, x0 - 5, y + 4).end(G, 1.1); }   // reach of the selected missile
-    if (T) { const vc = W.closing(me, T[0]); n.begin().t((AC_TAG[T[0].def.id] || [])[1] || '', x0, S - 24, 8).t((T[1] / 1000).toFixed(1) + ' KM', x0, S - 10, 8).t((T[0].pos.y / 1000).toFixed(1) + ' ALT', cx + 6, S - 24, 8, 'center').t(Math.round(vc) + ' M/S', cx + 6, S - 10, 8, 'center').t(L.locked ? 'TRACK' : 'ACQ', S - 12, S - 17, 8, 'right').end(L.locked ? this.W : this.Y, 1.15); }
+    if (T) { const vc = W.closing(me, T[0]); n.begin().t((AC_TAG[T[0].def.id] || [])[1] || '', x0, S - 24, 8).t((T[1] / 1000).toFixed(1) + ' KM', x0, S - 10, 8).t((T[0].pos.y / 1000).toFixed(1) + ' ALT', cx + 6, S - 24, 8, 'center').t(Math.round(vc) + ' M/S', cx + 6, S - 10, 8, 'center').t(L.p < 1 ? 'ACQ' : L.out < 0.12 ? 'TRACK' : 'MEM', S - 12, S - 17, 8, 'right').end(L.locked ? this.W : this.Y, 1.15); }
     n.begin().t('FCR', 10, 12, 8.5).t(me.hms ? 'TWS HMS' : 'TWS HDN', cx, 12, 8.5, 'center').t('12 KM', S - 10, 12, 8.5, 'right').end(G, 1.15);
   },
   // where the missiles go in a drawing from above with `k` pixels per metre: at their stations, those side by side at least `w` apart
@@ -7565,9 +7606,9 @@ const HUD = {
     const W = this.W, H = this.H, small = this.small = Input.touch || W < 760 || H < 480, prop = !!me.st.prop; this.prop = prop;
     this.u = small ? clamp(H / 640, 0.62, 0.95) : clamp(H / 860, 0.74, 1.75); this.col = prop ? '#ffc46b' : '#5cff95'; this.dt = dt;
     this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive; this.eyes = Input.look.on && me.alive;
-    this.warns = []; this.bayR = null; if (me.alive) this.frame(me);
+    this.warns = []; this.bayR = null; if (me.alive) { this.frame(me); this.seeker(me, dt); } else { this.sk.key = ''; this.sk.a = 0; AU.setLock(0); }
     this.drawTargets(now, small); this.marks = [];
-    if (me.alive) { if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); } else AU.setLock(0);
+    if (me.alive) { if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); }
     this.blocks = []; if (me.alive && !this.inside) this.corners(me, now, small);
     this.drawFeed(now, small);
     this.drawHurts(now);
@@ -7578,7 +7619,14 @@ const HUD = {
     if (R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(me.fwd(_a), 1000), P) && P.on) { this.bx = P.x; this.by = P.y; this.nose = true; }
     if (this.inside) { F.x = this.bx; F.y = this.by; F.w = HUDG.w * this.ppx * 0.655; F.h = HUDG.up * this.ppx; F.u = Math.min(this.u, F.w / 172); const g = _b.set(0, (HUDG.up - HUDG.dn) * 0.3, -0.585).applyM(Cockpit.m); F.gx = this.bx; F.gy = this.by; if (R.project(g, P)) { F.gx = P.x; F.gy = P.y; } }
     else { F.x = W / 2; F.y = H * 0.5; F.u = this.u; F.w = Math.min(290 * this.u, W / 2 - (this.small ? 66 : 96)); if (Input.touch) F.w = Math.max(84, Math.min(F.w, W / 2 - UI.pad - 66 * this.u - 4)); F.h = H * 0.5 - (this.small ? 58 : 46); }   // phones: numbers left of the buttons, compass below the bar at the top
+    const u = F.u, h = (this.inside ? 74 : 104) * u, w = 80 * u, y = F.y - F.h + (this.inside ? 26 * u : 10);   // the scales and figures: no place for other lettering
+    this.scales = this.prop || this.small || (this.inside && !this.nose) ? [] : [[F.x - F.w - w, F.y - h - 30 * u, F.x - F.w + 4, F.y + h + 72 * u], [F.x + F.w - 34 * u, F.y - h, F.x + F.w + 12, F.y + h], [F.x + F.w + 10, F.y - h - 30 * u, F.x + F.w + w, F.y + h + 72 * u], [F.x - 154 * u, y - 22 * u, F.x + 154 * u, y + 29 * u]];
+    this.slot = [F.x - 36 * u, F.y - (this.inside ? 68 : 110) * u, F.x + 36 * u, F.y - (this.inside ? 48 : 86) * u];   // where the word for the lock is while it can't be at the target
   },
+  // nothing else there: neither scales nor displays, nor the edge of the screen, nor any of `more`
+  free([x0, y0, x1, y1], more = this.blocks) { const f = b => x1 <= b[0] || x0 >= b[2] || y1 <= b[1] || y0 >= b[3]; return x0 > 4 && x1 < this.W - 4 && y1 < this.H - 4 && this.scales.every(f) && more.every(f); },
+  // lettering that belongs somewhere else from now on fades out where it is and comes back there. o.on: its place, o.a: its brightness
+  shift(o, to) { if (o.on !== to) { o.a -= this.dt * 9; if (o.a <= 0) { o.on = to; o.a = 0; } } else o.a = Math.min(1, o.a + this.dt * 7); return o.on; },
   // ---------- jet HUD ----------
   drawSelf(now, small) {
     const c = this.c, me = Game.me, F = this.F, u = F.u, g = this.col, n = this.pen, P = this.tmp, dk = this.inside ? 0.3 : 0.4, f = me.fwd(_a).clone(), w = me.curW(), L = me.lock, lw = clamp(1.5 * u, 1.1, 2);
@@ -7612,8 +7660,8 @@ const HUD = {
     this.ladder(me, f, vx, vy, u, dk);
     // seeker limits: dashed = target must be inside to start a lock, thin = keep it inside while locking
     if (w && this.nose && !this.eyes && me.mslLeft(w.m.type) > 0) {
-      const r0 = Math.tan(w.m.fov0R) * this.ppx, r1 = Math.tan(w.m.fov1R) * this.ppx; c.setLineDash([4 * u, 7 * u]); n.begin().arc(this.bx, this.by, r0).end(L.t ? 'rgba(92,255,149,0.4)' : 'rgba(92,255,149,0.75)', 1.2); c.setLineDash([]);
-      if (L.t && r1 > r0 + 2) n.begin().arc(this.bx, this.by, r1).end('rgba(255,207,74,0.42)', 1.1);
+      const K = this.sk, r0 = Math.tan(w.m.fov0R) * this.ppx, r1 = Math.tan(w.m.fov1R) * this.ppx; c.setLineDash([4 * u, 7 * u]); n.begin().arc(this.bx, this.by, r0).end(`rgba(92,255,149,${(0.75 * K.rest).toFixed(3)})`, 1.2); c.setLineDash([]);
+      if (K.cone > 0.02 && r1 > r0 + 2) n.begin().arc(this.bx, this.by, r1).end(`rgba(255,207,74,${(0.42 * K.cone).toFixed(3)})`, 1.1);
     }
     this.zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs);
     this.gun(me, now, u, lw, dk);
@@ -7624,9 +7672,9 @@ const HUD = {
     const n = this.pen, k = sp / span; for (let d = Math.ceil((hdg - span) / 5) * 5; d <= hdg + span; d += 5) { const x = cx + (d - hdg) * k, dd = ((d % 360) + 360) % 360; n.l(x, y, x, y - (dd % 10 === 0 ? 8 : 4) * u); if (dd % 10 === 0 && Math.abs(x - cx) > 0) n.t(String(dd / 10).padStart(2, '0'), x, y - 16 * u, 9 * u, 'center'); }
     n.p(cx, y + 3 * u, cx - 5 * u, y + 11 * u, cx + 5 * u, y + 11 * u, cx, y + 3 * u).t(String(Math.round(hdg) % 360).padStart(3, '0'), cx, y + 21 * u, 11 * u, 'center');
   },
-  // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon
+  // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon. They keep clear of the target, its figures and words (`gap`)
   ladder(me, f, vx, vy, u, dk) {
-    const c = this.c, n = this.pen, P = this.tmp, P2 = this.tmp2, yaw = Math.atan2(-f.x, -f.z), pt = Math.asin(clamp(f.y, -1, 1)) * RAD, lim = (this.inside ? 0.92 : 1) * (this.small ? 120 : 168) * u, o = this.cam1 ? ZERO3 : _e.copy(me.pos).sub(R.cam.pos);
+    const c = this.c, n = this.pen, P = this.tmp, P2 = this.tmp2, yaw = Math.atan2(-f.x, -f.z), pt = Math.asin(clamp(f.y, -1, 1)) * RAD, lim = (this.inside ? 0.92 : 1) * (this.small ? 120 : 168) * u, o = this.cam1 ? ZERO3 : _e.copy(me.pos).sub(R.cam.pos), gap = this.gap, line = (a, b, c, d) => this.cut(a, b, c, d, gap, 3 * u);
     for (const neg of [0, 1]) {
       n.begin(); let any = false;
       for (let p = neg ? -85 : 0; p <= (neg ? -5 : 85); p += 5) {
@@ -7634,11 +7682,22 @@ const HUD = {
         if (!R.project(_b.copy(R.cam.pos).add(o).addS(dir, 1000), P) || !P.on) continue; const x = P.x, y = P.y; if (Math.hypot(x - vx, y - vy) > lim) continue;
         if (!R.project(_b.copy(R.cam.pos).add(o).addS(dir, 1000).addS(_d.set(Math.cos(yaw), 0, -Math.sin(yaw)), 40), P2)) continue;
         const dx = P2.x - x, dy = P2.y - y, l = Math.hypot(dx, dy) || 1, ax = dx / l, ay = dy / l, a0 = (p ? 26 : 30) * u, a1 = (p ? 68 : 150) * u, k = p > 0 ? 7 * u : -7 * u, a = Math.atan2(ay, ax); any = true;
-        n.l(x - ax * a1, y - ay * a1, x - ax * a0, y - ay * a0).l(x + ax * a0, y + ay * a0, x + ax * a1, y + ay * a1);
-        if (p) { n.l(x - ax * a1, y - ay * a1, x - ax * a1 - ay * k, y - ay * a1 + ax * k).l(x + ax * a1, y + ay * a1, x + ax * a1 - ay * k, y + ay * a1 + ax * k); if (!neg) for (const s of [1, -1]) { const X = x + ax * s * (a1 + 13 * u), Y = y + ay * s * (a1 + 13 * u); n.t(Math.abs(p), X, Y, 8.5 * u, 'center', a); this.marks.push([X - 9 * u, Y - 6 * u, X + 9 * u, Y + 6 * u]); } }
+        line(x - ax * a1, y - ay * a1, x - ax * a0, y - ay * a0); line(x + ax * a0, y + ay * a0, x + ax * a1, y + ay * a1);
+        if (p) { line(x - ax * a1, y - ay * a1, x - ax * a1 - ay * k, y - ay * a1 + ax * k); line(x + ax * a1, y + ay * a1, x + ax * a1 - ay * k, y + ay * a1 + ax * k); if (!neg) for (const s of [1, -1]) { const X = x + ax * s * (a1 + 13 * u), Y = y + ay * s * (a1 + 13 * u); if (gap.some(b => X > b[0] - 11 * u && X < b[2] + 11 * u && Y > b[1] - 8 * u && Y < b[3] + 8 * u)) continue; n.t(Math.abs(p), X, Y, 8.5 * u, 'center', a); this.marks.push([X - 9 * u, Y - 6 * u, X + 9 * u, Y + 6 * u]); } }
       }
       if (any) { if (neg) c.setLineDash([7 * u, 5 * u]); n.end(this.inside ? this.col : 'rgba(92,255,149,0.62)', 1.25, dk * 0.7); c.setLineDash([]); }
     }
+  },
+  // a line without the parts that lie inside the rectangles `gap` or closer than e to them
+  cut(x0, y0, x1, y1, gap, e, i = 0) {
+    const dx = x1 - x0, dy = y1 - y0;
+    for (; i < gap.length; i++) {
+      const b = gap[i]; let s = 0, t = 1;
+      for (const [p, d, lo, hi] of [[x0, dx, b[0] - e, b[2] + e], [y0, dy, b[1] - e, b[3] + e]]) if (Math.abs(d) < 1e-6) { if (p <= lo || p >= hi) t = 0; } else { const a = (lo - p) / d, c = (hi - p) / d; s = Math.max(s, Math.min(a, c)); t = Math.min(t, Math.max(a, c)); }
+      if (s >= t) continue;
+      if (s > 0) this.cut(x0, y0, x0 + dx * s, y0 + dy * s, gap, e, i + 1); if (t < 1) this.cut(x0 + dx * t, y0 + dy * t, x1, y1, gap, e, i + 1); return;
+    }
+    this.pen.l(x0, y0, x1, y1);
   },
   // launch zone scale for the selected missile, range and closure of the target, shoot cue
   zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs) {
@@ -7649,11 +7708,56 @@ const HUD = {
     n.t('F ' + (dist / 1000).toFixed(1), xb, y0 + ls, fs).t('T ' + flightTime(M, me.speed, dist * M.v / (M.v + Math.max(0, vc - me.speed))).toFixed(0) + 'S', xb, y0 + ls * 2, fs).end(L.locked ? '#eafff0' : this.col, lw, dk);
     if (!this.eyes && (this.inside || !this.small)) this.cue(me, now, this.F.x, this.F.y - (this.inside ? 58 : 98) * u, u);
   },
-  // state of the lock in one word; SHOOT flashes while the target is in range
+  // state of the lock in one word, below the symbol wherever that goes, or at (x, y) while the target is out of view. SHOOT: in range, going softly from white to green and back (and never fainter: it has to stand out from a cloud); MEM: the target is out of the seeker's sight, the lock lives on for a moment; TOO FAR: the other kind of missile still
+  // holds the target, this one can't reach it yet
   cue(me, now, x, y, u) {
-    const L = me.lock; if (!L.t) return; const hot = L.locked && L.t.pos.dist(me.pos) < L.w.range * 0.96;
-    const b = this.box, w = 34 * u; if (b && x + w > b[0] && x - w < b[2] && y + 11 * u > b[1] && y - 11 * u < b[3]) { x = (b[0] + b[2]) / 2; y = b[3] + 15 * u; }
-    if (!hot || Math.floor(now / 130) % 2 === 0) this.pen.begin().t(hot ? 'SHOOT' : L.locked ? 'LOCK' : 'ACQ', x, y, 15 * u, 'center').end(hot ? '#ffffff' : L.locked ? this.warn : this.col, clamp(1.9 * u, 1.3, 2.5), 0.4);
+    const L = me.lock; if (!L.t) return; const d = L.t.pos.dist(me.pos), hot = L.locked && L.out < 0.12 && d < L.w.range * 0.96, s = hot ? 'SHOOT' : L.locked ? (L.out < 0.12 ? 'LOCK' : 'MEM') : me.mslLeft(L.w.type) <= 0 ? 'TRACK' : d > L.w.range ? 'TOO FAR' : 'ACQ';
+    const K = this.sk, on = K.word.on, h = on ? 12.5 * this.u : 15 * u; if (on) { x = K.at[0]; y = K.at[1] + K.at[2] + 16 * this.u; }
+    const v = 0.5 + 0.5 * Math.cos(K.hit * 8), white = p => Math.round(lerp(p, 255, v));
+    this.c.globalAlpha = K.word.a; this.pen.begin().t(s, x, y, h, 'center').end(hot ? `rgb(${white(120)},255,${white(165)})` : L.locked ? this.warn : this.col, clamp((hot ? 2.1 : 1.8) * u, 1.3, 2.6), hot ? 0.75 : 0.45); this.c.globalAlpha = 1;
+  },
+  // ---------- the seeker ----------
+  // One symbol for the whole way to a lock, and it never jumps. With nothing to lock it is the ring in the middle (around the nose, or around the eyes). It glides onto the aircraft that is to
+  // be locked, closes round it while the lock builds up (infrared missiles: a ring in four parts, radar missiles: a box), stays on it, glides on to the next one, and back to the middle
+  // when the target is gone. at: where it is (x, y, radius); d, v: what is still missing to where it belongs, and how fast that shrinks (a spring: starts and arrives softly; once there it does not lag
+  // behind the aircraft at all); r1: radius at the end of the way; g: 0 .. 1 since it set out; sq: 0 ring .. 1 box; w: how far closed; wide: how much larger than the aircraft; c: 0 amber .. 1 green; hit: s since the lock was complete;
+  // rest, cone: brightness of the ring in the middle and of the cone the target has to stay in; word: is the word (SHOOT ...) below the symbol or at its place on the HUD; fig: distance and closing speed, right (1) or left (-1) of it
+  sk: { key: '', at: [0, 0, 0], d: [0, 0, 0], v: [0, 0, 0], r1: 0, g: 1, a: 0, sq: 0, w: 0.4, wide: 0, c: 0, pale: 0, hit: 9, full: false, rest: 1, cone: 0, col: '#ffcf4a', word: { on: false, a: 0 }, fig: { on: 1, a: 0 } }, nobody: 0,
+  seeker(me, dt) {
+    const K = this.sk, L = me.lock, W1 = me.curW(), M = W1 && W1.m, t = M ? L.t : null, u = this.u, P = this.tmp, to = r => 1 - Math.exp(-dt * r), done = !!t && L.p >= 1, lost = done && L.out > 0.12;
+    let x = this.bx, y = this.by, r = M ? Math.tan(M.fov0R) * this.ppx : 40 * u, home = this.nose, key = '';
+    if (this.eyes && R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(Input.look.dir, 1000), P) && P.on) { x = P.x; y = P.y; r = Math.max(r, 26 * u); home = true; }
+    K.cx = x; K.cy = y; K.cr = r; K.wide += ((t && !done ? 1 - smooth(0, 1, L.p) : 0) - K.wide) * to(14);
+    if (t) {
+      if (R.project(t.pos, P) && P.on) { key = t.key; x = P.x; y = P.y; r = Math.max(clamp(t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx, 8 * u, 64 * u) + 7 * u, 17 * u) * lerp(1.12, 1, K.sq) + 24 * u * K.wide; }
+      else { key = t.key + '>'; const e = this.rim(t.pos, 10 * u); x = e.x; y = e.y; r = 16 * u; }
+    }
+    if (K.key !== key) { // somewhere else to go: from where it is now
+      if (K.a < 0.02) { K.at = home ? [K.cx, K.cy, K.cr] : [x, y, r + 40 * u]; K.v.fill(0); K.w = 0.4; K.sq = K.c = 0; }
+      K.key = key; K.d = [K.at[0] - x, K.at[1] - y, K.at[2] - r]; K.g = K.fig.a = 0; K.fig.on = 1;
+      if (t && UI.prefs.hintT > 0 && !UI.toastT && !Input.touch && R.time > (this.hintAt || 0) && W.inReach(me).length > 1) { this.hintAt = R.time + 40; UI.prefs.hintT--; UI.save(); UI.toast('想改鎖另一架敵機，按 T（或按下滑鼠滾輪）'); }
+    }
+    const e = Math.exp(-16 * dt); [x, y, r].forEach((p, i) => { const f = K.v[i] + 16 * K.d[i]; K.d[i] = (K.d[i] + f * dt) * e; K.v[i] = (K.v[i] - 16 * f * dt) * e; K.at[i] = p + K.d[i]; }); K.g = Math.min(1, K.g + dt / 0.36); K.r1 = r; K.a = t ? Math.min(1, K.a + dt / 0.08) : Math.min(K.a, 1 - smooth(0.3, 1, K.g));
+    if (done && L.locked && !K.full) K.hit = 0; else K.hit += dt; K.full = done && L.locked;
+    K.sq += ((t && M.type !== 'ir' ? 1 : 0) - K.sq) * to(13); K.w += ((lost ? lerp(0.8, 0.2, L.out / SEEK.hold) : done ? 1 : t ? lerp(0.34, 0.9, L.p) : 0.4) - K.w) * to(18); K.c += ((done && !lost ? 1 : 0) - K.c) * to(16); K.pale += ((t && L.p <= 0 && L.out > 0.12 ? 1 : 0) - K.pale) * to(10);
+    K.rest += ((t ? 0.3 : 1) - K.rest) * to(9); K.cone += ((t && !done && !L.cue && !this.eyes ? 1 : 0) - K.cone) * to(9);
+    if (!t) K.word.a = 0; else { const F = this.F, X = K.at[0], Y = K.at[1] + K.at[2] + 16 * u; this.shift(K.word, key === t.key && this.free([X - 30 * u, Y - 9 * u, X + 30 * u, Y + 9 * u]) && (this.eyes || (Math.abs(X - F.x) < F.w - 45 * F.u && (!this.inside || Math.abs(Y - F.gy) < (HUDG.up + HUDG.dn) * this.ppx / 2 - 12 * F.u)))); }
+    const f = Math.max(0, 1 - K.hit / 0.25) * 0.8, mix = (a, g, p) => Math.round(lerp(lerp(lerp(a, g, K.c), p, K.pale), 255, f)); K.col = `rgb(${mix(255, 92, 176)},${mix(207, 255, 224)},${mix(74, 149, 196)})`;
+    AU.setLock(!t || (UI.paused && Game.kind === 'practice') || me.mslLeft(M.type) <= 0 || L.p <= 0 ? 0 : done ? 2 : 1, M && M.type, L.p, lost);
+  },
+  // four parts of a ring (sq = 0) or a box (sq = 1); w: how far they reach towards each other (1: closed)
+  clasp(n, x, y, r, sq, w) {
+    for (let i = 0; i < 4; i++) { const p = []; for (let j = -8; j <= 8; j++) { const a = (i + 0.5 + j / 16 * w) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), k = r / Math.max(Math.abs(c), Math.abs(s)) ** sq; p.push(x + c * k, y + s * k); } n.p(...p); }
+    return n;
+  },
+  drawSeeker(me, now, small) {
+    const K = this.sk, [x, y, r] = K.at, L = me.lock, c = this.c, n = this.pen, u = this.u, lost = L.p >= 1 && L.out > 0.12;
+    if (K.a > 0.01) {
+      c.globalAlpha = K.a * (lost ? 0.65 + 0.35 * Math.cos(L.out * 13) : 1); if (lost) c.setLineDash([5 * u, 5 * u]); this.clasp(n.begin(), x, y, r, K.sq, K.w).end(K.col, lerp(1.9, 2.4, K.c) * Math.max(1, u * 0.9), 0.35); c.setLineDash([]);
+      if (K.full && K.hit < 0.4 && !UI.prefs.reduceMotion) { const e = 1 - (1 - K.hit / 0.4) ** 2; c.globalAlpha = 0.5 * (1 - e) * K.a; this.clasp(n.begin(), x, y, r * (1 + 0.55 * e), K.sq, 1).end('#d6ffe4', 1.4); }   // complete: one ripple
+      c.globalAlpha = 1;
+    }
+    const ago = now - this.nobody; if (this.nobody && ago < 1500) { c.globalAlpha = Math.min(1, (1500 - ago) / 400); this.text(me.curW() && me.mslLeft(me.curW().m.type) <= 0 ? '飛彈補充中' : '這枚飛彈鎖得到的範圍內沒有敵機', K.cx, K.cy + K.cr + (this.eyes ? 56 : 24) * u, small ? 11 : 13 * clamp(u, 0.95, 1.4), this.warn, 'center', 600); c.globalAlpha = 1; }
   },
   // ---------- helmet sight ----------
   // Follows the pilot's eyes while looking around: aiming cross, lock ring of the selected missile, how far the eyes are off
@@ -7664,7 +7768,8 @@ const HUD = {
     if (this.inside && !T && !S.tgt && S.dir.dot(me.up(_b)) < -0.42) { n.begin().l(x - 9 * u, y, x - 3 * u, y).l(x + 3 * u, y, x + 9 * u, y).end('rgba(92,255,149,0.5)', lw); return; }   // eyes on the instruments: out of the way
     n.begin().l(x - 17 * u, y, x - 5 * u, y).l(x + 5 * u, y, x + 17 * u, y).l(x, y - 17 * u, x, y - 5 * u).l(x, y + 5 * u, x, y + 17 * u).end(g, lw, dk); let r = 40 * u;
     if (M) {
-      const lim = W.hmsLimit(me, M), far = off > lim; r = Math.max(Math.tan(M.fov0R) * this.ppx, 26 * u); c.setLineDash([4 * u, 7 * u]); n.begin().arc(x, y, r).end(far ? 'rgba(255,207,74,0.6)' : T ? 'rgba(92,255,149,0.45)' : 'rgba(92,255,149,0.85)', 1.3); c.setLineDash([]);
+      const lim = T && me.lock.p >= 1 ? Math.max(M.gimR, M.fov1R) : W.hmsLimit(me, M), far = off > lim;   // (a complete lock holds as far as the seeker turns)
+      r = Math.max(Math.tan(M.fov0R) * this.ppx, 26 * u); c.setLineDash([4 * u, 7 * u]); n.begin().arc(x, y, r).end(far ? 'rgba(255,207,74,0.6)' : `rgba(92,255,149,${(0.85 * Math.max(0.4, this.sk.rest)).toFixed(3)})`, 1.3); c.setLineDash([]);
       n.begin(); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; n.l(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + 8 * u), y + Math.sin(a) * (r + 8 * u)); } n.t('HMS ' + Math.round(off * RAD) + '°/' + Math.round(lim * RAD) + '°', x, y + r + 17 * u, 9.5 * u, 'center').end(far ? this.warn : g, lw * 0.9, dk);
       if (far) this.text(M.type === 'rad' && me.mI > 0 && off < me.def.wI.m.gimR ? (Input.touch ? '按「換彈」改用紅外線彈' : '按 Q 改用紅外線彈') : '離機頭太遠，鎖不到', x, y + r + 35 * u, small ? 11 : 13, this.warn, 'center', 600);
       if (!small) this.cue(me, now, x, y - r - 17 * u, u);
@@ -7818,11 +7923,11 @@ const HUD = {
     return out;
   },
   // ---------- targets (helmet display: visible in every direction) ----------
-  // Next to an aircraft: its type above, the distance below, nothing else. The target of the radar sits in corners (amber and closing in while the
-  // lock builds up, then green) with distance and closing speed beside them. The lettering comes last and looks for a free place
+  // Next to an aircraft: its type above, the distance below, nothing else. The target of the missile has the symbol of the seeker around it (see there), with
+  // distance and closing speed beside it. The lettering comes last and looks for a free place
   drawTargets(now, small) {
-    const c = this.c, me = Game.me, P = this.tmp, n = this.pen, u = this.u, offs = [], seen = []; this.box = null; const busy = this.busy = this.blocks.concat(this.marks), L = me.lock;
-    for (const t of Game.planes) {
+    const c = this.c, me = Game.me, P = this.tmp, n = this.pen, u = this.u, offs = [], seen = [], busy = this.busy = this.blocks.slice(), L = me.lock; this.gap = [];
+    for (const t of L.t ? Game.planes.filter(p => p !== L.t).concat(L.t) : Game.planes) {   // (the target last: it knows where the others are)
       if (t === me || !t.alive || t.wreck) continue;
       const ally = !!(me.team && t.team === me.team), lk = me.alive && L.t === t;
       // enemies only get a marker when my radar or eyes pick them up
@@ -7830,58 +7935,64 @@ const HUD = {
       const col = ally ? this.ally : this.foe, dist = R.cam.pos.dist(t.pos);
       if (!R.project(t.pos, P) || !P.on) { if (!ally) offs.push([t, dist]); continue; }
       const s = clamp(t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx, 8 * u, 64 * u), x = P.x, y = P.y, q = { t, ally, col, dist, x, y, s, lk };
-      if (lk) {
-        const on = L.locked, r1 = Math.max(s + 7 * u, 17 * u), r = on ? r1 : lerp(r1 + 44 * u, r1, smooth(0, 1, L.p)), g = on ? this.col : this.warn, X = x + r + 9 * u, fs = 9.6 * u, a = (dist / 1000).toFixed(1) + ' KM', b = Math.round(W.closing(me, t)) + ' M/S';
-        MFD.corner(n.begin(), x, y, r, Math.max(6 * u, r * 0.38)).end(g, (on ? 2.5 : 2) * Math.max(1, u * 0.9), 0.35);
-        if (!on) { c.fillStyle = 'rgba(0,10,6,0.5)'; c.fillRect(x - r, y + r + 5 * u, r * 2, 3 * u); c.fillStyle = g; c.fillRect(x - r, y + r + 5 * u, r * 2 * L.p, 3 * u); }
-        n.begin().t(a, X, y - 7.5 * u, fs).t(b, X, y + 7.5 * u, fs).end(g, clamp(1.5 * u, 1.2, 2), 0.45); q.s = r; this.box = [x - r, y - r - 18 * u, x + r, y + r + 8 * u]; busy.push([x - r, y - r, x + r, y + r + 8 * u], [X - 4, y - 14 * u, X + n.width(a.length > b.length ? a : b, fs) + 4, y + 14 * u]); AU.setLock(on ? 2 : 1, L.w && L.w.type);
+      if (lk) { // its symbol (seeker) glides here; the lettering makes room and the figures appear just as fast (k: the same spring, 16 / s for 0.36 s)
+        const K = this.sk, k = Math.min(1, (1 - (1 + 5.76 * K.g) * Math.exp(-5.76 * K.g)) / 0.978), r = q.s = lerp(s, K.r1, k), fs = 9.6 * u, a = (dist / 1000).toFixed(1) + ' KM', b = Math.round(W.closing(me, t)) + ' M/S', wf = n.width(a.length > b.length ? a : b, fs), h = 14 * u, side = i => [i > 0 ? x + r + 5 * u : x - r - 13 * u - wf, y - h, i > 0 ? x + r + 13 * u + wf : x - r - 5 * u, y + h];
+        const f0 = K.fig.on, on = this.shift(K.fig, !this.free(side(f0), busy) && this.free(side(-f0), busy) ? -f0 : f0), B = side(on), X = on > 0 ? x + r + 9 * u : x - r - 9 * u, al = on > 0 ? 'left' : 'right';
+        c.globalAlpha = k * K.a * K.fig.a; n.begin().t(a, X, y - 7.5 * u, fs, al).t(b, X, y + 7.5 * u, fs, al).end(K.col, clamp(1.5 * u, 1.2, 2), 0.45); c.globalAlpha = 1;
+        const O = [x - r, y - r, x + r, y + r + 2 * u], wd = [x - 30 * u, y + r + 6 * u, x + 30 * u, y + r + 26 * u]; this.gap.push(O, B); busy.push(O, B); if (K.word.on) { this.gap.push(wd); busy.push(wd); }
       } else { // far away an aircraft is no more than a dot: four short arcs around it
         const al = smooth(1100, 2400, dist) * (ally ? 0.6 : 0.95); if (al > 0.03) { c.globalAlpha = al; n.begin(); for (let i = 0; i < 4; i++) n.arc(x, y, 6.5 * u, i * Math.PI / 2 + 0.32, (i + 1) * Math.PI / 2 - 0.32); n.end(col, 1.25, 0.3); c.globalAlpha = 1; } busy.push([x - s, y - s, x + s, y + s]);
       }
       seen.push(q);
     }
-    if (!L.t || !me.alive) AU.setLock(0);
+    if (me.alive) this.drawSeeker(me, now, small); if (me.alive && L.t && !small && !this.eyes && !this.sk.word.on) { this.gap.push(this.slot); busy.push(this.slot); }
     const v = me.alive && !offs.length && !seen.some(q => !q.ally) && W.vector(me, now); if (v) { // nobody found yet: where the ground station has the nearest one
       const d = me.pos.dist(v.pos); if (R.project(v.pos, P) && P.on) { const x = P.x, y = P.y, r = 5.5 * u; n.begin().p(x, y - r, x + r, y, x, y + r, x - r, y, x, y - r).end('rgba(255,111,95,0.75)', 1.2, 0.3); this.text((d / 1000).toFixed(0) + ' km', x, y + 17 * u, small ? 11 : 11.5 * clamp(u, 0.95, 1.35), 'rgba(255,150,136,0.9)', 'center', 500); busy.push([x - 22 * u, y - r, x + 22 * u, y + 25 * u]); } else this.edgeArrow(v.pos, 'rgba(255,111,95,0.7)', 10 * u, now, false, d);
     }
     this.labels(seen, me, now, small);
-    offs.sort((a, b) => a[1] - b[1]);
-    offs.slice(0, 4).forEach(([t, d]) => this.edgeArrow(t.pos, L.t === t ? this.warn : this.foe, 10 * u, now, false, d));
+    offs.sort((a, b) => (b[0] === L.t) - (a[0] === L.t) || a[1] - b[1]);
+    offs.slice(0, 4).forEach(([t, d]) => this.edgeArrow(t.pos, L.t === t ? this.sk.col : this.foe, 10 * u, now, false, d, L.t === t ? 2.9 : 1.9));
   },
   // Places in order of preference: type above and distance below the aircraft, everything to the right, to the left, above, below. The nearest
   // ones choose first; a place that was good on the last picture is kept for a moment, so that nothing jumps about. Where nothing is free only the type stays
   labels(seen, me, now, small) {
     const F = this.F, u = this.u, k = small ? 0.9 : clamp(u, 0.95, 1.4), busy = this.busy, c = this.c, f1 = 12.5 * k, f2 = 12 * k, lh = 14.5 * k;
     if (F && me.alive && this.prop && this.nose) { const r = 0.0575 * this.ppx + 2; busy.push([this.bx - r, this.by - r, this.bx + r, this.by + r]); }   // the ring of the gunsight
-    if (F && me.alive && !small && !this.prop) { // the scales and figures of the HUD
-      const h = (this.inside ? 74 : 104) * F.u, w = 80 * F.u; if (!this.inside || this.nose) busy.push([F.x - F.w - w, F.y - h - 30 * F.u, F.x - F.w + 4, F.y + h + 72 * F.u], [F.x + F.w - 34 * F.u, F.y - h, F.x + F.w + 12, F.y + h], [F.x + F.w + 10, F.y - h - 30 * F.u, F.x + F.w + w, F.y + h + 72 * F.u]); { const y = F.y - F.h + (this.inside ? 26 * F.u : 10); if (!this.inside || this.nose) busy.push([F.x - 154 * F.u, y - 22 * F.u, F.x + 154 * F.u, y + 29 * F.u]); }
-      if (me.lock.t && !this.eyes) busy.push([F.x - 36 * F.u, F.y - (this.inside ? 68 : 110) * F.u, F.x + 36 * F.u, F.y - (this.inside ? 48 : 86) * F.u]);
-    }
+    if (me.alive) busy.push(...this.scales);
     const W1 = this.tw || (this.tw = new Map()), width = (s, font) => { const q = font + s; let w = W1.get(q); if (w === undefined) { if (W1.size > 600) W1.clear(); c.font = font; w = c.measureText(s).width; W1.set(q, w); } return w; };
     const A = `600 ${f1.toFixed(1)}px ${this.cjk}`, B = `500 ${f2.toFixed(1)}px ${this.cjk}`, hit = r => { let a = 0; for (const b of busy) { const x = Math.min(r[2], b[2]) - Math.max(r[0], b[0]), y = Math.min(r[3], b[3]) - Math.max(r[1], b[1]); if (x > 0 && y > 0) a += x * y; } if (r[0] < 4 || r[2] > this.W - 4 || r[1] < 50) a += 400; return a; };
-    seen.sort((a, b) => (b.lk - a.lk) || a.dist - b.dist);
+    seen.sort((a, b) => (b.lk - a.lk) || a.dist - b.dist); let lines = false;
     for (const q of seen) {
+      if (!q.lk && !lines) { lines = true; busy.push(...this.marks); }   // the figures of the pitch lines: they make way for the target of the radar, the others make way for them
       const { t, x, y, s } = q, L = [[(AC_TAG[t.def.id] || [t.def.name])[0], A]]; if (!q.lk) L.push([q.dist < 1000 ? Math.round(q.dist / 10) * 10 + ' m' : (q.dist / 1000).toFixed(q.dist < 9950 ? 1 : 0) + ' km', B]); if (t.invUntil > now) L.push(['重生保護', B]);
       for (const l of L) l.w = width(l[0], l[1]);
       const wa = L[0].w, wb = Math.max(0, ...L.slice(1).map(l => l.w)), wm = Math.max(wa, wb), n = L.length, g = s + 7 * k, mid = y - (n - 1) * lh / 2;
       // rectangles taken by each place, and where its first line goes
       const at = i => (i === 0 ? [[x - wa / 2, y - s - 3 - lh, x + wa / 2, y - s - 2]].concat(n > 1 ? [[x - wb / 2, y + s + 2, x + wb / 2, y + s + 2 + (n - 1) * lh]] : []) : i === 1 ? [[x + g, mid - lh / 2, x + g + wm, mid + (n - 0.5) * lh]] : i === 2 ? [[x - g - wm, mid - lh / 2, x - g, mid + (n - 0.5) * lh]] : i === 3 ? [[x - wm / 2, y - s - 3 - n * lh, x + wm / 2, y - s - 3]] : [[x - wm / 2, y + s + 3, x + wm / 2, y + s + 3 + n * lh]]);
       if (t.lab) { let a = 0; for (const r of at(0)) a += hit(r); if (a) t.labT = R.time; else if (R.time - (t.labT || 0) > 0.5) t.lab = 0; }
-      let best = 0, ba = 1e9; for (const i of [t.lab || 0, 0, 1, 2, 3, 4]) { let a = 0; for (const r of at(i)) a += hit(r); if (a < ba) { ba = a; best = i; } if (!a) break; }
+      let best = t.lab || 0, ba = 1e9; for (const i of [best, 0, 1, 2, 3, 4]) { let a = 0; for (const r of at(i)) a += hit(r); if (ba === 1e9) { ba = a; if (a < 40 * k * k) break; } else if (a < ba - (a && 60 * k * k)) { ba = a; best = i; } if (!a) break; }   // (just touching something, or hardly better elsewhere, is no reason to go there)
       t.lab = best; const bare = ba > 60 * k * k && !q.lk, R2 = at(best); for (const r of bare && !best ? R2.slice(0, 1) : R2) busy.push(r);
-      const al = best === 1 ? 'left' : best === 2 ? 'right' : 'center', X = best === 1 ? x + g : best === 2 ? x - g : x, y0 = best === 0 ? y - s - 2 - lh / 2 : best === 3 ? y - s - 3 - (n - 0.5) * lh : best === 4 ? y + s + 3 + lh / 2 : mid; let Y = y0;
-      c.textAlign = al; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,6,12,0.55)'; c.lineWidth = 2.4 * k; c.fillStyle = q.col; c.globalAlpha = q.ally ? 0.88 : 1;
-      for (let i = 0; i < (bare ? 1 : n); i++) { const l = L[i]; Y = best === 0 && i ? y + s + 2 + (i - 0.5) * lh : y0 + i * lh; c.font = l[1]; c.strokeText(l[0], X, Y); c.fillText(l[0], X, Y); } c.globalAlpha = 1;
-      const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!q.ally && t.local && hp < 1 && q.dist < 6000) { const w = 32 * k, bx = best === 1 ? X : best === 2 ? X - w : X - w / 2, by = q.lk && !best ? y - s - 3 - lh - 3 * k : Y + lh / 2 + 1; c.fillStyle = 'rgba(0,6,12,0.55)'; c.fillRect(bx - 0.5, by - 0.5, w + 1, 3 * k + 1); c.fillStyle = q.col; c.fillRect(bx, by, w * hp, 3 * k); }   // how much is left of a damaged one
+      const m = t.lm && R.time - t.lm.at < 0.25 ? t.lm : (t.lm = { on: best, a: 0, at: 0 }), w = this.shift(m, best); m.at = R.time; if (q.lk) this.gap.push(...at(w));
+      const y0 = w === 0 ? y - s - 2 - lh / 2 : w === 3 ? y - s - 3 - (n - 0.5) * lh : w === 4 ? y + s + 3 + lh / 2 : mid; let X = 0, Y = 0, end = 0;
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,6,12,0.55)'; c.lineWidth = 2.4 * k; c.fillStyle = q.col; c.globalAlpha = (q.ally ? 0.88 : 1) * m.a;
+      for (let i = 0; i < (bare ? 1 : n); i++) {
+        const l = L[i]; end = l.w; X = w === 1 ? x + g + l.w / 2 : w === 2 ? x - g - l.w / 2 : x; Y = w === 0 && i ? y + s + 2 + (i - 0.5) * lh : y0 + i * lh; c.font = l[1]; c.strokeText(l[0], X, Y); c.fillText(l[0], X, Y);
+      }
+      const hp = clamp((t.hp || 0) / t.st.hp, 0, 1); if (!q.ally && t.local && hp < 1 && q.dist < 6000) { const wd = 32 * k, bx = X + (w === 1 ? -end / 2 : w === 2 ? end / 2 - wd : -wd / 2), by = Y + (q.lk && !w ? -lh / 2 - 1 - 3 * k : lh / 2 + 1); c.fillStyle = 'rgba(0,6,12,0.55)'; c.fillRect(bx - 0.5, by - 0.5, wd + 1, 3 * k + 1); c.fillStyle = q.col; c.fillRect(bx, by, wd * hp, 3 * k); }   // how much is left of a damaged one
+      c.globalAlpha = 1;
     }
   },
   // the lowest place at x, not below y, that is not behind one of the displays
   above(x, y, r) { for (const b of this.blocks) if (x > b[0] - r && x < b[2] + r && y > b[1] - r) y = Math.min(y, b[1] - r); return y; },
-  edgeArrow(p, color, size, now, urgent, dist) {
-    const c = this.c, W = this.W, H = this.H, v = _b.subV(p, R.cam.pos).irot(R.cam.q); let ax = v.x, ay = -v.y; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
-    const rx = W * 0.5 - (this.small ? 40 : 60), ry = H * 0.5 - (this.small ? 44 : 64), k = 1 / Math.sqrt((ax / rx) ** 2 + (ay / ry) ** 2), x = W / 2 + ax * k, y = this.above(x, H / 2 + ay * k, size * 2.6), a = Math.atan2(ay, ax), z = urgent ? size * (1 + 0.18 * Math.sin(now * 0.02)) : size;
+  // the place at the edge of the picture that stands for something outside it, a: the direction from there
+  rim(p, size) {
+    const W = this.W, H = this.H, v = _b.subV(p, R.cam.pos).irot(R.cam.q); let ax = v.x, ay = -v.y; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
+    const rx = W * 0.5 - (this.small ? 40 : 60), ry = H * 0.5 - (this.small ? 44 : 64), k = 1 / Math.sqrt((ax / rx) ** 2 + (ay / ry) ** 2), x = W / 2 + ax * k; return { x, y: this.above(x, H / 2 + ay * k, size * 2.6), a: Math.atan2(ay, ax) };
+  },
+  edgeArrow(p, color, size, now, urgent, dist, gap = 1.9) {
+    const c = this.c, { x, y, a } = this.rim(p, size), z = urgent ? size * (1 + 0.18 * Math.sin(now * 0.02)) : size;
     c.beginPath(); c.moveTo(x + Math.cos(a) * z, y + Math.sin(a) * z); c.lineTo(x + Math.cos(a + 2.55) * z * 0.85, y + Math.sin(a + 2.55) * z * 0.85); c.lineTo(x - Math.cos(a) * z * 0.25, y - Math.sin(a) * z * 0.25); c.lineTo(x + Math.cos(a - 2.55) * z * 0.85, y + Math.sin(a - 2.55) * z * 0.85); c.closePath(); c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 3; c.stroke(); c.fillStyle = color; c.fill();
-    if (dist && !this.small) this.pen.begin().t((dist / 1000).toFixed(1), x - Math.cos(a) * size * 1.9, y - Math.sin(a) * size * 1.9, 7.5 * this.u, 'center').end(color, 1.1, 0.35);
+    if (dist && !this.small) this.pen.begin().t((dist / 1000).toFixed(1), x - Math.cos(a) * size * gap, y - Math.sin(a) * size * gap, 7.5 * this.u, 'center').end(color, 1.1, 0.35);
   },
   drawFeed(now, small) {
     const W = this.W - UI.notch[1], c = this.c, fs = small ? 11 : 12.5, h = small ? 19 : 23; let y = small ? 62 : 78;
@@ -8028,7 +8139,7 @@ const Input = {
     cv.addEventListener('mousedown', e => {
       if (!Game.active || UI.paused || !Game.me || !Game.me.alive) return;
       AU.init();
-      if (e.button === 0) this.lmb = true; else if (e.button === 2) this.rmb = true; else return;
+      if (e.button === 0) this.lmb = true; else if (e.button === 2) this.rmb = true; else if (e.button === 1) { this.edge.Mouse1 = true; this.wheelT = e.timeStamp || performance.now(); this.wheelDone = true; e.preventDefault(); } else return;   // (the wheel pressed down: some browsers would start to scroll, and turning it a little by accident is not meant to change the missile)
       if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock(true);
     });
     window.addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; if (e.button === 2) this.rmb = false; });
@@ -8133,6 +8244,7 @@ const Input = {
     if (hit('Space', 'KeyK')) c.msl = true;
     if (hit('KeyE', 'KeyX', 'KeyL')) c.flare = true;
     if (hit('KeyQ', 'KeyI') || this.wheelEdge) c.swap = true;
+    if (hit('KeyT', 'KeyU', 'Mouse1')) c.next = true;
     this.wheelEdge = false;
   },
   // ---------- free look and helmet sight ----------
@@ -8143,7 +8255,7 @@ const Input = {
     const S = this.look, D = this.drag, auto = this.on('KeyR') || this.on('KeyO') || this.tHms, alive = pl && pl.alive && !UI.paused;
     if (!D.on && D.left > 0 && !(pl && pl.lock.hms && pl.lock.t && !pl.lock.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
     const on = alive && (this.rmb || auto || D.left > 0);
-    if (!on) { S.on = S.auto = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) pl.hms = null; return; }
+    if (!on) { S.on = S.auto = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) pl.hms = pl.gaze = null; return; }
     if (!S.on) { S.on = true; S.dir.copy(CAM.vd); S.tgt = S.pt = null; S.push = 0; S.idle = 1; }
     if (auto && !S.auto) { S.push = 0; S.wait = 0; S.tgt = this.nearestFoe(pl); }
     S.auto = auto;
@@ -8166,7 +8278,11 @@ const Input = {
       if (Math.abs(az) > 158 * DEG && el < 62 * DEG) az = 158 * DEG * Math.sign(az);
       S.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).rot(pl.q);
     }
-    pl.hms = S.dir.norm();
+    pl.hms = S.dir.norm(); pl.gaze = S.tgt;
+  },
+  // the key for the next target: the seeker has gone to t (null: nobody in reach). Whoever is looking around looks there, too
+  turned(t, now) {
+    const S = this.look; if (t && S.on) { S.tgt = Game.me.gaze = t; S.push = 0; S.idle = 1; } AU.click(); HUD.nobody = t || !Game.me.curW() ? 0 : now; if (t) HUD.sk.hit = 0; if (t && UI.prefs.hintT) { UI.prefs.hintT = 0; UI.save(); }
   },
   // the enemy the head turns to: the one being locked, else the nearest one in sight (those in front count a little more)
   nearestFoe(pl) {
@@ -8393,7 +8509,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false,
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, blur: S.blur !== false, dof: S.dof !== false,
+      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, hintT: clamp(num(S.hintT, 3) | 0, 0, 3), blur: S.blur !== false, dof: S.dof !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
