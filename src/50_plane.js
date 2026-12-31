@@ -23,7 +23,7 @@ class Plane {
     this.lock = W.newLock(); // what the seeker of the chosen missile is doing
     this.salvo = null; // flares still to be thrown
     this.evaded = -1e9; // when a missile last lost this aircraft (only kept for the player)
-    this.hms = this.gaze = null; // where the pilot's eyes point (unit vector) while the helmet sight is in use, and the aircraft the head turns to by itself
+    this.hms = this.gaze = null; this.head = false; // where the seeker is to look (unit vector; null: straight ahead): where the pilot's eyes point (head: they look around), or where the mouse does; and the aircraft the head turns to by itself
     this.rLockKey = ''; this.rLockState = 0; // what a REMOTE aircraft reports it is locking (for warnings)
     this.lat = LAT;
     this.lastHitBy = null; this.lastHitT = -1e9; this.invUntil = 0; this.respawnAt = 0; this.g = 1; this.flash = 0;
@@ -63,7 +63,7 @@ class Plane {
     this.mR = d.wR ? d.wR.n : 0; this.mI = d.wI ? d.wI.n : 0; this.reloadR = 0; this.reloadI = 0;
     if (!this.curW()) this.wsel = d.wR ? 'rad' : 'ir';
     this.flareCdT = 0; this.flareT = 0; this.abFuel = P.abFuel; this.abLock = false; this.abOn = false; this.abK = 0;
-    W.unlock(this.lock); this.lock.again = 0; this.hms = this.gaze = null; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
+    W.unlock(this.lock); this.lock.again = 0; this.hms = this.gaze = null; this.head = false; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
     this.ctrl.thr = 0.85; this.ctrl.ab = false; this.lastHitBy = null; this.lastHitT = -1e9; this.g = 1; this.flash = 0;
     this.gunIdle = 0; this.firing = false;
     this.hasSnap = false; this.corr.set(0, 0, 0); this.bay.fill(0); this.bayT.fill(0); this.cut(); this.fresh = true;

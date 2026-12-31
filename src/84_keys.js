@@ -1,5 +1,5 @@
 // ===================== flying with the keyboard =====================
-// WASD and the arrow keys. What they do is set in UI.prefs.kmode:
+// W A S D, and the arrow keys as well if UI.prefs.karr is set (usually those turn the head, see Input.updateLook). What they do is set in UI.prefs.kmode:
 //   easy   left / right = turn there: rudder at once, the wings go over by themselves and the stick comes back; the climb angle is kept.
 //          down (S) = nose up, up (W) = nose down (UI.prefs.kinv: the other way round). Let go and the turn ends, the wings come level
 //          and the nose stays where it points
@@ -11,15 +11,14 @@ const Keys = {
   dir: new V3(0, 0, -1), nose: new V3(0, 0, -1), lx: 0, ly: 0,   // where the camera looks (easy), the nose at the last picture, how far it looks into the turn
   codes: { KeyA: 1, KeyD: 1, KeyW: 1, KeyS: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1 },
   // is this one of the keys that steer?
-  steers(code) { return !!this.codes[code] && (UI.prefs.kmode !== 'old' || code[0] === 'A' && code !== 'KeyA'); },
+  steers(code) { return !!this.codes[code] && (UI.prefs.kmode === 'old' ? code[0] === 'A' : code[0] === 'K' || UI.prefs.karr); },
   reset() { this.x = this.y = this.tHeld = this.pHeld = 0; this.move.set(0, 0, 0); this.holding = this.turning = false; this.aid = null; },
   // the keys take over: the camera goes on from where it looks (from) towards the nose
   takeOver(pl, from) { this.reset(); this.nose.set(0, 0, -1).rot(pl.q); this.dir.copy(from || this.nose); this.lx = this.ly = 0; },
   // what is pressed at the moment (d: Input): x right, y nose up
   read(d) {
-    const old = UI.prefs.kmode === 'old', up = UI.prefs.kinv ? 1 : -1;
-    this.x = (d.on('ArrowRight') || (!old && d.on('KeyD')) ? 1 : 0) - (d.on('ArrowLeft') || (!old && d.on('KeyA')) ? 1 : 0);
-    this.y = ((d.on('ArrowUp') || (!old && d.on('KeyW')) ? 1 : 0) - (d.on('ArrowDown') || (!old && d.on('KeyS')) ? 1 : 0)) * up;
+    const old = UI.prefs.kmode === 'old', arr = old || UI.prefs.karr, up = UI.prefs.kinv ? 1 : -1, k = (a, b) => ((arr && d.on(a)) || (!old && d.on(b)) ? 1 : 0);
+    this.x = k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA'); this.y = (k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS')) * up;
   },
   // roll command that brings the bank to where it should be, err to go (radians, + = further right), without swinging past it
   bank(pl, err, dt) {

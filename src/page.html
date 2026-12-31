@@ -432,12 +432,13 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
       <label class="field"><span class="note">滑鼠靈敏度</span><input type="range" class="range" id="sensIn" min="0.3" max="2.5" step="0.1"></label>
-      <div class="field"><span class="note">操縱方式</span><div class="seg" id="schemeSeg"><button type="button" data-v="mouse">滑鼠＋鍵盤</button><button type="button" data-v="keys">只用鍵盤</button></div></div>
+      <div class="field"><span class="note">操縱方式</span><div class="seg" id="schemeSeg"><button type="button" data-v="mouse">滑鼠瞄準</button><button type="button" data-v="keys">全鍵盤</button></div><p class="note" id="schemeNote"></p></div>
       <div class="field"><span class="note">鍵盤怎麼飛</span><div class="seg" id="kmodeSeg"><button type="button" data-v="easy">簡單</button><button type="button" data-v="stick">直接操縱桿</button><button type="button" data-v="old">舊版</button></div><p class="note" id="kmodeNote"></p></div>
       <div class="field"><span class="note">出擊時的視角</span><div class="seg" id="viewSeg"><button type="button" data-v="0">機外追蹤</button><button type="button" data-v="1">座艙</button></div></div>
       <div class="field"><span class="note">機外鏡頭離飛機多遠</span><div class="seg" id="distSeg"><button type="button" data-v="0">近</button><button type="button" data-v="1">中</button><button type="button" data-v="2">遠</button></div></div>
       <label class="toggle"><input type="checkbox" id="invIn">滑鼠上下反轉</label>
-      <label class="toggle"><input type="checkbox" id="kinvIn">鍵盤上下對調（W／↑ 變成抬頭）</label>
+      <label class="toggle"><input type="checkbox" id="kinvIn">鍵盤上下對調（W 變成抬頭）</label>
+      <label class="toggle"><input type="checkbox" id="karrIn">方向鍵也用來飛（不勾：方向鍵是轉頭看）</label>
       <label class="toggle"><input type="checkbox" id="kaidIn">鍵盤瞄準輔助（機頭快對準時自動跟住敵機）</label>
       <label class="toggle"><input type="checkbox" id="motionIn">減少畫面晃動</label>
       <label class="toggle"><input type="checkbox" id="blurIn">動態模糊（像電影鏡頭）</label>
@@ -454,13 +455,15 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
   <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <h2><span id="helpTitle">操作方式</span><small>CONTROLS</small></h2>
     <dl class="keys" id="keysList">
-      <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（起飛後滑鼠會自動鎖定；沒有的話點一下畫面。Esc 放開並開選單）。滑鼠和鍵盤可以隨時輪流用，誰最後動就聽誰的</dd>
-      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或 <kbd>↑↓←→</kbd></dt><dd>只用鍵盤飛：A／D 左轉、右轉，S 抬頭、W 低頭。飛機會自己傾斜和拉桿，放開就自動改平、朝著原來的方向直飛；輕點一下是微調，按住 S 可以翻一整圈。想要更直接的操縱，或讓 W／S 變回油門，可以在設定的「鍵盤怎麼飛」改</dd>
+      <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動飛向哪裡，鎖定用的虛線圈也跟著滑鼠走（起飛後滑鼠會自動鎖定；沒有的話點一下畫面。Esc 放開並開選單）。滑鼠和鍵盤可以隨時輪流用，誰最後動就聽誰的</dd>
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>用鍵盤飛：A／D 左轉、右轉，S 抬頭、W 低頭。飛機會自己傾斜和拉桿，放開就自動改平、朝著原來的方向直飛；輕點一下是微調，按住 S 可以翻一整圈。想要更直接的操縱，或讓 W／S 變回油門，可以在設定的「鍵盤怎麼飛」改</dd>
+      <dt><kbd>G</kbd></dt><dd>切換「滑鼠瞄準」和「全鍵盤」。全鍵盤時飛機只聽 WASD，滑鼠直接轉頭看（頭瞄），不用按住任何鍵；停一下、眼前沒有敵機就自己轉回前方</dd>
+      <dt><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dt><dd>轉頭看（頭瞄），不用滑鼠也不用按住別的鍵：把虛線圈移到敵機上就會鎖定，頭會停在它身上並自己跟著；再按方向鍵就離開。想用方向鍵飛的話，在設定打開「方向鍵也用來飛」</dd>
       <dt><kbd>左鍵</kbd><kbd>F</kbd><kbd>J</kbd></dt><dd>機砲</dd>
-      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：先把敵機放進虛線圈，黃色的圈會自己滑過去套住它並慢慢收緊，提示音也越來越急；變成綠色（鎖定完成）就可以發射。鎖定完成後會自動跟著目標，不用一直對準：飛彈的導引頭轉得到的角度內都有效，短暫看不到也會記住 2 秒</dd>
-      <dt><kbd>T</kbd><kbd>U</kbd><kbd>按下滾輪</kbd></dt><dd>改鎖另一架敵機：每按一次換下一架，從離機頭最近的開始</dd>
-      <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭，飛機照原方向飛。看向敵機、把它放進虛線圈就能鎖定，不用轉機頭；放開後鎖定還在，可以先看回前方再發射</dd>
-      <dt><kbd>R</kbd><kbd>O</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）</dd>
+      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：虛線圈一套到敵機，鎖定符號就會跳上去變成綠色、出現 SHOOT（約 0.1–0.2 秒），這時就可以發射。鎖定後會自動跟著目標，不用一直對準：飛彈的導引頭轉得到的角度內都有效，短暫看不到也會記住 2 秒</dd>
+      <dt><kbd>T</kbd><kbd>U</kbd><kbd>按下滾輪</kbd></dt><dd>改鎖另一架敵機：每按一次換下一架，從離準星最近的開始</dd>
+      <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭（手移多少就轉多少），飛機照原方向飛。看向敵機、虛線圈套到就鎖定，不用轉機頭；放開後鎖定還在，可以先看回前方再發射</dd>
+      <dt><kbd>R</kbd><kbd>O</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）。用鍵盤飛的時候點一下就好，再點一下看回前方</dd>
       <dt><kbd>Q</kbd><kbd>I</kbd><kbd>滾輪</kbd></dt><dd>切換雷達彈（遠）和紅外線彈（近），鎖定的目標會留著</dd>
       <dt><kbd>E</kbd><kbd>L</kbd></dt><dd>熱焰彈：按一次灑出一整排，有機會把飛彈騙走。飛彈在 3.5 公里內才有效，冷卻 1.5 秒</dd>
       <dt><kbd>警告聲</kbd></dt><dd>嗶嗶聲越急代表越危險。慢慢交替的兩個音：有敵機正在瞄準你。快一倍：已經被鎖定，隨時會發射。很急促：飛彈來了。最急：飛彈不到 2 秒就會打到</dd>

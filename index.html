@@ -401,7 +401,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 c894e</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 c00c1</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -438,17 +438,18 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 c894e</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 c00c1</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
       <label class="field"><span class="note">滑鼠靈敏度</span><input type="range" class="range" id="sensIn" min="0.3" max="2.5" step="0.1"></label>
-      <div class="field"><span class="note">操縱方式</span><div class="seg" id="schemeSeg"><button type="button" data-v="mouse">滑鼠＋鍵盤</button><button type="button" data-v="keys">只用鍵盤</button></div></div>
+      <div class="field"><span class="note">操縱方式</span><div class="seg" id="schemeSeg"><button type="button" data-v="mouse">滑鼠瞄準</button><button type="button" data-v="keys">全鍵盤</button></div><p class="note" id="schemeNote"></p></div>
       <div class="field"><span class="note">鍵盤怎麼飛</span><div class="seg" id="kmodeSeg"><button type="button" data-v="easy">簡單</button><button type="button" data-v="stick">直接操縱桿</button><button type="button" data-v="old">舊版</button></div><p class="note" id="kmodeNote"></p></div>
       <div class="field"><span class="note">出擊時的視角</span><div class="seg" id="viewSeg"><button type="button" data-v="0">機外追蹤</button><button type="button" data-v="1">座艙</button></div></div>
       <div class="field"><span class="note">機外鏡頭離飛機多遠</span><div class="seg" id="distSeg"><button type="button" data-v="0">近</button><button type="button" data-v="1">中</button><button type="button" data-v="2">遠</button></div></div>
       <label class="toggle"><input type="checkbox" id="invIn">滑鼠上下反轉</label>
-      <label class="toggle"><input type="checkbox" id="kinvIn">鍵盤上下對調（W／↑ 變成抬頭）</label>
+      <label class="toggle"><input type="checkbox" id="kinvIn">鍵盤上下對調（W 變成抬頭）</label>
+      <label class="toggle"><input type="checkbox" id="karrIn">方向鍵也用來飛（不勾：方向鍵是轉頭看）</label>
       <label class="toggle"><input type="checkbox" id="kaidIn">鍵盤瞄準輔助（機頭快對準時自動跟住敵機）</label>
       <label class="toggle"><input type="checkbox" id="motionIn">減少畫面晃動</label>
       <label class="toggle"><input type="checkbox" id="blurIn">動態模糊（像電影鏡頭）</label>
@@ -465,13 +466,15 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
   <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <h2><span id="helpTitle">操作方式</span><small>CONTROLS</small></h2>
     <dl class="keys" id="keysList">
-      <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動轉向哪裡（起飛後滑鼠會自動鎖定；沒有的話點一下畫面。Esc 放開並開選單）。滑鼠和鍵盤可以隨時輪流用，誰最後動就聽誰的</dd>
-      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或 <kbd>↑↓←→</kbd></dt><dd>只用鍵盤飛：A／D 左轉、右轉，S 抬頭、W 低頭。飛機會自己傾斜和拉桿，放開就自動改平、朝著原來的方向直飛；輕點一下是微調，按住 S 可以翻一整圈。想要更直接的操縱，或讓 W／S 變回油門，可以在設定的「鍵盤怎麼飛」改</dd>
+      <dt><kbd>滑鼠</kbd></dt><dd>指向哪裡，飛機就自動飛向哪裡，鎖定用的虛線圈也跟著滑鼠走（起飛後滑鼠會自動鎖定；沒有的話點一下畫面。Esc 放開並開選單）。滑鼠和鍵盤可以隨時輪流用，誰最後動就聽誰的</dd>
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>用鍵盤飛：A／D 左轉、右轉，S 抬頭、W 低頭。飛機會自己傾斜和拉桿，放開就自動改平、朝著原來的方向直飛；輕點一下是微調，按住 S 可以翻一整圈。想要更直接的操縱，或讓 W／S 變回油門，可以在設定的「鍵盤怎麼飛」改</dd>
+      <dt><kbd>G</kbd></dt><dd>切換「滑鼠瞄準」和「全鍵盤」。全鍵盤時飛機只聽 WASD，滑鼠直接轉頭看（頭瞄），不用按住任何鍵；停一下、眼前沒有敵機就自己轉回前方</dd>
+      <dt><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dt><dd>轉頭看（頭瞄），不用滑鼠也不用按住別的鍵：把虛線圈移到敵機上就會鎖定，頭會停在它身上並自己跟著；再按方向鍵就離開。想用方向鍵飛的話，在設定打開「方向鍵也用來飛」</dd>
       <dt><kbd>左鍵</kbd><kbd>F</kbd><kbd>J</kbd></dt><dd>機砲</dd>
-      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：先把敵機放進虛線圈，黃色的圈會自己滑過去套住它並慢慢收緊，提示音也越來越急；變成綠色（鎖定完成）就可以發射。鎖定完成後會自動跟著目標，不用一直對準：飛彈的導引頭轉得到的角度內都有效，短暫看不到也會記住 2 秒</dd>
-      <dt><kbd>T</kbd><kbd>U</kbd><kbd>按下滾輪</kbd></dt><dd>改鎖另一架敵機：每按一次換下一架，從離機頭最近的開始</dd>
-      <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭，飛機照原方向飛。看向敵機、把它放進虛線圈就能鎖定，不用轉機頭；放開後鎖定還在，可以先看回前方再發射</dd>
-      <dt><kbd>R</kbd><kbd>O</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）</dd>
+      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：虛線圈一套到敵機，鎖定符號就會跳上去變成綠色、出現 SHOOT（約 0.1–0.2 秒），這時就可以發射。鎖定後會自動跟著目標，不用一直對準：飛彈的導引頭轉得到的角度內都有效，短暫看不到也會記住 2 秒</dd>
+      <dt><kbd>T</kbd><kbd>U</kbd><kbd>按下滾輪</kbd></dt><dd>改鎖另一架敵機：每按一次換下一架，從離準星最近的開始</dd>
+      <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭（手移多少就轉多少），飛機照原方向飛。看向敵機、虛線圈套到就鎖定，不用轉機頭；放開後鎖定還在，可以先看回前方再發射</dd>
+      <dt><kbd>R</kbd><kbd>O</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）。用鍵盤飛的時候點一下就好，再點一下看回前方</dd>
       <dt><kbd>Q</kbd><kbd>I</kbd><kbd>滾輪</kbd></dt><dd>切換雷達彈（遠）和紅外線彈（近），鎖定的目標會留著</dd>
       <dt><kbd>E</kbd><kbd>L</kbd></dt><dd>熱焰彈：按一次灑出一整排，有機會把飛彈騙走。飛彈在 3.5 公里內才有效，冷卻 1.5 秒</dd>
       <dt><kbd>警告聲</kbd></dt><dd>嗶嗶聲越急代表越危險。慢慢交替的兩個音：有敵機正在瞄準你。快一倍：已經被鎖定，隨時會發射。很急促：飛彈來了。最急：飛彈不到 2 秒就會打到</dd>
@@ -5141,7 +5144,7 @@ class Plane {
     this.lock = W.newLock(); // what the seeker of the chosen missile is doing
     this.salvo = null; // flares still to be thrown
     this.evaded = -1e9; // when a missile last lost this aircraft (only kept for the player)
-    this.hms = this.gaze = null; // where the pilot's eyes point (unit vector) while the helmet sight is in use, and the aircraft the head turns to by itself
+    this.hms = this.gaze = null; this.head = false; // where the seeker is to look (unit vector; null: straight ahead): where the pilot's eyes point (head: they look around), or where the mouse does; and the aircraft the head turns to by itself
     this.rLockKey = ''; this.rLockState = 0; // what a REMOTE aircraft reports it is locking (for warnings)
     this.lat = LAT;
     this.lastHitBy = null; this.lastHitT = -1e9; this.invUntil = 0; this.respawnAt = 0; this.g = 1; this.flash = 0;
@@ -5181,7 +5184,7 @@ class Plane {
     this.mR = d.wR ? d.wR.n : 0; this.mI = d.wI ? d.wI.n : 0; this.reloadR = 0; this.reloadI = 0;
     if (!this.curW()) this.wsel = d.wR ? 'rad' : 'ir';
     this.flareCdT = 0; this.flareT = 0; this.abFuel = P.abFuel; this.abLock = false; this.abOn = false; this.abK = 0;
-    W.unlock(this.lock); this.lock.again = 0; this.hms = this.gaze = null; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
+    W.unlock(this.lock); this.lock.again = 0; this.hms = this.gaze = null; this.head = false; this.salvo = null; this.invUntil = now + 3000; this.rate.set(0, 0, 0);
     this.ctrl.thr = 0.85; this.ctrl.ab = false; this.lastHitBy = null; this.lastHitT = -1e9; this.g = 1; this.flash = 0;
     this.gunIdle = 0; this.firing = false;
     this.hasSnap = false; this.corr.set(0, 0, 0); this.bay.fill(0); this.bayT.fill(0); this.cut(); this.fresh = true;
@@ -5541,16 +5544,19 @@ function steerTo(pl, target, ctrl, aggr = 1) {
 // ===================== guns, missiles, flares, radar & lock-on =====================
 const MSL_DROP = 0.2;          // s of free fall after release before the motor lights
 const MSL_SEE = 120 * DEG;     // in flight the seeker loses a target further off the missile's axis than this
-// Helmet sight: while the pilot looks around (pl.hms = line of sight), the lock cone of the missile table sits around the
-// eyes instead of the nose, as far off it as the seeker can look (radar missiles: as far as the radar scans).
+// Helmet sight: the lock cone of the missile table sits around the pilot's line of sight (pl.hms) instead of the nose, as far off it as the
+// seeker can look (radar missiles: as far as the radar scans). That is where the eyes point while the pilot looks around (pl.head), and with
+// the mouse in charge simply where the mouse points, no button needed.
 // `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `slack`: a lock holds this much further out than it can be
 // begun; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view
 const HMS = { hold: 12 * DEG, slack: 5 * DEG, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG };
-// The seeker of a player (s). Once the lock is complete it turns with its target wherever the nose goes, as far as it can look (`gim` of the missile table).
+// The seeker of a player (s). quick: an aircraft in the ring is locked in this part of the time in the missile table, 0.08 to 0.25 s (the user, 2026-12-31: as in War Thunder, once the
+// helmet sight is on it the missile can go). Once the lock is complete it turns with its target wherever the nose goes, as far as it can look (`gim` of the missile table).
 // blink: how long an unfinished lock waits for a target that slips out of the cone; after that it runs backwards, in `fade` x the time it takes to build up;
-// hold: how long a complete one lives on without its target; turn: another aircraft has to be in the middle this long to take over (twice as long from a complete lock);
-// again: the key for the next target goes on through the list when it is pressed again within this time. AI pilots keep to simpler rules (lockBot): the game gets no harder
-const SEEK = { blink: 0.4, fade: 0.8, hold: 2, turn: 0.25, again: 4 };
+// hold: how long a complete one lives on without its target; turn: another aircraft that comes into the middle by itself has to stay there this long to take over (twice as long
+// from a complete lock), rest: one on which the eyes, or the mouse, have just come to rest only this long;
+// again: the key for the next target goes on through the list when it is pressed again within this time. AI pilots keep to simpler rules and to the times of the table (lockBot): the game gets no harder
+const SEEK = { quick: 0.125, blink: 0.4, fade: 6, hold: 2, turn: 0.25, rest: 0.03, again: 4 };
 // "Three-nine" manoeuvre: a missile that a player keeps at the 3 or 9 o'clock position loses them. ang: how far from exactly
 // abeam still counts, time: s it has to stay there, fall: s until the progress is gone again. AI pilots cannot do this.
 const BEAM = { ang: 30 * DEG, time: 0.35, fall: 0.35 };
@@ -5678,7 +5684,7 @@ const W = {
   // ---------- lock-on ----------
   // pl.lock: t target, w missile, p how far its seeker has got (1 = locked), q the same for the other kind of missile, which stays on the target too. out, outQ: s since these two last
   // saw it. hms: found with the eyes; cue: the seeker has been shown the target (by the eyes, the key or the other missile) and need not have it ahead; pin: chosen with the key
-  newLock() { return this.unlock({ w: null, had: [], again: 0 }); },
+  newLock() { return this.unlock({ w: null, had: [], again: 0, eye: new V3(), from: null, way: 0, spd: 0 }); },
   unlock(L) { L.t = L.next = null; L.p = L.q = L.out = L.outQ = L.turn = 0; L.locked = L.hms = L.cue = L.pin = false; return L; },
   foe(pl, t) { return t !== pl && t.alive && !t.wreck && !(pl.team && t.team === pl.team); },
   updateLock(pl, dt, now) {
@@ -5687,7 +5693,7 @@ const W = {
   },
   seek(pl, M, dt) {
     const near = eyes => { const q = this.pickLock(pl, M, eyes), g = eyes && pl.gaze; return g && g !== q && g.pos.dist(pl.pos) <= M.range ? null : q; };   // while the head is on its way to somebody, nobody else will do
-    const L = pl.lock, eyes = pl.hms, armed = pl.mslLeft(M.type) > 0, W2 = M.type === 'ir' ? pl.def.wR : pl.def.wI, O = W2 && W2.m; L.again = Math.max(0, L.again - dt);
+    const L = pl.lock, eyes = pl.hms, armed = pl.mslLeft(M.type) > 0, rest = this.rests(pl, L, dt), W2 = M.type === 'ir' ? pl.def.wR : pl.def.wI, O = W2 && W2.m; L.again = Math.max(0, L.again - dt);
     if (L.w !== M) { if (L.w === O) { [L.p, L.q] = [L.q, L.p]; [L.out, L.outQ] = [L.outQ, L.out]; if (L.q >= 1) L.cue = true; } else this.unlock(L); L.w = M; }
     if (L.t && !(this.foe(pl, L.t) && Game.byKey.get(L.t.key) === L.t)) this.unlock(L);
     if (L.t) {
@@ -5695,18 +5701,24 @@ const W = {
       const sees = (X, done) => dist <= X.range && dist > 150 && (done ? off <= Math.max(X.gimR, X.fov1R) + HMS.slack
         : (off <= X.fov1R || seen || (L.cue && off <= this.hmsLimit(pl, X) + HMS.slack)) && (this.detects(pl, t) || ((L.hms || L.cue) && dist <= HMS.see)));
       if (seen) L.hms = true;
-      if (sees(M, L.p >= 1)) { L.out = 0; if (armed) L.p = Math.min(1, L.p + dt / lockTime(M, dist)); }
-      else if ((L.out += dt) > SEEK.hold && L.p >= 1) L.p = 0; else if (L.p < 1 && L.out > SEEK.blink) L.p = Math.max(0, L.p - dt / (lockTime(M, dist) * SEEK.fade));
+      if (sees(M, L.p >= 1)) { L.out = 0; if (armed) L.p = Math.min(1, L.p + dt / (lockTime(M, dist) * SEEK.quick)); }
+      else if ((L.out += dt) > SEEK.hold && L.p >= 1) L.p = 0; else if (L.p < 1 && L.out > SEEK.blink) L.p = Math.max(0, L.p - dt / (lockTime(M, dist) * SEEK.quick * SEEK.fade));
       if (O && L.q > 0 && sees(O, L.q >= 1)) L.outQ = 0; else if ((L.outQ += dt) > SEEK.hold) L.q = 0;
-      // somebody else is being looked at, or is ahead while this one is well outside the cone
-      const full = L.p >= 1, q = armed && (eyes ? !seen && pl.gaze !== t : !L.pin && off > (full ? Math.max(M.fov1R, 15 * DEG) : M.fov0R)) ? near(eyes) : null;
-      if (q && q !== t) { L.turn = L.next === q ? L.turn + dt : dt; L.next = q; if (L.turn >= (full ? 2 : 1) * SEEK.turn) this.take(L, q, !!eyes); } else { L.turn = 0; L.next = null; }
+      // somebody else: the eyes have just come to rest on them, or they have been ahead for a while with this one well outside the cone
+      const full = L.p >= 1, q = armed && (eyes ? pl.gaze !== t : !L.pin && off > (full ? Math.max(M.fov1R, 15 * DEG) : M.fov0R)) ? near(eyes) : null, other = !!q && q !== t, a = other && eyes ? this.offAngle(pl, q, eyes) : 9;
+      const now = rest && a < 0.5 * this.offAngle(pl, t, eyes) && (pl.head || !L.pin || a < 2.5 * DEG);   // (one chosen with the key is only given up for somebody right under the mouse)
+      if (other && (now || !eyes || (!seen && (pl.head || !L.pin)))) { L.turn = L.next === q ? L.turn + dt : dt; L.next = q; if (L.turn >= (now ? SEEK.rest : (full ? 2 : 1) * SEEK.turn)) this.take(L, q, !!eyes); } else { L.turn = 0; L.next = null; }
       if (L.p <= 0 && L.q < 1 && L.out > 0) this.unlock(L);   // neither of the two has it any more
     }
-    if (!L.t && armed) { const t = near(eyes); if (t) { this.take(L, t, !!eyes); L.p = Math.min(1, dt / lockTime(M, t.pos.dist(pl.pos))); } }
+    if (!L.t && armed) { const t = near(eyes); if (t) { this.take(L, t, !!eyes); L.p = Math.min(1, dt / (lockTime(M, t.pos.dist(pl.pos)) * SEEK.quick)); } }
     L.locked = armed && L.p >= 1;
   },
   take(L, t, eyes) { this.unlock(L); L.t = t; L.hms = eyes; },
+  // The eyes (or the mouse) have just been moved and have come to rest: whoever is there is meant. Not so somebody who was only swept over, or flies into the ring by himself
+  rests(pl, L, dt) {
+    const e = pl.hms, on = e ? (pl.head ? 1 : 2) : 0; if (!e || L.from !== on) { L.way = L.spd = 0; if (e) L.eye.copy(e); } L.from = on; if (!e) return false;
+    const a = Math.acos(clamp(L.eye.dot(e), -1, 1)); L.eye.copy(e); L.way = L.way * Math.exp(-dt / 0.3) + a; L.spd += (a / dt - L.spd) * (1 - Math.exp(-dt / 0.03)); return L.way > 2.5 * DEG && L.spd < 35 * DEG;
+  },
   // every enemy the seeker could be sent to at the moment, those in the middle of the view first
   inReach(pl) {
     const w = pl.curW(); if (!pl.alive || !w || pl.mslLeft(w.m.type) <= 0) return []; const M = w.m, lim = this.hmsLimit(pl, M), out = [];
@@ -7165,7 +7177,7 @@ const MFD = {
     }
     // edge of the arena, hatched on the outside
     const B = WORLD.B, edge = this.sides(me, range, to, (q, tk) => { n.begin().p(...q).end('rgba(255,206,90,0.95)', 1.3); n.begin(); for (let i = 0; i < tk.length; i += 4) n.l(tk[i], tk[i + 1], tk[i + 2], tk[i + 3]); n.end('rgba(255,206,90,0.5)', 0.8); });
-    if (me.hms) { const a = Math.atan2(me.hms.x, -me.hms.z) - yaw, r = rr(HMS.see); n.begin().l(cx + Math.sin(a) * 20, cy - Math.cos(a) * 20, cx + Math.sin(a) * r, cy - Math.cos(a) * r).arc(cx + Math.sin(a) * (r + 4), cy - Math.cos(a) * (r + 4), 4).end(this.C, 1.3); }   // where the helmet points
+    if (me.head && me.hms) { const a = Math.atan2(me.hms.x, -me.hms.z) - yaw, r = rr(HMS.see); n.begin().l(cx + Math.sin(a) * 20, cy - Math.cos(a) * 20, cx + Math.sin(a) * r, cy - Math.cos(a) * r).arc(cx + Math.sin(a) * (r + 4), cy - Math.cos(a) * (r + 4), 4).end(this.C, 1.3); }   // where the helmet points
     c.restore();
     // compass rose
     n.begin(); for (let d = 0; d < 360; d += 5) { const a = (d - hd) * DEG + N, l = d % 10 ? 2.4 : d % 30 ? 4 : 6; n.l(cx + Math.cos(a) * R0, cy + Math.sin(a) * R0, cx + Math.cos(a) * (R0 - l), cy + Math.sin(a) * (R0 - l)); } n.end(G, 0.8);
@@ -7233,7 +7245,7 @@ const MFD = {
     for (const [x, y, s, ally] of tags) { const w = n.width(s, 7) / 2, at = [[x, y + 14], [x, y - 14], [x + 11 + w, y], [x - 11 - w, y]].find(p => p[0] - w > x0 && p[0] + w < S - 28 && !busy.some(b => p[0] - w < b[2] && p[0] + w > b[0] && p[1] - 4 < b[3] && p[1] + 4 > b[1])); if (!at) continue; busy.push([at[0] - w, at[1] - 4, at[0] + w, at[1] + 4]); n.begin().t(s, at[0], at[1], 7, 'center').end(ally ? this.C : G, 1.05); }
     if (w2) { const y = Y(Math.min(rg, w2.m.range)); n.begin().p(x0 - 9, y - 4, x0 - 2, y, x0 - 9, y + 4).l(x0 - 5, y0 + h, x0 - 5, y + 4).end(G, 1.1); }   // reach of the selected missile
     if (T) { const vc = W.closing(me, T[0]); n.begin().t((AC_TAG[T[0].def.id] || [])[1] || '', x0, S - 24, 8).t((T[1] / 1000).toFixed(1) + ' KM', x0, S - 10, 8).t((T[0].pos.y / 1000).toFixed(1) + ' ALT', cx + 6, S - 24, 8, 'center').t(Math.round(vc) + ' M/S', cx + 6, S - 10, 8, 'center').t(L.p < 1 ? 'ACQ' : L.out < 0.12 ? 'TRACK' : 'MEM', S - 12, S - 17, 8, 'right').end(L.locked ? this.W : this.Y, 1.15); }
-    n.begin().t('FCR', 10, 12, 8.5).t(me.hms ? 'TWS HMS' : 'TWS HDN', cx, 12, 8.5, 'center').t('12 KM', S - 10, 12, 8.5, 'right').end(G, 1.15);
+    n.begin().t('FCR', 10, 12, 8.5).t(me.head ? 'TWS HMS' : 'TWS HDN', cx, 12, 8.5, 'center').t('12 KM', S - 10, 12, 8.5, 'right').end(G, 1.15);
   },
   // where the missiles go in a drawing from above with `k` pixels per metre: at their stations, those side by side at least `w` apart
   stations(vm, k, w) {
@@ -7608,7 +7620,7 @@ const HUD = {
     this.ppx = (H / 2) / Math.tan(R.cam.fov / 2); this.inside = CAM.mode === 1 && me.alive && !small; this.cam1 = CAM.mode === 1 && me.alive; this.eyes = Input.look.on && me.alive;
     this.warns = []; this.bayR = null; if (me.alive) { this.frame(me); this.seeker(me, dt); } else { this.sk.key = ''; this.sk.a = 0; AU.setLock(0); }
     this.drawTargets(now, small); this.marks = [];
-    if (me.alive) { if (prop) this.drawSight(me, now, small); else this.drawSelf(now, small); this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); }
+    if (me.alive) { if (prop) this.drawSight(me, now, small); else { this.drawSelf(now, small); if (!this.eyes) this.ring(me); } this.drawAim(me); if (this.eyes) this.helmet(me, now, small); this.warnings(me, now, small); }
     this.blocks = []; if (me.alive && !this.inside) this.corners(me, now, small);
     this.drawFeed(now, small);
     this.drawHurts(now);
@@ -7658,11 +7670,6 @@ const HUD = {
     n.t((me.vel.y >= 0 ? '+' : '-') + Math.abs(Math.round(me.vel.y)), xb, ty - (small ? 26 : half / u + 16) * u, fs);
     n.end(g, lw, dk);
     this.ladder(me, f, vx, vy, u, dk);
-    // seeker limits: dashed = target must be inside to start a lock, thin = keep it inside while locking
-    if (w && this.nose && !this.eyes && me.mslLeft(w.m.type) > 0) {
-      const K = this.sk, r0 = Math.tan(w.m.fov0R) * this.ppx, r1 = Math.tan(w.m.fov1R) * this.ppx; c.setLineDash([4 * u, 7 * u]); n.begin().arc(this.bx, this.by, r0).end(`rgba(92,255,149,${(0.75 * K.rest).toFixed(3)})`, 1.2); c.setLineDash([]);
-      if (K.cone > 0.02 && r1 > r0 + 2) n.begin().arc(this.bx, this.by, r1).end(`rgba(255,207,74,${(0.42 * K.cone).toFixed(3)})`, 1.1);
-    }
     this.zone(me, now, xr, ty, half, u, lw, dk, xb, y0, ls, fs);
     this.gun(me, now, u, lw, dk);
     c.restore();
@@ -7672,9 +7679,9 @@ const HUD = {
     const n = this.pen, k = sp / span; for (let d = Math.ceil((hdg - span) / 5) * 5; d <= hdg + span; d += 5) { const x = cx + (d - hdg) * k, dd = ((d % 360) + 360) % 360; n.l(x, y, x, y - (dd % 10 === 0 ? 8 : 4) * u); if (dd % 10 === 0 && Math.abs(x - cx) > 0) n.t(String(dd / 10).padStart(2, '0'), x, y - 16 * u, 9 * u, 'center'); }
     n.p(cx, y + 3 * u, cx - 5 * u, y + 11 * u, cx + 5 * u, y + 11 * u, cx, y + 3 * u).t(String(Math.round(hdg) % 360).padStart(3, '0'), cx, y + 21 * u, 11 * u, 'center');
   },
-  // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon. They keep clear of the target, its figures and words (`gap`)
+  // pitch lines that stay fixed to the horizon; solid above, dashed below, tips point to the horizon. They keep clear of the target, its figures and words (`gap`), and of the scales at both sides: the nose may be 40 degrees from where the mouse points
   ladder(me, f, vx, vy, u, dk) {
-    const c = this.c, n = this.pen, P = this.tmp, P2 = this.tmp2, yaw = Math.atan2(-f.x, -f.z), pt = Math.asin(clamp(f.y, -1, 1)) * RAD, lim = (this.inside ? 0.92 : 1) * (this.small ? 120 : 168) * u, o = this.cam1 ? ZERO3 : _e.copy(me.pos).sub(R.cam.pos), gap = this.gap, line = (a, b, c, d) => this.cut(a, b, c, d, gap, 3 * u);
+    const c = this.c, n = this.pen, P = this.tmp, P2 = this.tmp2, yaw = Math.atan2(-f.x, -f.z), pt = Math.asin(clamp(f.y, -1, 1)) * RAD, lim = (this.inside ? 0.92 : 1) * (this.small ? 120 : 168) * u, o = this.cam1 ? ZERO3 : _e.copy(me.pos).sub(R.cam.pos), gap = this.inside ? this.gap : this.gap.concat(this.scales), line = (a, b, c, d) => this.cut(a, b, c, d, gap, 3 * u);
     for (const neg of [0, 1]) {
       n.begin(); let any = false;
       for (let p = neg ? -85 : 0; p <= (neg ? -5 : 85); p += 5) {
@@ -7717,17 +7724,17 @@ const HUD = {
     this.c.globalAlpha = K.word.a; this.pen.begin().t(s, x, y, h, 'center').end(hot ? `rgb(${white(120)},255,${white(165)})` : L.locked ? this.warn : this.col, clamp((hot ? 2.1 : 1.8) * u, 1.3, 2.6), hot ? 0.75 : 0.45); this.c.globalAlpha = 1;
   },
   // ---------- the seeker ----------
-  // One symbol for the whole way to a lock, and it never jumps. With nothing to lock it is the ring in the middle (around the nose, or around the eyes). It glides onto the aircraft that is to
+  // One symbol for the whole way to a lock, and it never jumps. With nothing to lock it is the ring in the middle (around the mouse or the eyes, or around the nose while the keys fly). It glides onto the aircraft that is to
   // be locked, closes round it while the lock builds up (infrared missiles: a ring in four parts, radar missiles: a box), stays on it, glides on to the next one, and back to the middle
   // when the target is gone. at: where it is (x, y, radius); d, v: what is still missing to where it belongs, and how fast that shrinks (a spring: starts and arrives softly; once there it does not lag
   // behind the aircraft at all); r1: radius at the end of the way; g: 0 .. 1 since it set out; sq: 0 ring .. 1 box; w: how far closed; wide: how much larger than the aircraft; c: 0 amber .. 1 green; hit: s since the lock was complete;
-  // rest, cone: brightness of the ring in the middle and of the cone the target has to stay in; word: is the word (SHOOT ...) below the symbol or at its place on the HUD; fig: distance and closing speed, right (1) or left (-1) of it
-  sk: { key: '', at: [0, 0, 0], d: [0, 0, 0], v: [0, 0, 0], r1: 0, g: 1, a: 0, sq: 0, w: 0.4, wide: 0, c: 0, pale: 0, hit: 9, full: false, rest: 1, cone: 0, col: '#ffcf4a', word: { on: false, a: 0 }, fig: { on: 1, a: 0 } }, nobody: 0,
+  // rest: brightness of the ring in the middle; far: the mouse points further off the nose than the seeker can look; word: is the word (SHOOT ...) below the symbol or at its place on the HUD; fig: distance and closing speed, right (1) or left (-1) of it
+  sk: { key: '', at: [0, 0, 0], d: [0, 0, 0], v: [0, 0, 0], r1: 0, g: 1, a: 0, sq: 0, w: 0.4, wide: 0, c: 0, pale: 0, hit: 9, full: false, rest: 1, far: 0, home: false, col: '#ffcf4a', word: { on: false, a: 0 }, fig: { on: 1, a: 0 } }, nobody: 0,
   seeker(me, dt) {
     const K = this.sk, L = me.lock, W1 = me.curW(), M = W1 && W1.m, t = M ? L.t : null, u = this.u, P = this.tmp, to = r => 1 - Math.exp(-dt * r), done = !!t && L.p >= 1, lost = done && L.out > 0.12;
     let x = this.bx, y = this.by, r = M ? Math.tan(M.fov0R) * this.ppx : 40 * u, home = this.nose, key = '';
-    if (this.eyes && R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(Input.look.dir, 1000), P) && P.on) { x = P.x; y = P.y; r = Math.max(r, 26 * u); home = true; }
-    K.cx = x; K.cy = y; K.cr = r; K.wide += ((t && !done ? 1 - smooth(0, 1, L.p) : 0) - K.wide) * to(14);
+    if (me.hms) { home = R.project(_b.copy(this.cam1 ? R.cam.pos : me.pos).addS(me.hms, 1000), P) && P.on; if (home) { x = P.x; y = P.y; r = Math.max(r, 26 * u); } }
+    K.home = !!home; K.far += ((M && me.hms && !(done && !lost) && Math.acos(clamp(me.hms.dot(me.fwd(_a)), -1, 1)) > W.hmsLimit(me, M) ? 1 : 0) - K.far) * to(9); K.cx = x; K.cy = y; K.cr = r; K.wide += ((t && !done ? 1 - smooth(0, 1, L.p) : 0) - K.wide) * to(14);
     if (t) {
       if (R.project(t.pos, P) && P.on) { key = t.key; x = P.x; y = P.y; r = Math.max(clamp(t.model.radius * 0.8 / Math.max(1, P.w) * this.ppx, 8 * u, 64 * u) + 7 * u, 17 * u) * lerp(1.12, 1, K.sq) + 24 * u * K.wide; }
       else { key = t.key + '>'; const e = this.rim(t.pos, 10 * u); x = e.x; y = e.y; r = 16 * u; }
@@ -7737,13 +7744,19 @@ const HUD = {
       K.key = key; K.d = [K.at[0] - x, K.at[1] - y, K.at[2] - r]; K.g = K.fig.a = 0; K.fig.on = 1;
       if (t && UI.prefs.hintT > 0 && !UI.toastT && !Input.touch && R.time > (this.hintAt || 0) && W.inReach(me).length > 1) { this.hintAt = R.time + 40; UI.prefs.hintT--; UI.save(); UI.toast('想改鎖另一架敵機，按 T（或按下滑鼠滾輪）'); }
     }
-    const e = Math.exp(-16 * dt); [x, y, r].forEach((p, i) => { const f = K.v[i] + 16 * K.d[i]; K.d[i] = (K.d[i] + f * dt) * e; K.v[i] = (K.v[i] - 16 * f * dt) * e; K.at[i] = p + K.d[i]; }); K.g = Math.min(1, K.g + dt / 0.36); K.r1 = r; K.a = t ? Math.min(1, K.a + dt / 0.08) : Math.min(K.a, 1 - smooth(0.3, 1, K.g));
+    // (there in about 0.15 s, when the lock is complete)
+    const h = 30, e = Math.exp(-h * dt); [x, y, r].forEach((p, i) => { const f = K.v[i] + h * K.d[i]; K.d[i] = (K.d[i] + f * dt) * e; K.v[i] = (K.v[i] - h * f * dt) * e; K.at[i] = p + K.d[i]; }); K.g = Math.min(1, K.g + dt / 0.2); K.r1 = r; K.a = t ? Math.min(1, K.a + dt / 0.08) : Math.min(K.a, 1 - smooth(0.3, 1, K.g));
     if (done && L.locked && !K.full) K.hit = 0; else K.hit += dt; K.full = done && L.locked;
-    K.sq += ((t && M.type !== 'ir' ? 1 : 0) - K.sq) * to(13); K.w += ((lost ? lerp(0.8, 0.2, L.out / SEEK.hold) : done ? 1 : t ? lerp(0.34, 0.9, L.p) : 0.4) - K.w) * to(18); K.c += ((done && !lost ? 1 : 0) - K.c) * to(16); K.pale += ((t && L.p <= 0 && L.out > 0.12 ? 1 : 0) - K.pale) * to(10);
-    K.rest += ((t ? 0.3 : 1) - K.rest) * to(9); K.cone += ((t && !done && !L.cue && !this.eyes ? 1 : 0) - K.cone) * to(9);
-    if (!t) K.word.a = 0; else { const F = this.F, X = K.at[0], Y = K.at[1] + K.at[2] + 16 * u; this.shift(K.word, key === t.key && this.free([X - 30 * u, Y - 9 * u, X + 30 * u, Y + 9 * u]) && (this.eyes || (Math.abs(X - F.x) < F.w - 45 * F.u && (!this.inside || Math.abs(Y - F.gy) < (HUDG.up + HUDG.dn) * this.ppx / 2 - 12 * F.u)))); }
+    K.sq += ((t && M.type !== 'ir' ? 1 : 0) - K.sq) * to(13); K.w += ((lost ? lerp(0.8, 0.2, L.out / SEEK.hold) : done ? 1 : t ? lerp(0.34, 0.9, L.p) : 0.4) - K.w) * to(26); K.c += ((done && !lost ? 1 : 0) - K.c) * to(24); K.pale += ((t && L.p <= 0 && L.out > 0.12 ? 1 : 0) - K.pale) * to(10);
+    K.rest += ((t ? 0.3 : 1) - K.rest) * to(9);
+    if (!t) K.word.a = 0; else { const F = this.F, X = K.at[0], Y = K.at[1] + K.at[2] + 16 * u; this.shift(K.word, key === t.key && this.free([X - 30 * u, Y - 9 * u, X + 30 * u, Y + 9 * u]) && (me.hms || (Math.abs(X - F.x) < F.w - 45 * F.u && (!this.inside || Math.abs(Y - F.gy) < (HUDG.up + HUDG.dn) * this.ppx / 2 - 12 * F.u)))); }
     const f = Math.max(0, 1 - K.hit / 0.25) * 0.8, mix = (a, g, p) => Math.round(lerp(lerp(lerp(a, g, K.c), p, K.pale), 255, f)); K.col = `rgb(${mix(255, 92, 176)},${mix(207, 255, 224)},${mix(74, 149, 196)})`;
     AU.setLock(!t || (UI.paused && Game.kind === 'practice') || me.mslLeft(M.type) <= 0 || L.p <= 0 ? 0 : done ? 2 : 1, M && M.type, L.p, lost);
+  },
+  // how far the seeker sees: whoever is inside is locked at once. It goes wherever the mouse goes, no button needed; while the keys fly it sits around the nose
+  ring(me) {
+    const K = this.sk, w = me.curW(), c = this.c, u = this.u; if (!w || !K.home || me.mslLeft(w.m.type) <= 0) return; const mix = (a, b) => Math.round(lerp(a, b, K.far));
+    c.setLineDash([4 * u, 7 * u]); this.pen.begin().arc(K.cx, K.cy, K.cr).end(`rgba(${mix(92, 255)},${mix(255, 207)},${mix(149, 74)},${(lerp(0.8, 0.45, K.far) * K.rest).toFixed(3)})`, 1.3); c.setLineDash([]);
   },
   // four parts of a ring (sq = 0) or a box (sq = 1); w: how far they reach towards each other (1: closed)
   clasp(n, x, y, r, sq, w) {
@@ -8010,9 +8023,45 @@ const HUD = {
   },
 };
 
+// ---- 83_aim.js ----
+// ===================== flying with the mouse =====================
+// The aircraft goes where the mouse points (Input.aimDir). Small corrections are made with rudder and elevator while the wings
+// already start to bank; the further away the pointer, the more the wings go over and the stick comes back. The movement of the pointer
+// itself counts, too: on an enemy that flies across, the nose stays on the pointer instead of trailing behind. Nothing here
+// changes what an aircraft can do (its turn rates come from the table), only how directly it is asked for it. AI pilots use steerTo
+const Aim = {
+  was: new V3(), move: new V3(), sway: new V3(), on: false,   // the pointer at the last picture, how fast it moves (radians per second, as a vector), the same over a longer time for the wings
+  f: new V3(), r: new V3(), u: new V3(), e: new V3(), m: new V3(), g: new V3(),
+  reset() { this.on = false; this.move.set(0, 0, 0); this.sway.set(0, 0, 0); },
+  // dir: where the pointer is, seen from the aircraft (unit vector)
+  fly(pl, dir, c, dt) {
+    const P = pl.perf, f = pl.fwd(this.f), r = pl.right(this.r), u = pl.up(this.u), e = this.e, m = this.m, lag = 1 / (P.resp * 1.05);
+    const W = Math.max(0.05, pl.turnRate(pl.speed) * (pl.gScale || 1)), Y = P.yaw * clamp(pl.speed / P.vs, 0.35, 1);
+    if (this.on && dt > 0) { m.subV(dir, this.was).scale(1 / dt); const l = m.len(); if (l > 3) m.scale(3 / l); this.move.lerp(m, 1 - Math.exp(-dt / 0.07)); this.sway.lerp(m, 1 - Math.exp(-dt / 0.7)); }
+    this.was.copy(dir); this.on = true;
+    // e: the way to go, as a rotation; m: the pointer's own movement as far as the nose can go along with it
+    const co = clamp(f.dot(dir), -1, 1), off = Math.acos(co); e.copy(dir).addS(f, -co); const l = e.len(); if (l > 1e-6) e.scale(off / l); else e.set(0, 0, 0);
+    const back = smooth(2.5, 2.9, off); if (back > 0) e.lerp(m.copy(u).scale(off), back);   // behind the tail every way is as good as another: straight up
+    m.copy(this.move).addS(f, -this.move.dot(f)).scale(smooth(0.9, 0.3, off));
+    // rudder and elevator: each takes the part of the way it can do, and slows down in time
+    const wn = Math.min(9.5, 0.36 / dt), K = wn * wn * lag, lead = Math.max(0, 2 * wn * lag - 1) / K, mx = m.dot(r), my = m.dot(u);
+    // the wings: they lean into the way to go, and are level when there is none. Down a little: the stick goes forward; far down: over on the back and pull
+    const flat = Math.sqrt(Math.max(0, 1 - f.y * f.y)), far = Math.max(smooth(23 * DEG, 45 * DEG, off), smooth(0.4, 0.15, flat)), rest = 5 * DEG * smooth(0.1, 0.35, flat), g = this.g;
+    if (flat > 1e-3) {
+      const hx = -f.z / flat, hz = f.x / flat, vx = -hz * f.y, vy = hz * f.x - hx * f.z, vz = hx * f.y;   // to the right and up, seen by somebody with level wings
+      const n = this.sway, h = (e.x * hx + e.z * hz) * 2.2 * smooth(4 * DEG, 14 * DEG, off) + (n.x * hx + n.z * hz) * smooth(0.9, 0.3, off), v = (e.x * vx + e.y * vy + e.z * vz) * 2.2 + m.x * vx + m.y * vy + m.z * vz, w = lerp(Math.max(0.35 * rest, rest + v * (v > 0 ? 1 : 0.5)), v + rest * (1 - far), far);
+      g.set(hx * h + vx * w, vy * w, hz * h + vz * w);
+    } else g.copy(e).scale(2.2);
+    const turn = Math.atan2(g.dot(r), g.dot(u)); c.roll = Keys.bank(pl, turn, dt) * smooth(0, 3 * DEG, g.len());
+    const full = lerp(1, Math.sqrt(Math.max(0.1, Math.cos(turn))), smooth(3 * DEG, 10 * DEG, off));   // (while the wings are still going over, no pulling away from the straight line)
+    const x = K * (e.dot(r) - lead * (pl.rate.y - mx)) + mx, y = K * (e.dot(u) - lead * (pl.rate.x - my)) + my; c.yaw = clamp(x / Y, -1, 1); c.pitch = clamp(y / (y > 0 ? W : W * 0.7), -1, full);
+    return off;
+  },
+};
+
 // ---- 84_keys.js ----
 // ===================== flying with the keyboard =====================
-// WASD and the arrow keys. What they do is set in UI.prefs.kmode:
+// W A S D, and the arrow keys as well if UI.prefs.karr is set (usually those turn the head, see Input.updateLook). What they do is set in UI.prefs.kmode:
 //   easy   left / right = turn there: rudder at once, the wings go over by themselves and the stick comes back; the climb angle is kept.
 //          down (S) = nose up, up (W) = nose down (UI.prefs.kinv: the other way round). Let go and the turn ends, the wings come level
 //          and the nose stays where it points
@@ -8024,15 +8073,14 @@ const Keys = {
   dir: new V3(0, 0, -1), nose: new V3(0, 0, -1), lx: 0, ly: 0,   // where the camera looks (easy), the nose at the last picture, how far it looks into the turn
   codes: { KeyA: 1, KeyD: 1, KeyW: 1, KeyS: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1 },
   // is this one of the keys that steer?
-  steers(code) { return !!this.codes[code] && (UI.prefs.kmode !== 'old' || code[0] === 'A' && code !== 'KeyA'); },
+  steers(code) { return !!this.codes[code] && (UI.prefs.kmode === 'old' ? code[0] === 'A' : code[0] === 'K' || UI.prefs.karr); },
   reset() { this.x = this.y = this.tHeld = this.pHeld = 0; this.move.set(0, 0, 0); this.holding = this.turning = false; this.aid = null; },
   // the keys take over: the camera goes on from where it looks (from) towards the nose
   takeOver(pl, from) { this.reset(); this.nose.set(0, 0, -1).rot(pl.q); this.dir.copy(from || this.nose); this.lx = this.ly = 0; },
   // what is pressed at the moment (d: Input): x right, y nose up
   read(d) {
-    const old = UI.prefs.kmode === 'old', up = UI.prefs.kinv ? 1 : -1;
-    this.x = (d.on('ArrowRight') || (!old && d.on('KeyD')) ? 1 : 0) - (d.on('ArrowLeft') || (!old && d.on('KeyA')) ? 1 : 0);
-    this.y = ((d.on('ArrowUp') || (!old && d.on('KeyW')) ? 1 : 0) - (d.on('ArrowDown') || (!old && d.on('KeyS')) ? 1 : 0)) * up;
+    const old = UI.prefs.kmode === 'old', arr = old || UI.prefs.karr, up = UI.prefs.kinv ? 1 : -1, k = (a, b) => ((arr && d.on(a)) || (!old && d.on(b)) ? 1 : 0);
+    this.x = k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA'); this.y = (k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS')) * up;
   },
   // roll command that brings the bank to where it should be, err to go (radians, + = further right), without swinging past it
   bank(pl, err, dt) {
@@ -8108,8 +8156,10 @@ const Input = {
   dev: 'mouse', mv: 0, mvT: 0,   // which of the two steers at the moment: 'mouse' or 'keys' (see Keys)
   stale: Object.create(null), cruise: 0.85,   // keys that were pressed for something else (choosing an aircraft); the throttle setting
   // free look with the helmet sight. dir: line of sight (world); tgt: enemy the head follows by itself; dx, dy: mouse or
-  // finger movement not used yet (radians); idle: s since the last movement; pt, prev: target being followed, where it was
-  look: { on: false, auto: false, dir: new V3(0, 0, -1), tgt: null, dx: 0, dy: 0, push: 0, idle: 0, pt: null, prev: new V3(), wait: 0 },
+  // finger movement not used yet (radians); idle: s since the last movement; pt, prev: target being followed, where it was.
+  // free: turned without holding anything (the mouse or the arrow keys, while the keys fly); latch: R was tapped; key, held, stop: R itself; run, caught: the arrow keys
+  look: { on: false, auto: false, free: false, latch: false, dir: new V3(0, 0, -1), tgt: null, dx: 0, dy: 0, push: 0, idle: 0, pt: null, prev: new V3(), wait: 0, key: false, held: 0, stop: false, run: 0, slow: 0, from: null, caught: false, btn: false },
+  ptr: new V3(0, 0, -1), hintT: 0,   // where the mouse points, seen from the aircraft; how long the keys have been flying
   tHms: false, drag: { on: false, id: 0, x: 0, y: 0, way: 0, left: 0 },
   init() {
     const cv = R.cv;
@@ -8122,14 +8172,16 @@ const Input = {
       if (e.code === 'Escape' || e.code === 'KeyP') UI.togglePause();
       if (e.code === 'KeyM') UI.toggleMute();
       if (e.code === 'KeyV') CAM.toggle();
+      if (e.code === 'KeyG' && !e.repeat && !UI.paused && Game.me && Game.me.alive) UI.flipScheme();
     });
     window.addEventListener('keyup', e => { this.keys[e.code] = this.stale[e.code] = false; });
     window.addEventListener('blur', () => { this.keys = Object.create(null); this.stale = Object.create(null); this.lmb = this.rmb = false; });
     cv.addEventListener('mousemove', e => {
       this.mouseIn = true;
       if (this.rmb && !this.locked && !(e.buttons & 2)) this.rmb = false;   // let go outside the window (while captured, `buttons` cannot be trusted everywhere)
-      if (this.rmb || this.look.on) { const s = UI.prefs.sens * 0.0027; this.look.dx += e.movementX * s; this.look.dy += e.movementY * s * (UI.prefs.invert ? -1 : 1); return; }
+      if (this.turnsHead(e)) return;
       if (this.dev === 'keys' && !this.takeBack(e)) { if (!this.locked) { this.mx = e.clientX; this.my = e.clientY; } return; }
+      this.look.free = this.look.latch = false;
       if (this.locked) {
         const s = UI.prefs.sens * 0.0021, inv = UI.prefs.invert ? -1 : 1;
         this.aimYaw -= e.movementX * s; this.aimPitch = clamp(this.aimPitch - e.movementY * s * inv, -1.48, 1.48);
@@ -8140,7 +8192,7 @@ const Input = {
       if (!Game.active || UI.paused || !Game.me || !Game.me.alive) return;
       AU.init();
       if (e.button === 0) this.lmb = true; else if (e.button === 2) this.rmb = true; else if (e.button === 1) { this.edge.Mouse1 = true; this.wheelT = e.timeStamp || performance.now(); this.wheelDone = true; e.preventDefault(); } else return;   // (the wheel pressed down: some browsers would start to scroll, and turning it a little by accident is not meant to change the missile)
-      if (!this.locked && this.scheme === 'mouse' && !this.lockFailed && !this.touch) this.requestLock(true);
+      if (!this.locked && !this.lockFailed && !this.touch) this.requestLock(true);
     });
     window.addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; if (e.button === 2) this.rmb = false; });
     window.addEventListener('contextmenu', e => { if (e.target === cv || (Game.active && !UI.paused)) e.preventDefault(); });
@@ -8175,29 +8227,40 @@ const Input = {
     const a = this.ask; if (!a) return; this.ask = null;
     const up = () => Game.active && !UI.away() && !this.locked && Game.me && Game.me.alive; if (!up()) return;
     if (a.n < 4) setTimeout(() => { if (up() && !this.ask) this.requestLock(a.click, a.n + 1); }, 450);
-    else { this.waitLock = 0; if (a.click && !this.hadLock) this.lockFailed = true; else UI.toast('點一下畫面鎖定滑鼠'); }
+    else { this.waitLock = 0; if (a.click && !this.hadLock) this.lockFailed = true; else if (this.scheme === 'mouse') UI.toast('點一下畫面鎖定滑鼠'); }
   },
   // take-off, or back from the menu: capture the mouse without another click; until then the aircraft flies straight on
-  capture() { if (!this.autoLock || UI.picking || this.scheme !== 'mouse' || this.touch || this.locked || this.lockFailed || !Game.me || !Game.me.alive) return; this.waitLock = performance.now() + 2600; this.requestLock(false); },
+  capture() { if (!this.autoLock || UI.picking || this.touch || this.locked || this.lockFailed || !Game.me || !Game.me.alive) return; this.waitLock = performance.now() + 2600; this.requestLock(false); },
   releaseLock() { if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { /* ignore */ } } },
   syncAim() {
     const pl = Game.me; if (!pl) return;
     const f = pl.fwd(_a);
     this.aimYaw = Math.atan2(-f.x, -f.z); this.aimPitch = Math.asin(clamp(f.y, -1, 1));
   },
+  // really moved (n pixels within a moment), or only nudged?
+  moved(e, n) { const t = e.timeStamp || performance.now(); this.mv = (t - this.mvT > 200 ? 0 : this.mv) + Math.hypot(e.movementX || 0, e.movementY || 0); this.mvT = t; if (this.mv < n) return false; this.mv = 0; return true; },
+  // Does the mouse turn the head? With the right button down, or R held, always. While the keys fly the aircraft it has nothing else to do, so then
+  // it needs no button at all: with "keys only" all the time, else for as long as one of the steering keys is down
+  turnsHead(e) {
+    const S = this.look, easy = this.dev === 'keys' && !this.touch && (this.scheme === 'keys' ? this.locked || this.lockFailed : this.locked && !!(Keys.x || Keys.y));
+    if (!this.rmb && !(S.on && S.auto && !S.latch) && !easy) return false;
+    if (!this.rmb && !S.on && !this.moved(e, this.scheme === 'keys' ? 6 : 14)) return true;
+    const s = UI.prefs.sens * 0.0021; S.dx += (e.movementX || 0) * s; S.dy += (e.movementY || 0) * s * (UI.prefs.invert ? -1 : 1); if (easy) S.free = true; return true;
+  },
   // The mouse steers again as soon as it is really moved (a nudge is not enough) while no steering key is down. It goes on from
   // where the camera looks, so nothing jumps
   takeBack(e) {
-    if (this.scheme !== 'mouse' || Keys.x || Keys.y) return false; const t = e.timeStamp || performance.now();
-    this.mv = (t - this.mvT > 200 ? 0 : this.mv) + Math.hypot(e.movementX || 0, e.movementY || 0); this.mvT = t; if (this.mv < 14) return false;
-    this.mv = 0; this.dev = 'mouse'; const pl = Game.me; if (!pl) return true; if (CAM.mode === 1 || UI.prefs.kmode !== 'easy') this.syncAim(); else { const d = Keys.dir; this.aimYaw = Math.atan2(-d.x, -d.z); this.aimPitch = clamp(Math.asin(clamp(d.y, -1, 1)), -1.48, 1.48); } return true;
+    if (this.scheme !== 'mouse' || Keys.x || Keys.y || !this.moved(e, 14)) return false;
+    this.dev = 'mouse'; const pl = Game.me, S = this.look; if (!pl) return true; if (!S.on && (CAM.mode === 1 || UI.prefs.kmode !== 'easy')) this.syncAim(); else { const d = S.on ? S.dir : Keys.dir; this.aimYaw = Math.atan2(-d.x, -d.z); this.aimPitch = clamp(Math.asin(clamp(d.y, -1, 1)), -1.48, 1.48); } return true;
   },
+  // the arrow keys turn the head, unless they are set to fly
+  arrows() { const P = UI.prefs, a = k => (this.on(k) ? 1 : 0); return P.kmode === 'old' || P.karr || this.touch ? [0, 0] : [a('ArrowRight') - a('ArrowLeft'), a('ArrowUp') - a('ArrowDown')]; },
   on(code) { return !!this.keys[code] && !this.stale[code]; },
   takeEdge(code) { const v = !!this.edge[code]; this.edge[code] = false; return v; },
   // a new aircraft
   begin() { this.rest(); this.cruise = 0.85; this.mv = 0; this.mouseIn = false; },   // (the cursor is still where the aircraft was chosen: nothing to steer by until it moves)
   // dead or paused: keys pressed now must not act later (Space would fire a missile right after the respawn)
-  rest() { Keys.reset(); this.edge = Object.create(null); this.wheelEdge = false; this.drag.left = 0; if (this.tHms) this.setHms(false); },
+  rest() { const S = this.look; Keys.reset(); this.edge = Object.create(null); this.wheelEdge = false; this.drag.left = 0; S.free = S.latch = S.caught = false; if (this.tHms) this.setHms(false); },
   setHms(on) { this.tHms = on; const b = $('tHms'); if (b) { b.classList.toggle('act', on); b.setAttribute('aria-pressed', String(on)); } },
   // Nobody at the stick (flight menu while others play on, scoreboard at the end of a round): wings level, back to level flight, the view goes along
   idle(pl, dt) {
@@ -8213,7 +8276,8 @@ const Input = {
     // throttle: a setting (- and =), and Z to slow down for as long as it is held
     const more = on('Equal') || on('NumpadAdd') || (old && on('KeyW')), less = on('Minus') || on('NumpadSubtract') || (old && on('KeyS'));
     this.cruise = clamp(this.cruise + ((more ? 1 : 0) - (less ? 1 : 0)) * dt * 0.6, 0.15, 1); c.thr += clamp((on('KeyZ') ? 0.15 : this.cruise) - c.thr, -dt * 1.8, dt * 1.8);
-    const ts = this.stick;
+    const ts = this.stick, S = this.look; let point = false;
+    if (this.dev !== 'keys') this.hintT = 0; else if (this.scheme === 'mouse' && (K.x || K.y) && (this.hintT += dt) > 7) { this.hintT = -60; UI.hintKeys(); }
     if (this.touch) {
       const p = clamp(ts.y / 60, -1, 1) * inv, r = clamp(ts.x / 60, -1, 1); c.yaw = 0;
       if (ts.on) { c.pitch = Math.sign(p) * p * p; c.roll = Math.sign(r) * Math.abs(r) ** 1.5; } else { c.pitch = 0; c.roll = clamp(pl.right(_a).y * 1.4, -0.5, 0.5); }
@@ -8231,11 +8295,11 @@ const Input = {
         dir = this.cursorRay(this.mx, this.my, this.aimDir);
       }
       if (dir) {
-        const tgt = _b.copy(this.locked ? pl.pos : CAM.pos).addS(dir, 1800);
-        steerTo(pl, tgt, c, 1);
-        if (ky) c.yaw = ky;
+        point = true; if (this.locked) this.ptr.copy(dir); else this.ptr.copy(CAM.pos).addS(dir, 1800).sub(pl.pos).norm();
+        Aim.fly(pl, this.ptr, c, dt); if (ky) c.yaw = ky;
       } else { c.pitch = 0; c.yaw = ky; const right = pl.right(_a); c.roll = clamp(right.y * 1.5, -0.5, 0.5); }
     }
+    if (!point) Aim.reset(); if (!S.on) pl.hms = point && !pl.st.prop ? this.ptr : null;   // no button needed: the seeker looks where the mouse points
     c.ab = !!(on('ShiftLeft') || on('ShiftRight') || this.tAB);
     if (this.touch) c.thr = this.thrT;
     // each of these twice: next to WASD for the hand on the mouse or the arrow keys, and J K L I O for the right hand of those who steer with WASD
@@ -8248,29 +8312,47 @@ const Input = {
     this.wheelEdge = false;
   },
   // ---------- free look and helmet sight ----------
-  // The head is turned by the mouse (right button held) or a finger on the right half of a phone; with R held, or the
-  // helmet button on a phone, it turns to the nearest enemy and follows it. The line of sight keeps pointing at the same
-  // piece of sky while the aircraft manoeuvres, and goes along with a target that is being locked.
+  // The head is turned by the mouse, one to one (right button held; while the keys fly, just like that), by the arrow keys, or by
+  // a finger on the right half of a phone; with R, or the helmet button on a phone, it turns to the nearest enemy and follows it by itself.
+  // The line of sight keeps pointing at the same piece of sky while the aircraft manoeuvres: whoever moves it by hand gets exactly that movement,
+  // nothing pulls at it. Without a button to let go of, the head turns back by itself after a while when there is nobody to look at
   updateLook(pl, dt) {
-    const S = this.look, D = this.drag, auto = this.on('KeyR') || this.on('KeyO') || this.tHms, alive = pl && pl.alive && !UI.paused;
-    if (!D.on && D.left > 0 && !(pl && pl.lock.hms && pl.lock.t && !pl.lock.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
-    const on = alive && (this.rmb || auto || D.left > 0);
-    if (!on) { S.on = S.auto = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) pl.hms = pl.gaze = null; return; }
+    const S = this.look, D = this.drag, alive = pl && pl.alive && !UI.paused, byKeys = this.dev === 'keys' && !this.touch, R0 = this.on('KeyR') || this.on('KeyO');
+    // R held: the head follows until it is let go. For those who fly with the keys a tap will do, and the next one looks ahead again
+    if (R0 && !S.key) { S.held = 0; S.stop = byKeys && !this.rmb && S.on && !!(S.latch || S.tgt); S.latch = byKeys && !S.stop; if (S.stop) S.free = false; }
+    else if (R0) S.held += dt; else if (S.key && S.held > 0.35) S.latch = false;
+    S.key = R0; if (!byKeys) S.latch = false; if (S.btn && !this.rmb) S.free = S.latch = false; S.btn = this.rmb;
+    const auto = this.tHms || S.latch || (R0 && !S.stop);
+    // the arrow keys: a tap is a few degrees, held they get faster, and slower where there is somebody to lock. Whoever has been locked in passing stops the head
+    const [ax, ay] = alive ? this.arrows() : [0, 0], L = pl && pl.lock, prop = pl && pl.st.prop, has = t => !!t && L.t === t && L.p >= 1;
+    // whom the eyes are on: the one the seeker has, else an enemy close by in the middle of the view
+    const seen = !S.on || !alive ? null : L.hms && L.t && W.offAngle(pl, L.t, S.dir) <= HMS.hold ? L.t : this.inView(pl);
+    if (!ax && !ay) { S.run = 0; S.caught = false; S.from = null; }
+    else if (!S.caught) {
+      if (!S.run) S.from = seen; else if (S.from && S.from !== seen) S.from = null;
+      const w = pl.curW(), near = S.on && w && pl.mslLeft(w.m.type) > 0 ? W.pickLock(pl, w.m, S.dir) : null; S.slow = near && near !== S.from && !has(near) ? S.slow + dt : 0;
+      const v = lerp(45, 150, smooth(0, 0.5, S.run)) * DEG * (S.slow && S.slow < 0.8 ? 0.22 : 1) * dt / Math.hypot(ax, ay); S.run += dt; S.dx += ax * v; S.dy -= ay * v; S.free = true;
+    }
+    if (!D.on && D.left > 0 && !(pl && L.hms && L.t && !L.locked)) D.left -= dt;   // after a swipe the view waits a moment (longer while a lock builds up)
+    if (S.dx || S.dy) S.idle = 0; if (S.free && !this.rmb && S.idle > 2.2 && !seen && !S.tgt) S.free = false;
+    const on = alive && (this.rmb || auto || S.free || D.left > 0);
+    if (!on) { S.on = S.auto = S.free = false; S.tgt = S.pt = null; S.dx = S.dy = 0; if (pl) { pl.gaze = null; pl.head = false; pl.hms = this.dev === 'mouse' && Aim.on && !prop ? this.ptr : null; } return; }
     if (!S.on) { S.on = true; S.dir.copy(CAM.vd); S.tgt = S.pt = null; S.push = 0; S.idle = 1; }
     if (auto && !S.auto) { S.push = 0; S.wait = 0; S.tgt = this.nearestFoe(pl); }
     S.auto = auto;
-    // by hand; a real push (not just a nudge of the mouse) takes the head off the target it was following
+    // by hand. Following somebody (R) goes on after a nudge of the mouse; a real push takes the head off them
     if (S.dx || S.dy) {
-      const l = Math.hypot(S.dx, S.dy); S.push += l; S.idle = 0; if (S.push > 0.09) { S.tgt = null; S.wait = 1e9; }
+      const l = Math.hypot(S.dx, S.dy); S.push += l; S.idle = 0; if (!auto) S.tgt = null; else if (S.push > 0.09) { S.tgt = null; S.wait = 1e9; }
       const u = _a.set(0, 1, 0).rot(CAM.q), r = _b.set(1, 0, 0).rot(CAM.q); S.dir.rot(_q.axisAngle(u.x, u.y, u.z, -S.dx)).rot(_q.axisAngle(r.x, r.y, r.z, -S.dy)).norm(); S.dx = S.dy = 0;
     } else { S.idle += dt; S.push = Math.max(0, S.push - dt * 0.12); }
     // follow a target
     if (S.tgt && !(S.tgt.alive && !S.tgt.wreck && Game.byKey.get(S.tgt.key) === S.tgt && W.detects(pl, S.tgt))) { S.tgt = null; S.wait = 0.9; }
     if (auto && !S.tgt && (S.wait -= dt) <= 0) { S.wait = 0.3; S.tgt = this.nearestFoe(pl); }
-    const T = S.tgt || (pl.lock.hms && pl.lock.t && W.offAngle(pl, pl.lock.t, S.dir) <= HMS.hold ? pl.lock.t : null);   // look further away and the head lets go
+    if (S.free && !auto && !this.rmb && seen && !S.tgt) { if (S.run > 0 && seen !== S.from && has(seen)) S.caught = true; if (S.caught || S.idle > 0.35) S.tgt = seen; }   // no button held: as soon as the hand rests, the head goes along by itself with whoever is in the middle
+    const T = S.tgt;
     if (T) {
       const to = _a.subV(T.pos, pl.pos).norm(); if (S.pt === T) turnTo(S.dir, S.prev, to, 1); S.pt = T; S.prev.copy(to);
-      const pull = S.tgt ? 11 : S.idle > 0.12 ? 3.5 : 0; if (pull) turnTo(S.dir, S.dir, to, 1 - Math.exp(-dt * pull));
+      turnTo(S.dir, S.dir, to, Math.min(1 - Math.exp(-dt * (auto ? 11 : 5)), 600 * DEG * dt / Math.max(1e-3, Math.acos(clamp(S.dir.dot(to), -1, 1)))));   // (no faster than a head can turn)
     } else S.pt = null;
     // in the cockpit the neck has its limits
     if (CAM.mode === 1) {
@@ -8278,12 +8360,14 @@ const Input = {
       if (Math.abs(az) > 158 * DEG && el < 62 * DEG) az = 158 * DEG * Math.sign(az);
       S.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).rot(pl.q);
     }
-    pl.hms = S.dir.norm(); pl.gaze = S.tgt;
+    pl.hms = S.dir.norm(); pl.gaze = S.tgt; pl.head = true;
   },
   // the key for the next target: the seeker has gone to t (null: nobody in reach). Whoever is looking around looks there, too
   turned(t, now) {
     const S = this.look; if (t && S.on) { S.tgt = Game.me.gaze = t; S.push = 0; S.idle = 1; } AU.click(); HUD.nobody = t || !Game.me.curW() ? 0 : now; if (t) HUD.sk.hit = 0; if (t && UI.prefs.hintT) { UI.prefs.hintT = 0; UI.save(); }
   },
+  // an enemy close by whom the eyes are resting on
+  inView(pl) { let best = null, ba = 7 * DEG; for (const t of Game.planes) { if (!W.foe(pl, t) || t.pos.dist(pl.pos) > HMS.see || !W.detects(pl, t)) continue; const a = W.offAngle(pl, t, this.look.dir); if (a < ba) { ba = a; best = t; } } return best; },
   // the enemy the head turns to: the one being locked, else the nearest one in sight (those in front count a little more)
   nearestFoe(pl) {
     if (pl.lock.t) return pl.lock.t; let best = null, bs = 1e9;
@@ -8395,11 +8479,13 @@ const CAM = {
   nq: new Q(), np: new V3(), fq: new Q(), fo: new V3(), head: new Q(), mix: 0, wasFree: false, wasIn: false, vd: new V3(0, 0, -1), at: new V3(),
   // how far behind the aircraft the camera flies and how high above it: [a, b, c, d] = a radii of the model + b metres, c radii + d metres.
   // UI.prefs.dist: 0 near, 1 in between, 2 far (what it came to at usual speeds until 2026-12-25). far: distance at the moment; pull: part added by speed and thrust
+  // ow: place of the camera behind the aircraft, in the camera's own axes; sw: the part of it that comes from a turn; own: were they used for the last picture
+  ow: new V3(), sw: new V3(), own: false,
   SEAT: [[1.45, 6, 0.36, 2.4], [1.65, 12.5, 0.41, 2.4], [1.9, 20, 0.46, 2.4]], far: 20, pull: 0,
   toggle() { this.mode = (this.mode + 1) % 2; UI.toast(this.mode ? '座艙視角' : '追蹤視角'); },
   shake(a) { if (!UI.prefs.reduceMotion) this.shakeA = Math.min(1.5, this.shakeA + a); },
   // a new aircraft: fly straight on, not towards the last aim point of the old one
-  reset() { const pl = Game.view; if (!pl) return; Input.syncAim(); Keys.reset(); Keys.takeOver(pl); this.tilt = this.byKeys = false; this.q.copy(pl.q); this.nq.copy(pl.q); this.upS.set(0, 1, 0); this.mix = 0; this.intro = UI.prefs.reduceMotion || window.__DF_TEST__ && !window.__INTRO__ ? 0 : 1; this.wasFree = Input.look.on = false; this.head.ident(); this.at.copy(pl.pos); this.place(pl, 1, 1 / 60); },
+  reset() { const pl = Game.view; if (!pl) return; Input.syncAim(); Keys.reset(); Keys.takeOver(pl); this.tilt = this.byKeys = this.own = false; this.q.copy(pl.q); this.nq.copy(pl.q); this.upS.set(0, 1, 0); this.mix = 0; this.intro = UI.prefs.reduceMotion || window.__DF_TEST__ && !window.__INTRO__ ? 0 : 1; this.wasFree = Input.look.on = false; this.head.ident(); this.at.copy(pl.pos); this.place(pl, 1, 1 / 60); },
   // points an orientation along v (unit) by the shortest way and lets it roll back upright. Nothing flips when v passes
   // straight overhead: the picture just turns round gently afterwards
   aim(q, v, dt) {
@@ -8420,7 +8506,7 @@ const CAM = {
     // the distance is the same at every speed and frame rate; with speed and afterburner the aircraft only draws ahead a little
     const rad = pl.model.radius, S = this.SEAT[UI.prefs.dist] || this.SEAT[0], fast = pl.alive ? 0.08 * clamp((pl.speed - pl.perf.vc) / (pl.perf.vab - pl.perf.vc), 0, 1) + (pl.abOn ? 0.07 : 0) : 0; this.pull += (fast - this.pull) * (k === 1 ? 1 : ease(1.6));
     const D = this.far = (rad * S[0] + S[1] + Math.max(0, pl.def.span - 1.35 * rad) * 0.6) * (1 + this.pull), H = rad * S[2] + S[3];
-    this.back = !!back; this.mix = free ? 1 : moved ? 0 : Math.max(0, this.mix - dt / 0.5); const w = smooth(0, 1, this.mix);
+    this.back = !!back; this.mix = free ? 1 : moved ? 0 : Math.max(0, this.mix - dt / 0.36); const w = smooth(0, 1, this.mix);
     if (free && (moved || !this.wasFree)) { this.fo.copy(this.pos).sub(this.at).irot(this.q); if (!inside) this.fq.copy(this.q); else if (moved) this.fq.ident(); else this.fq.copy(this.head); }   // starts from the picture on the screen
     this.wasFree = free; this.wasIn = inside; const nq = this.nq, np = this.np;
     if (inside) {
@@ -8442,11 +8528,15 @@ const CAM = {
         if (easy) { if (!this.byKeys) this.kq.lookDir(Keys.dir, _c.set(0, 1, 0)); Keys.look(pl, dt, this.kq); d.copy(Keys.dir); }
         else { const cp = Math.cos(Input.aimPitch); d.set(-Math.sin(Input.aimYaw) * cp, Math.sin(Input.aimPitch), -Math.cos(Input.aimYaw) * cp); }
         if (easy || this.tilt) this.upFor(d, dt); else this.upS.set(0, 1, 0);
+        // The picture turns exactly as far as the mouse and at the same moment: its direction depends on nothing else (a little below d, because the camera sits higher).
+        // The aircraft keeps its place in the picture and turns underneath
+        const dy = this.upS.dot(d), v = _b.copy(this.upS).addS(d, -dy).norm(), D0 = D / (1 + this.pull), tip = Math.atan(H / (D0 + 120)); nq.lookDir(_c.copy(d).scale(Math.cos(tip)).addS(v, -Math.sin(tip)), this.upS);
         // banked, one wing points up: the camera rises until it no longer covers the middle of the picture. In a turn the aircraft moves aside, to where it is flying
-        const wing = Math.abs(pl.right(_c).dot(this.upS)) * pl.def.span / 2, lift = clamp(wing * (D + 120) / 120 + 0.4, H, H * 1.4), aside = _b.copy(pl.vel).addS(d, -pl.vel.dot(d)).scale(-0.028), a = aside.len(); if (a > D * 0.28) aside.scale(D * 0.28 / a);
-        np.sub(this.at).lerp(_a.copy(d).scale(-D).addS(this.upS, lift).add(aside), k).add(pl.pos);
-        nq.lookDir(_b.copy(pl.pos).addS(d, 120).sub(np).norm(), this.upS);
+        const wing = Math.abs(pl.right(_c).dot(this.upS)) * pl.def.span / 2, lift = clamp(wing * (D + 120) / 120 + 0.4, H, H * 1.4), aside = _c.copy(pl.vel).addS(d, -pl.vel.dot(d)).scale(-0.028), a = aside.len(); if (a > D * 0.28) aside.scale(D * 0.28 / a);
+        const o = _a.copy(d).scale(-D).addS(this.upS, lift).irot(nq), ow = this.ow, s = this.sw; aside.irot(nq);
+        if (!this.own && k !== 1) { ow.copy(np).sub(this.at).irot(nq); s.set(0, 0, 0); } else s.lerp(aside, k === 1 ? 1 : ease(6)); ow.lerp(o, k); np.copy(ow).add(s).rot(nq).add(pl.pos); this.own = true;
       } else {
+        this.own = false;
         _q2.copy(pl.q); if (back) _q2.mul(_q.axisAngle(0, 1, 0, Math.PI));
         nq.slerp(_q2, moved ? 1 : clamp(dt * 6.5, 0, 1));
         if (own && !back) np.sub(this.at).lerp(_a.set(0, H, D).rot(nq), k).add(pl.pos); else np.set(0, H, D).rot(nq).add(pl.pos);
@@ -8506,10 +8596,10 @@ const UI = {
       acProp: AC_BY_ID[S.acProp] && AC_BY_ID[S.acProp].era === 'prop' ? S.acProp : 'p51',
       era: S.era === 'prop' ? 'prop' : 'jet', tab: S.tab === 'practice' ? 'practice' : 'online',
       code: Net.cleanCode(S.code) || Net.newCode(),
-      sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false,
+      sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false, karr: !!S.karr,
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, hintT: clamp(num(S.hintT, 3) | 0, 0, 3), blur: S.blur !== false, dof: S.dof !== false,
+      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, hintT: clamp(num(S.hintT, 3) | 0, 0, 3), hintG: clamp(num(S.hintG, 2) | 0, 0, 2), blur: S.blur !== false, dof: S.dof !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -8574,6 +8664,7 @@ const UI = {
     const inv = $('invIn'); inv.checked = P.invert; inv.addEventListener('change', () => { P.invert = inv.checked; this.save(); });
     const kin = $('kinvIn'); kin.checked = P.kinv; kin.addEventListener('change', () => { P.kinv = kin.checked; this.save(); });
     const aid = $('kaidIn'); aid.checked = P.kaid; aid.addEventListener('change', () => { P.kaid = aid.checked; this.save(); });
+    const arr = $('karrIn'); arr.checked = P.karr; arr.addEventListener('change', () => { P.karr = arr.checked; this.scheme(); this.save(); });
     const mot = $('motionIn'); mot.checked = P.reduceMotion; mot.addEventListener('change', () => { P.reduceMotion = mot.checked; this.save(); });
     // settings and help: the same sheets from the main menu and in flight
     const sheet = (ov, open, close) => { const el = $(ov), set = on => { el.hidden = !on; if (on && Input.releaseLock) Input.releaseLock(); }; open.forEach(b => $(b).addEventListener('click', () => { set(true); AU.click(); })); $(close).addEventListener('click', () => set(false)); el.addEventListener('pointerdown', e => { if (e.target === el) set(false); }); return set; };
@@ -8586,9 +8677,8 @@ const UI = {
     const bayIn = $('bayIn'); bayIn.checked = P.bayCam; bayIn.addEventListener('change', () => { P.bayCam = bayIn.checked; this.save(); });
     for (const [id, k, on] of [['blurIn', 'blur', 'blurOn'], ['dofIn', 'dof', 'dofOn']]) { const b = $(id); b.checked = Post[on] = P[k]; b.parentNode.hidden = R.direct; b.addEventListener('change', () => { P[k] = Post[on] = b.checked; this.save(); }); }
     this.seg('viewSeg', String(P.view), v => { P.view = +v; this.save(); if (Game.active) CAM.mode = P.view; }); this.seg('distSeg', String(P.dist), v => { P.dist = +v; this.save(); });
-    this.seg('schemeSeg', P.scheme, v => { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; Input.dev = v; this.save(); });
-    const kNote = () => { $('kmodeNote').textContent = { easy: 'WASD 或方向鍵：左右是轉彎，飛機自己傾斜和拉桿，放開就改平。', stick: 'WASD 或方向鍵就是操縱桿：左右滾轉、上下推拉，畫面跟著飛機傾斜。', old: '方向鍵是操縱桿，W／S 油門，A／D 方向舵。' }[P.kmode]; $('kaidIn').parentNode.hidden = P.kmode !== 'easy'; }; kNote();
-    this.seg('kmodeSeg', P.kmode, v => { P.kmode = v; kNote(); this.save(); });
+    this.seg('schemeSeg', P.scheme, v => { this.scheme(v); this.save(); });
+    this.seg('kmodeSeg', P.kmode, v => { P.kmode = v; this.scheme(); this.save(); });
     this.seg('qualSeg', String(P.quality), v => { P.quality = +v; P.autoQ = false; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; this.qualNote(); this.save(); HD.wantAll(Game.me ? Game.me.def.id : this.selectedFor(this.era).id); });
     this.seg('teamSeg', '1', v => { const me = Game.me; if (me && Game.rules.mode === 'tdm') { me.team = +v; me.updateAccent(); if (me.alive) Game.spawnLocal(me, performance.now()); this.refreshPause(); } });
     const hostSet = (k, v) => { if (!this.canEditRules()) return; const r = {}; r[k] = v; Game.setRules(r, performance.now()); };
@@ -8598,7 +8688,7 @@ const UI = {
     $('rBotPlus').addEventListener('click', () => hostSet('bots', Math.min(8, Game.rules.bots + 1)));
     window.addEventListener('keydown', e => { if (e.code === 'Tab' && Game.active) { e.preventDefault(); if (!this.boardHeld) { this.boardHeld = true; this.showBoard(true); } } });
     window.addEventListener('keyup', e => { if (e.code === 'Tab' && this.boardHeld) { this.boardHeld = false; if (!(Game.rstate === 'over')) this.showBoard(false); } });
-    Input.scheme = Input.touch ? 'touch' : P.scheme; Input.dev = P.scheme; window.addEventListener('resize', () => this.fit()); setTimeout(() => this.fit(), 0);
+    this.scheme(P.scheme); window.addEventListener('resize', () => this.fit()); setTimeout(() => this.fit(), 0);
     FX.budget = P.quality === 1 ? 0.5 : 1;
     this.qualNote(); this.renderRooms(); this.netStatus();
   },
@@ -8631,6 +8721,19 @@ const UI = {
   lowerQuality() { const P = this.prefs; if (!P.autoQ || P.quality <= 1) return; P.quality--; GFX.set(P.quality); FX.budget = P.quality === 1 ? 0.5 : 1; $('qualSeg')._set(String(P.quality)); this.qualNote(); this.save(); this.toast('為了保持順暢，畫質已自動調成「' + ['', '流暢', '標準', '精緻'][P.quality] + '」，可以在設定裡改回來。'); },
   boot(p, note) { const b = $('bootBar'); if (b) b.style.width = Math.round(p * 100) + '%'; if (note && $('bootNote')) $('bootNote').textContent = note; if (p >= 1) $('boot').classList.add('done'); },
   save() { const P = this.prefs; Store.write(Object.assign({}, P)); },
+  // Who flies: the mouse (v = 'mouse'), or only the keys, and then the mouse turns the head (v = 'keys'). Without v: only the notes below the settings
+  scheme(v) {
+    const P = this.prefs, keys = (v || P.scheme) === 'keys', arr = P.kmode !== 'old' && !P.karr; if (v) { P.scheme = v; Input.scheme = Input.touch ? 'touch' : v; Input.dev = v; }
+    $('schemeNote').textContent = keys ? `鍵盤飛，滑鼠${arr ? '或方向鍵' : ''}直接轉頭看（頭瞄），不用按住任何鍵；停一下、眼前沒有敵機就自己轉回前方。飛行中按 G 隨時切換。` : '飛機飛向滑鼠指的地方，鎖定用的虛線圈也跟著滑鼠走；按住右鍵可以轉頭看別的方向。飛行中按 G 換成全鍵盤。';
+    $('kmodeNote').textContent = { easy: '左右是轉彎，飛機自己傾斜和拉桿，放開就改平。', stick: 'WASD 就是操縱桿：左右滾轉、上下推拉，畫面跟著飛機傾斜。', old: '方向鍵是操縱桿，W／S 油門，A／D 方向舵。' }[P.kmode]; $('kaidIn').parentNode.hidden = P.kmode !== 'easy'; $('karrIn').parentNode.hidden = P.kmode === 'old';
+  },
+  // G in flight: the other of the two
+  flipScheme() {
+    if (Input.touch) return; const keys = this.prefs.scheme !== 'keys'; $('schemeSeg')._set(keys ? 'keys' : 'mouse'); this.scheme(keys ? 'keys' : 'mouse'); this.prefs.hintG = 0; this.save(); Input.look.free = Input.look.latch = false; if (!keys) { Keys.reset(); Input.syncAim(); } Input.capture(); AU.click();
+    this.toast(keys ? '全鍵盤：滑鼠和方向鍵直接轉頭看（頭瞄），不會動到飛機。再按 G 換回滑鼠瞄準' : '滑鼠瞄準：飛機飛向滑鼠指的地方');
+  },
+  // somebody has been flying with the keys for a while although the mouse is set to steer
+  hintKeys() { if (this.prefs.hintG > 0 && !this.toastT) { this.prefs.hintG--; this.save(); this.toast('都用鍵盤飛嗎？按 G，滑鼠就變成直接轉頭看（頭瞄），不用按住右鍵'); } },
   seg(id, val, cb) {
     const el = $(id); if (!el) return;
     const set = v => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v))));
@@ -8785,7 +8888,7 @@ const UI = {
     $('touch').hidden = !Input.touch; this.fit();
     this.netStatus(); this.refreshInfo(true);
     const K = this.prefs.kmode === 'old' ? '方向鍵操縱，A／D 方向舵，W／S 油門' : `A／D ${this.prefs.kmode === 'easy' ? '左右轉彎' : '左右滾轉'}，${this.prefs.kinv ? 'W 抬頭、S 低頭' : 'S 抬頭、W 低頭'}`;
-    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? `用滑鼠指向要去的地方，或用鍵盤飛：${K}。空白鍵發射飛彈，按住右鍵轉頭看，Esc 開選單。` : `${K}。J 或 F 機砲，K 或空白鍵飛彈，按住 Shift 加速、R 看向最近的敵機。`);
+    if (!Input.touch) this.toast(Input.scheme === 'mouse' ? `滑鼠指向哪裡就飛向哪裡，虛線圈套到敵機就按空白鍵發射。按住右鍵轉頭看；只想用鍵盤飛就按 G。` : `${K}。滑鼠${this.prefs.kmode !== 'old' && !this.prefs.karr ? '或方向鍵' : ''}直接轉頭看，虛線圈套到敵機就按 K 或空白鍵發射。`);
     this.cut(); Input.capture();
     if (Input.touch && innerHeight > innerWidth) $('rotateHint').hidden = false;
   },
@@ -9018,19 +9121,22 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, AC_TAG, Shape, Shadow, BEAM, BAY, Light, Mat, SH, Keys };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, AC_TAG, Shape, Shadow, BEAM, SEEK, BAY, Light, Mat, SH, Keys, Aim };
   },
   // phones and tablets: a note with the address, nothing else is loaded
   noPhones() {
     const url = location.origin + location.pathname + location.hash, b = $('pcCopy'); $('pcUrl').textContent = url.replace(/^https?:\/\//, ''); $('pcOnly').hidden = false; $('menu').hidden = true; $('boot').hidden = true;
     b.addEventListener('click', async () => { let ok = true; try { await navigator.clipboard.writeText(url); } catch (e) { try { const r = document.createRange(), s = getSelection(); r.selectNodeContents($('pcUrl')); s.removeAllRanges(); s.addRange(r); ok = document.execCommand('copy'); } catch (e2) { ok = false; } } b.textContent = ok ? '已複製，傳到電腦打開' : '請長按上面的網址複製'; });
   },
-  frame() {
+  // the time of a picture is when the screen is refreshed (the browser says so), not when this script happens to get going: with that, every step of the game was a little too long or
+  // too short (0.5 ms on average) and everything that moves trembled. Without a sensible time from the browser: the clock itself
+  clock(t) { const real = performance.now(); return t > this.last && real - t < 250 && t - real < 20 ? t : Math.max(real, this.last); },
+  frame(t) {
     if (R.lost) return;
     requestAnimationFrame(t => this.frame(t));
-    const now = performance.now();
+    const now = this.clock(t);
     const raw = (now - this.last) / 1000, dt = clamp(raw, 0, 0.1); this.last = now;
-    R.time = now / 1000; R.dt = clamp(raw, 0.003, 0.2); HD.pulse(); Shape.step(!Game.active ? 9 : UI.away() || !Game.me || !Game.me.alive ? 6 : 2.5); UI.count(now);
+    R.time = now / 1000; R.dt = clamp(raw, 0.003, 0.2); HD.pulse(); Shape.step(!Game.active ? 9 : UI.away() || !Game.me || !Game.me.alive ? 6 : clamp(raw * 150, 0.8, 2.5)); UI.count(now);
     GFX.tick(document.hidden || !this.ready ? 0 : raw);
     R.resize(GFX.current()); HUD.resize();
     if (!this.ready) { // the picture is shown as soon as the sky exists; the clouds form a moment later

@@ -22,19 +22,22 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, AC_TAG, Shape, Shadow, BEAM, BAY, Light, Mat, SH, Keys };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, AC_TAG, Shape, Shadow, BEAM, SEEK, BAY, Light, Mat, SH, Keys, Aim };
   },
   // phones and tablets: a note with the address, nothing else is loaded
   noPhones() {
     const url = location.origin + location.pathname + location.hash, b = $('pcCopy'); $('pcUrl').textContent = url.replace(/^https?:\/\//, ''); $('pcOnly').hidden = false; $('menu').hidden = true; $('boot').hidden = true;
     b.addEventListener('click', async () => { let ok = true; try { await navigator.clipboard.writeText(url); } catch (e) { try { const r = document.createRange(), s = getSelection(); r.selectNodeContents($('pcUrl')); s.removeAllRanges(); s.addRange(r); ok = document.execCommand('copy'); } catch (e2) { ok = false; } } b.textContent = ok ? '已複製，傳到電腦打開' : '請長按上面的網址複製'; });
   },
-  frame() {
+  // the time of a picture is when the screen is refreshed (the browser says so), not when this script happens to get going: with that, every step of the game was a little too long or
+  // too short (0.5 ms on average) and everything that moves trembled. Without a sensible time from the browser: the clock itself
+  clock(t) { const real = performance.now(); return t > this.last && real - t < 250 && t - real < 20 ? t : Math.max(real, this.last); },
+  frame(t) {
     if (R.lost) return;
     requestAnimationFrame(t => this.frame(t));
-    const now = performance.now();
+    const now = this.clock(t);
     const raw = (now - this.last) / 1000, dt = clamp(raw, 0, 0.1); this.last = now;
-    R.time = now / 1000; R.dt = clamp(raw, 0.003, 0.2); HD.pulse(); Shape.step(!Game.active ? 9 : UI.away() || !Game.me || !Game.me.alive ? 6 : 2.5); UI.count(now);
+    R.time = now / 1000; R.dt = clamp(raw, 0.003, 0.2); HD.pulse(); Shape.step(!Game.active ? 9 : UI.away() || !Game.me || !Game.me.alive ? 6 : clamp(raw * 150, 0.8, 2.5)); UI.count(now);
     GFX.tick(document.hidden || !this.ready ? 0 : raw);
     R.resize(GFX.current()); HUD.resize();
     if (!this.ready) { // the picture is shown as soon as the sky exists; the clouds form a moment later

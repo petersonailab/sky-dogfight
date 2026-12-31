@@ -1,16 +1,19 @@
 // ===================== guns, missiles, flares, radar & lock-on =====================
 const MSL_DROP = 0.2;          // s of free fall after release before the motor lights
 const MSL_SEE = 120 * DEG;     // in flight the seeker loses a target further off the missile's axis than this
-// Helmet sight: while the pilot looks around (pl.hms = line of sight), the lock cone of the missile table sits around the
-// eyes instead of the nose, as far off it as the seeker can look (radar missiles: as far as the radar scans).
+// Helmet sight: the lock cone of the missile table sits around the pilot's line of sight (pl.hms) instead of the nose, as far off it as the
+// seeker can look (radar missiles: as far as the radar scans). That is where the eyes point while the pilot looks around (pl.head), and with
+// the mouse in charge simply where the mouse points, no button needed.
 // `hold`: half-angle around the eyes that keeps a lock, and the head on the target; `slack`: a lock holds this much further out than it can be
 // begun; `see`, `eye`: an aircraft this close (m) and this near the line of sight is in view
 const HMS = { hold: 12 * DEG, slack: 5 * DEG, see: LOCK_IR_SHORT * 1000, eye: 15 * DEG };
-// The seeker of a player (s). Once the lock is complete it turns with its target wherever the nose goes, as far as it can look (`gim` of the missile table).
+// The seeker of a player (s). quick: an aircraft in the ring is locked in this part of the time in the missile table, 0.08 to 0.25 s (the user, 2026-12-31: as in War Thunder, once the
+// helmet sight is on it the missile can go). Once the lock is complete it turns with its target wherever the nose goes, as far as it can look (`gim` of the missile table).
 // blink: how long an unfinished lock waits for a target that slips out of the cone; after that it runs backwards, in `fade` x the time it takes to build up;
-// hold: how long a complete one lives on without its target; turn: another aircraft has to be in the middle this long to take over (twice as long from a complete lock);
-// again: the key for the next target goes on through the list when it is pressed again within this time. AI pilots keep to simpler rules (lockBot): the game gets no harder
-const SEEK = { blink: 0.4, fade: 0.8, hold: 2, turn: 0.25, again: 4 };
+// hold: how long a complete one lives on without its target; turn: another aircraft that comes into the middle by itself has to stay there this long to take over (twice as long
+// from a complete lock), rest: one on which the eyes, or the mouse, have just come to rest only this long;
+// again: the key for the next target goes on through the list when it is pressed again within this time. AI pilots keep to simpler rules and to the times of the table (lockBot): the game gets no harder
+const SEEK = { quick: 0.125, blink: 0.4, fade: 6, hold: 2, turn: 0.25, rest: 0.03, again: 4 };
 // "Three-nine" manoeuvre: a missile that a player keeps at the 3 or 9 o'clock position loses them. ang: how far from exactly
 // abeam still counts, time: s it has to stay there, fall: s until the progress is gone again. AI pilots cannot do this.
 const BEAM = { ang: 30 * DEG, time: 0.35, fall: 0.35 };
@@ -138,7 +141,7 @@ const W = {
   // ---------- lock-on ----------
   // pl.lock: t target, w missile, p how far its seeker has got (1 = locked), q the same for the other kind of missile, which stays on the target too. out, outQ: s since these two last
   // saw it. hms: found with the eyes; cue: the seeker has been shown the target (by the eyes, the key or the other missile) and need not have it ahead; pin: chosen with the key
-  newLock() { return this.unlock({ w: null, had: [], again: 0 }); },
+  newLock() { return this.unlock({ w: null, had: [], again: 0, eye: new V3(), from: null, way: 0, spd: 0 }); },
   unlock(L) { L.t = L.next = null; L.p = L.q = L.out = L.outQ = L.turn = 0; L.locked = L.hms = L.cue = L.pin = false; return L; },
   foe(pl, t) { return t !== pl && t.alive && !t.wreck && !(pl.team && t.team === pl.team); },
   updateLock(pl, dt, now) {
@@ -147,7 +150,7 @@ const W = {
   },
   seek(pl, M, dt) {
     const near = eyes => { const q = this.pickLock(pl, M, eyes), g = eyes && pl.gaze; return g && g !== q && g.pos.dist(pl.pos) <= M.range ? null : q; };   // while the head is on its way to somebody, nobody else will do
-    const L = pl.lock, eyes = pl.hms, armed = pl.mslLeft(M.type) > 0, W2 = M.type === 'ir' ? pl.def.wR : pl.def.wI, O = W2 && W2.m; L.again = Math.max(0, L.again - dt);
+    const L = pl.lock, eyes = pl.hms, armed = pl.mslLeft(M.type) > 0, rest = this.rests(pl, L, dt), W2 = M.type === 'ir' ? pl.def.wR : pl.def.wI, O = W2 && W2.m; L.again = Math.max(0, L.again - dt);
     if (L.w !== M) { if (L.w === O) { [L.p, L.q] = [L.q, L.p]; [L.out, L.outQ] = [L.outQ, L.out]; if (L.q >= 1) L.cue = true; } else this.unlock(L); L.w = M; }
     if (L.t && !(this.foe(pl, L.t) && Game.byKey.get(L.t.key) === L.t)) this.unlock(L);
     if (L.t) {
@@ -155,18 +158,24 @@ const W = {
       const sees = (X, done) => dist <= X.range && dist > 150 && (done ? off <= Math.max(X.gimR, X.fov1R) + HMS.slack
         : (off <= X.fov1R || seen || (L.cue && off <= this.hmsLimit(pl, X) + HMS.slack)) && (this.detects(pl, t) || ((L.hms || L.cue) && dist <= HMS.see)));
       if (seen) L.hms = true;
-      if (sees(M, L.p >= 1)) { L.out = 0; if (armed) L.p = Math.min(1, L.p + dt / lockTime(M, dist)); }
-      else if ((L.out += dt) > SEEK.hold && L.p >= 1) L.p = 0; else if (L.p < 1 && L.out > SEEK.blink) L.p = Math.max(0, L.p - dt / (lockTime(M, dist) * SEEK.fade));
+      if (sees(M, L.p >= 1)) { L.out = 0; if (armed) L.p = Math.min(1, L.p + dt / (lockTime(M, dist) * SEEK.quick)); }
+      else if ((L.out += dt) > SEEK.hold && L.p >= 1) L.p = 0; else if (L.p < 1 && L.out > SEEK.blink) L.p = Math.max(0, L.p - dt / (lockTime(M, dist) * SEEK.quick * SEEK.fade));
       if (O && L.q > 0 && sees(O, L.q >= 1)) L.outQ = 0; else if ((L.outQ += dt) > SEEK.hold) L.q = 0;
-      // somebody else is being looked at, or is ahead while this one is well outside the cone
-      const full = L.p >= 1, q = armed && (eyes ? !seen && pl.gaze !== t : !L.pin && off > (full ? Math.max(M.fov1R, 15 * DEG) : M.fov0R)) ? near(eyes) : null;
-      if (q && q !== t) { L.turn = L.next === q ? L.turn + dt : dt; L.next = q; if (L.turn >= (full ? 2 : 1) * SEEK.turn) this.take(L, q, !!eyes); } else { L.turn = 0; L.next = null; }
+      // somebody else: the eyes have just come to rest on them, or they have been ahead for a while with this one well outside the cone
+      const full = L.p >= 1, q = armed && (eyes ? pl.gaze !== t : !L.pin && off > (full ? Math.max(M.fov1R, 15 * DEG) : M.fov0R)) ? near(eyes) : null, other = !!q && q !== t, a = other && eyes ? this.offAngle(pl, q, eyes) : 9;
+      const now = rest && a < 0.5 * this.offAngle(pl, t, eyes) && (pl.head || !L.pin || a < 2.5 * DEG);   // (one chosen with the key is only given up for somebody right under the mouse)
+      if (other && (now || !eyes || (!seen && (pl.head || !L.pin)))) { L.turn = L.next === q ? L.turn + dt : dt; L.next = q; if (L.turn >= (now ? SEEK.rest : (full ? 2 : 1) * SEEK.turn)) this.take(L, q, !!eyes); } else { L.turn = 0; L.next = null; }
       if (L.p <= 0 && L.q < 1 && L.out > 0) this.unlock(L);   // neither of the two has it any more
     }
-    if (!L.t && armed) { const t = near(eyes); if (t) { this.take(L, t, !!eyes); L.p = Math.min(1, dt / lockTime(M, t.pos.dist(pl.pos))); } }
+    if (!L.t && armed) { const t = near(eyes); if (t) { this.take(L, t, !!eyes); L.p = Math.min(1, dt / (lockTime(M, t.pos.dist(pl.pos)) * SEEK.quick)); } }
     L.locked = armed && L.p >= 1;
   },
   take(L, t, eyes) { this.unlock(L); L.t = t; L.hms = eyes; },
+  // The eyes (or the mouse) have just been moved and have come to rest: whoever is there is meant. Not so somebody who was only swept over, or flies into the ring by himself
+  rests(pl, L, dt) {
+    const e = pl.hms, on = e ? (pl.head ? 1 : 2) : 0; if (!e || L.from !== on) { L.way = L.spd = 0; if (e) L.eye.copy(e); } L.from = on; if (!e) return false;
+    const a = Math.acos(clamp(L.eye.dot(e), -1, 1)); L.eye.copy(e); L.way = L.way * Math.exp(-dt / 0.3) + a; L.spd += (a / dt - L.spd) * (1 - Math.exp(-dt / 0.03)); return L.way > 2.5 * DEG && L.spd < 35 * DEG;
+  },
   // every enemy the seeker could be sent to at the moment, those in the middle of the view first
   inReach(pl) {
     const w = pl.curW(); if (!pl.alive || !w || pl.mslLeft(w.m.type) <= 0) return []; const M = w.m, lim = this.hmsLimit(pl, M), out = [];
