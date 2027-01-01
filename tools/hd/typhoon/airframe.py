@@ -49,7 +49,7 @@ def body():
     k = np.argmin(np.abs(T[-1, :, 0] - XF)); both('back', B, UB, 'top'); both('tail', C, UC, 'low')
     a, b = T[:m + 1, -1], L[:m + 1, 0]; both('strake_e', np.stack([a, b]), np.stack([a, b])[..., [2, 1]] * .3, 'skin', split=False, flip=True)
     a, b = B[:, -1], C[:, 0]; w = np.radians([90, 45, 0, -45, -90])[:, None, None]; W = (a + b) / 2 + (a - b) / 2 * np.sin(w) + np.outer(np.interp(a[:, 2], [ZH, 12.9, 13.3, 13.5, ZN], [0, .012, .020, .045, 0]), [1, 0, 0]) * np.cos(w); both('fairing_e', W, np.stack([W[..., 2], np.repeat(UC[0, 0, 1] + np.arange(5)[:, None] * .025, len(a), 1)], -1), 'low', flip=True, soft=('row0',))
-    q = np.concatenate([T[-1, IJ:], L[-1, :CY + CN + 1]]); w = np.concatenate([B[0, IJ:], C[0, :CY + CN + 1]]); edge('hinge_r', q, w)          # behind the hinge of the flaperons the body is narrower
+    q = np.concatenate([T[-1, IJ:], L[-1, :CY + CN + 1]]); w = np.concatenate([B[0, IJ:], C[0, :CY + CN + 1]]); edge('hinge_r', q, w, chart='skin')          # behind the hinge of the flaperons the body is narrower (a strip of this wall can be seen from behind: not dark)
     # rear end: the wall round the engines, the dark gap round their shrouds
     e = np.concatenate([B[-1, CS:], C[-1]]); h = np.linspace(0, 1, 9)[1:, None]; o = np.array([0, e[0, 1], ZN]); e = np.concatenate([e, e[-1] + (o - e[-1]) * h, (o + (e[0] - o) * np.linspace(0, 1, 5)[1:, None])]); d = e[:, :2] - NOZ; r = np.linalg.norm(d, axis=1)[:, None]; h = np.unwrap(np.arctan2(d[:, 0], d[:, 1])); h = np.maximum.accumulate(h) + np.arange(len(h)) * 1e-4; i = np.c_[NOZ[0] + .536 * np.sin(h), NOZ[1] + .536 * np.cos(h), e[:, 2]]; k = i[:, 0] < 0; c = np.sqrt(.536 ** 2 - NOZ[0] ** 2); i[k, 1] = NOZ[1] + np.where(i[k, 1] > NOZ[1], c, -c); i[k, 0] = 0; i[-1] = i[0]
     both('rim', np.stack([e, i]), np.stack([e, i])[..., :2], 'rear', split=False); j = i - [0, 0, .12]; both('gap', np.stack([i, j]), np.stack([i, j])[..., [2, 1]] * .3, 'dark', split=False, skip=((i[:-1, 0] < 1e-6) & (i[1:, 0] < 1e-6))[None]); fan('gap_e', np.array([*NOZ, ZN - .12]), j, 'dark', flip=True)
@@ -116,7 +116,7 @@ def intake(F, T, L):
 
 
 # ---------------------------------------------------------------- wings: fixed part up to the hinge, two flaperons on each side
-XE = [(XF - .012, 3.322), (3.336, XT - .014)]          # inner and outer end of the flaperons (the inner one begins inside the fairing: no gap)
+XE = [(XF - .012, 3.327), (3.331, XT - .014)]          # inner and outer end of the flaperons (the inner one begins inside the fairing: no gap; a wider one between the two shows as a dotted black line)
 
 
 def surface(name, X, Z, obj='Body', soft=(), flip=False):
