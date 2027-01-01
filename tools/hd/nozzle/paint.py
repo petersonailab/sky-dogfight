@@ -13,7 +13,7 @@ LOOK = {
     'tf30': dict(pet='b0a898', sea='6a6259', band='b5afa3', flap='7d756b', liner='8f8676', hold='5f5046', heat=.50, soot=.30),
     'al31': dict(pet='706a71', sea='201e20', band='776a63', flap='625a5c', liner='857a6b', hold='66503f', heat=.30, soot=.30),
     'al41': dict(pet='5c5a5f', sea='29282b', band='8a7f75', flap='8a8279', liner='857a6b', hold='66503f', heat=.52, soot=.30),
-    'ej200': dict(pet='9a9288', sea='231f1d', band='a59b8d', flap='776f65', liner='9d9179', hold='5e5047', heat=.22, soot=.26),
+    'ej200': dict(pet='9a9288', sea='231f1d', band='c2b7a7', flap='776f65', liner='9d9179', hold='5e5047', heat=.22, soot=.26),
     'm88': dict(pet='5a504c', sea='2b2826', band='564b47', flap='453e3a', liner='8c826f', hold='5a4c43', heat=.10, soot=.12),
     'm53': dict(pet='8d8983', sea='6d6862', band='a3967f', flap='5d5550', fse='a1947f', liner='9a8d78', hold='5f5046', heat=.22, soot=.22),
     'f125': dict(pet='87837d', sea='484542', band='9b968e', flap='7d766c', liner='958a76', hold='5f5046', heat=.50, soot=.40),

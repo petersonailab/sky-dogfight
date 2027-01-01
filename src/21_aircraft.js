@@ -344,33 +344,38 @@ const AC_DEFS = [
     },
   },
   {
-    id: 'typhoon', era: 'jet', name: '颱風戰鬥機', en: 'EUROFIGHTER TYPHOON', country: '英國／德國／義大利／西班牙', first: 1994, len: 15.96, span: 10.95,
-    gun: 'BK-27 27 mm 機砲', note: '鴨翼加三角翼的歐洲雙發戰機，腹下有張「笑臉」進氣口。不開後燃器就有 1,240 km/h，掛流星遠程飛彈。',
-    paint: { pattern: 0, top: '#8d9399', bot: '#a9afb4', c2: '#979da2', c3: '#868c92', scale: 0.25, rad: '#6f757a', radZ: 1.7, glass: '#2f3943', metal: 0.06, gloss: 0.36 },
+    id: 'typhoon', era: 'jet', name: '颱風戰鬥機', en: 'EUROFIGHTER TYPHOON', country: '英國／德國／義大利／西班牙', first: 1994, len: 15.96, span: 10.95, cg: 8.30,
+    gun: 'BK-27 27 mm 機砲', note: '鴨翼加三角翼的歐洲雙發戰機，腹下有張「笑臉」進氣口，塗裝是德國空軍的 30+69 號機。不開後燃器就有 1,240 km/h，掛流星遠程飛彈。',
+    // the blue-grey of the detailed model with its faint panel lines, crosses of the German Air Force
+    paint: { pattern: 0, top: '#8091a0', bot: '#8091a0', c2: '#8091a0', c3: '#8091a0', scale: 0.3, rad: '#929a98', radZ: 2.07, glass: '#3a464e', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [4.05, 11.3, 0.45] }, { side: [6.64, 0.298, 0.19] }] },
     st: { hp: 232, vab: 1510, vmax: 1240, vtab: 637, vt: 440, vc: 738, vr: 144, vs: 288, vcl: 623, aab: 47, acc: 26, wb: 40, wh: 15, roll: 190, resp: 6,
       abFuel: 16.8, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 39, gunRate: 14, gunDmg: 12, ammo: 210 },
     loadout: [['meteor', 4], ['irist', 4]],
     build(a) {
+      // round nose, body with broad shoulders over the wide box of the intake ("smile"), spine behind the canopy, canards far in front, delta wing (52° leading edge) with pods at the tips, two nozzles side by side
       a.body([
-        { z: 0, w: 0.03, h: 0.03, y: 0.05 }, { z: 0.8, w: 0.3, h: 0.3, y: 0.05 }, { z: 2.0, w: 0.5, h: 0.5, y: 0.05 },
-        { z: 3.4, w: 0.6, h: 0.62, hb: 0.55, y: 0.06 }, { z: 5.2, w: 0.66, h: 0.64, hb: 0.6, y: 0.06 }, { z: 7.5, w: 0.74, h: 0.58, hb: 0.62, n: 2.4 },
-        { z: 10.0, w: 0.86, h: 0.55, hb: 0.58, n: 2.8 }, { z: 13.0, w: 0.96, h: 0.5, hb: 0.5, n: 3 }, { z: 15.3, w: 0.96, h: 0.45, hb: 0.45, n: 3 },
+        { z: 0, w: 0.03, h: 0.03, y: 0.05 }, { z: 0.4, w: 0.155, h: 0.14, y: 0.06 }, { z: 0.8, w: 0.27, h: 0.26, hb: 0.25, y: 0.1 }, { z: 1.4, w: 0.41, h: 0.39, hb: 0.37, y: 0.16 }, { z: 2.1, w: 0.51, h: 0.52, hb: 0.44, y: 0.21 },
+        { z: 3.0, w: 0.62, h: 0.58, hb: 0.48, y: 0.25 }, { z: 4.0, w: 0.72, h: 0.62, hb: 0.5, y: 0.28 }, { z: 5.0, w: 0.79, h: 0.68, hb: 0.72, y: 0.26 }, { z: 6.2, w: 0.87, h: 0.68, hb: 0.72, y: 0.2, n: 2.1 },
+        { z: 7.2, w: 0.93, h: 0.68, hb: 0.7, y: 0.12, n: 2.3 }, { z: 9.0, w: 1.02, h: 0.68, hb: 0.7, y: 0.05, n: 2.4 }, { z: 11.5, w: 1.09, h: 0.68, hb: 0.64, y: 0.02, n: 2.5 }, { z: 12.8, w: 1.1, h: 0.66, hb: 0.62, y: -0.01, n: 2.6 }, { z: 13.7, w: 1.04, h: 0.52, hb: 0.48, y: -0.06, n: 2.8 },
       ]);
-      a.loft([{ z: 5.6, w: 0.62, h: 0.4, y: -0.9, n: 5 }, { z: 7.0, w: 0.66, h: 0.42, y: -0.82, n: 4 }, { z: 9.5, w: 0.7, h: 0.38, y: -0.64, n: 3.5 },
-        { z: 11.8, w: 0.7, h: 0.3, y: -0.45, n: 3 }], { cap0: false, seg: 16 });
-      a.face([0, -0.92, 5.68], 0.56, 0.34, 5);
-      a.wing([[0.7, 6.4, 15.3, 0.4], [5.48, 12.75, 14.4, 0.07]], { y: -0.28 });
-      const cR = a.bone('canard', [1.2, 0.02, 4.75], [1, 0, 0], 1), cL = a.bone('canard', [-1.2, 0.02, 4.75], [1, 0, 0], -1);
-      a.wing([[0.5, 3.6, 5.5, 0.1], [2.25, 4.9, 5.6, 0.04]], { y: 0.02, dih: -2, bones: [cR, cL] });
-      a.fin([[0, 10.4, 15.2, 0.24], [3.3, 13.6, 15.0, 0.08]], { y: 0.42, accentFrom: 2.3 });
-      a.nozzle(0.48, 0.0, 15.2, 0.46, 0.42, 1.0); a.nozzle(-0.48, 0.0, 15.2, 0.46, 0.42, 1.0);
-      a.canopy(4.3, 0.6, 0.42, 0.52, 1.6);
-      a.gun(0.75, -0.1, 7.0);
-      a.missile(-0.62, -1.02, 9.9, 'rad'); a.missile(0.62, -1.02, 9.9, 'rad');
-      a.missile(-0.66, -0.96, 12.0, 'rad'); a.missile(0.66, -0.96, 12.0, 'rad');
-      a.missile(-3.7, -0.62, 10.6, 'ir', true); a.missile(3.7, -0.62, 10.6, 'ir', true);
-      a.missile(-4.65, -0.6, 11.6, 'ir', true); a.missile(4.65, -0.6, 11.6, 'ir', true);
-      a.tip(5.5, -0.28, 14.3); a.tip(-5.5, -0.28, 14.3);
+      a.loft([{ z: 4.6, w: 0.5, h: 0.5, hb: 0.2, y: 0.78 }, { z: 6.2, w: 0.42, h: 0.43, hb: 0.3, y: 0.74 }, { z: 7.5, w: 0.3, h: 0.35, hb: 0.3, y: 0.7 }, { z: 9.0, w: 0.22, h: 0.27, hb: 0.3, y: 0.65 }, { z: 11.0, w: 0.19, h: 0.2, hb: 0.3, y: 0.59 }, { z: 13.6, w: 0.16, h: 0.16, hb: 0.2, y: 0.54 },
+        { z: 14.75, w: 0.13, h: 0.1, hb: 0.1, y: 0.5, n: 4 }, { z: 15.02, w: 0.1, h: 0.08, hb: 0.08, y: 0.5, n: 3 }], { seg: 16 });
+      a.loft([{ z: 4.95, w: 0.87, h: 0.3, hb: 0.3, y: -0.67, n: 4 }, { z: 6.2, w: 0.95, h: 0.36, hb: 0.31, y: -0.6, n: 4 }, { z: 7.5, w: 1.16, h: 0.4, hb: 0.32, y: -0.55, n: 3.4 }, { z: 10.0, w: 1.24, h: 0.36, hb: 0.3, y: -0.48, n: 3.2 }, { z: 12.0, w: 1.2, h: 0.3, hb: 0.25, y: -0.38, n: 3 }, { z: 13.66, w: 1.02, h: 0.22, hb: 0.18, y: -0.36, n: 3 }], { cap0: false, seg: 20 });
+      a.face([0, -0.67, 5.0], 0.82, 0.26, 4);
+      a.loft([{ z: 8.98, w: 0.02, h: 0.02, y: 0.97 }, { z: 9.3, w: 0.13, h: 0.11, y: 0.98 }, { z: 10.4, w: 0.13, h: 0.12, hb: 0.2, y: 0.96 }, { z: 11.9, w: 0.08, h: 0.1, hb: 0.3, y: 0.9 }], { seg: 12 });
+      a.wing([[0.95, 5.95, 13.35, 0.3], [1.3, 6.4, 13.12, 0.27], [3.0, 8.58, 13.03, 0.2], [5.38, 11.63, 12.91, 0.09]], { y: -0.305, dih: -0.4 });
+      const cR = a.bone('canard', [0.67, 0.172, 3.05], [0.9632, -0.2689, 0], 1), cL = a.bone('canard', [-0.67, 0.172, 3.05], [0.9632, 0.2689, 0], -1);
+      a.wing([[0.6, 2.5, 3.96, 0.1], [1.9, 3.84, 4.37, 0.035], [1.96, 4.0, 4.33, 0.02]], { y: 0.359, dih: -15.6, bones: [cR, cL] });
+      a.fin([[0, 10.1, 14.55, 0.24], [0.5, 11.45, 14.75, 0.17], [2.4, 14.15, 15.24, 0.1], [2.8, 14.72, 15.86, 0.07], [2.97, 15.02, 15.7, 0.04]], { y: 0.6, accentFrom: 2.63 });
+      for (const s of [1, -1]) {
+        a.nozzle(0.4875 * s, -0.108, 13.66, 0.5, 0.395, 1.2);
+        a.loft([{ z: 10.88, x: 5.472 * s, w: 0.02, h: 0.02, y: -0.37 }, { z: 11.25, x: 5.472 * s, w: 0.1, h: 0.1, y: -0.35 }, { z: 11.9, x: 5.472 * s, w: 0.13, h: 0.13, y: -0.33 }, { z: 12.8, x: 5.472 * s, w: 0.125, h: 0.125, y: -0.3 }, { z: 13.25, x: 5.472 * s, w: 0.09, h: 0.09, y: -0.285 }, { z: 13.37, x: 5.472 * s, w: 0.02, h: 0.02, y: -0.285 }], { seg: 12 });
+      }
+      a.canopy(4.25, 0.79, 0.5, 0.75, 1.92);
+      a.gun(0.998, -0.352, 5.72);
+      // Meteor at the lower edges of the body, IRIS-T on the outer launchers and the middle pylons (same stations and order as the hi-detail model)
+      for (const [x, y, z, k, p] of [[0.926, -0.86, 5.08, 'rad'], [1.046, -0.76, 9.78, 'rad'], [4.62, -0.77, 9.25, 'ir', true], [2.79, -0.822, 8.2, 'ir', true]]) { a.missile(-x, y, z, k, p); a.missile(x, y, z, k, p); }
+      a.tip(5.58, -0.3, 12.9); a.tip(-5.58, -0.3, 12.9);
     },
   },
   {
@@ -658,7 +663,7 @@ function buildStores(list) {
     if (ph) { b.slot = 0; b.mat = MAT.GRAY; b.box([s.x, s.y + r + ph / 2, s.z + L * 0.48], 0.07, ph + 0.04, L * 0.5); }
     b.slot = slot; missileShape(b, s.x, s.y, s.z, s.k); b.slot = 0;
     (isIr ? pylI : pylR).push([s.x, s.y, s.z + L * 0.5]);
-    out.push({ k: s.k in MSL_DIM ? s.k : 'rad', slot, x: s.x, y: s.y, z: s.z, bay: s.bay });
+    out.push({ k: s.k in MSL_DIM ? s.k : 'rad', slot, x: s.x, y: s.y, z: s.z, bay: s.bay, tilt: s.tilt });
   }
   return { data: nR + nI ? b.data() : null, pylR, pylI, list: out };
 }

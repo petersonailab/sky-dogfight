@@ -70,12 +70,13 @@ CFG = {
                  bones=[dict(kind='stab', side=s, node='^Stab' + 'L R'[s + 1]) for s in (-1, 1)]
                       + [dict(kind='ail', side=s, node='^Ail' + 'L R'[s + 1]) for s in (-1, 1)] + [dict(kind='rud', side=s, node='^Rud' + 'L R'[s + 1], mid=True) for s in (-1, 1)]
                       + [dict(kind='brake', side=0, node='^Brake', pivot=(0.0, 1.255, -1.77))]),
-    'typhoon': dict(yaw=90, tex=1024, credit=dict(title='Eurofighter Typhoon - Fighter Jet - Free', author='bohmerang', license='CC BY-NC-SA 4.0',
-                                                  url='https://sketchfab.com/3d-models/eurofighter-typhoon-fighter-jet-free-992bcc8987964ca09d55410330aa8579'),
-                    rm_node=r'^(LandingOn|LandingLight)',
-                    stores=[S('rad', -3.65, 1.6), S('rad', 3.65, 1.6), S('rad', -0.75, 1.0), S('rad', 0.75, 1.0),
-                            S('ir', -4.45, 1.05), S('ir', 4.45, 1.05), S('ir', -2.7, 2.3, pylon=True), S('ir', 2.7, 2.3, pylon=True)],
-                    bones=[dict(kind='canard', side=s, cbox=dict(x=(0.4, 2.2), z=(-6.3, -4.0), y=(-0.4, 0.45), sx=1.0), xsign=s) for s in (-1, 1)]),
+    # built for the game with Blender (tools/hd/typhoon/make.py writes src/typhoon.glb); game = drawing - (0, 0, 8.30)
+    'typhoon': dict(yaw=0, tex=2048, q=92, band=0.348, credit=dict(title='Eurofighter Typhoon', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
+                    # four Meteor half sunk into the lower edges of the fuselage, askew like the hollows they lie in (S.MSL in tools/hd/typhoon/shape.py); IRIS-T on the outer launchers and the middle pylons of the wings
+                    stores=[S('rad', s * x, z, y=y, tilt=(-a, s * b)) for x, y, z, a, b in ((0.926, -0.792, -1.40, 0.72, 2.03), (1.046, -0.666, 3.30, 3.91, 1.25)) for s in (-1, 1)]
+                           + [S('ir', s * x, z, y=y) for x, y, z in ((4.62, -0.770, 2.40), (2.79, -0.822, 1.35)) for s in (-1, 1)],
+                    flames=[dict(p=[s * 0.4875, -0.108, 6.56], r=0.348) for s in (-1, 1)], lamps=[(5.585, -0.238, 3.73), (0, 3.335, 7.635)],
+                    bones=[dict(kind='canard', side=s, node='^Canard' + 'L R'[s + 1], pivot=(s * 0.67, 0.172, -5.25), rise=-0.2792) for s in (-1, 1)] + [dict(kind='elevon', side=s, node='^Elevon' + k + 'L R'[s + 1]) for k in 'IO' for s in (-1, 1)] + [dict(kind='rud', side=0, node='^Rudder', mid=True)]),
     # built for the game with Blender (tools/hd/m2000/make.py writes src/m2000.glb); game = drawing - (0, 0.60, 7.11)
     'm2000': dict(yaw=0, tex=2048, q=92, band=0.40, credit=dict(title='Mirage 2000-5EI', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),
                   # Super 530D at the four corners of the fuselage, Magic II under the wings, the outer ones first
@@ -431,6 +432,7 @@ def build(name):
         y = st['y'] if 'y' in st else y_m - r - gap   # y given: centre height, e.g. beside a side-mounted launch rail
         stores.append(dict(k=st['k'], x=round(st['x'], 3), y=round(y, 3), z=round(st['z'] - L / 2, 3), pylon=bool(st.get('pylon'))))
         if 'bay' in st: stores[-1]['bay'] = st['bay']
+        if 'tilt' in st: stores[-1]['tilt'] = [round(v, 2) for v in st['tilt']]          # hangs askew: nose up, nose to the left (degrees)
         if st.get('ph'):   # a shorter pylon of this height (m), e.g. a launch rail under a wingtip; the game draws it like a pylon
             stores[-1].update(y=round(y_m - r - st['ph'], 3), ph=st['ph'])
     # flames: refine the procedural nozzle positions on the real geometry

@@ -345,8 +345,8 @@ class Plane {
     for (const s of list || []) {
       const ir = s.slot > 20, w = ir ? d.wI : d.wR, hm = w && HD.missile(w.m.id);
       if (!hm) return null;
-      const M = M4.create(), rp = (MSL_DIM[s.k] || MSL_DIM.rad)[1];
-      M4.fromQP(M, IDENT_Q, _a.set(s.x, s.y + rp - hm.r, s.z + hm.len / 2), hm.sc);
+      const M = M4.create(), rp = (MSL_DIM[s.k] || MSL_DIM.rad)[1], t = s.tilt;   // tilt: hangs askew, nose up and nose to the left by so many degrees
+      M4.fromQP(M, t ? _q.fromRotVec(t[0] * DEG, t[1] * DEG, 0) : IDENT_Q, _a.set(s.x, s.y + rp - hm.r, s.z + hm.len / 2), hm.sc);
       out.push({ slot: s.slot, ir, hm, M, bay: s.bay });
     }
     this.si = out; this.siOf = of;

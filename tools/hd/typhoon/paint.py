@@ -7,7 +7,7 @@ from shape import smooth, lerp, ZD, ZH, ZN, ZE, XR
 from kit import geom, coat
 from kit.coat import BLACK, WHITE, T8, blend, bmap, decal, detail, gap, path, picture, rect, rgb, ring, rivet_rows, streaks, swatches, text, weather
 
-GREY, RADOME, LEAD, PALE = rgb('818e95'), rgb('929a98'), rgb('aeb0a6'), rgb('a3acb0')
+GREY, RADOME, LEAD, PALE = rgb('8091a0'), rgb('929a98'), rgb('aeb0a6'), rgb('a3acb0')
 INK, PAPER, RED, ORANGE, STRIP = rgb('3a4045'), rgb('d6d8d5'), rgb('c8402f'), rgb('d3b387'), rgb('cfd2bd')
 CROSS, EDGE, STEEL, SOOT, HOT = rgb('1a1c1f'), rgb('dfe1de'), rgb('a7a69f'), rgb('1c1a18'), rgb('5c544c')
 # The skin of the real aircraft (carbon fibre) looks nearly smooth, and the player wants the joints fainter still (see kit/coat.py).
@@ -59,13 +59,13 @@ def bx(fn, a, b, c, d, step=.03): return path(fn, closed([(a, c), (b, c), (b, d)
 
 # ---------------------------------------------------------------- wear
 def wear(ch, joints=(), amount=1.):
-    """uneven sheen, touched-up places, dirt along the joints and oily stains. It fades out towards the edges of the chart, so that the charts of the plain grey skin meet in the same tone"""
+    """uneven sheen, touched-up places, dirt along the joints and oily stains, all of it faint: the aircraft in the photograph is clean. It fades out towards the edges of the chart, so that the charts of the plain grey skin meet in the same tone"""
     old = ch.col.copy(); g = np.random.default_rng(coat.hash_(ch.name) + 5); f = np.ones(ch.cov.shape, np.float32); area = float(np.prod(ch.hi - ch.lo))
     for _ in range(int(area * 1.3)):
-        c = ch.lo + g.random(2) * (ch.hi - ch.lo); a, b = g.uniform(.05, .26), g.uniform(.04, .13); q = np.array([c + [x * a, y * b] for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]) + g.uniform(-.015, .015, (4, 2)); f += ch.poly([q], .010).astype(np.float32) / 255 * float(g.choice([-.032, -.022, .022, .036]))
-    ch.mul(f + .024 * ch.noise(.30, 1.5, 72) + .012 * ch.noise(.07, 2., 73))
+        c = ch.lo + g.random(2) * (ch.hi - ch.lo); a, b = g.uniform(.05, .26), g.uniform(.04, .13); q = np.array([c + [x * a, y * b] for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]) + g.uniform(-.015, .015, (4, 2)); f += ch.poly([q], .010).astype(np.float32) / 255 * float(g.choice([-.018, -.012, .012, .020]))
+    ch.mul(f + .012 * ch.noise(.30, 1.5, 72) + .006 * ch.noise(.07, 2., 73))
     if len(joints): m = cv2.GaussianBlur(ch.lines(joints, .028), (0, 0), .012 * ch.s).astype(np.float32) / 255 * np.clip(.35 + ch.noise(.2, 2, 31), 0, 1); ch.mix(m * .06 * amount, rgb('454440'))
-    d = np.clip(ch.noise(.055, 7, 32) * .75 + ch.noise(.020, 3, 34) * .40 - .55, 0, 1.4) * np.clip(ch.noise(.85, 1.6, 33) + .25, 0, 1.2); ch.mix(np.clip(d, 0, 1) * .16 * amount, rgb('454440')); weather(ch, amount, .5 * amount)
+    d = np.clip(ch.noise(.055, 7, 32) * .75 + ch.noise(.020, 3, 34) * .40 - .55, 0, 1.4) * np.clip(ch.noise(.85, 1.6, 33) + .25, 0, 1.2); ch.mix(np.clip(d, 0, 1) * .11 * amount, rgb('454440')); weather(ch, .5 * amount, .4 * amount)
     e = smooth(.0, .22, cv2.distanceTransform(ch.cov, cv2.DIST_L2, 5) / ch.s).astype(np.float32); ch.col[:] = old + (ch.col - old) * e[..., None]
 
 
@@ -135,7 +135,7 @@ def trefoil(n=120, c=RED):
     """warning of radiation: three blades round a dot"""
     def dr(d, k):
         q = n * k / 100; d.ellipse([41 * q, 41 * q, 59 * q, 59 * q], fill=T8(c))
-        for a in (-90, 30, 150): d.pieslice([4 * q, 4 * q, 96 * q, 96 * q], a - 29, a + 29, fill=T8(c)); d.ellipse([33 * q, 33 * q, 67 * q, 67 * q], fill=(0, 0, 0, 0)) if False else None
+        for a in (-90, 30, 150): d.pieslice([4 * q, 4 * q, 96 * q, 96 * q], a - 29, a + 29, fill=T8(c))
     return picture(n, n, dr, 3)
 
 
@@ -189,7 +189,7 @@ def number(ch, s):
 
 def top(ch, side):
     s = 1 if side == 'L' else -1; x, y, z = np.abs(ch.pos[..., 0]), ch.pos[..., 1], ch.pos[..., 2]; ch.col[:] = GREY; T = lambda *p: path(v_top0, p); O = lambda *p: path(v_out, p); H = lambda *p: path(v_sd, p); Y = lambda *p: path(v_spi, p); f1 = np.arange(ZD + .02, 6.16, .04)
-    sill = H((ZD + .002, .930), (5.38, .970)); sill = np.concatenate([path(v_top, ((ZD + .002, .300 + .17), (5.05, .47))) if False else np.array([(q, v_edge(q, .062 + .018 * float(smooth(5.0, 5.8, q)))) for q in f1]), np.array([(6.20, v_edge(6.20, k)) for k in (.075, .04, .0)])])
+    sill = H((ZD + .002, .930), (5.38, .970)); sill = np.concatenate([np.array([(q, v_edge(q, .062 + .018 * float(smooth(5.0, 5.8, q)))) for q in f1]), np.array([(6.20, v_edge(6.20, k)) for k in (.075, .04, .0)])])
     rear = np.concatenate([Y((6.17, 1.15), (6.06, .86)), H((6.00, .66), (5.83, .0), (5.80, -.10))]); foot = Y((6.3, .86), (7.5, .80), (9.0, .745), (10.5, .69), (11.9, .64)); brk = T((6.62, .0), (6.62, .300), (8.28, .285), (8.28, .0))
     ribs = [H((q, a), (q, .0)) for q, a in ((7.51, .74), (8.96, .69), (9.87, .66), (10.72, .63), (11.50, .57))]; lng = H((6.0, .0), (7.5, .0)); lng = np.concatenate([lng, H((7.52, .0), (12.40, .0))]); aft = H((12.60, .50), (12.46, .10), (12.42, -.15)); eng = [H((10.72, .33), (11.50, .33)), H((11.50, .28), (12.50, .28)), H((13.35, .46), (13.35, -.22)), H((12.60, .20), (13.35, .18))]
     sq = [bx(v_sd, a, b, .25, .58) for a, b in ((7.72, 8.09), (8.33, 8.75), (9.30, 9.69), (10.10, 10.50))]; root = [O((q, a), (q, b)) for q, a, b in ((8.06, 1.54, 1.20), (9.30, 1.54, 1.22), (10.72, 1.54, 1.22), (11.50, 1.54, 1.22))]; jo = O((6.95, 1.50), (9.0, 1.52), (12.10, 1.52)); fair = np.array([(q, v_out(q, float(S.FAIR(q)) - .01)) for q in np.arange(6.9, 12.1, .1)])
@@ -350,7 +350,7 @@ def panel(ch):
 
 
 COLOURS = dict(black='17181a', cockpit='4a5256', console='26282b', seat='2a2b2d', cushion='3d4239', suit='4f5742', glove='8a8468', helmet='a9adad', visor='14120f', mask='1f2022', metal='8b8d8e', light_l='c01818', light_r='14a048', light_w='e6e4d4', dark='303438', rail='7c878d', white='c9cecd', probe='8a949a', yellow='c29a22', harness='596048', boot='1b1a19',
-               skin='818e95', frame='818e95', belly='7e8b92', lens='141d29', red='a01c1c', pod='818e95', tip='6d7275', rubber='1c1d1e', steel='837d74', bronze='6d5a3c', ochre='a5874a', strap='2c5c54', burnt='5d5044', screen='0d2a24', hud='20303a')
+               skin='8091a0', frame='8091a0', belly='7c8c9a', lens='141d29', red='a01c1c', pod='8091a0', tip='6d7275', rubber='1c1d1e', steel='837d74', bronze='6d5a3c', ochre='a5874a', strap='2c5c54', burnt='574d45', screen='0d2a24', hud='20303a')
 
 
 def paint(ch):
