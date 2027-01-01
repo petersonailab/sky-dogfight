@@ -401,7 +401,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 f0c8b</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 bc4b4</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -438,7 +438,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 f0c8b</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 bc4b4</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -4206,7 +4206,7 @@ const HD_NOZ = { noz_out: [0.86, 0.56, 1, 1], noz_in: [0.3, 0.3, 1, 1] };
 // corrections to the nozzle data stored in the files: flat two-dimensional nozzles (F-22)
 const HD_FLAME = { f22: f => ({ p: f.p, r: f.r, kx: 1.7, ky: 0.72 }) };
 // fingerprint and size of each file in models/, filled in by build.py
-const HD_FILES = {"bf109":["0b0f7d5c",1219916],"f14":["d84c7e15",1958544],"f15":["9e1f0e08",1875240],"f16":["61820b8a",1442092],"f22":["0d9d858a",1346404],"f4":["15ee0802",2077812],"idf":["5659bba8",1208384],"m2000":["34d03db0",1305432],"mig21":["10ebf74b",2064152],"missiles":["182da32f",766144],"p51":["0c03ad34",348856],"rafale":["992954da",1525728],"spit":["495a5409",1293900],"su27":["016df424",1997528],"su30":["dce2e183",2088564],"typhoon":["12d1a471",1805016]};
+const HD_FILES = {"bf109":["0b0f7d5c",1219916],"f14":["d84c7e15",1958544],"f15":["9e1f0e08",1875240],"f16":["61820b8a",1442092],"f22":["0d9d858a",1346404],"f4":["15ee0802",2077812],"idf":["5659bba8",1208384],"m2000":["34d03db0",1305432],"mig21":["10ebf74b",2064152],"missiles":["182da32f",766144],"p51":["0c03ad34",348856],"rafale":["992954da",1525728],"spit":["495a5409",1293900],"su27":["016df424",1997528],"su30":["dce2e183",2088564],"typhoon":["13f53dbd",1805004]};
 const HD = {
   models: {}, state: {}, queue: [], busy: 0, base: 'models/', ready: false, ext32: null, aniso: null, maxAniso: 1, off: false,
   init() {
@@ -5499,7 +5499,7 @@ class Plane {
     if (hot > 0.02) { const f = this.vm.flames[0], p = _c.set(0, f.p[1], f.p[2] + 2.2).rot(this.q).add(this.pos), g = (FLAME_PAL[this.def.flame] || FLAME_PAL.us).far; FX.glow(p.x, p.y, p.z, Math.max(1.6, d * 0.0052), g[0], g[1], g[2], 0.5 * hot); }
     if (d > 5000) return; const s = Math.max(0.42, d * 0.0042), dim = 0.55 + 0.9 * (1 - this.sunK), far = R.direct ? 1 : 1 + 0.6 * smooth(500, 1800, d);   // (the smoothing over time dims what is only a pixel or two)
     for (const t of (this.vm.lamps || this.vm.tips).slice(0, 2)) { const p = this.tipWorld(t, _c), r = t.p[0] > 0; FX.glow(p.x, p.y, p.z, s * 1.6, r ? 0.05 : 1, r ? 1 : 0.06, r ? 0.3 : 0.03, 0.5 * dim * far); }
-    const ph = (now * 0.001 + this.flSeed) % 1.15; if (ph < 0.07 || (ph > 0.16 && ph < 0.21)) { const T = (this.hd || this.model).top, p = _c.set(T[0], T[1], T[2]).rot(this.q).add(this.pos); FX.glow(p.x, p.y, p.z, Math.max(0.5, d * 0.011), 1, 0.96, 0.92, (1.3 + 2.7 * smooth(120, 30, d)) * dim); }
+    const ph = (now * 0.001 + this.flSeed) % 1.15; if (ph < 0.07 || (ph > 0.16 && ph < 0.21)) { const T = (this.hd || this.model).top, p = _c.set(T[0], T[1], T[2]).rot(this.q).add(this.pos).sub(R.cam.pos).scale(1 - 0.1 / Math.max(d, 2)).add(R.cam.pos); FX.glow(p.x, p.y, p.z, Math.max(0.5, d * 0.011), 1, 0.96, 0.92, (1.3 + 2.7 * smooth(120, 30, d)) * dim); }
   }
   drawFlames(now) {
     // twice the radius: the plume reaches well past the tail
