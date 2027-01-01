@@ -19,8 +19,7 @@ SRC = os.environ.get('HD_SRC') or os.path.join(HERE, 'src'); OUT = os.environ.ge
 # what to cut away, in cylinders round the axis of each engine: (from z aft, radius) in the frame of the game. Triangles that pass through the
 # front of the cylinder are cut there. whole: (from z, radius): connected parts that lie inside altogether. dx: the model sits off the centre line
 PLAN = {
-    'f16': {}, 'f15': {}, 'f14': {}, 'idf': {}, 'f4': {}, 'rafale': {}, 'su27': {}, 'su30': {}, 'm2000': {},
-    'typhoon': dict(cut=[(5.95, .50)], whole=[(4.8, .43)]),
+    'f16': {}, 'f15': {}, 'f14': {}, 'idf': {}, 'f4': {}, 'rafale': {}, 'su27': {}, 'su30': {}, 'm2000': {}, 'typhoon': {},
     'mig21': dict(cut=[(4.9, .398)], whole=[(4.3, .43)]),
 }
 VERT = np.dtype([('p', '<i2', 3), ('slot', '<i2'), ('n', 'i1', 3), ('bone', 'u1'), ('uv', '<u2', 2)])
@@ -103,15 +102,17 @@ def run(name, path=None):
     if old: tx = {H['groups'][k]['tex'] for k in old}; keep = ~np.isin(G, old); I, G = I[keep], G[keep]; G = G - np.searchsorted(old, G); H['groups'] = [g for k, g in enumerate(H['groups']) if k not in old]; T = [b for k, b in enumerate(T) if k not in tx]; H['tex'] = [q for k, q in enumerate(H['tex']) if k not in tx]
     dx = plan.get('dx', 0); axes = [(dx - x0, y0), (dx + x0, y0)] if x0 else [(0.0, y0)]; d, I, G = cut(H, d, I, G, axes, plan, lean, z0) if plan else (d, I, G)
     glb = os.path.join(SRC, f'noz_{name}.glb')
-    if not os.path.exists(glb): subprocess.run([sys.executable, '-B', os.path.join(HERE, 'nozzle', 'make.py'), name], check=True)   # (these files are not in git)
+    if not os.path.exists(glb) or os.path.getmtime(glb) < max(os.path.getmtime(os.path.join(HERE, 'nozzle', f)) for f in ('shape.py', 'paint.py')):   # (these files are not in git)
+        subprocess.run([sys.executable, '-B', os.path.join(HERE, 'nozzle', 'make.py'), name], check=True)
     js, binc, prims = load_scene(glb); zf = -t['deep']; new = {k: [] for k in d}; tris, grp = [], []; n = len(d['P']); m0 = len(H['groups'])
     for (ax, ay), side in zip(axes, (0, 1) if len(axes) > 1 else (1,)):
         for p in prims:
-            o = p['node'].split('.')[0]; q = p['pos']; w = np.full(len(q), GLOW[o]); r = np.hypot(q[:, 0], q[:, 1]); z = q[:, 2]; f = S.fit(t)['z']; sg = 1 if ax >= 0 else -1
+            o = p['node'].split('.')[0]; q, nr, tr = p['pos'], p['nor'], p['tri']; w = np.full(len(q), GLOW[o]); r = np.hypot(q[:, 0], q[:, 1]); z = q[:, 2]; f = S.fit(t)['z']; sg = 1 if ax >= 0 else -1
+            if o == 'Body' and t.get('shroud') and sg < 0: q, nr, tr = q * [-1, 1, 1], nr * [-1, 1, 1], tr[:, ::-1]   # flat on the side of the other engine
             if o in ('Flap', 'Fseal'): w = np.round(np.interp(z, [f[3], f[1]], [60, 12])).astype(int)
             if o == 'Conv': w = np.round(np.interp(z, [f[2], f[3]], [90, 62])).astype(int)
             if o == 'Hot': w = np.where(r > .955 * t['rl'], np.interp(z, [zf, f[2]], [150, 92]), np.where(z > zf - .10, 255, 150)).round().astype(int)
-            tl = t.get('tilt', 0); new['P'].append(q + np.stack([ax + sg * lean[0] * z, ay + lean[1] * z, z0 + tl * q[:, 1]], 1)); new['N'].append(p['nor'] + tl * p['nor'][:, [0, 2, 1]] * [0, -1, 1]); new['U'].append(p['uv'][:, :2]); new['S'].append(1000 + w); new['B'].append(np.full(len(q), 100 + S.MOVE.get(o, 0) + 8 * side)); tris.append(p['tri'] + n); grp.append(np.full(len(p['tri']), m0 + (o in ('Flap', 'Fseal', 'Conv', 'Hot', 'Collar')))); n += len(q)
+            tl = t.get('tilt', 0); new['P'].append(q + np.stack([ax + sg * lean[0] * z, ay + lean[1] * z, z0 + tl * q[:, 1]], 1)); new['N'].append(nr + tl * nr[:, [0, 2, 1]] * [0, -1, 1]); new['U'].append(p['uv'][:, :2]); new['S'].append(1000 + w); new['B'].append(np.full(len(q), 100 + S.MOVE.get(o, 0) + 8 * side)); tris.append(tr + n); grp.append(np.full(len(tr), m0 + (o in ('Flap', 'Fseal', 'Conv', 'Hot', 'Collar')))); n += len(q)
     img = Image.open(io.BytesIO(image_bytes(js, binc, js['textures'][js['materials'][prims[0]['mat']]['pbrMetallicRoughness']['baseColorTexture']['index']]['source'])[0])).convert('RGB'); b = io.BytesIO(); img.save(b, 'WEBP', quality=86, method=6); T.append(b.getvalue()); H['tex'].append(dict(off=0, len=0, w=img.width, h=img.height, alpha=False))
     for g in ('noz_out', 'noz_in'): H['groups'].append(dict(start=0, count=0, tex=len(T) - 1, color=[1.0, 1.0, 1.0, 1.0], mode=0, double=False, cutoff=.5, name=g))
     # the glass has to stay the last of the groups

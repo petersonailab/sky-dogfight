@@ -1,7 +1,7 @@
 """Fainter panel lines on the aircraft that other people made: their pictures are full of dark joints, and the game makes a groove of every
 thin dark line (SH.height in src/16_light.js), so that the whole aircraft looked as if a grid had been drawn on it.
 
-    python3 tools/hd/calm.py mig21 typhoon …        (afterwards: python3 build.py)      --look out.png: only shows what would change
+    python3 tools/hd/calm.py mig21 spit …        (afterwards: python3 build.py)      --look out.png: only shows what would change
 
 Works on the finished files models/<id>.bin; only their pictures change. A file remembers that it has been done (meta.calm) and is left alone the next
 time; to do it again with other values, take the older file from git first. build_hd.py calls this after converting such a model.
@@ -14,7 +14,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 VERT = np.dtype([('p', '<i2', 3), ('slot', '<i2'), ('n', 'i1', 3), ('bone', 'u1'), ('uv', '<u2', 2)])
 # PLAN: the pictures (by number) that show the outside of the aircraft, and how much of the lines goes (1 = all of it)
-PLAN = {'mig21': dict(tex=(6, 5), k=.80), 'typhoon': dict(tex=(0,), k=.85), 'spit': dict(tex=(1, 2), k=.85), 'bf109': dict(tex=(0,), k=.70), 'p51': dict(tex=(0, 1), k=.5)}
+PLAN = {'mig21': dict(tex=(6, 5), k=.80), 'spit': dict(tex=(1, 2), k=.85), 'bf109': dict(tex=(0,), k=.70), 'p51': dict(tex=(0, 1), k=.5)}
 T0, T1 = .025, .07          # a line is this much darker than its sides
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 lum = lambda c: c @ np.float32([.30, .59, .11])

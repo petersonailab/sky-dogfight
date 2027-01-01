@@ -10,7 +10,7 @@ const HD_CREDIT = {
   f14: ['F-14A 雄貓'],            // made for this game (tools/hd/f14)
   f4: ['F-4E 幽靈 II'],           // made for this game (tools/hd/f4)
   su30: ['Su-30 側衛'],            // made for this game (tools/hd/su30)
-  typhoon: ['Eurofighter Typhoon - Fighter Jet - Free', 'bohmerang', 'CC BY-NC-SA 4.0'],
+  typhoon: ['颱風戰鬥機'],          // made for this game (tools/hd/typhoon)
   rafale: ['陣風 F3-R'],          // made for this game (tools/hd/rafale)
   m2000: ['幻象 2000-5'],          // made for this game (tools/hd/m2000)
   idf: ['F-CK-1 經國號'],      // made for this game (tools/hd/idf)
@@ -21,7 +21,7 @@ const HD_CREDIT = {
 };
 // what each type is painted with: metal, smoothness, depth of the relief, brightness of the paint. Parts with a name of their own in the file are of another material (HD_PART)
 // (the relief is kept shallow: the player does not want to see the panels)
-const HD_MAT = { def: [0.04, 0.4, 0.25, 1], idf: [0.04, 0.4, 0.3, 1], f14: [0.04, 0.4, 0.32, 1], f16: [0.04, 0.4, 0.3, 1], f15: [0.04, 0.4, 0.3, 1], f4: [0.04, 0.3, 0.32, 1], rafale: [0.04, 0.4, 0.3, 1], m2000: [0.04, 0.4, 0.3, 1], f22: [0.3, 0.46, 0.26, 1], su27: [0.04, 0.4, 0.3, 1], su30: [0.04, 0.4, 0.3, 1], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.25, 1], p51: [0.8, 0.62, 0.3, 1] };
+const HD_MAT = { def: [0.04, 0.4, 0.25, 1], idf: [0.04, 0.4, 0.3, 1], f14: [0.04, 0.4, 0.32, 1], f16: [0.04, 0.4, 0.3, 1], f15: [0.04, 0.4, 0.3, 1], f4: [0.04, 0.3, 0.32, 1], typhoon: [0.04, 0.4, 0.3, 1], rafale: [0.04, 0.4, 0.3, 1], m2000: [0.04, 0.4, 0.3, 1], f22: [0.3, 0.46, 0.26, 1], su27: [0.04, 0.4, 0.3, 1], su30: [0.04, 0.4, 0.3, 1], missiles: [0.05, 0.55, 0.6, 0.9], mig21: [0.72, 0.6, 0.25, 1], p51: [0.8, 0.62, 0.3, 1] };
 const HD_PART = [[/plume|engine|exhaust/i, [0.85, 0.5, 1, 1]], [/gold/i, [0.95, 0.68, 0, 1]], [/screen/i, [0, 0.88, 0, 1]], [/dark|black/i, [0.02, 0.28, 0.5, 1]], [/pil(ot)?$/i, [0, 0.2, 0.5, 1]]];
 // the exhaust nozzles (tools/hd/nozzles.py): bare metal outside, scorched and sooty inside
 const HD_NOZ = { noz_out: [0.86, 0.56, 1, 1], noz_in: [0.3, 0.3, 1, 1] };
@@ -222,7 +222,7 @@ const MSL_CREDIT = {
 };
 // which hi-detail missile model stands in for each game missile: [model, length (m) if rescaled, colour tint]
 const MSL_HD = {
-  aim120: ['aim120c'], aim9m: ['aim9l', 0, [0.8, 0.82, 0.84]], aim54: ['aim54c'], meteor: ['aim120d'], irist: ['aim9l'],
+  aim120: ['aim120c'], aim9m: ['aim9l', 0, [0.8, 0.82, 0.84]], aim54: ['aim54c'], meteor: ['meteor'], irist: ['irist'],
   r27r: ['r27r'], r73: ['r73'], s530d: ['s530d'], magic: ['aim9l', 2.75], r3r: ['aim9l', 3.1, [0.74, 0.76, 0.77]], r60: ['r73', 2.09],
   micair: ['mica'], r77: ['p2_r77'], aim7: ['p2_aim7'], aim9m15: ['p2_aim9'],
 };

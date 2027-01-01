@@ -6,7 +6,7 @@ fins sit in an X (as on a rail launcher), scaled to its real length, simplified,
 to draw, the length, body radius and fin span.
 usage: put the source files in tools/hd/msl/ (aim120.glb, nato_pack.glb, rus_pack.glb), then python3 tools/hd/build_msl.py [--preview]
 or, to add missiles to the existing models/missiles.bin: python3 tools/hd/build_msl.py --append p2_aim7 p2_aim9 p2_r77 (pack2.glb in tools/hd/msl/)
---append also replaces a missile that was added last (mica: made by tools/hd/mica/make.py)
+--append also replaces the missiles that were added last; now these are, in this order, mica (tools/hd/mica/make.py), meteor and irist (tools/hd/missile/make.py)
 """
 import sys, os, io, re, json, struct, subprocess, tempfile
 import numpy as np
@@ -32,7 +32,7 @@ SRC = {
     'aim9l': dict(file='msl/nato_pack.glb', cx=-14.5, axis='z', L=2.85, credit=CR_NATO, opts=40),
     'aim54c': dict(file='msl/nato_pack.glb', cx=-6.23, axis='z', L=3.96, credit=CR_NATO, opts=40),
     's530d': dict(file='msl/nato_pack.glb', cx=2.55, axis='z', L=3.8, credit=CR_NATO),
-    # blue inert-round paint -> light grey (stands in for Meteor)
+    # blue inert-round paint -> light grey
     'aim120d': dict(file='msl/nato_pack.glb', cx=22.8, axis='z', L=3.65, credit=CR_NATO,
                     recolor={'Material.041': [0.83, 0.84, 0.83], 'Material.039': [0.6, 0.61, 0.62]}),
     'aim7f': dict(file='msl/nato_pack.glb', cx=30.81, axis='z', L=3.66, credit=CR_NATO),
@@ -46,6 +46,8 @@ SRC = {
     'p2_r27r': dict(file='msl/pack2.glb', node=r'^R-27 \(2\)', axis='-z', L=4.08, tex=512, credit=CR_P2),
     # made for this game: tools/hd/mica/make.py
     'mica': dict(file='src/mica.glb', axis='-z', L=3.1, tex=512, credit=None),
+    # and tools/hd/missile/make.py
+    'meteor': dict(file='src/meteor.glb', axis='-z', L=3.65, tex=512, credit=None), 'irist': dict(file='src/irist.glb', axis='-z', L=2.94, tex=512, credit=None),
 }
 USE = sys.argv[1:] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else ['aim120c', 'aim9l', 'aim54c', 's530d', 'aim120d', 'r27r', 'r73']
 TARGET = 2600   # triangles per missile at most
@@ -371,6 +373,8 @@ if __name__ == '__main__':
         preview_sheet([k for k in SRC], os.path.join(HERE, 'msl_preview.png'))
     elif '--append' in sys.argv:   # python3 tools/hd/build_msl.py --append p2_aim7 p2_aim9 ...: add to models/missiles.bin
         new = [a for a in sys.argv[1:] if not a.startswith('--')]
-        build(new, base=without(load_sdm(os.path.join(OUT, 'missiles.bin')), new[-1]))
+        base = load_sdm(os.path.join(OUT, 'missiles.bin'))
+        for k in reversed(new): base = without(base, k)
+        build(new, base=base)
     else:
         build(USE)
