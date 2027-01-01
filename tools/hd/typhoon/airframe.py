@@ -34,14 +34,14 @@ def nose_of(name, a, b, obj, r=1.0, n=7, chart='dark'):
     m, h = (a + b) / 2, (a - b) / 2; k = np.linalg.norm(h, axis=1)[:, None]; f = np.array([0, 0, -1.]) * k * r; P = np.array([m + h * np.sin(t) + f * np.cos(t) for t in np.radians(np.linspace(90, -90, n))]); both(name, P, P[..., [0, 1]] * .3, chart, obj, split=False, flip=True)
 
 
-CG, CS, CW, CV, CJ, CX, CE, CY, CN, CM, CQ, CB = 9, 3, 9, 4, 3, 3, 5, 5, 3, 4, 7, 9          # numbers of columns; where patches meet they are the same
-UP = [('T', 'G', CG), ('G', 'S', CS), ('S', 'W', CW), ('W', 'V', CV), ('V', 'J', CJ), ('J', 'X', CX), ('X', 'R', CE - 3), ('R', 'E', 3)]; IV = CG + CS + CW + CV; IJ = IV + CJ; IE = IJ + CX + CE
+CS, CW, CV, CJ, CX, CE, CY, CN, CM, CQ, CB = 8, 9, 4, 3, 3, 5, 5, 3, 4, 7, 9          # numbers of columns; where patches meet they are the same
+UP = [('G', 'S', CS), ('S', 'W', CW), ('W', 'V', CV), ('V', 'J', CJ), ('J', 'X', CX), ('X', 'R', CE - 3), ('R', 'E', 3)]; IV = CS + CW + CV; IJ = IV + CJ; IE = IJ + CX + CE
 LO = [('E2', 'R2', 3), ('R2', 'Y', CY - 3), ('Y', 'N', CN), ('N', 'M', CM), ('M', 'Q', CQ), ('Q', 'B', CB)]; NL = CY + CN + CM + CQ + CB + 1
 BELLY = ('V', 'B', 12)
 
 
 def body():
-    N, UN = loft(R_NOSE, [('T', 'W', CG + CS + CW), ('W', 'V', CV), BELLY], c_front); F, UF = loft(R_COCK, UP[:4] + [BELLY], c_front)
+    N, UN = loft(R_NOSE, [('T', 'W', CS + CW), ('W', 'V', CV), BELLY], c_front); F, UF = loft(R_COCK, UP[:3] + [BELLY], c_front)
     T, UT = loft(R_BODY + R_MID[1:], UP, c_top); m = len(R_BODY) - 1 + MROOT; T[m:, -1] = np.stack([np.full(len(GW), XR), S.wing_y(XR, np.array(R_MID[MROOT:]))[0], R_MID[MROOT:]], 1)
     L, UL = loft(R_BODY + R_MID[1:], LO, c_low); L[m:, 0] = np.stack([np.full(len(GW), XR), S.wing_y(XR, np.array(R_MID[MROOT:]))[1], R_MID[MROOT:]], 1)
     N[0] = [0, 0, -.001]; F[-1, :IV + 1] = T[0, :IV + 1]; both('nose', N, UN, 'front'); both('front', F, UF, 'front'); both('top', T, UT, 'top'); both('low', L, UL, 'low')
@@ -51,17 +51,17 @@ def body():
     a, b = B[:, -1], C[:, 0]; w = np.radians([90, 45, 0, -45, -90])[:, None, None]; W = (a + b) / 2 + (a - b) / 2 * np.sin(w) + np.outer(np.interp(a[:, 2], [ZH, 12.9, 13.3, 13.5, ZN], [0, .012, .020, .045, 0]), [1, 0, 0]) * np.cos(w); both('fairing_e', W, np.stack([W[..., 2], np.repeat(UC[0, 0, 1] + np.arange(5)[:, None] * .025, len(a), 1)], -1), 'low', flip=True, soft=('row0',))
     q = np.concatenate([T[-1, IJ:], L[-1, :CY + CN + 1]]); w = np.concatenate([B[0, IJ:], C[0, :CY + CN + 1]]); edge('hinge_r', q, w)          # behind the hinge of the flaperons the body is narrower
     # rear end: the wall round the engines, the dark gap round their shrouds
-    e = np.concatenate([B[-1, CG + CS:], C[-1]]); h = np.linspace(0, 1, 9)[1:, None]; o = np.array([0, e[0, 1], ZN]); e = np.concatenate([e, e[-1] + (o - e[-1]) * h, (o + (e[0] - o) * np.linspace(0, 1, 5)[1:, None])]); d = e[:, :2] - NOZ; r = np.linalg.norm(d, axis=1)[:, None]; h = np.unwrap(np.arctan2(d[:, 0], d[:, 1])); h = np.maximum.accumulate(h) + np.arange(len(h)) * 1e-4; i = np.c_[NOZ[0] + .536 * np.sin(h), NOZ[1] + .536 * np.cos(h), e[:, 2]]; k = i[:, 0] < 0; c = np.sqrt(.536 ** 2 - NOZ[0] ** 2); i[k, 1] = NOZ[1] + np.where(i[k, 1] > NOZ[1], c, -c); i[k, 0] = 0; i[-1] = i[0]
+    e = np.concatenate([B[-1, CS:], C[-1]]); h = np.linspace(0, 1, 9)[1:, None]; o = np.array([0, e[0, 1], ZN]); e = np.concatenate([e, e[-1] + (o - e[-1]) * h, (o + (e[0] - o) * np.linspace(0, 1, 5)[1:, None])]); d = e[:, :2] - NOZ; r = np.linalg.norm(d, axis=1)[:, None]; h = np.unwrap(np.arctan2(d[:, 0], d[:, 1])); h = np.maximum.accumulate(h) + np.arange(len(h)) * 1e-4; i = np.c_[NOZ[0] + .536 * np.sin(h), NOZ[1] + .536 * np.cos(h), e[:, 2]]; k = i[:, 0] < 0; c = np.sqrt(.536 ** 2 - NOZ[0] ** 2); i[k, 1] = NOZ[1] + np.where(i[k, 1] > NOZ[1], c, -c); i[k, 0] = 0; i[-1] = i[0]
     both('rim', np.stack([e, i]), np.stack([e, i])[..., :2], 'rear', split=False); j = i - [0, 0, .12]; both('gap', np.stack([i, j]), np.stack([i, j])[..., [2, 1]] * .3, 'dark', split=False, skip=((i[:-1, 0] < 1e-6) & (i[1:, 0] < 1e-6))[None]); fan('gap_e', np.array([*NOZ, ZN - .12]), j, 'dark', flip=True)
     return F, T, L, B
 
 
 # ---------------------------------------------------------------- housing of the braking parachute: carries the spine on over the engines
 def chute(B):
-    A = B[-1, :CG + CS + 1]; n = 8; P = [np.concatenate([A, A[-1] * np.stack([np.linspace(1, 0, n), np.ones(n), np.ones(n)], 1)[1:]])]
+    A = B[-1, :CS + 1]; n = 8; P = [np.concatenate([A, A[-1] * np.stack([np.linspace(1, 0, n), np.ones(n), np.ones(n)], 1)[1:]])]
     for z in (13.70, 13.78, 13.95, 14.15, 14.34, 14.50, 14.62, 14.69, 14.73, 14.755, 14.768, 14.772):
         t = float(np.interp(z, [ZN, 13.98, 14.19, 14.344, 14.495, 14.646, 14.77], [.714, .710, .695, .680, .662, .638, .615])); w = float(np.interp(z, [ZN, 13.80, 14.2, 14.6, 14.77], [.158, .172, .172, .166, .158])); b = float(np.interp(z, [ZN, 13.8, 14.77], [.425, .385, .375])); q = max((z - 14.68) / .0925, 0); o = .075 * (1 - np.sqrt(max(1 - q * q, 0)))
-        q = softened([(0, t - o), (w - o, t - o - .012), (w - o, b + o), (0, b + o)], [0, .085, .030, 0], 7); s = length(q); k = s[int(np.argmax(q[:, 0] - q[:, 1] * .10))]; t = np.concatenate([np.linspace(0, k, CG + CS + 1), np.linspace(k, s[-1], n)[1:]]); P.append(np.c_[np.interp(t, s, q[:, 0]), np.interp(t, s, q[:, 1]), np.full(len(t), z)])
+        q = softened([(0, t - o), (w - o, t - o - .012), (w - o, b + o), (0, b + o)], [0, .085, .030, 0], 7); s = length(q); k = s[int(np.argmax(q[:, 0] - q[:, 1] * .10))]; t = np.concatenate([np.linspace(0, k, CS + 1), np.linspace(k, s[-1], n)[1:]]); P.append(np.c_[np.interp(t, s, q[:, 0]), np.interp(t, s, q[:, 1]), np.full(len(t), z)])
     P = np.array(P); s = length(P[3]); both('chute', P, np.stack([P[..., 2], np.repeat(s[None], len(P), 0)], -1), 'top'); fan('chute_e', np.array([0, .49, 14.774]), P[-1], 'skin', flip=True)
 
 
