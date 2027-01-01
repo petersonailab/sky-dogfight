@@ -344,7 +344,7 @@ const AC_DEFS = [
     },
   },
   {
-    id: 'typhoon', era: 'jet', name: '颱風戰鬥機', en: 'EUROFIGHTER TYPHOON', country: '英國／德國／義大利／西班牙', first: 1994, len: 15.96, span: 10.95, cg: 8.30,
+    id: 'typhoon', era: 'jet', name: '颱風戰鬥機', en: 'EUROFIGHTER TYPHOON', country: '英國／德國／義大利／西班牙', first: 1994, len: 15.96, span: 10.95, cg: 8.30, hitL: 16.2,
     gun: 'BK-27 27 mm 機砲', note: '鴨翼加三角翼的歐洲雙發戰機，腹下有張「笑臉」進氣口，塗裝是德國空軍的 30+69 號機。不開後燃器就有 1,240 km/h，掛流星遠程飛彈。',
     // the blue-grey of the detailed model with its faint panel lines, crosses of the German Air Force
     paint: { pattern: 0, top: '#8091a0', bot: '#8091a0', c2: '#8091a0', c3: '#8091a0', scale: 0.3, rad: '#929a98', radZ: 2.07, glass: '#3a464e', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [4.05, 11.3, 0.45] }, { side: [6.64, 0.298, 0.19] }] },
