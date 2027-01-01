@@ -185,10 +185,10 @@ float tileSun(int t, vec3 P, vec3 N, float turn) {
   float px = uShP.x; vec3 q = (uShT[t] * vec4(P + N * (uShI[t].z * px * 2.4), 1.0)).xyz; float wide = uShP.z * max(q.z, 0.0);
   if (q.z < 0.0 || min(q.x, q.y) < -wide || max(q.x, q.y) > 1.0 + wide) return 1.0;
   // the surface is not at right angles to the light: every sample is compared with the depth the surface has there
-  vec3 a = mat3(uShT[t]) * N; vec2 g = clamp(-0.25 * a.xy / min(a.z, -1e-5), -2.5, 2.5); float z = min(q.z, 1.0), b = px * 0.7 * (1.0 + abs(g.x) + abs(g.y)), R = clamp(wide, px * 1.5, 0.3), n = 5.0;
-  if (uShP.y > 0.5) { // how far away is what is in the way?
-    float zs = 0.0, c = 0.0; for (int i = 0; i < 8; i++) { vec2 o = spiral(i, 8.0, turn) * R; float d = textureLod(uShRaw, inTile(t, q.xy + o), 0.0).r; if (d < z + dot(o, g) - b) { zs += d; c += 1.0; } }
-    if (c < 0.5) return 1.0; n = uShP.y; R = clamp(uShP.z * (q.z - zs / c), px * 1.1, R);
+  vec3 a = mat3(uShT[t]) * N; vec2 g = clamp(-0.25 * a.xy / min(a.z, -1e-5), -2.5, 2.5); float z = min(q.z, 1.0), b = px * 0.7 * (1.0 + abs(g.x) + abs(g.y)), R = clamp(wide, px * 2.0, 0.3), n = 5.0;
+  if (uShP.y > 0.5) { // how far away is what is in the way? Mostly looked for close by, and what is further aside than the sun is wide does not count: thin things found only now and then would leave speckles
+    float zs = 0.0, c = 0.0; for (int i = 0; i < 8; i++) { vec2 o = spiral(i, 8.0, turn); float l = dot(o, o); o *= l * sqrt(l) * R; float d = textureLod(uShRaw, inTile(t, q.xy + o), 0.0).r; if (d < z + dot(o, g) - b && l * l * R < uShP.z * (q.z - d) + px * 3.2) { zs += d; c += 1.0; } }
+    if (c < 0.5) return 1.0; n = uShP.y; R = clamp(uShP.z * (q.z - zs / c), px * 1.8, R);   // (never narrower than that: the steps of the shadow picture would show as teeth)
   } else R = px * 1.4;
   float s = 0.0; for (int i = 0; i < 16; i++) { if (float(i) >= n) break; vec2 o = spiral(i, n, turn + 1.3) * R; s += textureLod(uShadow, vec3(inTile(t, q.xy + o), z + dot(o, g) - b), 0.0); }
   float thin = min(0.3 / max(wide, 0.3), 1.0); return mix(1.0, s / n, thin * thin);
