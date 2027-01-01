@@ -163,7 +163,7 @@ def bar(name, x, layers, chart, front=None):
 
 def weapons():
     y = lambda x, z: float(S.wing_y(x, z)[1])
-    bar('launch', XL, ((y(XL, 11.4) + .045, 10.92, 12.52, .070), (-.455, 10.72, 12.62, .086), (-.500, 9.86, 12.72, .098), (-.560, 9.76, 12.74, .106), (-.632, 9.78, 12.74, .106), (-.672, 9.90, 12.72, .086), (-.684, 10.02, 12.68, .056)), 'pylon'); slab('chaff', (XL, -.575, 12.735), (.088, .110, .020), 'dark', bevel=.004, mirror=True); slab('shoe', (XL, -.690, 11.10), (.034, .024, 1.55), 'rail', bevel=.006, mirror=True)
+    bar('launch', XL, ((y(XL, 11.4) + .045, 10.92, 12.52, .074), (-.450, 10.84, 12.62, .090), (-.466, 10.46, 12.68, .098), (-.482, 10.16, 12.71, .102), (-.505, 9.96, 12.73, .106), (-.540, 9.82, 12.74, .108), (-.585, 9.755, 12.74, .108), (-.630, 9.765, 12.74, .106), (-.668, 9.86, 12.72, .088), (-.684, 9.98, 12.68, .056)), 'pylon'); slab('chaff', (XL, -.575, 12.735), (.088, .110, .020), 'dark', bevel=.004, mirror=True); slab('shoe', (XL, -.690, 11.10), (.034, .024, 1.55), 'rail', bevel=.006, mirror=True)
     bar('pylon', XP, ((y(XP, 9.8) + .050, 8.72, 10.92, .095), (-.500, 8.62, 10.92, .104), (-.590, 8.55, 10.86, .110), (-.660, 8.52, 10.74, .104), (-.690, 8.60, 10.62, .080)), 'pylon'); slab('rail', (XP, -.722, 9.55), (.062, .062, 2.55), 'rail', bevel=.014, taper=((.9, .8), (.9, .5)), mirror=True)
     for x, a, b, w, d in ((2.100, 9.62, 12.74, .092, .245), (3.810, 10.90, 12.78, .080, .165)):
         f = np.array([0, .004, .018, .045, .09, .16, .26, .40, .56, .70, .82, .91, .97, 1.]); t = np.sin(np.pi * np.clip(f, .002, .998) ** .82) ** .60; q = np.radians(np.linspace(-90, 90, 13)); R = []; U = []
@@ -171,8 +171,9 @@ def weapons():
         both('actu', np.array(R), np.array(U), 'actu' if x < 3 else 'actuo', split=False, flip=True)
     # lights and small aerials on the pods, bolts of the towed decoy's door at the rear
     for s, col in ((1, 'light_r'), (-1, 'light_l')):
-        c = lambda z, a, r=.129: np.array([s * (A.POD[0] + r * np.sin(np.radians(a))), float(A.pod_y(z)) + r * np.cos(np.radians(a)), z]); ball('nav', c(12.06, 52, .122), (.028, .028, .085), col, 10, 6); ball('nav2', c(11.42, 4, .118), (.020, .022, .050), 'black', 8, 5); ball('navw', c(12.10, 118, .126), (.018, .018, .026), 'light_w', 8, 5)
-        for z, a in ((11.62, 20), (12.42, 16)): p = c(z, a, .124); blade('pblade', p, .020, .090, .050, .020, .010, 'dark', d=p - c(z, a, 0))
+        c = lambda z, a, r=.129: np.array([s * (A.POD[0] + r * np.sin(np.radians(a))), float(A.pod_y(z)) + r * np.cos(np.radians(a)), z]); ball('nav', c(12.03, 62, .124), (.027, .027, .075), col, 10, 6); ball('navf', c(12.16, 62, .121), (.024, .024, .150), 'pod', 10, 6); ball('navw', c(12.10, 118, .126), (.018, .018, .026), 'light_w', 8, 5)
+        for z, a in ((11.45, 30), (12.95, 24)): ball('drop2', c(z, a, .122), (.030, .030, .075), 'pod', 10, 6); ball('drop3', c(z - .046, a, .133), (.014, .010, .012), 'dark', 7, 4)
+        slab('joint', tuple(c(12.00, -52, .127)), (.020, .010, .110), 'black', rot=0, bevel=.003)
 
 
 # ---------------------------------------------------------------- outside
@@ -186,8 +187,8 @@ def outside():
     slab('slot', (0, y(6.97, 0) + .004, 6.97), (.36, .012, .13), 'black', bevel=.004); blade('ant4', (.05, y(10.60, .05) + .006, 10.60), .075, .130, .08, .045, .014, 'white', d=(0, -1, 0)); blade('ant5', (0, y(8.15, 0) + .006, 8.15), .100, .170, .10, .060, .018, 'probe', d=(0, -1, 0)); ball('beaconb', (0, y(9.15, 0) + .010, 9.15), (.036, .040, .060), 'light_l', 10, 6)
     # arrester hook between the engines: its housing in front, the arm, the hook under the plate between the nozzles
     b = lambda z: y(z, 0); P = np.array([[(w * a, b(z) + .02 - h * c, z) for a, c in ((-1, 0), (-1, .7), (-.7, 1), (.7, 1), (1, .7), (1, 0))] for z, w, h in ((12.05, .035, .02), (12.10, .075, .060), (12.25, .095, .085), (12.75, .092, .085), (13.10, .080, .075), (13.30, .064, .055))]); facing(one('hookb', P, 'belly'), [0, -1, 0]); tube('hook', [(0, b(13.05) - .035, 13.05), (0, b(13.50) - .030, 13.50), (0, -.480, 14.02), (0, -.478, 14.40)], [.030, .027, .024, .024], 'steel', 8); slab('hookh', (0, -.485, 14.44), (.062, .062, .120), 'dark', rot=8, bevel=.018)
-    slab('beaver', (0, .330, 14.10), (.250, .030, .92), 'burnt', bevel=.010, taper=((1, 1), (.86, .55))); slab('shield2', (0, .185, 14.02), (.105, .275, .66), 'burnt', bevel=.012, taper=((1, 1), (.55, .75)))          # plate and web between the nozzles
-    tube('housing', [(0, .500, 14.752), (0, .500, 14.80), (0, .500, 14.845), (0, .500, 14.866)], [.118, .114, .090, .040], 'burnt', 16, up=(0, 1, 0))          # cover at the end of the parachute's housing
+    slab('beaver', (0, .330, 14.10), (.250, .030, .92), 'burnt', bevel=.010, taper=((1, 1), (.86, .55))); slab('shield2', (0, .205, 14.33), (.100, .250, .80), 'burnt', bevel=.012, taper=((.7, .8), (1, 1))); slab('shield3', (0, .068, 14.66), (.100, .040, .130), 'burnt', rot=-12, bevel=.012)          # plate and web between the nozzles
+    a = np.linspace(0, 2 * np.pi, 25); e = lambda v: np.sign(v) * np.abs(v) ** .62; outward(one('housing', np.array([np.stack([.122 * k * e(np.sin(a)), .495 + .094 * k * e(np.cos(a)), np.full(25, z)], 1) for z, k in ((14.765, 1), (14.800, 1), (14.826, .95), (14.842, .84), (14.850, .62), (14.853, .02))]), 'burnt'))          # cover at the end of the parachute's housing
     # upper side: outlets with a hood, beacon, fuel dump and lamp on the fin, dischargers
     ball('beacon', (0, float(_t['top'](8.70)) - .006, 8.70), (.036, .042, .060), 'light_w', 10, 6); blade('ant6', (0, float(_t['top'](7.55)) - .010, 7.50), .110, .190, .110, .080, .020, 'frame')
     tube('dump', [(0, 3.190, 15.72), (0, 3.190, 15.86), (0, 3.190, 15.875)], [.030, .028, .022], 'dark', 10, up=(0, 1, 0)); ball('taill', (0, 3.335, 15.935), (.022, .030, .030), 'light_w', 10, 6)

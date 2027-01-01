@@ -20,6 +20,7 @@ from kit.geom import Patch, PATCHES, add, lerp, smooth
 # waist: how the petals narrow between hinge (1) and exit (0): (part of the length, width); comb: a ribbed dark block between the ends of the petals (from this part of the length on);
 # slots: the ring in front is one of fine lamellae in two rows with a polished hoop behind them
 # groove: between the ring in front and the petals runs a dark gap with a thin hoop behind it
+# shroud: the ring in front is a long smooth casing with the double ring of the hinges at its end; flat where it meets the one of the other engine (this far from the axis)
 # skirt: the front row is one of broad plates which reach forward of the hinge by this length and lie on top of the long petals, some shorter than others
 RIB = {'spine': [(-1, -9), (-1, 0), (-.80, 1.5), (-.16, 2), (-.09, 9), (.09, 9), (.16, 2), (.80, 1.5), (1, 0), (1, -9)],
        'flat': [(-1, -8), (-1, 0), (-.86, 2), (0, 3), (.86, 2), (1, 0), (1, -8)],
@@ -35,7 +36,7 @@ T = {
     'f14': dict(n=18, band=.13, r0=.618, rh=.604, l=.66, ro=.492, rc=.350, rt=.420, tc=.305, zt=.30, rl=.515, deep=1.15, gap=.10, bow=.026, look='tf30', rib='flat', at=(1.488, -.570, 8.07), lean=(0, .006)),
     'su27': dict(n=16, band=.30, r0=.572, rh=.547, l=.90, ro=.462, rc=.384, rt=.392, tc=.292, zt=.37, rl=.450, deep=1.10, gap=.045, bow=0, look='al41', rib='fold', at=(1.175, -.235, 8.08), lean=(0, 0), fold=(.37, .503), turn=(-.18, .572, .512, -13.5)),
     'su30': dict(n=16, band=.30, r0=.572, rh=.547, l=.90, ro=.462, rc=.384, rt=.392, tc=.292, zt=.37, rl=.450, deep=1.10, gap=.035, bow=0, look='al31', rib='strips', at=(1.175, -.235, 8.08), lean=(0, 0), fold=(.20, .528), turn=(-.18, .572, .512, -13.5), skirt=.150),
-    'typhoon': dict(n=12, band=.06, r0=.443, rh=.440, l=.60, ro=.378, rc=.268, rt=.312, tc=.232, zt=.36, rl=.372, deep=.90, gap=.08, bow=.012, look='ej200', rib='flat', at=(.494, .007, 5.98), lean=(0, 0)),
+    'typhoon': dict(n=12, band=.59, r0=.525, rh=.462, l=.57, ro=.365, rc=.292, rt=.312, tc=.236, zt=.36, rl=.384, deep=.95, gap=.045, bow=.007, look='ej200', rib='flat', at=(.4875, -.108, 6.31), lean=(0, 0), shroud=.4875 - .004),
     'rafale': dict(n=10, band=.11, r0=.434, rh=.429, l=.46, ro=.394, rc=.292, rt=.322, tc=.240, zt=.34, rl=.372, deep=.85, gap=.035, bow=.008, look='m88', rib='plain', at=(.505, -.170, 5.80), lean=(-.025, 0), cover=(.10, .915, .74), latch=8),
     'm2000': dict(n=16, band=.14, r0=.592, rh=.590, l=.49, ro=.512, rc=.405, rt=.430, tc=.335, zt=.36, rl=.492, deep=1.10, gap=.024, bow=.011, look='m53', rib='flat', at=(0, .002, 6.39), lean=(0, .016), groove=True),
     'idf': dict(n=14, band=.09, r0=.408, rh=.404, l=.56, ro=.366, rc=.262, rt=.290, tc=.218, zt=.36, rl=.325, deep=.72, gap=.08, bow=.012, look='f125', rib='flat', at=(.4226, -.0362, 6.26), lean=(-.037, -.064)),
@@ -161,6 +162,12 @@ def burner(t):
         P = np.array(R); add(Patch(f'arm{i}', P, np.stack([np.repeat(np.array([[0.], [.7 * rl]]), 7, 1), np.repeat(np.array([[0, .02, .06, .10, .12, .14, .16]]), 2, 0) + .2], -1), 'holder', 'Hot'))
 
 
+def casing(t):
+    """profile (z, r) of the long casing in front of the petals of the EJ200"""
+    r0, rh, b = t['r0'], t['rh'], t['band']; z = np.linspace(-b + .040, -.112, 7); k = (z - z[0]) / (z[-1] - z[0])
+    return [(-b - .05, r0 - .012), (-b, r0 - .010), (-b + .004, r0), (-b + .030, r0 + .001), (-b + .034, r0 - .003)] + list(zip(z, lerp(r0 - .003, rh + .025, k ** 1.35))) + [(-.108, rh + .030), (-.098, rh + .030), (-.095, rh + .019), (-.085, rh + .019), (-.082, rh + .027), (-.060, rh + .025), (-.057, rh + .015), (-.046, rh + .015), (-.043, rh + .023), (-.006, rh + .016), (.006, rh + .012), (.011, rh + .006), (.011, rh - .014)]
+
+
 def band(t):
     """ring in front of the petals; it starts inside the end of the fuselage"""
     if t.get('turn'):          # part of a ball, a raised edge, a ribbed ring, a groove; a thin bright lip on the aircraft closes the gap
@@ -169,6 +176,10 @@ def band(t):
         else: ring('band', 'band', [(o + .030, R - .004), (o + .034, R + .010), (o + .040, R + .013), (o + .058, R + .013), (o + .064, R + .009), (o + .066, R - .004), (o + .104, R - .006), (o + .106, R - .020), (o + .122, R - .021), (o + .124, rh + .014), (.004, rh + .012), (.010, rh + .008), (.010, rh - .014)], m, 'Ring')
         return ring('lip', 'lip', [(-t['band'] - .012, R - .010), (-t['band'] + .006, R - .008), (-t['band'] + .010, R - .003), (-t['band'] + .008, R + .008), (-t['band'] - .010, R + .012)][::-1], m)
     r0, rh, b = t['r0'], t['rh'], t['band']; m = 4 * (t['n'] if t['n'] > 11 else 12)
+    if t.get('shroud'):
+        ring('band', 'band', casing(t), 48)
+        for p in PATCHES[-4:]: p.P[..., 0] = np.maximum(p.P[..., 0], -t['shroud'])
+        return
     if t.get('slots'): q = [(-b - .05, r0 - .010), (-b, r0 - .008), (-b + .004, r0), (-.098, lerp(r0, rh, .4) + .002), (-.095, lerp(r0, rh, .4) - .005), (-.089, lerp(r0, rh, .5) - .005), (-.086, lerp(r0, rh, .5) + .002), (-.030, rh + .003), (-.027, rh - .007), (-.017, rh - .007), (-.014, rh + .009), (.004, rh + .010), (.010, rh + .005), (.010, rh - .014)]
     elif t.get('groove'): q = [(-b - .05, r0 - .010), (-b, r0 - .008), (-b + .005, r0), (-.040, lerp(r0, rh, .8) + .006), (-.035, rh + .002), (-.033, rh - .012), (-.019, rh - .012), (-.016, rh + .008), (.003, rh + .011), (.010, rh + .006), (.010, rh - .014)]
     elif b > .3:
