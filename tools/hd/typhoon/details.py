@@ -191,7 +191,7 @@ def outside():
     a = np.linspace(0, 2 * np.pi, 25); e = lambda v: np.sign(v) * np.abs(v) ** .62; outward(one('housing', np.array([np.stack([.122 * k * e(np.sin(a)), .495 + .094 * k * e(np.cos(a)), np.full(25, z)], 1) for z, k in ((14.765, 1), (14.800, 1), (14.826, .95), (14.842, .84), (14.850, .62), (14.853, .02))]), 'burnt'))          # cover at the end of the parachute's housing
     # upper side: outlets with a hood, beacon, fuel dump and lamp on the fin, dischargers
     ball('beacon', (0, float(_t['top'](8.70)) - .006, 8.70), (.036, .042, .060), 'light_l', 10, 6); blade('ant6', (0, float(_t['top'](7.55)) - .010, 7.50), .110, .190, .110, .080, .020, 'frame')
-    tube('dump', [(0, 3.190, 15.72), (0, 3.190, 15.86), (0, 3.190, 15.875)], [.030, .028, .022], 'dark', 10, up=(0, 1, 0)); ball('taill', (0, 3.335, 15.935), (.022, .030, .030), 'light_w', 10, 6)
+    tube('dump', [(0, 3.190, 15.72), (0, 3.190, 15.86), (0, 3.190, 15.875)], [.030, .028, .022], 'dark', 10, up=(0, 1, 0)); ball('taill', (0, 3.335, 15.882), (.022, .030, .032), 'light_w', 10, 6)
     for x, z, l in ((.52, 13.02, .14), (.76, 11.55, .12)): slab('hood', (x, top_y(z, x) + .008, z), (.070, .030, l), 'skin', bevel=.005, taper=((1, .25), 1), mirror=True)
     for o, xs in (('ElevonO', (3.9, 4.45, 5.0)), ('ElevonI', (2.4, 3.0))):
         for x in xs: n = len(PATCHES); z = float(S.wing_te(x)); a, b_ = S.wing_y(x, z); tube('wick', [(x, (a + b_) / 2, z - .01), (x, (a + b_) / 2 - .004, z + .11)], [.0045, .0028], 'black', 3, mirror=True); PATCHES[n].obj, PATCHES[n + 1].obj = o + 'R', o + 'L'

@@ -256,7 +256,7 @@ def wing(ch, up, side):
     ribs = [F((float(S.wing_le(q)) + KS + .02, q), (float(S.hinge(q)) - .02, q)) for q in (2.45, 3.05, 3.65, 4.25, 4.85)]; spar = [F((a, b), (c, e)) for a, b, c, e in ((9.0, 1.62, 11.35, 4.35), (10.4, 1.62, 11.55, 4.85))]; acc = [b4(10.10, 10.44, 2.02, 2.30), b4(11.20, 11.52, 2.66, 2.94), b4(11.50, 11.80, 3.20, 3.46)]
     detail(ch, slat + spar, ribs + acc, [slat[0], *spar, *ribs], (), [(9.5, 1.9), (10.6, 2.75), (11.3, 3.35), (11.8, 2.2)], [*acc, F((8.4, 1.62), (10.6, 2.9), (12.0, 2.9), (12.0, 1.62))]); gap(ch, [slat[0]], .0056, .34); bolts(ch, acc, .045, .0034, .42)
     # pale strip along the hinge with its small joints, leading edge
-    q = np.array([(float(S.hinge(v)) - .055, v) for v in (1.60, 5.30)]); ch.mix(ch.lines([q], .036 if up else .030), PALE, .50 if up else .34); gap(ch, [F((float(S.hinge(v)) - .09, v), (float(S.hinge(v)) - .01, v)) for v in (2.1, 2.9, 3.7, 4.5)], .010, .7); ch.mix(smooth(.020, .013, d) * (x > 2.02), rgb('a5adb0'), .5)
+    q = np.array([(float(S.hinge(v)) - .055, v) for v in (1.60, 5.30)]); ch.mix(ch.lines([q], .034 if up else .030), PALE, .26 if up else .18); gap(ch, [F((float(S.hinge(v)) - .09, v), (float(S.hinge(v)) - .01, v)) for v in (2.1, 2.9, 3.7, 4.5)], .010, .7); ch.mix(smooth(.020, .013, d) * (x > 2.02), rgb('a5adb0'), .5)
     if up:
         decal(ch, cross(), 11.300, -s * 4.050, .900, .900, 1, 0, 90 - 90 * s, a=.98)
         for a, b, w in ((11.95, 2.3, .15), (11.95, 3.2, .15), (12.15, 4.4, .15), (10.6, 2.35, .15), (9.6, 1.80, .13)): label(ch, 'NO STEP', a, -s * b, w, 1, INK, 0, 90 - 90 * s, .75)
@@ -281,7 +281,7 @@ def fin(ch, side):
     detail(ch, [lead, cur], mnr, [lead, mnr[0], mnr[1], mnr[2]], (), [(13.5, 1.3), (14.0, 2.0), (14.4, 2.2), (14.9, 1.9)], [F((13.0, 1.08), (14.0, 1.08), (14.3, 1.63), (13.42, 1.63)), F((14.1, 2.39), (14.7, 2.39), (14.98, 2.85), (14.5, 2.85))]); gap(ch, [cur], .0052, .42)
     # pale leading edge with its short joints, cap with the aerials, hinge of the rudder: a pale line beside a dark one
     m = smooth(.205, .199, d) * (y < 3.222) * smooth(1.07, 1.08, y); ch.mix(m, LEAD, .95); ch.mix(ch.lines([F((float(le(q)) + .07, q - .035), (float(le(q)) + .19, q - .035)) for q in np.arange(1.35, 3.15, .245)], .009), rgb('55595a'), .62); ch.mix(smooth(3.220, 3.224, y), rgb('7f807b')); n = ch.noise(.05, .25, 7); ch.mix(smooth(3.224, 3.24, y) * np.clip(n * .5 + .15, 0, 1) * .30, rgb('5a5751')); gap(ch, [cap], .0055, .6)
-    ch.mix(ch.lines([h(-.036, .80, 2.98)], .024), rgb('bac1c3'), .75); gap(ch, [h(-.006, .76, 3.05)], .0085, .55); ch.mix(ch.lines([F((15.16, 3.066), (15.72, 3.066))], .012), rgb('16181a'), .6 * .8)
+    ch.mix(ch.lines([h(-.036, .80, 2.98)], .022), rgb('bac1c3'), .40); gap(ch, [h(-.006, .76, 3.05)], .0085, .55); ch.mix(ch.lines([F((15.16, 3.066), (15.72, 3.066))], .012), rgb('16181a'), .6 * .8)
     decal(ch, flag(), 14.505, 2.600, .270, .180, s, a=.97); decal(ch, badge(s), 13.790, 1.880, .440, .440, s, a=.97)
     for t, a, b, w in (('NO PUSH', 14.95, 1.90, .12), ('NO STEP', 13.2, .96, .11), ('FUEL DUMP', 15.45, 3.14, .13), ('LIFT', 14.72, 2.75, .06), ('DO NOT PAINT', 15.1, 3.40, .16)): label(ch, t, a, b, w, s, a=.72)
     wear(ch, [lead]); ch.mix(smooth(.030, .006, d) * np.clip(.45 + ch.noise(.05, 2, 47) * .5, 0, 1) * .30, rgb('c6cac7')); streaks(ch, np.where(y < 3.05, hz(y) + .02, 99), .35); ch.mix(smooth(.95, .62, y) * np.clip(.2 + ch.noise(.06, 7, 82) * .5, 0, 1) * .28, rgb('48463f'))

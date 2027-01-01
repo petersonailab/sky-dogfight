@@ -75,7 +75,7 @@ CFG = {
                     # four Meteor half sunk into the lower edges of the fuselage, askew like the hollows they lie in (S.MSL in tools/hd/typhoon/shape.py); IRIS-T on the outer launchers and the middle pylons of the wings
                     stores=[S('rad', s * x, z, y=y, tilt=(-a, s * b)) for x, y, z, a, b in ((0.926, -0.792, -1.40, 0.72, 2.03), (1.046, -0.666, 3.30, 3.91, 1.25)) for s in (-1, 1)]
                            + [S('ir', s * x, z, y=y) for x, y, z in ((4.62, -0.770, 2.40), (2.79, -0.822, 1.35)) for s in (-1, 1)],
-                    flames=[dict(p=[s * 0.4875, -0.108, 6.56], r=0.348) for s in (-1, 1)], lamps=[(5.585, -0.238, 3.73), (0, 3.335, 7.635)],
+                    flames=[dict(p=[s * 0.4875, -0.108, 6.56], r=0.348) for s in (-1, 1)], lamps=[(5.585, -0.238, 3.73), (0, 3.335, 7.62)],
                     bones=[dict(kind='canard', side=s, node='^Canard' + 'L R'[s + 1], pivot=(s * 0.67, 0.172, -5.25), rise=-0.2792) for s in (-1, 1)] + [dict(kind='elevon', side=s, node='^Elevon' + k + 'L R'[s + 1]) for k in 'IO' for s in (-1, 1)] + [dict(kind='rud', side=0, node='^Rudder', mid=True)]),
     # built for the game with Blender (tools/hd/m2000/make.py writes src/m2000.glb); game = drawing - (0, 0.60, 7.11)
     'm2000': dict(yaw=0, tex=2048, q=92, band=0.40, credit=dict(title='Mirage 2000-5EI', author='Sky Dogfight', license='made for this game', url='https://github.com/petersonailab/sky-dogfight'),

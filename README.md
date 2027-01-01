@@ -183,7 +183,7 @@
 
 ## 3D 模型來源
 
-五架戰機和大部分的飛彈使用 Sketchfab 上的精細模型（轉成遊戲格式放在 `models/`）。F-16V、F-22、F-15EX、F-4E、Su-27、Su-30、陣風、幻象 2000、經國號和 F-14 是為這個遊戲用 Blender 從頭做的精細模型，形狀依三視圖和照片量測，塗裝、面板線、機徽和標示也都是自己畫的（F-14 座艙旁的飛行員名字、陣風垂尾上的隊徽是虛構的）。零戰是依三視圖重做的程式模型。
+四架戰機和大部分的飛彈使用 Sketchfab 上的精細模型（轉成遊戲格式放在 `models/`）。F-16V、F-22、F-15EX、F-4E、Su-27、Su-30、颱風、陣風、幻象 2000、經國號和 F-14 是為這個遊戲用 Blender 從頭做的精細模型，形狀依三視圖和照片量測，塗裝、面板線、機徽和標示也都是自己畫的（F-14 座艙旁的飛行員名字、陣風和颱風垂尾上的隊徽是虛構的）。零戰是依三視圖重做的程式模型。
 
 | 戰機 | 模型 | 作者 | 授權 |
 |---|---|---|---|
@@ -194,7 +194,7 @@
 | F-4E | F-4E Phantom II（建模程式在 [`tools/hd/f4/`](tools/hd/f4/)） | 為這個遊戲自製 | — |
 | Su-27 | Su-27（建模程式在 [`tools/hd/su27/`](tools/hd/su27/)） | 為這個遊戲自製 | — |
 | Su-30 | Su-30SM（建模程式在 [`tools/hd/su30/`](tools/hd/su30/)） | 為這個遊戲自製 | — |
-| 颱風 | [Eurofighter Typhoon - Fighter Jet - Free](https://sketchfab.com/3d-models/eurofighter-typhoon-fighter-jet-free-992bcc8987964ca09d55410330aa8579) | bohmerang | CC BY-NC-SA 4.0 |
+| 颱風 | Eurofighter Typhoon（德國空軍塗裝，建模程式在 [`tools/hd/typhoon/`](tools/hd/typhoon/)） | 為這個遊戲自製 | — |
 | 陣風 | Rafale C F3-R（建模程式在 [`tools/hd/rafale/`](tools/hd/rafale/)） | 為這個遊戲自製 | — |
 | 幻象 2000 | Mirage 2000-5EI（台灣空軍塗裝，建模程式在 [`tools/hd/m2000/`](tools/hd/m2000/)） | 為這個遊戲自製 | — |
 | 經國號 | F-CK-1 Ching-Kuo（建模程式在 [`tools/hd/idf/`](tools/hd/idf/)） | 為這個遊戲自製 | — |
@@ -207,15 +207,16 @@
 |---|---|---|---|
 | AIM-120 | [AIM-120C AMRAAM](https://sketchfab.com/3d-models/aim-120c-amraam-838fa923340a4d108e05c99bf0146ff6) | Jeyhun1985 | CC BY 4.0 |
 | MICA IR | MICA IR（建模程式在 [`tools/hd/mica/`](tools/hd/mica/)） | 為這個遊戲自製 | — |
-| AIM-9M、IRIS-T†、AIM-54、Super 530D、Meteor†、R-3R†、Magic† | [Missiles](https://sketchfab.com/3d-models/missiles-37899978144a45d0bd03c3538957b145)（AIM-9L、AIM-54C、Super R.530D、AIM-120D） | Civorsky | CC BY 4.0 |
+| IRIS-T、Meteor | 只有外觀（建模程式在 [`tools/hd/missile/`](tools/hd/missile/)） | 為這個遊戲自製 | — |
+| AIM-9M、AIM-54、Super 530D、R-3R†、Magic† | [Missiles](https://sketchfab.com/3d-models/missiles-37899978144a45d0bd03c3538957b145)（AIM-9L、AIM-54C、Super R.530D） | Civorsky | CC BY 4.0 |
 | R-27R、R-73、R-60† | [Russian weapon pack](https://sketchfab.com/3d-models/russian-weapon-pack-af00b7135a184ecfb2812a0e54458a8a) | Rhine_Lab_Muelsyse | CC BY 4.0 |
 | AIM-7、AIM-9M（F-15EX）、R-77 | [Missile & Bomb Collection - Fighter Jets - Free](https://sketchfab.com/3d-models/missile-bomb-collection-fighter-jets-free-d203b678424a43568703bf85ba680f47) | bohmerang | CC BY-NC-SA 4.0 |
 
-† 沒有專屬模型的飛彈用外型相近的代替：IRIS-T、Magic、R-3R 用 AIM-9L，Meteor 用改成淺灰色的 AIM-120D，R-60 用縮小的 R-73。
+† 沒有專屬模型的飛彈用外型相近的代替：Magic、R-3R 用 AIM-9L，R-60 用縮小的 R-73。
 
-- 所有噴射機的發動機噴口也是用 Blender 另外做的（建模程式在 [`tools/hd/nozzle/`](tools/hd/nozzle/)），上表來自 Sketchfab 的颱風和 MiG-21 都把原本的噴口換成了這些會開合的新噴口。
-- 其他修改內容：轉正方向與比例、移除起落架、火箭與部分座艙內裝、MiG-21 拿掉翼下副油箱、減面、貼圖縮小並轉成 WebP、貼圖上的面板線調淡（上表來自 Sketchfab 的五架戰機）、舵面與螺旋槳拆成可動零件、機尾頂端改成玩家顏色。
-- 標示 NC 的模型不可用於商業用途；標示 SA 的模型，改作後的檔案（`models/typhoon.bin`、`models/mig21.bin`，以及 `models/missiles.bin` 裡的 AIM-7、AIM-9、R-77）同樣以 CC BY-NC-SA 4.0 釋出。
+- 所有噴射機的發動機噴口也是用 Blender 另外做的（建模程式在 [`tools/hd/nozzle/`](tools/hd/nozzle/)），上表來自 Sketchfab 的 MiG-21 也把原本的噴口換成了這種會開合的新噴口。
+- 其他修改內容：轉正方向與比例、移除起落架、火箭與部分座艙內裝、MiG-21 拿掉翼下副油箱、減面、貼圖縮小並轉成 WebP、貼圖上的面板線調淡（上表來自 Sketchfab 的四架戰機）、舵面與螺旋槳拆成可動零件、機尾頂端改成玩家顏色。
+- 標示 NC 的模型不可用於商業用途；標示 SA 的模型，改作後的檔案（`models/mig21.bin`，以及 `models/missiles.bin` 裡的 AIM-7、AIM-9、R-77）同樣以 CC BY-NC-SA 4.0 釋出。
 - 網址加 `?lowpoly` 會全部改用程式產生的模型（不下載模型檔）。
 
 ## 技術說明
