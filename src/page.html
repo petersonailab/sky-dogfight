@@ -162,6 +162,7 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .loadout canvas { width: 112px; height: 112px; background: var(--well); border: 1px solid var(--line); }
 .arms { display: flex; flex-direction: column; gap: 8px; font-size: 11.5px; color: var(--dim); min-width: 0; }
 .arms div { border-left: 2px solid var(--line-2); padding-left: 8px; line-height: 1.5; }
+.arms span { white-space: nowrap; }
 .arms b { display: block; color: var(--paper); font-size: 12.5px; font-weight: 700; }
 .arms b em { font-style: normal; font-family: var(--mono); color: var(--amber); margin-right: 5px; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -460,7 +461,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <dt><kbd>G</kbd></dt><dd>切換「滑鼠瞄準」和「全鍵盤」。全鍵盤時飛機只聽 WASD，滑鼠直接轉頭看（頭瞄），不用按住任何鍵；停一下、眼前沒有敵機就自己轉回前方</dd>
       <dt><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dt><dd>轉頭看（頭瞄），不用滑鼠也不用按住別的鍵：把虛線圈移到敵機上就會鎖定，頭會停在它身上並自己跟著；再按方向鍵就離開。想用方向鍵飛的話，在設定打開「方向鍵也用來飛」</dd>
       <dt><kbd>左鍵</kbd><kbd>F</kbd><kbd>J</kbd></dt><dd>機砲</dd>
-      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：虛線圈一套到敵機，鎖定符號就會跳上去變成綠色、出現 SHOOT（約 0.1–0.2 秒），這時就可以發射。鎖定後會自動跟著目標，不用一直對準：飛彈的導引頭轉得到的角度內都有效，短暫看不到也會記住 2 秒</dd>
+      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：虛線圈一套到敵機，鎖定符號就會跳上去變成綠色、出現 SHOOT（約 0.1–0.2 秒），這時就可以發射。鎖定後會自動跟著目標，不用一直對準：飛彈的導引頭轉得到的角度內都有效，短暫看不到也會記住 2 秒。雷達看得到 25 公里外，但雷達彈要 11.5 公里內、短程紅外線彈要 5 公里內才鎖得到，太遠時圈下面會寫 TOO FAR</dd>
       <dt><kbd>T</kbd><kbd>U</kbd><kbd>按下滾輪</kbd></dt><dd>改鎖另一架敵機：每按一次換下一架，從離準星最近的開始</dd>
       <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭（手移多少就轉多少），飛機照原方向飛。看向敵機、虛線圈套到就鎖定，不用轉機頭；放開後鎖定還在，可以先看回前方再發射</dd>
       <dt><kbd>R</kbd><kbd>O</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）。用鍵盤飛的時候點一下就好，再點一下看回前方</dd>
@@ -469,8 +470,9 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <dt><kbd>警告聲</kbd></dt><dd>嗶嗶聲越急代表越危險。慢慢交替的兩個音：有敵機正在瞄準你。快一倍：已經被鎖定，隨時會發射。很急促：飛彈來了。最急：飛彈不到 2 秒就會打到</dd>
       <dt><kbd>三九機動</kbd></dt><dd>躲飛彈：轉彎讓飛彈落在你的正左或正右（9 點或 3 點鐘方向），維持一下子（約 0.4 秒）就會脫鎖。畫面上的紅箭頭是飛彈，讓它進入左右的綠色弧線。飛彈在 5 公里外時最好用，太近來不及轉就用熱焰彈</dd>
       <dt><kbd>Shift</kbd><kbd>Z</kbd></dt><dd>按住 Shift 開後燃器加速（燃料用完要等回充），按住 Z 收油門減速。<kbd>-</kbd> <kbd>=</kbd> 調整平常的油門</dd>
+      <dt><kbd>高度</kbd></dt><dd>爬到 3,500 公尺以上，每架飛機的速度都會變成 1.4 倍（急轉彎時減到一樣的速度，轉彎能力不變）。高度尺上的小三角形就是這條線，過了以後右邊會寫 HI X1.4。7,000 公尺以上空氣太稀薄，又會慢慢變慢</dd>
       <dt><kbd>V</kbd><kbd>C</kbd></dt><dd>切換座艙視角／按住看後方</dd>
-      <dt><kbd>左下雷達</kbd></dt><dd>大的是從上面往下看的戰場：中間是你的飛機、上面是機頭方向，圓圈是 4、8、12 公里（二戰機是 2、4 公里）。紅色是敵機、藍色是隊友，外形就是那架飛機的機型；▲▼ 後面的數字是比你高或低幾公里，邊緣的紅箭頭是 12 公里外的敵機。左上角的小方格是整個戰區。小的是雷達警告器：顯示哪個方向有什麼飛機在照你，黃色是正在瞄準你，紅色就是被鎖定</dd>
+      <dt><kbd>左下雷達</kbd></dt><dd>大的是從上面往下看的戰場：中間是你的飛機、上面是機頭方向，圓圈是 5、10、15、20 公里，最外圈是 25 公里（二戰機是 2、4 公里）；扇形裡的白色虛線是目前這種飛彈鎖得到的距離。紅色是敵機、藍色是隊友，外形就是那架飛機的機型；▲▼ 後面的數字是比你高或低幾公里，邊緣的紅箭頭是 25 公里外的敵機。左上角的小方格是整個戰區。小的是雷達警告器：顯示哪個方向有什麼飛機在照你，黃色是正在瞄準你，紅色就是被鎖定</dd>
       <dt><kbd>敵機標示</kbd></dt><dd>飛機上面是機型、下面是距離，紅色是敵機、藍色是隊友。鎖定的目標旁邊還有接近速度（M/S）。附近沒有敵機時，淡紅色的小菱形或畫面邊緣的箭頭會指出最近的敵機在哪裡</dd>
       <dt><kbd>換飛機</kbd></dt><dd>被擊落後滑鼠會自動出來，點下面的飛機（或按 A／D 選）就換，按空白鍵馬上出擊。飛行中想換：按 Esc，選好飛機後按「立刻換上」</dd>
       <dt><kbd>Tab</kbd><kbd>Esc</kbd><kbd>M</kbd></dt><dd>計分板／選單／靜音</dd>

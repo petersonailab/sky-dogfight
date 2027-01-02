@@ -35,6 +35,8 @@ async def main():
         sa = await A.evaluate(STATE); sb = await B.evaluate(STATE)
         print('A sees:', [(x['name'], x['local'], x['snap']) for x in sa['planes']], 'host', sa['host'], 'viaLobby', await A.evaluate('() => window.__df.Net.viaLobby'))
         print('B sees:', [(x['name'], x['local'], x['snap']) for x in sb['planes']], 'host', sb['host'])
+        for pg, nm in ((A, 'Alpha'), (B, 'Bravo')):   # whoever joins starts far away from the others, 2000 m high, as both see it
+            w = await pg.evaluate("() => { const G = window.__df.Game, a = G.me.pos, b = G.planes.find(p => !p.local).pos; return [Math.round(Math.hypot(a.x - b.x, a.z - b.z)), Math.round(a.y), Math.round(b.y)]; }"); print(f'{nm}: {w[0] / 1000:.1f} km apart, heights {w[1]} and {w[2]} m', 'OK' if w[0] > 38000 and all(1500 < y < 2500 for y in w[1:]) else 'WRONG')
         # put B 260 m in front of A, same heading/speed
         a = await A.evaluate('''() => { const m = window.__df.Game.me; return [m.pos.x, m.pos.y, m.pos.z, m.q.x, m.q.y, m.q.z, m.q.w, m.vel.x, m.vel.y, m.vel.z]; }''')
         await B.evaluate('''(a) => { const d = window.__df, m = d.Game.me; m.q.set(a[3], a[4], a[5], a[6]); const f = m.fwd(new d.V3());

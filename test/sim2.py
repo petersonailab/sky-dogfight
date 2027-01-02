@@ -4,7 +4,7 @@ SECS = int(sys.argv[1]) if len(sys.argv) > 1 else 180
 ERA = sys.argv[2] if len(sys.argv) > 2 else 'jet'
 BOTS = int(sys.argv[3]) if len(sys.argv) > 3 else 5
 SKILL = int(sys.argv[4]) if len(sys.argv) > 4 else 1
-JS = r'''([SECS, ERA, BOTS, SKILL]) => { const d = window.__df, G = d.Game; d.Main.frame = () => {};
+JS = r'''([SECS, ERA, BOTS, SKILL]) => { const d = window.__df, G = d.Game; d.Main.frame = () => {}; d.WORLD.GATE = ERA === 'prop' ? 3500 : 7000;   // start near each other instead of 55 km apart: this is about the fight, not the way to it (test/arena.py)
   G.start('practice', { mode: 'ffa', lim: 999, era: ERA, bots: BOTS, diff: SKILL });
   G.brains.set(G.me, new d.Brain(G.me, SKILL));
   const ev = { weapons: [0,0,0,0], launches: { rad: 0, ir: 0 }, flares: 0, gunHits: 0, mslHits: 0, decoys: 0, minAlt: 1e9, nan: 0, abUse: 0, maxG: 0 };

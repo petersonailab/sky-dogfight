@@ -4,6 +4,9 @@ const AI_SKILL = [
   { react: 0.32, err: 1.1, flare: 0.65, cone: 2.5, msl: [7, 12], aggr: 0.88, lead: 0.85, ab: 0.7, g: 0.9, name: '普通' },
   { react: 0.17, err: 0.45, flare: 0.9, cone: 1.9, msl: [4, 7], aggr: 1.0, lead: 1.0, ab: 1.0, g: 0.97, name: '王牌' },
 ];
+// On the way to an enemy farther off than `far` they climb into the fast air (HIGH), everyone to a height of their own between `low` and `high`, and come down on him from
+// there. Above `top` they turn back down, unless the enemy is higher still
+const AI_SKY = { far: 13000, low: 3800, high: 5600, top: 6800 };
 const BOT_NAMES = ['毒蛇', '獵鷹', '雷霆', '幽靈', '黑寡婦', '颶風', '鷂子', '鐵翼', '夜梟', '山貓', '海鵰', '赤狐'];
 
 class Brain {
@@ -12,13 +15,13 @@ class Brain {
     this.target = null; this.think = rnd(0, 0.3); this.aimErr = new V3(); this.errT = 0;
     this.mslT = rnd(3, 8); this.evading = false; this.evadeSide = 1; this.goal = new V3(); this.mode = 'wander';
     this.wp = new V3(1e9, 0, 0); this.flareT = 0;
-    this.v1 = new V3(); this.v2 = new V3(); this.abRoll = 0;
+    this.v1 = new V3(); this.v2 = new V3(); this.abRoll = 0; this.sky = rnd(AI_SKY.low, AI_SKY.high);
   }
   setSkill(k) { this.s = AI_SKILL[clamp(k | 0, 0, 2)]; this.pl.gScale = this.s.g; }
   update(dt, now) {
     const pl = this.pl, c = pl.ctrl, s = this.s;
     c.gun = false; c.msl = false; c.flare = false;
-    if (!pl.alive) return;
+    if (!pl.alive) { this.sky = rnd(AI_SKY.low, AI_SKY.high); return; }
     this.think -= dt; this.errT -= dt; this.flareT -= dt; this.mslT -= dt;
     if (this.errT <= 0) { this.errT = rnd(0.6, 1.4); this.abRoll = Math.random(); const e = s.err * DEG; this.aimErr.set(rnd(-e, e), rnd(-e, e), rnd(-e, e)); }
     if (this.think <= 0) { this.think = s.react; this.decide(now); }
@@ -34,9 +37,9 @@ class Brain {
     if (pos.y - g0 < 280 || danger) {
       goal = _c.set(pos.x + fwd.x * 800, Math.max(pos.y, gA) + 900, pos.z + fwd.z * 800); ab = true; aggr = 1;
     } else if (Math.abs(pos.x + pl.vel.x * 4) > WORLD.B - 300 || Math.abs(pos.z + pl.vel.z * 4) > WORLD.B - 300) { // the edge of the arena is four seconds ahead
-      goal = _c.set(0, clamp(pos.y, 1400, 3000), 0); aggr = 1;
-    } else if (pos.y > 4200 && !(this.target && this.target.alive && this.target.pos.y > pos.y + 300)) {
-      goal = _c.set(pos.x + fwd.x * 1200, 2400, pos.z + fwd.z * 1200);
+      goal = _c.set(0, clamp(pos.y, 1400, 5500), 0); aggr = 1;
+    } else if (pos.y > AI_SKY.top && !(this.target && this.target.alive && this.target.pos.y > pos.y + 300)) {
+      goal = _c.set(pos.x + fwd.x * 1200, AI_SKY.top - 1800, pos.z + fwd.z * 1200);
     }
     // --- threat: incoming missile ---
     if (!goal && this.evading) {
@@ -65,6 +68,7 @@ class Brain {
       const ang = Math.acos(clamp(to.dot(fwd) / (to.len() || 1), -1, 1));
       to.x += this.aimErr.x * dist; to.y += this.aimErr.y * dist; to.z += this.aimErr.z * dist;
       goal = _e.copy(pos).add(to);
+      if (dist > AI_SKY.far) { const l = Math.hypot(to.x, to.z) || 1; goal.set(pos.x + to.x / l * 4000, pos.y + clamp(this.sky - pos.y, -1000, 1000), pos.z + to.z / l * 4000); }   // at most 14 degrees up or down
       if (dist < 950 && ang < s.cone * DEG && Game.canFight()) c.gun = true;
       // pick the missile for the range: short-range IR up close, radar missiles further out
       const d = pl.def;

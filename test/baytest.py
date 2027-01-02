@@ -100,6 +100,7 @@ async def shots(kind='rad', view='below', quality='3'):
 
 
 CAM = r"""async sel => { const d = window.__df, H = d.HUD, M = d.Main, me = d.Game.me, gl = d.R.gl, out = [], ok = (n, v, x) => out.push([n, !!v, x]);
+  d.GFX.most = () => 0.12;   // small pictures: nothing here looks at them, and there are more than 500
   let views = 0, diff = 0; const bv = M.bayView.bind(M); M.bayView = (...a) => { const C = d.R.cam, was = [...C.vp, C.pos.x, C.fov, C.px], fl = [...d.Env.flashP, ...d.Env.flashC]; bv(...a); views++; [...C.vp, C.pos.x, C.fov, C.px].forEach((v, i) => { diff = Math.max(diff, Math.abs(v - was[i])); }); [...d.Env.flashP, ...d.Env.flashC].forEach((v, i) => { diff = Math.max(diff, Math.abs(v - fl[i])); }); };
   const seen = () => !!H.bayR && !!H.bayEl && !H.bayEl.hidden && !H.disp.hidden && getComputedStyle(H.bayEl).display !== 'none', gone = () => !H.bayR && (!H.bayEl || H.bayEl.hidden || H.disp.hidden) && (!H.bayEl || H.disp.hidden || getComputedStyle(H.bayEl).display === 'none');
   const shot = async (w, n = 20) => { me.wsel = w; me.mslCd = 0; me.mR = 6; me.mI = 2; Object.assign(me.lock, { t: d.Game.bots[0], p: 1, locked: true, w: me.curW().m, hms: false, keep: 0 }); d.W.fire(me, performance.now()); await __step(n); };
