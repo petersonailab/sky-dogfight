@@ -290,20 +290,19 @@ const W = {
     const d = _w1.subV(m.pos, pl.pos), abeam = Math.abs(d.dot(pl.vel)) <= Math.sin(BEAM.ang) * (d.len() || 1) * (pl.vel.len() || 1);
     m.beam = clamp((m.beam || 0) + (abeam ? dt / BEAM.time : -dt / BEAM.fall), 0, 1); return m.beam >= 1;
   },
-  // heads for the point where the target will be, turning as hard as the missile can. In a corner that would be too tight
-  // it slows down just enough to make it, so it never circles round its target
+  // heads for the point where the target will be, turning as hard as the missile can: with its full overload, which at speed v is pull / v radians per second. In a
+  // corner that would be too tight it slows down just enough to make it, so it never circles round its target. Never slower than the aircraft that fired it
   guide(m, dt, back = 0) {
     const D = m.def, T = m.target; m.t += dt;
     if (m.t > D.life || m.run > D.far * 1000 || m.t > m.lost + 0.8) { this.detonate(m, m.pos, false); return; }
     if (m.t < MSL_DROP) { m.vel.y -= 9.81 * dt; m.pos.addS(m.vel, dt); return; }
-    const ta = m.t - MSL_DROP, vdir = _w3.copy(m.vel).norm(); let ns = ta < D.accT ? lerp(m.v0, D.v, ta / D.accT) : D.v;
+    const ta = m.t - MSL_DROP, vdir = _w3.copy(m.vel).norm(), top = Math.max(D.v, m.v0); let ns = ta < D.accT ? lerp(m.v0, top, ta / D.accT) : top;
     if (T && !(ta < m.rail) && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
       const r = _w4.subV(T.pos, m.pos).addS(T.vel, -back), rl = r.len() || 1;
       if (Math.acos(clamp(r.dot(vdir) / rl, -1, 1)) > MSL_SEE) m.target = null;
       else {
-        r.addS(T.vel, rl / Math.max(ns, 300)).norm(); const a = Math.acos(clamp(r.dot(vdir), -1, 1)), s = Math.min(a, D.turnR * dt), side = _w5.copy(r).addS(vdir, -r.dot(vdir)), l = side.len();
-        if (l > 1e-6) vdir.scale(Math.cos(s)).addS(side, Math.sin(s) / l).norm();
-        if (a > 0.05) ns = Math.min(ns, Math.max(300, D.turnR * rl / (2 * Math.sin(Math.min(a, Math.PI / 2)))));
+        r.addS(T.vel, rl / Math.max(ns, 300)).norm(); const a = Math.acos(clamp(r.dot(vdir), -1, 1)); if (a > 0.05) ns = Math.min(ns, Math.max(300, Math.sqrt(D.pull * rl / (2 * Math.sin(Math.min(a, Math.PI / 2))))));
+        const s = Math.min(a, D.pull / ns * dt), side = _w5.copy(r).addS(vdir, -r.dot(vdir)), l = side.len(); if (l > 1e-6) vdir.scale(Math.cos(s)).addS(side, Math.sin(s) / l).norm();
       }
     }
     m.vel.copy(vdir).scale(ns); m.run += ns * dt;

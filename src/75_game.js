@@ -6,7 +6,7 @@ const RELOAD_RAD = 7, RELOAD_IR = 7; // seconds to get one missile of each type 
 const Game = {
   active: false, kind: '', planes: [], byKey: new Map(), me: null, view: null, brains: new Map(), bots: [],
   rules: { mode: 'ffa', lim: 10, era: 'jet', bots: 3, diff: 1 },
-  round: 1, rstate: 'live', nextAt: 0, winner: '', feed: [], outT: 0, botT: 0, startedAt: 0, roundAt: 0, met: true,
+  round: 1, rstate: 'live', nextAt: 0, winner: '', feed: [], outT: 0, botT: 0, startedAt: 0, met: true,
   pendingAc: null,
   clear() {
     for (const pl of this.planes) pl.alive = false;
@@ -20,13 +20,13 @@ const Game = {
     this.round = 1; this.rstate = 'live'; this.winner = '';
     if (kind === 'practice') this.rules = { mode: o.mode || 'ffa', lim: o.lim || 10, era: o.era || 'jet', bots: o.bots ?? 3, diff: o.diff ?? 1 };
     else this.rules = { mode: 'ffa', lim: 10, era: o.era || 'jet', bots: o.bots ?? 0, diff: 1 };
-    WORLD.setEra(this.rules.era); WORLD.round(1); this.roundAt = now; this.met = kind !== 'online'; Env.load(0);
+    WORLD.setEra(this.rules.era); WORLD.round(1); this.met = kind !== 'online'; Env.load(0);
     const peer = kind === 'online' ? Net.myPeer : 'local';
     const me = new Plane({ key: peer + '.0', owner: peer, idx: 0, local: true, isMe: true, name: UI.prefs.name, color: UI.prefs.color, team: 0, ac: UI.selectedFor(this.rules.era) });
     this.me = me; this.view = me; this.addPlane(me); this.swapT = -1e9;
     if (this.rules.mode === 'tdm') me.team = this.pickTeam(me); me.updateAccent();
     this.spawnLocal(me, now);
-    if (kind === 'practice') this.syncBots(now, true);
+    if (kind === 'practice') { this.syncBots(now, true); this.lineUp(now); }
   },
   stop() { this.clear(); this.active = false; this.kind = ''; },
   addPlane(pl) { if (this.byKey.has(pl.key)) this.removePlane(this.byKey.get(pl.key)); this.planes.push(pl); this.byKey.set(pl.key, pl); },
@@ -62,16 +62,20 @@ const Game = {
     if (b.alive) this.spawnLocal(b, now);
   },
   teamScores() { const t = [0, 0, 0]; for (const p of this.planes) t[p.team] += p.kills; return t; },
-  spawnLocal(pl, now) {
-    const others = this.planes.filter(p => p !== pl && p.alive && !p.wreck), foes = others.filter(p => !pl.team || p.team !== pl.team);
+  // `at`: a place of its own at the start of a round; otherwise as far from the enemies as it goes
+  spawnLocal(pl, now, at) {
     if (pl === this.me) {
       const next = this.pendingAc, want = next && next.era === this.rules.era ? next : UI.selectedFor(this.rules.era);   // (chosen before the host changed between jets and propellers: does not count)
       if (want && want !== pl.def) pl.setAircraft(want);
       this.pendingAc = null;
     } else if (pl.bot && pl.def.era !== this.rules.era) pl.setAircraft(randomAc(this.rules.era));
-    const s = WORLD.spawn(this.rules.mode === 'tdm' ? pl.team : 0, foes, now - this.roundAt < 4000 ? [] : others);
-    pl.spawn(s.pos, s.q, now);
+    const team = this.rules.mode === 'tdm' ? pl.team : 0, all = this.planes.filter(p => p !== pl && p.alive && !p.wreck), ally = p => !!pl.team && p.team === pl.team, pos = at || WORLD.back(team, all.filter(p => !ally(p)), all.filter(ally));
+    pl.spawn(pos, WORLD.facing(pos, team), now);
     if (pl === this.me) { CAM.reset(); this.outT = 0; UI.spawned(); }
+  },
+  // the beginning of a round: everybody to a place of their own. All computers in a room count the same aircraft in the same order, so nobody has to be told
+  lineUp(now) {
+    const tdm = this.rules.mode === 'tdm', by = (a, b) => (a.key < b.key ? -1 : 1); for (const t of tdm ? [1, 2] : [0]) { const L = this.planes.filter(p => !tdm || p.team === t).sort(by); L.forEach((p, i) => { if (p.local) this.spawnLocal(p, now, WORLD.place(t, i, L.length)); }); }
   },
   // Another aircraft right now, without being shot down first: a fresh start near the fight, like after a respawn. Not as a way out of
   // trouble, so not while somebody is after the player. Returns the reason why not
@@ -82,11 +86,11 @@ const Game = {
   },
   swapT: -1e9,
   swapNow(def, now) { if (!def || !this.me || !this.me.alive || this.whyNoSwap(now)) return false; this.swapT = now; this.pendingAc = def; this.spawnLocal(this.me, now); return true; },
-  // online: the fight may have gone anywhere since the round began. Whoever joins starts again near the others as soon as it hears where they are
+  // online: whoever joins does not know anybody yet. It starts again, far from the enemies, as soon as it hears where they are
   meet(now) {
     if (now - this.startedAt > 12000) { this.met = true; return; } if (Net.isHost(now)) return;
     const me = this.me, o = this.planes.filter(p => !p.local && p.alive && !p.wreck); if (!o.length || !me || !me.alive) return;
-    this.met = true; if (Math.min(...o.map(p => p.pos.dist(me.pos))) > 17000) { this.roundAt = -1e9; this.spawnLocal(me, now); }
+    this.met = true; this.spawnLocal(me, now);
   },
   // ---------- bots (practice, or the online host) ----------
   syncBots(now, force) {
@@ -132,16 +136,15 @@ const Game = {
     WORLD.setEra(era);
     if (changedMode) for (const p of this.localPlanes()) { p.team = mode === 'tdm' ? this.pickTeam(p) : 0; p.updateAccent(); }
     if (changedEra && this.me) { UI.toast(era === 'prop' ? '房間是「二戰螺旋槳」時代，已換成螺旋槳戰機。' : '房間是「噴射機」時代，已換成噴射戰機。'); if (this.me.def.era !== era && this.me.alive) this.spawnLocal(this.me, now); }
-    const rnd_ = num(m[0]) | 0;
-    if (rnd_ !== this.round && rnd_ > 0) this.beginRound(rnd_, now);
+    const rnd_ = num(m[0]) | 0, other = rnd_ !== this.round && rnd_ > 0; if (other) this.beginRound(rnd_, now);
+    if ((other || changedMode) && now - this.startedAt < 12000) this.met = false;   // just joined, in the middle of a round
     if (m[1] && this.rstate !== 'over') { this.rstate = 'over'; this.winner = cleanName(String(m[8] || '')) || '—'; this.nextAt = now + num(m[7]); UI.roundOver(); }
     else if (!m[1] && this.rstate === 'over') this.rstate = 'live';
     UI.refreshPause();
   },
   beginRound(n, now) {
-    this.round = n; this.rstate = 'live'; this.winner = ''; this.roundAt = now; Env.load(n - 1); WORLD.round(n);   // every round has its own time of day and its own place, the same for all players
-    for (const p of this.localPlanes()) p.alive = false;   // (they leave their old places all at once)
-    for (const p of this.localPlanes()) { p.kills = 0; p.deaths = 0; this.spawnLocal(p, now); }
+    this.round = n; this.rstate = 'live'; this.winner = ''; Env.load(n - 1); WORLD.round(n);   // every round has its own time of day and its own pair of sides, the same for all players
+    for (const p of this.localPlanes()) { p.kills = 0; p.deaths = 0; } this.lineUp(now);
     for (const m of W.missiles) if (m.local) m.alive = false;
     this.feed = [];
     UI.roundStart(n);

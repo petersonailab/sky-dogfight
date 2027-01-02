@@ -5,23 +5,23 @@
 // ---------- missiles ----------
 // Damage, lock range, lock time and lock cones: arcade figures (first table the user supplied; every radar missile locks at
 // 11.5 km, every short-range IR missile at 5 km). Everything else follows the user's second table (War Thunder values):
-//   mach   top speed; accT: s from launch speed to top speed (burn time of the first motor stage)
-//   g      overload, turned into a fixed turn rate: 30 G (AIM-9M) = 15 degrees per second, the others in proportion
+//   mach   top speed (1 = 1224 km/h); accT: burn time of the first motor stage (s), shortened by MSL_ACC
+//   g      the hardest turn: overload at any speed, so a missile that flies slower turns tighter
 //   prox   m from the skin of the aircraft at which it goes off; far: km it can fly at most
 //   fov    view of an infrared seeker; the cone to START a lock (fov0, half-angle) is twice that
 //   gim    how far the seeker can look to the side: the limit of the helmet sight
 //   decoy  chance that one set of flares draws it away (from the kind of flare protection in the table; radar missiles 50 %)
 // fov1: while locking / locked the target has to stay inside this cone. lockTr: [km, s, km, s] - lock time that grows with range.
 const LOCK_RAD = 11.5, LOCK_IR_SHORT = 5.0;
-// The user wants every missile extremely agile and fast. The figures in the table below still decide which one is better at
-// what; this lifts all of them: top speed + mach, turn rate = turn + turnK x table, seconds to top speed = acc + accK x table.
-const MSL_HOT = { mach: 3, turn: 70, turnK: 2.5, acc: 0.6, accK: 0.05 };
+// Top speed and overload are exactly the figures of the table (the user, 2027-01-02; before, all missiles were far faster and turned far harder). What
+// stays from that time is how soon they are fast: s from launch speed to top speed = acc + accK x table.
+const MSL_ACC = { acc: 0.6, accK: 0.05 };
 const MISSILES = {
   aim120: { name: 'AIM-120C-5 AMRAAM', short: 'AIM-120', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, lockT: 1.5, fov0: 6, fov1: 23, mach: 4.4, g: 35, accT: 7.75, prox: 12, gim: 55, far: 120, shape: 'rad' },
   aim9m: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, lockT: 1.3, fov: 3.6, fov1: 15, mach: 2.5, g: 30, accT: 5.3, prox: 5, gim: 45, far: 18, decoy: 0.55, thin: true, shape: 'ir' },
   aim54: { name: 'AIM-54C Phoenix', short: 'AIM-54', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, lockT: 1.5, fov0: 5, fov1: 34, mach: 5.7, g: 25, accT: 27.8, prox: 17, gim: 60, far: 185, shape: 'big' },
-  // not in the second table: all of its figures are the first ones (blast: m from the middle of the aircraft)
-  meteor: { name: 'Meteor', short: 'METEOR', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, lockT: 1.5, fov0: 6, fov1: 35, spd: 5400, turn: 15, accT: 1.0, blast: 20, gim: 70, shape: 'rad' },
+  // not in the second table: all of its figures are the first ones: 5400 km/h, 15 degrees per second (at that speed 40 G), blast: m from the middle of the aircraft
+  meteor: { name: 'Meteor', short: 'METEOR', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, lockT: 1.5, fov0: 6, fov1: 35, mach: 5400 / 1224, g: 40, accT: 1.0, blast: 20, gim: 70, shape: 'rad' },
   irist: { name: 'IRIS-T', short: 'IRIS-T', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 131, lockT: 1.3, fov: 5, fov1: 15, mach: 3, g: 50, accT: 5, prox: 6, gim: 90, far: 25, decoy: 0.3, shape: 'ir' },
   r27r: { name: 'R-27R Alamo', short: 'R-27R', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 149, lockT: 1.0, fov0: 5, fov1: 10, mach: 3.5, g: 35, accT: 6, prox: 8, gim: 55, far: 55, shape: 'rad' },
   r73: { name: 'R-73 Archer', short: 'R-73', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, lockT: 1.3, fov: 4.5, fov1: 15, mach: 2.5, g: 60, accT: 4.8, prox: 6, gim: 75, far: 25, decoy: 0.55, shape: 'ir' },
@@ -38,9 +38,8 @@ const MISSILES = {
 };
 for (const id in MISSILES) {
   const m = MISSILES[id];
-  m.id = id; if (!m.mach) m.mach = m.spd / 1224; if (m.g) m.turn = m.g * 0.5;
-  m.mach += MSL_HOT.mach; m.spd = Math.round(m.mach * 1224); m.turn = Math.round(MSL_HOT.turn + MSL_HOT.turnK * m.turn); m.accT = MSL_HOT.acc + MSL_HOT.accK * m.accT; if (m.fov) m.fov0 = m.fov * 2; if (!m.decoy) m.decoy = 0.5;
-  m.v = m.spd / 3.6; m.range = m.lock * 1000; m.turnR = m.turn * DEG; m.fov0R = m.fov0 * DEG; m.fov1R = m.fov1 * DEG; m.gimR = m.gim * DEG;
+  m.id = id; m.spd = Math.round(m.mach * 1224); m.accT = MSL_ACC.acc + MSL_ACC.accK * m.accT; if (m.fov) m.fov0 = m.fov * 2; if (!m.decoy) m.decoy = 0.5;
+  m.v = m.spd / 3.6; m.range = m.lock * 1000; m.pull = m.g * 9.81; m.fov0R = m.fov0 * DEG; m.fov1R = m.fov1 * DEG; m.gimR = m.gim * DEG;
   m.life = m.range / m.v * 1.6 + m.accT + 2.5;
 }
 // seconds a missile takes for `dist` metres: steady acceleration to its top speed, then constant speed
@@ -62,7 +61,7 @@ const AC_DEFS = [
     // the greys of the detailed model: dark on the back and the wings, light in front, below and on the fin; pale low-visibility insignia
     paint: { pattern: 0, top: '#5a636c', bot: '#9da3a7', c2: '#5a636c', c3: '#535c65', scale: 0.3, rad: '#9fa5a9', radZ: 4.2, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [3.15, 9.4, 0.36] }, { side: [11.415, 0.435, 0.195] }], markCol: '#123fb0', markCol2: '#ffffff' },
     st: { hp: 174, vab: 1388, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 34, wb: 41, wh: 15, roll: 240, resp: 8,
-      abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 510 },
+      abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33, gunRate: 16, gunDmg: 10, ammo: 510 },
     loadout: [['aim120', 4], ['aim9m', 2]],
     build(a) {
       // after the hi-detail model (same origin): bubble canopy, conformal fuel tanks on the shoulders, wide intake below, strakes running into the wing,
@@ -100,7 +99,7 @@ const AC_DEFS = [
     // the two greys of the detailed model (c3 has the largest share)
     paint: { pattern: 1, top: '#74787b', bot: '#807e7a', c2: '#5c6064', c3: '#878b8d', scale: 0.3, glass: '#8a6a2c', metal: 0.12, gloss: 0.3 },
     st: { hp: 297, vab: 1510, vmax: 1361, vtab: 742, vt: 498, vc: 810, vr: 144, vs: 288, vcl: 603, aab: 47, acc: 28, wb: 40, wh: 16, roll: 180, resp: 6,
-      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 480 },
+      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33, gunRate: 16, gunDmg: 10, ammo: 480 },
     loadout: [['aim120', 6], ['aim9m', 2]], bays: true,   // missiles inside (see BAY in 50_plane.js)
     build(a) {
       a.body([
@@ -135,7 +134,7 @@ const AC_DEFS = [
     paint: { pattern: 1, top: '#80868a', bot: '#83898c', c2: '#5a6671', c3: '#7d8387', scale: 0.24, rad: '#69717a', radZ: 1.55, glass: '#6e5a36', metal: 0.06, gloss: 0.32 },
     // M61A1: 60 rounds/s, 511 damage/s, spins up in 0.8 s; overheats after 5.98 s of fire, cools 16 %/s, 6.25 s to recover
     st: { hp: 296, vab: 1552, vmax: 987, vtab: 797, vt: 513, vc: 882, vr: 216, vs: 288, vcl: 620, aab: 49, acc: 30, wb: 36, wh: 15, roll: 190, resp: 6,
-      abFuel: 18.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
+      abFuel: 18.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33,
       gunRate: 60, gunDmg: 511 / 60 / 1.35, bullet: 1550, spread: 1.0, spin: 0.8, heat: { t: 5.98, cool: 0.16, lock: 6.25 } },
     loadout: [['aim7', 6], ['aim9m15', 4]],
     build(a) {
@@ -187,7 +186,7 @@ const AC_DEFS = [
     gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大。',
     paint: { pattern: 0, top: '#a3a7a9', bot: '#b2b6b8', c2: '#a3a7a9', c3: '#a3a7a9', scale: 0.3, rad: '#a9adaf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
     st: { hp: 251, vab: 1240, vmax: 739, vtab: 580, vt: 431, vc: 666, vr: 180, vs: 288, vcl: 496, aab: 41, acc: 25, wb: 36, wh: 14, roll: 180, resp: 6,
-      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
+      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
     loadout: [['aim54', 4], ['aim9m', 4]],
     build(a) {
       a.body([
@@ -224,7 +223,7 @@ const AC_DEFS = [
     paint: { pattern: 1, top: '#3a4638', bot: '#b9bab1', c2: '#596446', c3: '#8d6f55', scale: 0.4, rad: '#1c1d1f', radZ: 1.38, glass: '#3d4a4c', metal: 0.04, gloss: 0.2, vivid: 1, marks: [{ wing: [4.92, 12.3, 0.34] }, { side: [11.85, 0.1, 0.27] }] },
     // M61A1: 100 rounds/s, 372 damage/s, spins up in 0.3 s; overheats after 6.53 s of fire, cools 20 %/s, 5 s to recover
     st: { hp: 285, vab: 1500, vmax: 940, vtab: 531, vt: 382, vc: 666, vr: 216, vs: 254, vcl: 756, aab: 52, acc: 28, wb: 34, wh: 15, roll: 180, resp: 6,
-      abFuel: 20, abRegen: 16, flareCd: 1.5, flareDur: 1.5, detect: 3.0, radar: 12, scan: 30,
+      abFuel: 20, abRegen: 16, flareCd: 1.5, flareDur: 1.5, detect: 3.0, radar: 25, scan: 30,
       gunRate: 100, gunDmg: 372 / 100 / 1.35, bullet: 1550, spread: 0.46, spin: 0.3, heat: { t: 6.53, cool: 0.2, lock: 5 } },
     loadout: [['aim7', 4], ['aim9m', 4]],
     build(a) {
@@ -266,7 +265,7 @@ const AC_DEFS = [
     // dark grey above, light blue-grey below, white radome, light fin caps (the look of the hi-detail model)
     paint: { pattern: 0, top: '#484d54', bot: '#9aa9b1', c2: '#484d54', c3: '#41464d', scale: 0.3, rad: '#bfc0b4', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [5.44, 14.86, 0.36] }, { side: [16.98, 2.07, 0.36] }] },
     st: { hp: 297, vab: 1496, vmax: 947, vtab: 780, vt: 506, vc: 846, vr: 180, vs: 288, vcl: 598, aab: 43, acc: 27, wb: 37, wh: 16, roll: 180, resp: 6,
-      abFuel: 17.3, abRegen: 12.8, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 12, gunDmg: 15, ammo: 240 },
+      abFuel: 17.3, abRegen: 12.8, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33, gunRate: 12, gunDmg: 15, ammo: 240 },
     loadout: [['r27r', 4], ['r73', 4]],
     build(a) {
       // after the hi-detail model (same frame): drooped nose (without its boom: the length decides how easily the aircraft is hit), hump of the spine running into the long tail boom, strakes, blended wing with
@@ -305,7 +304,7 @@ const AC_DEFS = [
     paint: { pattern: 0, top: '#2b3242', bot: '#78a4bb', c2: '#2b3242', c3: '#293040', scale: 0.3, rad: '#cbccc6', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [5.53, 15.13, 0.36] }, { side: [17.09, 2.76, 0.36] }] },
     // GSh-30-1: 18 rounds/s, 322 damage/s; overheats after 3.45 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 296, vab: 1456, vmax: 927, vtab: 741, vt: 498, vc: 828, vr: 180, vs: 288, vcl: 582, aab: 36, acc: 22, wb: 36, wh: 15, roll: 180, resp: 6,
-      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
+      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33,
       gunRate: 18, gunDmg: 322 / 18 / 1.35, bullet: 1150, spread: 0.5, heat: { t: 3.45, cool: 0.21, lock: 4.76 } },
     loadout: [['r77', 6], ['r73', 4]],
     build(a) {
@@ -349,7 +348,7 @@ const AC_DEFS = [
     // the blue-grey of the detailed model with its faint panel lines, crosses of the German Air Force
     paint: { pattern: 0, top: '#8091a0', bot: '#8091a0', c2: '#8091a0', c3: '#8091a0', scale: 0.3, rad: '#929a98', radZ: 2.07, glass: '#3a464e', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [4.05, 11.3, 0.45] }, { side: [6.64, 0.298, 0.19] }] },
     st: { hp: 232, vab: 1510, vmax: 1240, vtab: 637, vt: 440, vc: 738, vr: 144, vs: 288, vcl: 623, aab: 47, acc: 26, wb: 40, wh: 15, roll: 190, resp: 6,
-      abFuel: 16.8, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 39, gunRate: 14, gunDmg: 12, ammo: 210 },
+      abFuel: 16.8, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 39, gunRate: 14, gunDmg: 12, ammo: 210 },
     loadout: [['meteor', 4], ['irist', 4]],
     build(a) {
       // round nose, body with broad shoulders over the wide box of the intake ("smile"), spine behind the canopy, canards far in front, delta wing (52° leading edge) with pods at the tips, two nozzles side by side
@@ -385,7 +384,7 @@ const AC_DEFS = [
     paint: { pattern: 0, top: '#80858a', bot: '#7c8083', c2: '#80858a', c3: '#80858a', scale: 0.3, rad: '#87857f', radZ: 1.45, glass: '#3f4a4e', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [4.5, 11.05, 0.285] }, { side: [6.98, -0.02, 0.2] }] },
     // GIAT 30: 24 rounds/s, 365 damage/s; overheats after 2.55 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 204, vab: 1389, vmax: 1230, vtab: 680, vt: 422, vc: 792, vr: 144, vs: 198, vcl: 486, aab: 46, acc: 29, wb: 40, wh: 15, roll: 230, resp: 7,
-      abFuel: 15.6, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
+      abFuel: 15.6, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33,
       gunRate: 24, gunDmg: 365 / 24 / 1.35, bullet: 1400, spread: 0.5, heat: { t: 2.55, cool: 0.21, lock: 4.76 } },
     loadout: [['micair', 8]],
     build(a) {
@@ -425,7 +424,7 @@ const AC_DEFS = [
     // the two light greys of the detailed model (its camouflage is drawn in 23_skins.js) and the national emblem in full colour
     paint: { pattern: 0, top: '#bdbfc3', bot: '#b6b7b8', c2: '#bdbfc3', c3: '#b9bbbf', scale: 0.3, rad: '#7a7f87', radZ: 1.89, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [2.87, 10.02, 0.36] }, { side: [12.36, 0.14, 0.28] }], markStyle: 'roc', markCol: '#123fb0', markCol2: '#ffffff' },
     st: { hp: 223, vab: 1509, vmax: 907, vtab: 558, vt: 362, vc: 810, vr: 144, vs: 216, vcl: 653, aab: 57, acc: 34, wb: 40, wh: 15, roll: 175, resp: 6,
-      abFuel: 14.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 18, gunDmg: 12, ammo: 270 },
+      abFuel: 14.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33, gunRate: 18, gunDmg: 12, ammo: 270 },
     loadout: [['s530d', 4], ['magic', 4]],
     build(a) {
       // after the hi-detail model (same origin): slim fuselage with the spine behind the canopy, half-round intakes with their cones beside it, further aft one body with the engine;
@@ -464,7 +463,7 @@ const AC_DEFS = [
     paint: { pattern: 0, top: '#9ba1a6', bot: '#d3d6d7', c2: '#9ba1a6', c3: '#9ba1a6', scale: 0.25, rad: '#575c60', radZ: 1.3, glass: '#3b5566', metal: 0.06, gloss: 0.36,
       marks: [{ wing: [3.2, 8.78, 0.32] }], markStyle: 'roc', markCol: '#22388c', markCol2: '#f2f2ee' },
     st: { hp: 200, vab: 1400, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 38, wb: 41, wh: 15, roll: 240, resp: 8,
-      abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 500 },
+      abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33, gunRate: 16, gunDmg: 10, ammo: 500 },
     loadout: [['aim120', 4], ['aim9m', 2]],
     build(a) {
       // after the AIDC three-view: drooped radome with a long pitot, bubble canopy, kidney intakes under long LERX,
@@ -503,7 +502,7 @@ const AC_DEFS = [
     gun: 'GSh-23L 23 mm 機砲', est: true, note: '機頭進氣、中央有震波錐的經典三角翼，產量最多的超音速戰機。（這架的數值是估計值）',
     paint: { pattern: 3, top: '#b9bec2', bot: '#c5c9cc', c2: '#b9bec2', c3: '#b9bec2', scale: 0.3, glass: '#2f3b45', metal: 0.72, gloss: 0.6 },
     st: { hp: 165, vab: 1420, vmax: 790, vtab: 600, vt: 450, vc: 760, vr: 144, vs: 270, vcl: 580, aab: 52, acc: 28, wb: 34, wh: 14, roll: 200, resp: 6,
-      abFuel: 12.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 30, gunRate: 16, gunDmg: 11, ammo: 260 },
+      abFuel: 12.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 30, gunRate: 16, gunDmg: 11, ammo: 260 },
     loadout: [['r3r', 2], ['r60', 2]],
     build(a) {
       a.body([

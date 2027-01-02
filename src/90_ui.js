@@ -18,7 +18,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false, karr: !!S.karr,
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, hintT: clamp(num(S.hintT, 3) | 0, 0, 3), hintG: clamp(num(S.hintG, 2) | 0, 0, 2), blur: S.blur !== false, dof: S.dof !== false,
+      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, hintT: clamp(num(S.hintT, 3) | 0, 0, 3), hintG: clamp(num(S.hintG, 2) | 0, 0, 2), hintH: clamp(num(S.hintH, 2) | 0, 0, 2), blur: S.blur !== false, dof: S.dof !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -215,9 +215,9 @@ const UI = {
     const fig = E('figure'), cv = E('canvas', 'em'), cap = E('figcaption'); cv.width = 640; cv.height = 256; cap.append(E('span', '', '轉向速率（°/秒）與空速（km/h）'), E('span', '', '虛線：過載 G')); fig.append(cv, cap); this.drawEM(cv, d, L);
     el.append(lab, E('h2', '', d.name), E('div', 'en', d.en), tags, M, fig);
     if (d.wR || d.wI) {
-      const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; Shape.show(lc, d, () => this.drawStations(lc, d)); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}・極速 M${+w.m.mach.toFixed(1)}・轉向 ${w.m.turn}°/秒`)); arms.append(q); } box.append(lc, arms); el.append(box);
+      const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; Shape.show(lc, d, () => this.drawStations(lc, d)); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b); [`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈`, `鎖定 ${w.m.lock} 公里`, `傷害 ${w.m.dmg}`, `極速 M${+w.m.mach.toFixed(1)}`, `過載 ${w.m.g} G`].forEach((s, i) => q.append(i ? '・' : '', E('span', '', s))); arms.append(q); } box.append(lc, arms); el.append(box);
     }
-    const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
+    const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['高空', `${fmt(HIGH.from)} 公尺以上快 ${HIGH.k} 倍：${jet ? '後燃' : 'WEP'} ${fmt(st.vab * HIGH.k)}、軍用推力 ${fmt(st.vmax * HIGH.k)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
     if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '離機頭 ' + [d.wI, d.wR].filter(Boolean).map(w => `${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}°（${w.m.type === 'ir' ? '紅外線' : '雷達'}彈）`).join('、') + '內可鎖定'], ['熱焰彈', `一次灑一整排，持續 ${st.flareDur} 秒，冷卻 ${st.flareCd} 秒`]);
     for (const [k, v] of facts) dl.append(E('dt', '', k), E('dd', '', v));
     el.append(dl, E('p', '', d.note + (d.est && !d.note.includes('估計') ? '（數值為估計值）' : '')));
@@ -342,7 +342,7 @@ const UI = {
     if (this.next === d) return; this.next = d; const p = this.hangarPlane; if (!p) return; p.color = this.prefs.color; p.setAircraft(d); p.alive = true; p.hp = d.st.hp; p.mR = d.wR ? d.wR.n : 0; p.mI = d.wI ? d.wI.n : 0; HD.want(d.id, true);
     const E = (host, L) => { host.textContent = ''; for (const [n, tx] of L) { if (n) { const e = document.createElement('em'); e.textContent = n; host.append(e); } host.append(tx); } };
     $('nextName').textContent = d.name; E($('nextArms'), d.wR || d.wI ? [d.wR, d.wI].filter(Boolean).map((w, i) => [w.n + '×', w.m.name + (i ? '' : '　')]) : [['', d.gun]]);
-    $('nextStat').textContent = `極速 ${Math.round(d.st.vab).toLocaleString('en-US')} km/h・轉向 ${Math.round(d.st.wb)}°/秒・滾轉 ${Math.round(d.st.roll)}°/秒`;
+    $('nextStat').textContent = `極速 ${Math.round(d.st.vab).toLocaleString('en-US')} km/h（高空 ${Math.round(d.st.vab * HIGH.k).toLocaleString('en-US')}）・轉向 ${Math.round(d.st.wb)}°/秒・滾轉 ${Math.round(d.st.roll)}°/秒`;
   },
   // flight menu: put the chosen aircraft on at once
   swapRow(now) {

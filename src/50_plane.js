@@ -112,9 +112,10 @@ class Plane {
     let vt = this.abOn ? P.vab : lerp(P.vs * 1.2, P.vmax, thrN);
     if (sinT > 0) { const cap = this.abOn ? P.vcl : P.vcl * P.milClimb; vt = lerp(vt, Math.min(vt, cap), Math.pow(sinT, 0.85)); }
     else if (sinT < 0) vt = lerp(vt, Math.max(vt, P.vab * 1.08), Math.pow(-sinT, 1.2));
+    vt *= HIGH.at(this.pos.y);   // straight on, climbing, diving: faster high up. A hard turn slows down to the same speed as below, so that it stays as tight
     const pull = W > 1e-3 ? clamp(Math.abs(this.rate.x) / W, 0, 1) : 0;
     if (pull > 0.02) { const cap = this.abOn ? P.vtab : P.vt; vt = lerp(vt, Math.min(vt, cap), Math.pow(pull, 1.4)); }
-    if (this.pos.y > 5000) vt *= clamp(1 - (this.pos.y - 5000) / 6000, 0.55, 1);
+    vt *= HIGH.thin(this.pos.y);
     const ease = clamp(Math.abs(vt - v) / (0.06 * P.vab) + 0.12, 0, 1);
     let nv;
     if (v < vt) nv = Math.min(vt, v + ((this.abOn ? P.aab : P.acc * lerp(0.5, 1, thrN)) + 9.81 * Math.max(0, -sinT)) * ease * dt);

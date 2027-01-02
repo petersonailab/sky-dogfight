@@ -69,7 +69,7 @@ const HUD = {
     // tapes: speed left, altitude right, heading on top
     const kmh = me.speed * 3.6, alt = me.pos.y, hdg = ((Math.atan2(f.x, -f.z) * RAD) + 360) % 360, xl = F.x - F.w, xr = F.x + F.w, ty = this.inside ? F.y : F.y, half = (this.inside ? 74 : 104) * u;
     const tape = (x, sd, v, min, maj, ppu, lab) => { for (let q = Math.ceil((v - half / ppu) / min) * min; q <= v + half / ppu; q += min) { if (q < 0) continue; const y = ty - (q - v) * ppu, big = Math.abs(q % maj) < 1e-6; n.l(x, y, x + sd * (big ? 11 : 6) * u, y); if (big && Math.abs(y - ty) > 17 * u) n.t(lab(q), x + sd * 15 * u, y, 9.5 * u, sd < 0 ? 'right' : 'left'); } n.p(x - sd * 3 * u, ty, x - sd * 11 * u, ty - 5 * u, x - sd * 11 * u, ty + 5 * u, x - sd * 3 * u, ty); };
-    if (!small) { tape(xl, -1, kmh, 20, 100, 0.52 * u, q => q); tape(xr, 1, alt, 50, 200, 0.26 * u, q => (q / 1000).toFixed(1)); }
+    if (!small) { tape(xl, -1, kmh, 20, 100, 0.52 * u, q => q); tape(xr, 1, alt, 50, 200, 0.26 * u, q => (q / 1000).toFixed(1)); const y = ty - (HIGH.from - alt) * 0.26 * u; if (Math.abs(y - ty) < half) n.l(xr, y, xr + 40 * u, y).p(xr + 33 * u, y - 3 * u, xr + 37 * u, y - 9 * u, xr + 41 * u, y - 3 * u); }   // (from this line upwards the air is fast)
     const big = (small ? 15 : 13.5) * u, bw = 66 * u; n.box(xl - bw - (small ? 0 : 14 * u), ty - 12.5 * u, bw, 25 * u).box(xr + (small ? 0 : 14 * u), ty - 12.5 * u, bw, 25 * u);
     n.t(Math.round(kmh), xl - (small ? 6 : 20) * u, ty, big, 'right').t(Math.round(alt), xr + bw + (small ? -6 : 8) * u, ty, big, 'right');
     this.heading(F.x, F.y - F.h + (this.inside ? 26 * u : small ? 4 : 10), hdg, 25, (small ? 110 : 150) * u, u);
@@ -81,7 +81,7 @@ const HUD = {
     this.gMax = Math.max(this.gMax * Math.exp(-this.dt * 0.12), Math.abs(me.g)); const y0 = ty + (small ? 30 : half / u + 22) * u, ls = 17 * u, fs = 10.5 * u, xa = xl - (small ? 0 : 14 * u) - bw, xb = xr + (small ? 0 : 14 * u);
     n.t('G ' + me.g.toFixed(1), xa, ty - (small ? 26 : half / u + 16) * u, fs).t('M ' + (me.speed / 340).toFixed(2), xa, y0, fs); const gl = this.inside ? 0 : 1; if (!small && gl) n.t('MAX ' + this.gMax.toFixed(1), xa, y0 + ls, fs);
     if (w) { const left = me.mslLeft(w.m.type); if (!small) n.t((w.m.type === 'ir' ? 'SRM ' : 'MRM ') + left, xa, y0 + ls * (1 + gl), fs).t(left && Game.canFight() ? 'ARM' : 'SIM', xa, y0 + ls * (2 + gl), fs); }
-    if (alt < 1500) n.t('R ' + Math.round(alt), xb, y0, fs); else n.t('ALT', xb, y0, fs);
+    n.t(alt < 1500 ? 'R ' + Math.round(alt) : alt < HIGH.from ? 'ALT' : 'HI X' + HIGH.k, xb, y0, fs);
     n.t((me.vel.y >= 0 ? '+' : '-') + Math.abs(Math.round(me.vel.y)), xb, ty - (small ? 26 : half / u + 16) * u, fs);
     n.end(g, lw, dk);
     this.ladder(me, f, vx, vy, u, dk);
@@ -144,7 +144,7 @@ const HUD = {
   // when the target is gone. at: where it is (x, y, radius); d, v: what is still missing to where it belongs, and how fast that shrinks (a spring: starts and arrives softly; once there it does not lag
   // behind the aircraft at all); r1: radius at the end of the way; g: 0 .. 1 since it set out; sq: 0 ring .. 1 box; w: how far closed; wide: how much larger than the aircraft; c: 0 amber .. 1 green; hit: s since the lock was complete;
   // rest: brightness of the ring in the middle; far: the mouse points further off the nose than the seeker can look; word: is the word (SHOOT ...) below the symbol or at its place on the HUD; fig: distance and closing speed, right (1) or left (-1) of it
-  sk: { key: '', at: [0, 0, 0], d: [0, 0, 0], v: [0, 0, 0], r1: 0, g: 1, a: 0, sq: 0, w: 0.4, wide: 0, c: 0, pale: 0, hit: 9, full: false, rest: 1, far: 0, home: false, col: '#ffcf4a', word: { on: false, a: 0 }, fig: { on: 1, a: 0 } }, nobody: 0,
+  sk: { key: '', at: [0, 0, 0], d: [0, 0, 0], v: [0, 0, 0], r1: 0, g: 1, a: 0, sq: 0, w: 0.4, wide: 0, c: 0, pale: 0, hit: 9, full: false, rest: 1, far: 0, over: 0, home: false, col: '#ffcf4a', word: { on: false, a: 0 }, fig: { on: 1, a: 0 } }, nobody: 0,
   seeker(me, dt) {
     const K = this.sk, L = me.lock, W1 = me.curW(), M = W1 && W1.m, t = M ? L.t : null, u = this.u, P = this.tmp, to = r => 1 - Math.exp(-dt * r), done = !!t && L.p >= 1, lost = done && L.out > 0.12;
     let x = this.bx, y = this.by, r = M ? Math.tan(M.fov0R) * this.ppx : 40 * u, home = this.nose, key = '';
@@ -171,7 +171,12 @@ const HUD = {
   // how far the seeker sees: whoever is inside is locked at once. It goes wherever the mouse goes, no button needed; while the keys fly it sits around the nose
   ring(me) {
     const K = this.sk, w = me.curW(), c = this.c, u = this.u; if (!w || !K.home || me.mslLeft(w.m.type) <= 0) return; const mix = (a, b) => Math.round(lerp(a, b, K.far));
-    c.setLineDash([4 * u, 7 * u]); this.pen.begin().arc(K.cx, K.cy, K.cr).end(`rgba(${mix(92, 255)},${mix(255, 207)},${mix(149, 74)},${(lerp(0.8, 0.45, K.far) * K.rest).toFixed(3)})`, 1.3); c.setLineDash([]);
+    c.setLineDash([4 * u, 7 * u]); this.pen.begin().arc(K.cx, K.cy, K.cr).end(`rgba(${mix(92, 255)},${mix(255, 207)},${mix(149, 74)},${(lerp(0.8, 0.45, K.far) * K.rest).toFixed(3)})`, 1.3); c.setLineDash([]); this.beyond(me, K.cx, K.cy + K.cr + 15 * u);
+  },
+  // the radar sees more than twice as far as a missile can be locked: somebody is in the circle, but out of reach
+  beyond(me, x, y) {
+    const K = this.sk, M = me.curW().m, e = me.hms || me.fwd(_e), on = !me.lock.t && Game.planes.some(t => W.foe(me, t) && t.pos.dist(me.pos) > M.range && W.offAngle(me, t, e) < M.fov0R && W.detects(me, t)); K.over = clamp(K.over + this.dt * (on ? 7 : -5), 0, 1);
+    if (K.over > 0.02) { this.c.globalAlpha = K.over; this.pen.begin().t('TOO FAR', x, y, 11 * this.u, 'center').end(this.warn, 1.5 * this.u, 0.45); this.c.globalAlpha = 1; }
   },
   // four parts of a ring (sq = 0) or a box (sq = 1); w: how far they reach towards each other (1: closed)
   clasp(n, x, y, r, sq, w) {
@@ -200,7 +205,7 @@ const HUD = {
       r = Math.max(Math.tan(M.fov0R) * this.ppx, 26 * u); c.setLineDash([4 * u, 7 * u]); n.begin().arc(x, y, r).end(far ? 'rgba(255,207,74,0.6)' : `rgba(92,255,149,${(0.85 * Math.max(0.4, this.sk.rest)).toFixed(3)})`, 1.3); c.setLineDash([]);
       n.begin(); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; n.l(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + 8 * u), y + Math.sin(a) * (r + 8 * u)); } n.t('HMS ' + Math.round(off * RAD) + '°/' + Math.round(lim * RAD) + '°', x, y + r + 17 * u, 9.5 * u, 'center').end(far ? this.warn : g, lw * 0.9, dk);
       if (far) this.text(M.type === 'rad' && me.mI > 0 && off < me.def.wI.m.gimR ? (Input.touch ? '按「換彈」改用紅外線彈' : '按 Q 改用紅外線彈') : '離機頭太遠，鎖不到', x, y + r + 35 * u, small ? 11 : 13, this.warn, 'center', 600);
-      if (!small) this.cue(me, now, x, y - r - 17 * u, u);
+      if (!small) { this.cue(me, now, x, y - r - 17 * u, u); this.beyond(me, x, y - r - 17 * u); }
     }
     if (!this.inside || (this.nose && off < 30 * DEG)) return;
     const dx = Math.max(150 * u, r + 40 * u), bw = 62 * u, bh = 24 * u, fs = 10.5 * u, ls = 17 * u, los = ((Math.atan2(S.dir.x, -S.dir.z) * RAD) + 360) % 360; n.begin();
@@ -242,7 +247,8 @@ const HUD = {
       const ago = now - me.evaded; if (ago < 1600) warns.push(['飛彈脫鎖', 'EVADED', this.col]);
       if (rwr) { warns.push(rwr === 2 ? ['被鎖定', 'LOCKED', this.foe] : ['被雷達瞄準', 'SPIKE', this.warn]); if (ago > 400) level = rwr; }
     }
-    this.brink = level === 4; const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); more.push('pull'); }
+    const sink = clamp(-me.vel.y / (me.speed || 1), 0, 1), room = me.speed / Math.max(0.05, me.turnRate(me.speed)) * (1 - Math.sqrt(1 - sink * sink)) - me.vel.y * 0.9;   // m it takes to level off, with 0.9 s to react
+    this.brink = level === 4; const pull = ahead < 30 || (me.vel.y < -5 && me.pos.y < Math.max(120, room + 40)); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); more.push('pull'); }
     if (me.g > 13) more.push('overg'); if (!UI.paused || Game.kind !== 'practice') AU.warn(level, more);
     if (me.speed < me.perf.vs * 1.05) warns.push(['失速', 'STALL', this.warn]);
     if (me.invUntil > now) warns.push([`重生保護 ${((me.invUntil - now) / 1000).toFixed(1)}`, 'SHIELD', this.col]);
@@ -375,6 +381,7 @@ const HUD = {
     }
     if (me.alive) this.drawSeeker(me, now, small); if (me.alive && L.t && !small && !this.eyes && !this.sk.word.on) { this.gap.push(this.slot); busy.push(this.slot); }
     const v = me.alive && !offs.length && !seen.some(q => !q.ally) && W.vector(me, now); if (v) { // nobody found yet: where the ground station has the nearest one
+      if (UI.prefs.hintH > 0 && !UI.toastT && me.pos.y < HIGH.from - 500 && me.invUntil < now - 3000 && R.time > (this.hintAt || 0)) { this.hintAt = R.time + 60; UI.prefs.hintH--; UI.save(); UI.toast(`爬到 ${HIGH.from.toLocaleString('en-US')} 公尺以上，速度會變成 ${HIGH.k} 倍`); }
       const d = me.pos.dist(v.pos); if (R.project(v.pos, P) && P.on) { const x = P.x, y = P.y, r = 5.5 * u; n.begin().p(x, y - r, x + r, y, x, y + r, x - r, y, x, y - r).end('rgba(255,111,95,0.75)', 1.2, 0.3); this.text((d / 1000).toFixed(0) + ' km', x, y + 17 * u, small ? 11 : 11.5 * clamp(u, 0.95, 1.35), 'rgba(255,150,136,0.9)', 'center', 500); busy.push([x - 22 * u, y - r, x + 22 * u, y + 25 * u]); } else this.edgeArrow(v.pos, 'rgba(255,111,95,0.7)', 10 * u, now, false, d);
     }
     this.labels(seen, me, now, small);

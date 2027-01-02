@@ -171,6 +171,7 @@ body.lite .pane { backdrop-filter: none; -webkit-backdrop-filter: none; backgrou
 .loadout canvas { width: 112px; height: 112px; background: var(--well); border: 1px solid var(--line); }
 .arms { display: flex; flex-direction: column; gap: 8px; font-size: 11.5px; color: var(--dim); min-width: 0; }
 .arms div { border-left: 2px solid var(--line-2); padding-left: 8px; line-height: 1.5; }
+.arms span { white-space: nowrap; }
 .arms b { display: block; color: var(--paper); font-size: 12.5px; font-weight: 700; }
 .arms b em { font-style: normal; font-family: var(--mono); color: var(--amber); margin-right: 5px; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -401,7 +402,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
   <div class="overlay" id="pauseOv" hidden>
     <div class="sheet wide pane" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 bc4b4</i></h2>
+      <h2><span id="pauseTitle">飛行選單</span><small>FLIGHT MENU</small><i class="ver">版本 58ee2</i></h2>
       <p class="note" id="pauseNote"></p>
       <div class="field"><span class="lab">Aircraft <small id="swapNote">下次出擊時換上</small></span><div class="chips" id="pauseChips" role="group" aria-label="更換戰機"></div><div class="swaprow" id="swapRow" hidden><button type="button" class="btn solid" id="swapNow">立刻換上</button><span class="note" id="swapWhy"></span></div></div>
       <div class="field" id="teamField" hidden><span class="lab">Team <small>隊伍</small></span><div class="seg" id="teamSeg"><button type="button" data-v="1" aria-pressed="false">藍隊</button><button type="button" data-v="2" aria-pressed="false">紅隊</button></div></div>
@@ -438,7 +439,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
 
 <div class="overlay" id="setOv" hidden>
   <div class="sheet pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 bc4b4</i></h2>
+    <h2><span id="setTitle">設定</span><small>SETTINGS</small><i class="ver">版本 58ee2</i></h2>
     <div class="field"><span class="lab">Graphics <small>畫質</small></span><div class="seg" id="qualSeg"><button type="button" data-v="1">流暢</button><button type="button" data-v="2">標準</button><button type="button" data-v="3">精緻</button><button type="button" data-v="4">極致</button></div><p class="note" id="qualNote"></p><p class="note" id="cardNote"></p></div>
     <div class="grid2">
       <label class="field"><span class="note">音量</span><input type="range" class="range" id="volIn" min="0" max="1" step="0.05"></label>
@@ -471,7 +472,7 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <dt><kbd>G</kbd></dt><dd>切換「滑鼠瞄準」和「全鍵盤」。全鍵盤時飛機只聽 WASD，滑鼠直接轉頭看（頭瞄），不用按住任何鍵；停一下、眼前沒有敵機就自己轉回前方</dd>
       <dt><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dt><dd>轉頭看（頭瞄），不用滑鼠也不用按住別的鍵：把虛線圈移到敵機上就會鎖定，頭會停在它身上並自己跟著；再按方向鍵就離開。想用方向鍵飛的話，在設定打開「方向鍵也用來飛」</dd>
       <dt><kbd>左鍵</kbd><kbd>F</kbd><kbd>J</kbd></dt><dd>機砲</dd>
-      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：虛線圈一套到敵機，鎖定符號就會跳上去變成綠色、出現 SHOOT（約 0.1–0.2 秒），這時就可以發射。鎖定後會自動跟著目標，不用一直對準：飛彈的導引頭轉得到的角度內都有效，短暫看不到也會記住 2 秒</dd>
+      <dt><kbd>空白鍵</kbd><kbd>K</kbd></dt><dd>發射飛彈：虛線圈一套到敵機，鎖定符號就會跳上去變成綠色、出現 SHOOT（約 0.1–0.2 秒），這時就可以發射。鎖定後會自動跟著目標，不用一直對準：飛彈的導引頭轉得到的角度內都有效，短暫看不到也會記住 2 秒。雷達看得到 25 公里外，但雷達彈要 11.5 公里內、短程紅外線彈要 5 公里內才鎖得到，太遠時圈下面會寫 TOO FAR</dd>
       <dt><kbd>T</kbd><kbd>U</kbd><kbd>按下滾輪</kbd></dt><dd>改鎖另一架敵機：每按一次換下一架，從離準星最近的開始</dd>
       <dt><kbd>右鍵</kbd></dt><dd>按住＝頭瞄自由視角：滑鼠改成轉頭（手移多少就轉多少），飛機照原方向飛。看向敵機、虛線圈套到就鎖定，不用轉機頭；放開後鎖定還在，可以先看回前方再發射</dd>
       <dt><kbd>R</kbd><kbd>O</kbd></dt><dd>按住＝頭自動轉向最近的敵機，並一直跟著它（同樣可以鎖定）。用鍵盤飛的時候點一下就好，再點一下看回前方</dd>
@@ -480,8 +481,9 @@ kbd { font-family: var(--mono); font-size: 11.5px; color: var(--paper); backgrou
       <dt><kbd>警告聲</kbd></dt><dd>嗶嗶聲越急代表越危險。慢慢交替的兩個音：有敵機正在瞄準你。快一倍：已經被鎖定，隨時會發射。很急促：飛彈來了。最急：飛彈不到 2 秒就會打到</dd>
       <dt><kbd>三九機動</kbd></dt><dd>躲飛彈：轉彎讓飛彈落在你的正左或正右（9 點或 3 點鐘方向），維持一下子（約 0.4 秒）就會脫鎖。畫面上的紅箭頭是飛彈，讓它進入左右的綠色弧線。飛彈在 5 公里外時最好用，太近來不及轉就用熱焰彈</dd>
       <dt><kbd>Shift</kbd><kbd>Z</kbd></dt><dd>按住 Shift 開後燃器加速（燃料用完要等回充），按住 Z 收油門減速。<kbd>-</kbd> <kbd>=</kbd> 調整平常的油門</dd>
+      <dt><kbd>高度</kbd></dt><dd>爬到 3,500 公尺以上，每架飛機的速度都會變成 1.4 倍（急轉彎時減到一樣的速度，轉彎能力不變）。高度尺上的小三角形就是這條線，過了以後右邊會寫 HI X1.4。7,000 公尺以上空氣太稀薄，又會慢慢變慢</dd>
       <dt><kbd>V</kbd><kbd>C</kbd></dt><dd>切換座艙視角／按住看後方</dd>
-      <dt><kbd>左下雷達</kbd></dt><dd>大的是從上面往下看的戰場：中間是你的飛機、上面是機頭方向，圓圈是 4、8、12 公里（二戰機是 2、4 公里）。紅色是敵機、藍色是隊友，外形就是那架飛機的機型；▲▼ 後面的數字是比你高或低幾公里，邊緣的紅箭頭是 12 公里外的敵機。左上角的小方格是整個戰區。小的是雷達警告器：顯示哪個方向有什麼飛機在照你，黃色是正在瞄準你，紅色就是被鎖定</dd>
+      <dt><kbd>左下雷達</kbd></dt><dd>大的是從上面往下看的戰場：中間是你的飛機、上面是機頭方向，圓圈是 5、10、15、20 公里，最外圈是 25 公里（二戰機是 2、4 公里）；扇形裡的白色虛線是目前這種飛彈鎖得到的距離。紅色是敵機、藍色是隊友，外形就是那架飛機的機型；▲▼ 後面的數字是比你高或低幾公里，邊緣的紅箭頭是 25 公里外的敵機。左上角的小方格是整個戰區。小的是雷達警告器：顯示哪個方向有什麼飛機在照你，黃色是正在瞄準你，紅色就是被鎖定</dd>
       <dt><kbd>敵機標示</kbd></dt><dd>飛機上面是機型、下面是距離，紅色是敵機、藍色是隊友。鎖定的目標旁邊還有接近速度（M/S）。附近沒有敵機時，淡紅色的小菱形或畫面邊緣的箭頭會指出最近的敵機在哪裡</dd>
       <dt><kbd>換飛機</kbd></dt><dd>被擊落後滑鼠會自動出來，點下面的飛機（或按 A／D 選）就換，按空白鍵馬上出擊。飛行中想換：按 Esc，選好飛機後按「立刻換上」</dd>
       <dt><kbd>Tab</kbd><kbd>Esc</kbd><kbd>M</kbd></dt><dd>計分板／選單／靜音</dd>
@@ -3334,23 +3336,23 @@ class MB {
 // ---------- missiles ----------
 // Damage, lock range, lock time and lock cones: arcade figures (first table the user supplied; every radar missile locks at
 // 11.5 km, every short-range IR missile at 5 km). Everything else follows the user's second table (War Thunder values):
-//   mach   top speed; accT: s from launch speed to top speed (burn time of the first motor stage)
-//   g      overload, turned into a fixed turn rate: 30 G (AIM-9M) = 15 degrees per second, the others in proportion
+//   mach   top speed (1 = 1224 km/h); accT: burn time of the first motor stage (s), shortened by MSL_ACC
+//   g      the hardest turn: overload at any speed, so a missile that flies slower turns tighter
 //   prox   m from the skin of the aircraft at which it goes off; far: km it can fly at most
 //   fov    view of an infrared seeker; the cone to START a lock (fov0, half-angle) is twice that
 //   gim    how far the seeker can look to the side: the limit of the helmet sight
 //   decoy  chance that one set of flares draws it away (from the kind of flare protection in the table; radar missiles 50 %)
 // fov1: while locking / locked the target has to stay inside this cone. lockTr: [km, s, km, s] - lock time that grows with range.
 const LOCK_RAD = 11.5, LOCK_IR_SHORT = 5.0;
-// The user wants every missile extremely agile and fast. The figures in the table below still decide which one is better at
-// what; this lifts all of them: top speed + mach, turn rate = turn + turnK x table, seconds to top speed = acc + accK x table.
-const MSL_HOT = { mach: 3, turn: 70, turnK: 2.5, acc: 0.6, accK: 0.05 };
+// Top speed and overload are exactly the figures of the table (the user, 2027-01-02; before, all missiles were far faster and turned far harder). What
+// stays from that time is how soon they are fast: s from launch speed to top speed = acc + accK x table.
+const MSL_ACC = { acc: 0.6, accK: 0.05 };
 const MISSILES = {
   aim120: { name: 'AIM-120C-5 AMRAAM', short: 'AIM-120', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 140, lockT: 1.5, fov0: 6, fov1: 23, mach: 4.4, g: 35, accT: 7.75, prox: 12, gim: 55, far: 120, shape: 'rad' },
   aim9m: { name: 'AIM-9M Sidewinder', short: 'AIM-9M', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, lockT: 1.3, fov: 3.6, fov1: 15, mach: 2.5, g: 30, accT: 5.3, prox: 5, gim: 45, far: 18, decoy: 0.55, thin: true, shape: 'ir' },
   aim54: { name: 'AIM-54C Phoenix', short: 'AIM-54', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, lockT: 1.5, fov0: 5, fov1: 34, mach: 5.7, g: 25, accT: 27.8, prox: 17, gim: 60, far: 185, shape: 'big' },
-  // not in the second table: all of its figures are the first ones (blast: m from the middle of the aircraft)
-  meteor: { name: 'Meteor', short: 'METEOR', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, lockT: 1.5, fov0: 6, fov1: 35, spd: 5400, turn: 15, accT: 1.0, blast: 20, gim: 70, shape: 'rad' },
+  // not in the second table: all of its figures are the first ones: 5400 km/h, 15 degrees per second (at that speed 40 G), blast: m from the middle of the aircraft
+  meteor: { name: 'Meteor', short: 'METEOR', type: 'rad', cls: '遠程', lock: LOCK_RAD, dmg: 180, lockT: 1.5, fov0: 6, fov1: 35, mach: 5400 / 1224, g: 40, accT: 1.0, blast: 20, gim: 70, shape: 'rad' },
   irist: { name: 'IRIS-T', short: 'IRIS-T', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 131, lockT: 1.3, fov: 5, fov1: 15, mach: 3, g: 50, accT: 5, prox: 6, gim: 90, far: 25, decoy: 0.3, shape: 'ir' },
   r27r: { name: 'R-27R Alamo', short: 'R-27R', type: 'rad', cls: '中程', lock: LOCK_RAD, dmg: 149, lockT: 1.0, fov0: 5, fov1: 10, mach: 3.5, g: 35, accT: 6, prox: 8, gim: 55, far: 55, shape: 'rad' },
   r73: { name: 'R-73 Archer', short: 'R-73', type: 'ir', cls: '近程', lock: LOCK_IR_SHORT, dmg: 132, lockT: 1.3, fov: 4.5, fov1: 15, mach: 2.5, g: 60, accT: 4.8, prox: 6, gim: 75, far: 25, decoy: 0.55, shape: 'ir' },
@@ -3367,9 +3369,8 @@ const MISSILES = {
 };
 for (const id in MISSILES) {
   const m = MISSILES[id];
-  m.id = id; if (!m.mach) m.mach = m.spd / 1224; if (m.g) m.turn = m.g * 0.5;
-  m.mach += MSL_HOT.mach; m.spd = Math.round(m.mach * 1224); m.turn = Math.round(MSL_HOT.turn + MSL_HOT.turnK * m.turn); m.accT = MSL_HOT.acc + MSL_HOT.accK * m.accT; if (m.fov) m.fov0 = m.fov * 2; if (!m.decoy) m.decoy = 0.5;
-  m.v = m.spd / 3.6; m.range = m.lock * 1000; m.turnR = m.turn * DEG; m.fov0R = m.fov0 * DEG; m.fov1R = m.fov1 * DEG; m.gimR = m.gim * DEG;
+  m.id = id; m.spd = Math.round(m.mach * 1224); m.accT = MSL_ACC.acc + MSL_ACC.accK * m.accT; if (m.fov) m.fov0 = m.fov * 2; if (!m.decoy) m.decoy = 0.5;
+  m.v = m.spd / 3.6; m.range = m.lock * 1000; m.pull = m.g * 9.81; m.fov0R = m.fov0 * DEG; m.fov1R = m.fov1 * DEG; m.gimR = m.gim * DEG;
   m.life = m.range / m.v * 1.6 + m.accT + 2.5;
 }
 // seconds a missile takes for `dist` metres: steady acceleration to its top speed, then constant speed
@@ -3391,7 +3392,7 @@ const AC_DEFS = [
     // the greys of the detailed model: dark on the back and the wings, light in front, below and on the fin; pale low-visibility insignia
     paint: { pattern: 0, top: '#5a636c', bot: '#9da3a7', c2: '#5a636c', c3: '#535c65', scale: 0.3, rad: '#9fa5a9', radZ: 4.2, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [3.15, 9.4, 0.36] }, { side: [11.415, 0.435, 0.195] }], markCol: '#123fb0', markCol2: '#ffffff' },
     st: { hp: 174, vab: 1388, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 34, wb: 41, wh: 15, roll: 240, resp: 8,
-      abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 510 },
+      abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33, gunRate: 16, gunDmg: 10, ammo: 510 },
     loadout: [['aim120', 4], ['aim9m', 2]],
     build(a) {
       // after the hi-detail model (same origin): bubble canopy, conformal fuel tanks on the shoulders, wide intake below, strakes running into the wing,
@@ -3429,7 +3430,7 @@ const AC_DEFS = [
     // the two greys of the detailed model (c3 has the largest share)
     paint: { pattern: 1, top: '#74787b', bot: '#807e7a', c2: '#5c6064', c3: '#878b8d', scale: 0.3, glass: '#8a6a2c', metal: 0.12, gloss: 0.3 },
     st: { hp: 297, vab: 1510, vmax: 1361, vtab: 742, vt: 498, vc: 810, vr: 144, vs: 288, vcl: 603, aab: 47, acc: 28, wb: 40, wh: 16, roll: 180, resp: 6,
-      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 480 },
+      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33, gunRate: 16, gunDmg: 10, ammo: 480 },
     loadout: [['aim120', 6], ['aim9m', 2]], bays: true,   // missiles inside (see BAY in 50_plane.js)
     build(a) {
       a.body([
@@ -3464,7 +3465,7 @@ const AC_DEFS = [
     paint: { pattern: 1, top: '#80868a', bot: '#83898c', c2: '#5a6671', c3: '#7d8387', scale: 0.24, rad: '#69717a', radZ: 1.55, glass: '#6e5a36', metal: 0.06, gloss: 0.32 },
     // M61A1: 60 rounds/s, 511 damage/s, spins up in 0.8 s; overheats after 5.98 s of fire, cools 16 %/s, 6.25 s to recover
     st: { hp: 296, vab: 1552, vmax: 987, vtab: 797, vt: 513, vc: 882, vr: 216, vs: 288, vcl: 620, aab: 49, acc: 30, wb: 36, wh: 15, roll: 190, resp: 6,
-      abFuel: 18.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
+      abFuel: 18.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33,
       gunRate: 60, gunDmg: 511 / 60 / 1.35, bullet: 1550, spread: 1.0, spin: 0.8, heat: { t: 5.98, cool: 0.16, lock: 6.25 } },
     loadout: [['aim7', 6], ['aim9m15', 4]],
     build(a) {
@@ -3516,7 +3517,7 @@ const AC_DEFS = [
     gun: 'M61A1 20 mm 機砲', note: '可變後掠翼艦載戰機，機翼會隨速度自動後掠。AIM-54 鳳凰飛彈極速最高、彈體最大。',
     paint: { pattern: 0, top: '#a3a7a9', bot: '#b2b6b8', c2: '#a3a7a9', c3: '#a3a7a9', scale: 0.3, rad: '#a9adaf', radZ: 1.8, glass: '#2e3944', metal: 0.05, gloss: 0.42 },
     st: { hp: 251, vab: 1240, vmax: 739, vtab: 580, vt: 431, vc: 666, vr: 180, vs: 288, vcl: 496, aab: 41, acc: 25, wb: 36, wh: 14, roll: 180, resp: 6,
-      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
+      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 49, gunRate: 16, gunDmg: 10, ammo: 675 },
     loadout: [['aim54', 4], ['aim9m', 4]],
     build(a) {
       a.body([
@@ -3553,7 +3554,7 @@ const AC_DEFS = [
     paint: { pattern: 1, top: '#3a4638', bot: '#b9bab1', c2: '#596446', c3: '#8d6f55', scale: 0.4, rad: '#1c1d1f', radZ: 1.38, glass: '#3d4a4c', metal: 0.04, gloss: 0.2, vivid: 1, marks: [{ wing: [4.92, 12.3, 0.34] }, { side: [11.85, 0.1, 0.27] }] },
     // M61A1: 100 rounds/s, 372 damage/s, spins up in 0.3 s; overheats after 6.53 s of fire, cools 20 %/s, 5 s to recover
     st: { hp: 285, vab: 1500, vmax: 940, vtab: 531, vt: 382, vc: 666, vr: 216, vs: 254, vcl: 756, aab: 52, acc: 28, wb: 34, wh: 15, roll: 180, resp: 6,
-      abFuel: 20, abRegen: 16, flareCd: 1.5, flareDur: 1.5, detect: 3.0, radar: 12, scan: 30,
+      abFuel: 20, abRegen: 16, flareCd: 1.5, flareDur: 1.5, detect: 3.0, radar: 25, scan: 30,
       gunRate: 100, gunDmg: 372 / 100 / 1.35, bullet: 1550, spread: 0.46, spin: 0.3, heat: { t: 6.53, cool: 0.2, lock: 5 } },
     loadout: [['aim7', 4], ['aim9m', 4]],
     build(a) {
@@ -3595,7 +3596,7 @@ const AC_DEFS = [
     // dark grey above, light blue-grey below, white radome, light fin caps (the look of the hi-detail model)
     paint: { pattern: 0, top: '#484d54', bot: '#9aa9b1', c2: '#484d54', c3: '#41464d', scale: 0.3, rad: '#bfc0b4', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [5.44, 14.86, 0.36] }, { side: [16.98, 2.07, 0.36] }] },
     st: { hp: 297, vab: 1496, vmax: 947, vtab: 780, vt: 506, vc: 846, vr: 180, vs: 288, vcl: 598, aab: 43, acc: 27, wb: 37, wh: 16, roll: 180, resp: 6,
-      abFuel: 17.3, abRegen: 12.8, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 12, gunDmg: 15, ammo: 240 },
+      abFuel: 17.3, abRegen: 12.8, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33, gunRate: 12, gunDmg: 15, ammo: 240 },
     loadout: [['r27r', 4], ['r73', 4]],
     build(a) {
       // after the hi-detail model (same frame): drooped nose (without its boom: the length decides how easily the aircraft is hit), hump of the spine running into the long tail boom, strakes, blended wing with
@@ -3634,7 +3635,7 @@ const AC_DEFS = [
     paint: { pattern: 0, top: '#2b3242', bot: '#78a4bb', c2: '#2b3242', c3: '#293040', scale: 0.3, rad: '#cbccc6', radZ: 2.7, glass: '#3a4a50', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [5.53, 15.13, 0.36] }, { side: [17.09, 2.76, 0.36] }] },
     // GSh-30-1: 18 rounds/s, 322 damage/s; overheats after 3.45 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 296, vab: 1456, vmax: 927, vtab: 741, vt: 498, vc: 828, vr: 180, vs: 288, vcl: 582, aab: 36, acc: 22, wb: 36, wh: 15, roll: 180, resp: 6,
-      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
+      abFuel: 18.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33,
       gunRate: 18, gunDmg: 322 / 18 / 1.35, bullet: 1150, spread: 0.5, heat: { t: 3.45, cool: 0.21, lock: 4.76 } },
     loadout: [['r77', 6], ['r73', 4]],
     build(a) {
@@ -3678,7 +3679,7 @@ const AC_DEFS = [
     // the blue-grey of the detailed model with its faint panel lines, crosses of the German Air Force
     paint: { pattern: 0, top: '#8091a0', bot: '#8091a0', c2: '#8091a0', c3: '#8091a0', scale: 0.3, rad: '#929a98', radZ: 2.07, glass: '#3a464e', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [4.05, 11.3, 0.45] }, { side: [6.64, 0.298, 0.19] }] },
     st: { hp: 232, vab: 1510, vmax: 1240, vtab: 637, vt: 440, vc: 738, vr: 144, vs: 288, vcl: 623, aab: 47, acc: 26, wb: 40, wh: 15, roll: 190, resp: 6,
-      abFuel: 16.8, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 39, gunRate: 14, gunDmg: 12, ammo: 210 },
+      abFuel: 16.8, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 39, gunRate: 14, gunDmg: 12, ammo: 210 },
     loadout: [['meteor', 4], ['irist', 4]],
     build(a) {
       // round nose, body with broad shoulders over the wide box of the intake ("smile"), spine behind the canopy, canards far in front, delta wing (52° leading edge) with pods at the tips, two nozzles side by side
@@ -3714,7 +3715,7 @@ const AC_DEFS = [
     paint: { pattern: 0, top: '#80858a', bot: '#7c8083', c2: '#80858a', c3: '#80858a', scale: 0.3, rad: '#87857f', radZ: 1.45, glass: '#3f4a4e', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [4.5, 11.05, 0.285] }, { side: [6.98, -0.02, 0.2] }] },
     // GIAT 30: 24 rounds/s, 365 damage/s; overheats after 2.55 s of fire, cools 21 %/s, 4.76 s to recover
     st: { hp: 204, vab: 1389, vmax: 1230, vtab: 680, vt: 422, vc: 792, vr: 144, vs: 198, vcl: 486, aab: 46, acc: 29, wb: 40, wh: 15, roll: 230, resp: 7,
-      abFuel: 15.6, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33,
+      abFuel: 15.6, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33,
       gunRate: 24, gunDmg: 365 / 24 / 1.35, bullet: 1400, spread: 0.5, heat: { t: 2.55, cool: 0.21, lock: 4.76 } },
     loadout: [['micair', 8]],
     build(a) {
@@ -3754,7 +3755,7 @@ const AC_DEFS = [
     // the two light greys of the detailed model (its camouflage is drawn in 23_skins.js) and the national emblem in full colour
     paint: { pattern: 0, top: '#bdbfc3', bot: '#b6b7b8', c2: '#bdbfc3', c3: '#b9bbbf', scale: 0.3, rad: '#7a7f87', radZ: 1.89, glass: '#3a444a', metal: 0.05, gloss: 0.3, vivid: 1, marks: [{ wing: [2.87, 10.02, 0.36] }, { side: [12.36, 0.14, 0.28] }], markStyle: 'roc', markCol: '#123fb0', markCol2: '#ffffff' },
     st: { hp: 223, vab: 1509, vmax: 907, vtab: 558, vt: 362, vc: 810, vr: 144, vs: 216, vcl: 653, aab: 57, acc: 34, wb: 40, wh: 15, roll: 175, resp: 6,
-      abFuel: 14.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 18, gunDmg: 12, ammo: 270 },
+      abFuel: 14.4, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33, gunRate: 18, gunDmg: 12, ammo: 270 },
     loadout: [['s530d', 4], ['magic', 4]],
     build(a) {
       // after the hi-detail model (same origin): slim fuselage with the spine behind the canopy, half-round intakes with their cones beside it, further aft one body with the engine;
@@ -3793,7 +3794,7 @@ const AC_DEFS = [
     paint: { pattern: 0, top: '#9ba1a6', bot: '#d3d6d7', c2: '#9ba1a6', c3: '#9ba1a6', scale: 0.25, rad: '#575c60', radZ: 1.3, glass: '#3b5566', metal: 0.06, gloss: 0.36,
       marks: [{ wing: [3.2, 8.78, 0.32] }], markStyle: 'roc', markCol: '#22388c', markCol2: '#f2f2ee' },
     st: { hp: 200, vab: 1400, vmax: 826, vtab: 679, vt: 528, vc: 738, vr: 144, vs: 234, vcl: 416, aab: 57, acc: 38, wb: 41, wh: 15, roll: 240, resp: 8,
-      abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 33, gunRate: 16, gunDmg: 10, ammo: 500 },
+      abFuel: 14.4, abRegen: 12.0, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 33, gunRate: 16, gunDmg: 10, ammo: 500 },
     loadout: [['aim120', 4], ['aim9m', 2]],
     build(a) {
       // after the AIDC three-view: drooped radome with a long pitot, bubble canopy, kidney intakes under long LERX,
@@ -3832,7 +3833,7 @@ const AC_DEFS = [
     gun: 'GSh-23L 23 mm 機砲', est: true, note: '機頭進氣、中央有震波錐的經典三角翼，產量最多的超音速戰機。（這架的數值是估計值）',
     paint: { pattern: 3, top: '#b9bec2', bot: '#c5c9cc', c2: '#b9bec2', c3: '#b9bec2', scale: 0.3, glass: '#2f3b45', metal: 0.72, gloss: 0.6 },
     st: { hp: 165, vab: 1420, vmax: 790, vtab: 600, vt: 450, vc: 760, vr: 144, vs: 270, vcl: 580, aab: 52, acc: 28, wb: 34, wh: 14, roll: 200, resp: 6,
-      abFuel: 12.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 12, scan: 30, gunRate: 16, gunDmg: 11, ammo: 260 },
+      abFuel: 12.0, abRegen: 14.4, flareCd: 1.5, flareDur: 1.6, detect: 3.0, radar: 25, scan: 30, gunRate: 16, gunDmg: 11, ammo: 260 },
     loadout: [['r3r', 2], ['r60', 2]],
     build(a) {
       a.body([
@@ -4717,31 +4718,46 @@ const Shape = {
 };
 
 // ---- 30_world.js ----
-// ===================== world: open sky over the sea, spawns =====================
+// ===================== world: open sky over the sea, where everybody starts =====================
 // No islands or mountains: just sky, clouds and the sea surface (y = 0) underneath (drawn by 12_sky.js and 13_clouds.js).
+// Thin air high up (the user, 2027-01-02): from `from` metres on every aircraft is `k` times as fast as in its table, which holds for the air below; the change is
+// spread over the last `soft` metres, so that nobody who flies right at the border is pulled to and fro. Above `top` the air gets too thin and the speed falls off again
+const HIGH = { from: 3500, soft: 100, k: 1.4, top: 7000, at(y) { return 1 + (this.k - 1) * clamp((y - this.from) / this.soft + 1, 0, 1); }, thin(y) { return y > this.top ? clamp(1 - (y - this.top) / 6000, 0.55, 1) : 1; } };
+
 const WORLD = {
   B: 30000,          // combat boundary (square half size): the arena is 60 km × 60 km for every era
-  CEIL: 7500, era: 'jet', mid: new V3(), axis: Math.PI,
+  GATE: 27500,       // everybody starts on a square this far from the middle, so two sides are 55 km apart (the user, 2027-01-02) …
+  ALT: 2000,         // … and at this height
+  era: 'jet', axis: 0,
   setEra(era) { this.era = era; },
   groundAt() { return 0; },
-  // The arena is far larger than one fight, so every round has a place of its own (`mid`): other clouds, other distances to the edges. The
-  // blue team comes from the direction `axis`, the red one from the opposite side. All worked out from the number of the round: the same for everybody in a room
-  round(n) { const a = n * 2.39996, r = n > 1 ? 14000 * Math.sqrt((n * 0.618034) % 1) : 0; this.mid.set(Math.cos(a) * r, 0, Math.sin(a) * r); this.axis = Math.PI + (n - 1) * 1.9; },
-  // Where to start, nose towards the fight. At the start of a round (no `fight`): on a ring around its place, as far from the enemies as possible,
-  // which is about 15 km for two aircraft, just outside radar range. Later the fight is where the others are, wherever they have gone: join it about 14 km from the nearest enemy
-  spawn(team, foes, fight) {
-    const jet = this.era !== 'prop', L = this.B - 4000, D = jet ? 14000 : 10000, late = fight.length > 0, c = new V3().copy(this.mid); let best = null, bs = -1e9;
-    if (late) { c.set(0, 0, 0); for (const o of fight) c.addS(o.pos, 1 / fight.length); }
-    c.set(clamp(c.x, -L, L), 0, clamp(c.z, -L, L)); const n = Math.min(10, foes.length), R0 = (jet ? 7000 : 5700) + n * (team ? 120 : jet ? 500 : 350);   // (everybody for themselves: the more, the wider the ring)
-    for (let k = 0; k < 40; k++) {
-      const a = team ? this.axis + (team === 2 ? Math.PI : 0) + rnd(-0.7, 0.7) : rnd(0, TAU), r = late ? D * rnd(0.45, 1.1) : R0 * rnd(0.9, 1.15);
-      const p = new V3(clamp(c.x + Math.cos(a) * r, -L, L), rnd(1500, 2500), clamp(c.z + Math.sin(a) * r, -L, L)); let d = 2 * D; for (const e of foes) d = Math.min(d, e.pos.dist(p));
-      const score = late ? -Math.abs(d - D) - 0.25 * r : d; if (score > bs) { bs = score; best = p; }
-    }
-    const f = new V3(c.x - best.x, 0, c.z - best.z); if (f.len() < 1) f.set(0, 0, -1); f.norm();
-    const yaw = rnd(-0.35, 0.35), cs = Math.cos(yaw), s = Math.sin(yaw);
-    return { pos: best, q: new Q().lookDir(new V3(f.x * cs - f.z * s, 0, f.x * s + f.z * cs), new V3(0, 1, 0)) };
+  // The blue team comes from the side `axis` (0 … 3 quarter turns), the red one from the opposite side; another side every round. Worked out from the
+  // number of the round: the same for everybody in a room
+  round(n) { this.axis = (n + 1 + Math.floor((n - 1) / 4)) % 4; },
+  // a point of the square: `d` metres along it, from the middle of the side `axis`
+  rim(d) {
+    const A = this.GATE, s = ((d / (2 * A) + 0.5) % 4 + 4) % 4, i = Math.floor(s), t = (s - i - 0.5) * 2 * A, a = (this.axis + i) * Math.PI / 2, c = Math.round(Math.cos(a)), n = Math.round(Math.sin(a));
+    return new V3(c * A - n * t, this.ALT, n * A + c * t);
   },
+  // the beginning of a round: place number i of n. Teams: side by side on their own side. Everybody for themselves: two aircraft face each other, three or four have a corner
+  // each (so nobody has an enemy nearer than 55 km), more are spread evenly along the square, turned so that the nearest two are as far apart as they can be
+  place(team, i, n) {
+    const A = this.GATE; if (team) return this.rim((team === 2 ? 4 * A : 0) + (i - (n - 1) / 2) * 1500); if (n < 3) return this.rim(i * 4 * A);
+    const m = Math.max(4, n), step = 8 * A / m; if (this.evenN !== m) { let bs = 0; this.evenN = m; for (let k = 0; k < 24; k++) { const o = k / 24 * step, P = Array.from({ length: m }, (_, j) => this.rim(o + j * step)), d = Math.min(...P.map((p, j) => p.dist(P[(j + 1) % m]))); if (d > bs + 1) { bs = d; this.even = o; } } }
+    return this.rim(this.even + i * step);
+  },
+  // Later in a round (shot down, joined, another aircraft): again on the square, teams on their own side, as far from the enemies as it goes (55 km is enough) and not
+  // on top of a friend
+  back(team, foes, friends = []) {
+    const A = this.GATE; let best = null, bs = -1e9;
+    for (let k = 0; k < 56; k++) {
+      const s = team ? rnd(-0.8, 0.8) * A : (k + Math.random()) / 56 * 8 * A, p = this.rim((team === 2 ? 4 * A : 0) + s); let d = 2 * A; for (const e of foes) d = Math.min(d, Math.hypot(e.pos.x - p.x, e.pos.z - p.z));
+      const score = d - (team ? 0.1 * Math.abs(s) : 0) - (friends.some(o => o.pos.dist(p) < 1200) ? A : 0); if (score > bs) { bs = score; best = p; }
+    }
+    return best;
+  },
+  // the nose points to the middle of the arena, or straight to the other side
+  facing(p, team) { const f = new V3(-p.x, 0, -p.z); if (team) { const a = (this.axis + (team === 2 ? 2 : 0)) * Math.PI / 2; f.set(-Math.cos(a), 0, -Math.sin(a)); } return new Q().lookDir(f.norm(), new V3(0, 1, 0)); },
 };
 
 // ---- 40_fx.js ----
@@ -5248,9 +5264,10 @@ class Plane {
     let vt = this.abOn ? P.vab : lerp(P.vs * 1.2, P.vmax, thrN);
     if (sinT > 0) { const cap = this.abOn ? P.vcl : P.vcl * P.milClimb; vt = lerp(vt, Math.min(vt, cap), Math.pow(sinT, 0.85)); }
     else if (sinT < 0) vt = lerp(vt, Math.max(vt, P.vab * 1.08), Math.pow(-sinT, 1.2));
+    vt *= HIGH.at(this.pos.y);   // straight on, climbing, diving: faster high up. A hard turn slows down to the same speed as below, so that it stays as tight
     const pull = W > 1e-3 ? clamp(Math.abs(this.rate.x) / W, 0, 1) : 0;
     if (pull > 0.02) { const cap = this.abOn ? P.vtab : P.vt; vt = lerp(vt, Math.min(vt, cap), Math.pow(pull, 1.4)); }
-    if (this.pos.y > 5000) vt *= clamp(1 - (this.pos.y - 5000) / 6000, 0.55, 1);
+    vt *= HIGH.thin(this.pos.y);
     const ease = clamp(Math.abs(vt - v) / (0.06 * P.vab) + 0.12, 0, 1);
     let nv;
     if (v < vt) nv = Math.min(vt, v + ((this.abOn ? P.aab : P.acc * lerp(0.5, 1, thrN)) + 9.81 * Math.max(0, -sinT)) * ease * dt);
@@ -5848,20 +5865,19 @@ const W = {
     const d = _w1.subV(m.pos, pl.pos), abeam = Math.abs(d.dot(pl.vel)) <= Math.sin(BEAM.ang) * (d.len() || 1) * (pl.vel.len() || 1);
     m.beam = clamp((m.beam || 0) + (abeam ? dt / BEAM.time : -dt / BEAM.fall), 0, 1); return m.beam >= 1;
   },
-  // heads for the point where the target will be, turning as hard as the missile can. In a corner that would be too tight
-  // it slows down just enough to make it, so it never circles round its target
+  // heads for the point where the target will be, turning as hard as the missile can: with its full overload, which at speed v is pull / v radians per second. In a
+  // corner that would be too tight it slows down just enough to make it, so it never circles round its target. Never slower than the aircraft that fired it
   guide(m, dt, back = 0) {
     const D = m.def, T = m.target; m.t += dt;
     if (m.t > D.life || m.run > D.far * 1000 || m.t > m.lost + 0.8) { this.detonate(m, m.pos, false); return; }
     if (m.t < MSL_DROP) { m.vel.y -= 9.81 * dt; m.pos.addS(m.vel, dt); return; }
-    const ta = m.t - MSL_DROP, vdir = _w3.copy(m.vel).norm(); let ns = ta < D.accT ? lerp(m.v0, D.v, ta / D.accT) : D.v;
+    const ta = m.t - MSL_DROP, vdir = _w3.copy(m.vel).norm(), top = Math.max(D.v, m.v0); let ns = ta < D.accT ? lerp(m.v0, top, ta / D.accT) : top;
     if (T && !(ta < m.rail) && (T.flare ? T.life > 0 : (T.alive && !T.wreck))) {
       const r = _w4.subV(T.pos, m.pos).addS(T.vel, -back), rl = r.len() || 1;
       if (Math.acos(clamp(r.dot(vdir) / rl, -1, 1)) > MSL_SEE) m.target = null;
       else {
-        r.addS(T.vel, rl / Math.max(ns, 300)).norm(); const a = Math.acos(clamp(r.dot(vdir), -1, 1)), s = Math.min(a, D.turnR * dt), side = _w5.copy(r).addS(vdir, -r.dot(vdir)), l = side.len();
-        if (l > 1e-6) vdir.scale(Math.cos(s)).addS(side, Math.sin(s) / l).norm();
-        if (a > 0.05) ns = Math.min(ns, Math.max(300, D.turnR * rl / (2 * Math.sin(Math.min(a, Math.PI / 2)))));
+        r.addS(T.vel, rl / Math.max(ns, 300)).norm(); const a = Math.acos(clamp(r.dot(vdir), -1, 1)); if (a > 0.05) ns = Math.min(ns, Math.max(300, Math.sqrt(D.pull * rl / (2 * Math.sin(Math.min(a, Math.PI / 2))))));
+        const s = Math.min(a, D.pull / ns * dt), side = _w5.copy(r).addS(vdir, -r.dot(vdir)), l = side.len(); if (l > 1e-6) vdir.scale(Math.cos(s)).addS(side, Math.sin(s) / l).norm();
       }
     }
     m.vel.copy(vdir).scale(ns); m.run += ns * dt;
@@ -6019,6 +6035,9 @@ const AI_SKILL = [
   { react: 0.32, err: 1.1, flare: 0.65, cone: 2.5, msl: [7, 12], aggr: 0.88, lead: 0.85, ab: 0.7, g: 0.9, name: '普通' },
   { react: 0.17, err: 0.45, flare: 0.9, cone: 1.9, msl: [4, 7], aggr: 1.0, lead: 1.0, ab: 1.0, g: 0.97, name: '王牌' },
 ];
+// On the way to an enemy farther off than `far` they climb into the fast air (HIGH), everyone to a height of their own between `low` and `high`, and come down on him from
+// there. Above `top` they turn back down, unless the enemy is higher still
+const AI_SKY = { far: 13000, low: 3800, high: 5600, top: 6800 };
 const BOT_NAMES = ['毒蛇', '獵鷹', '雷霆', '幽靈', '黑寡婦', '颶風', '鷂子', '鐵翼', '夜梟', '山貓', '海鵰', '赤狐'];
 
 class Brain {
@@ -6027,13 +6046,13 @@ class Brain {
     this.target = null; this.think = rnd(0, 0.3); this.aimErr = new V3(); this.errT = 0;
     this.mslT = rnd(3, 8); this.evading = false; this.evadeSide = 1; this.goal = new V3(); this.mode = 'wander';
     this.wp = new V3(1e9, 0, 0); this.flareT = 0;
-    this.v1 = new V3(); this.v2 = new V3(); this.abRoll = 0;
+    this.v1 = new V3(); this.v2 = new V3(); this.abRoll = 0; this.sky = rnd(AI_SKY.low, AI_SKY.high);
   }
   setSkill(k) { this.s = AI_SKILL[clamp(k | 0, 0, 2)]; this.pl.gScale = this.s.g; }
   update(dt, now) {
     const pl = this.pl, c = pl.ctrl, s = this.s;
     c.gun = false; c.msl = false; c.flare = false;
-    if (!pl.alive) return;
+    if (!pl.alive) { this.sky = rnd(AI_SKY.low, AI_SKY.high); return; }
     this.think -= dt; this.errT -= dt; this.flareT -= dt; this.mslT -= dt;
     if (this.errT <= 0) { this.errT = rnd(0.6, 1.4); this.abRoll = Math.random(); const e = s.err * DEG; this.aimErr.set(rnd(-e, e), rnd(-e, e), rnd(-e, e)); }
     if (this.think <= 0) { this.think = s.react; this.decide(now); }
@@ -6049,9 +6068,9 @@ class Brain {
     if (pos.y - g0 < 280 || danger) {
       goal = _c.set(pos.x + fwd.x * 800, Math.max(pos.y, gA) + 900, pos.z + fwd.z * 800); ab = true; aggr = 1;
     } else if (Math.abs(pos.x + pl.vel.x * 4) > WORLD.B - 300 || Math.abs(pos.z + pl.vel.z * 4) > WORLD.B - 300) { // the edge of the arena is four seconds ahead
-      goal = _c.set(0, clamp(pos.y, 1400, 3000), 0); aggr = 1;
-    } else if (pos.y > 4200 && !(this.target && this.target.alive && this.target.pos.y > pos.y + 300)) {
-      goal = _c.set(pos.x + fwd.x * 1200, 2400, pos.z + fwd.z * 1200);
+      goal = _c.set(0, clamp(pos.y, 1400, 5500), 0); aggr = 1;
+    } else if (pos.y > AI_SKY.top && !(this.target && this.target.alive && this.target.pos.y > pos.y + 300)) {
+      goal = _c.set(pos.x + fwd.x * 1200, AI_SKY.top - 1800, pos.z + fwd.z * 1200);
     }
     // --- threat: incoming missile ---
     if (!goal && this.evading) {
@@ -6080,6 +6099,7 @@ class Brain {
       const ang = Math.acos(clamp(to.dot(fwd) / (to.len() || 1), -1, 1));
       to.x += this.aimErr.x * dist; to.y += this.aimErr.y * dist; to.z += this.aimErr.z * dist;
       goal = _e.copy(pos).add(to);
+      if (dist > AI_SKY.far) { const l = Math.hypot(to.x, to.z) || 1; goal.set(pos.x + to.x / l * 4000, pos.y + clamp(this.sky - pos.y, -1000, 1000), pos.z + to.z / l * 4000); }   // at most 14 degrees up or down
       if (dist < 950 && ang < s.cone * DEG && Game.canFight()) c.gun = true;
       // pick the missile for the range: short-range IR up close, radar missiles further out
       const d = pl.def;
@@ -6147,7 +6167,7 @@ class Brain {
 // (two brokers, or relay + direct) are dropped.
 const PAGE_PARAMS = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
 const WEB_BROKERS = (PAGE_PARAMS.get('mqtt') || 'wss://broker.emqx.io:8084/mqtt,wss://broker.hivemq.com:8884/mqtt').split(',').map(s => s.trim()).filter(Boolean);
-const WEB_TOPIC = 'skydogfight/v7/';
+const WEB_TOPIC = 'skydogfight/v8/';
 const WEB_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const TXT_ENC = new TextEncoder(), TXT_DEC = new TextDecoder();
 
@@ -6453,7 +6473,7 @@ const WebNet = {
 //  * 'web':    WebNet (public MQTT relay + WebRTC direct links) everywhere else, e.g. GitHub Pages
 // Each player sends absolute state ~20x/s; short-lived event rings (hits, deaths, flares,
 // detonations) ride along with ids so receivers can de-duplicate.
-const PROTO = 7;
+const PROTO = 8;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const RING_TTL = 3200;
 
@@ -6815,7 +6835,7 @@ const RELOAD_RAD = 7, RELOAD_IR = 7; // seconds to get one missile of each type 
 const Game = {
   active: false, kind: '', planes: [], byKey: new Map(), me: null, view: null, brains: new Map(), bots: [],
   rules: { mode: 'ffa', lim: 10, era: 'jet', bots: 3, diff: 1 },
-  round: 1, rstate: 'live', nextAt: 0, winner: '', feed: [], outT: 0, botT: 0, startedAt: 0, roundAt: 0, met: true,
+  round: 1, rstate: 'live', nextAt: 0, winner: '', feed: [], outT: 0, botT: 0, startedAt: 0, met: true,
   pendingAc: null,
   clear() {
     for (const pl of this.planes) pl.alive = false;
@@ -6829,13 +6849,13 @@ const Game = {
     this.round = 1; this.rstate = 'live'; this.winner = '';
     if (kind === 'practice') this.rules = { mode: o.mode || 'ffa', lim: o.lim || 10, era: o.era || 'jet', bots: o.bots ?? 3, diff: o.diff ?? 1 };
     else this.rules = { mode: 'ffa', lim: 10, era: o.era || 'jet', bots: o.bots ?? 0, diff: 1 };
-    WORLD.setEra(this.rules.era); WORLD.round(1); this.roundAt = now; this.met = kind !== 'online'; Env.load(0);
+    WORLD.setEra(this.rules.era); WORLD.round(1); this.met = kind !== 'online'; Env.load(0);
     const peer = kind === 'online' ? Net.myPeer : 'local';
     const me = new Plane({ key: peer + '.0', owner: peer, idx: 0, local: true, isMe: true, name: UI.prefs.name, color: UI.prefs.color, team: 0, ac: UI.selectedFor(this.rules.era) });
     this.me = me; this.view = me; this.addPlane(me); this.swapT = -1e9;
     if (this.rules.mode === 'tdm') me.team = this.pickTeam(me); me.updateAccent();
     this.spawnLocal(me, now);
-    if (kind === 'practice') this.syncBots(now, true);
+    if (kind === 'practice') { this.syncBots(now, true); this.lineUp(now); }
   },
   stop() { this.clear(); this.active = false; this.kind = ''; },
   addPlane(pl) { if (this.byKey.has(pl.key)) this.removePlane(this.byKey.get(pl.key)); this.planes.push(pl); this.byKey.set(pl.key, pl); },
@@ -6871,16 +6891,20 @@ const Game = {
     if (b.alive) this.spawnLocal(b, now);
   },
   teamScores() { const t = [0, 0, 0]; for (const p of this.planes) t[p.team] += p.kills; return t; },
-  spawnLocal(pl, now) {
-    const others = this.planes.filter(p => p !== pl && p.alive && !p.wreck), foes = others.filter(p => !pl.team || p.team !== pl.team);
+  // `at`: a place of its own at the start of a round; otherwise as far from the enemies as it goes
+  spawnLocal(pl, now, at) {
     if (pl === this.me) {
       const next = this.pendingAc, want = next && next.era === this.rules.era ? next : UI.selectedFor(this.rules.era);   // (chosen before the host changed between jets and propellers: does not count)
       if (want && want !== pl.def) pl.setAircraft(want);
       this.pendingAc = null;
     } else if (pl.bot && pl.def.era !== this.rules.era) pl.setAircraft(randomAc(this.rules.era));
-    const s = WORLD.spawn(this.rules.mode === 'tdm' ? pl.team : 0, foes, now - this.roundAt < 4000 ? [] : others);
-    pl.spawn(s.pos, s.q, now);
+    const team = this.rules.mode === 'tdm' ? pl.team : 0, all = this.planes.filter(p => p !== pl && p.alive && !p.wreck), ally = p => !!pl.team && p.team === pl.team, pos = at || WORLD.back(team, all.filter(p => !ally(p)), all.filter(ally));
+    pl.spawn(pos, WORLD.facing(pos, team), now);
     if (pl === this.me) { CAM.reset(); this.outT = 0; UI.spawned(); }
+  },
+  // the beginning of a round: everybody to a place of their own. All computers in a room count the same aircraft in the same order, so nobody has to be told
+  lineUp(now) {
+    const tdm = this.rules.mode === 'tdm', by = (a, b) => (a.key < b.key ? -1 : 1); for (const t of tdm ? [1, 2] : [0]) { const L = this.planes.filter(p => !tdm || p.team === t).sort(by); L.forEach((p, i) => { if (p.local) this.spawnLocal(p, now, WORLD.place(t, i, L.length)); }); }
   },
   // Another aircraft right now, without being shot down first: a fresh start near the fight, like after a respawn. Not as a way out of
   // trouble, so not while somebody is after the player. Returns the reason why not
@@ -6891,11 +6915,11 @@ const Game = {
   },
   swapT: -1e9,
   swapNow(def, now) { if (!def || !this.me || !this.me.alive || this.whyNoSwap(now)) return false; this.swapT = now; this.pendingAc = def; this.spawnLocal(this.me, now); return true; },
-  // online: the fight may have gone anywhere since the round began. Whoever joins starts again near the others as soon as it hears where they are
+  // online: whoever joins does not know anybody yet. It starts again, far from the enemies, as soon as it hears where they are
   meet(now) {
     if (now - this.startedAt > 12000) { this.met = true; return; } if (Net.isHost(now)) return;
     const me = this.me, o = this.planes.filter(p => !p.local && p.alive && !p.wreck); if (!o.length || !me || !me.alive) return;
-    this.met = true; if (Math.min(...o.map(p => p.pos.dist(me.pos))) > 17000) { this.roundAt = -1e9; this.spawnLocal(me, now); }
+    this.met = true; this.spawnLocal(me, now);
   },
   // ---------- bots (practice, or the online host) ----------
   syncBots(now, force) {
@@ -6941,16 +6965,15 @@ const Game = {
     WORLD.setEra(era);
     if (changedMode) for (const p of this.localPlanes()) { p.team = mode === 'tdm' ? this.pickTeam(p) : 0; p.updateAccent(); }
     if (changedEra && this.me) { UI.toast(era === 'prop' ? '房間是「二戰螺旋槳」時代，已換成螺旋槳戰機。' : '房間是「噴射機」時代，已換成噴射戰機。'); if (this.me.def.era !== era && this.me.alive) this.spawnLocal(this.me, now); }
-    const rnd_ = num(m[0]) | 0;
-    if (rnd_ !== this.round && rnd_ > 0) this.beginRound(rnd_, now);
+    const rnd_ = num(m[0]) | 0, other = rnd_ !== this.round && rnd_ > 0; if (other) this.beginRound(rnd_, now);
+    if ((other || changedMode) && now - this.startedAt < 12000) this.met = false;   // just joined, in the middle of a round
     if (m[1] && this.rstate !== 'over') { this.rstate = 'over'; this.winner = cleanName(String(m[8] || '')) || '—'; this.nextAt = now + num(m[7]); UI.roundOver(); }
     else if (!m[1] && this.rstate === 'over') this.rstate = 'live';
     UI.refreshPause();
   },
   beginRound(n, now) {
-    this.round = n; this.rstate = 'live'; this.winner = ''; this.roundAt = now; Env.load(n - 1); WORLD.round(n);   // every round has its own time of day and its own place, the same for all players
-    for (const p of this.localPlanes()) p.alive = false;   // (they leave their old places all at once)
-    for (const p of this.localPlanes()) { p.kills = 0; p.deaths = 0; this.spawnLocal(p, now); }
+    this.round = n; this.rstate = 'live'; this.winner = ''; Env.load(n - 1); WORLD.round(n);   // every round has its own time of day and its own pair of sides, the same for all players
+    for (const p of this.localPlanes()) { p.kills = 0; p.deaths = 0; } this.lineUp(now);
     for (const m of W.missiles) if (m.local) m.alive = false;
     this.feed = [];
     UI.roundStart(n);
@@ -7170,17 +7193,19 @@ const MFD = {
     return edge;
   },
   // horizontal situation display: the world from above, nose up, inside a compass rose. The scale is stretched near the middle, where the
-  // fights are: 4 km sit at half of the radius, and the rings carry their distance. Every aircraft has the shape of its type; whoever is
-  // farther away than the radar reaches is a mark on the rim with the distance (km), so that nobody gets lost on the big map
+  // fights are: 4 km sit at 40 % of the radius, and the rings carry their distance. The dashed arc is as far as the selected missile can be locked, which
+  // is a good deal nearer than the radar sees. Every aircraft has the shape of its type; whoever is farther away than the radar reaches is a mark on the
+  // rim with the distance (km), so that nobody gets lost on the big map
   hsd(c, n, S, me, now) {
-    const G = this.G, P = me.perf, range = 12000, cx = S / 2, cy = 139, R0 = 102, rr = d => R0 * Math.pow(Math.min(1.4, d / range), 0.62), f = me.fwd(_a), yaw = Math.atan2(f.x, -f.z), cs = Math.cos(yaw), sn = Math.sin(yaw), hd = ((yaw * RAD) + 360) % 360, N = -Math.PI / 2, K = me.lock;
+    const G = this.G, P = me.perf, range = P.radar || 25000, cx = S / 2, cy = 139, R0 = 102, rr = d => R0 * Math.sqrt(Math.min(1.4, d / range)), w2 = me.curW(), f = me.fwd(_a), yaw = Math.atan2(f.x, -f.z), cs = Math.cos(yaw), sn = Math.sin(yaw), hd = ((yaw * RAD) + 360) % 360, N = -Math.PI / 2, K = me.lock;
     const to = p => { const dx = p.x - me.pos.x, dz = p.z - me.pos.z, d = Math.hypot(dx, dz) || 1, k = rr(d) / d; return [cx + (dx * cs + dz * sn) * k, cy + (-dx * sn + dz * cs) * k, d]; };
-    this.still('hsd', c, [me.def.id, P.radar, P.scan, P.detect].join(), (c, n) => {
+    this.still('hsd', c, [me.def.id, P.radar, P.scan, P.detect, w2 && w2.m.range].join(), (c, n) => {
       const face = c.createRadialGradient(cx, cy, 6, cx, cy, R0); face.addColorStop(0, 'rgba(52,170,112,0.27)'); face.addColorStop(0.6, 'rgba(40,130,88,0.13)'); face.addColorStop(1, 'rgba(34,110,78,0.08)'); c.fillStyle = face; c.beginPath(); c.arc(cx, cy, R0, 0, TAU); c.fill();
-      if (P.radar) { const r = rr(P.radar), q = P.scan; c.fillStyle = 'rgba(96,255,160,0.05)'; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, N - q, N + q); c.fill(); n.begin().l(cx, cy, cx - Math.sin(q) * r, cy - Math.cos(q) * r).l(cx, cy, cx + Math.sin(q) * r, cy - Math.cos(q) * r).end('rgba(77,255,134,0.5)', 0.9); }   // how far the antenna turns
-      n.begin(); for (const d of [2000, 6000, 10000]) n.arc(cx, cy, rr(d)); n.end('rgba(77,255,134,0.15)', 0.7); n.begin().arc(cx, cy, rr(4000)).arc(cx, cy, rr(8000)).end('rgba(77,255,134,0.4)', 0.9);
+      if (P.radar) { const r = rr(P.radar), q = P.scan; c.fillStyle = 'rgba(96,255,160,0.05)'; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, N - q, N + q); c.fill(); n.begin().l(cx, cy, cx - Math.sin(q) * r, cy - Math.cos(q) * r).l(cx, cy, cx + Math.sin(q) * r, cy - Math.cos(q) * r).end('rgba(77,255,134,0.5)', 0.9);   // how far the antenna turns
+        if (w2) { c.setLineDash([4, 3]); n.begin().arc(cx, cy, rr(w2.m.range), N - q, N + q).end('rgba(234,255,240,0.75)', 1); c.setLineDash([]); } }
+      n.begin().arc(cx, cy, rr(15000)).end('rgba(77,255,134,0.15)', 0.7); n.begin(); for (const d of [5000, 10000, 20000]) n.arc(cx, cy, rr(d)); n.end('rgba(77,255,134,0.4)', 0.9);
       c.setLineDash([1.6, 3.6]); n.begin().l(cx, cy - R0, cx, cy + R0).l(cx - R0, cy, cx + R0, cy).end('rgba(77,255,134,0.24)', 0.8); c.setLineDash([3, 3]); n.begin().arc(cx, cy, rr(P.detect)).end('rgba(89,224,255,0.34)', 0.8); c.setLineDash([]);
-      n.begin().arc(cx, cy, R0).end(G, 1.2); n.begin().t('HSD', 9, 11, 8.5).t('12 KM', S - 9, 11, 8.5, 'right').end(G, 1.15); n.begin().box(cx - 17, 3, 34, 16).end(this.W, 1.2);
+      n.begin().arc(cx, cy, R0).end(G, 1.2); n.begin().t('HSD', 9, 11, 8.5).t(range / 1000 + ' KM', S - 9, 11, 8.5, 'right').end(G, 1.15); n.begin().box(cx - 17, 3, 34, 16).end(this.W, 1.2);
       const X = 8, Y = 20, z = 31; c.fillStyle = 'rgba(52,170,112,0.14)'; c.fillRect(X, Y, z, z); n.begin(); for (const k of [1, 2]) n.l(X + z * k / 3, Y, X + z * k / 3, Y + z).l(X, Y + z * k / 3, X + z, Y + z * k / 3); n.end('rgba(77,255,134,0.24)', 0.6); n.begin().box(X, Y, z, z).end('rgba(255,206,90,0.85)', 0.9);
     });
     c.save(); c.beginPath(); c.arc(cx, cy, R0, 0, TAU); c.clip();
@@ -7198,14 +7223,14 @@ const MFD = {
     n.begin(); for (let d = 0; d < 360; d += 5) { const a = (d - hd) * DEG + N, l = d % 10 ? 2.4 : d % 30 ? 4 : 6; n.l(cx + Math.cos(a) * R0, cy + Math.sin(a) * R0, cx + Math.cos(a) * (R0 - l), cy + Math.sin(a) * (R0 - l)); } n.end(G, 0.8);
     for (const big of [0, 1]) { n.begin(); for (let d = 0; d < 360; d += 30) if ((d % 90 === 0) === !!big) { const a = (d - hd) * DEG + N; n.t(big ? 'NESW'[d / 90] : d / 10, cx + Math.cos(a) * (R0 + 9), cy + Math.sin(a) * (R0 + 9), big ? 8.4 : 7.2, 'center'); } n.end(big ? this.W : G, big ? 1.35 : 1.05); }
     c.fillStyle = this.W; c.beginPath(); c.moveTo(cx, cy - R0 + 1); c.lineTo(cx - 3.4, cy - R0 + 8); c.lineTo(cx + 3.4, cy - R0 + 8); c.fill();
-    n.begin(); for (const d of [4, 8]) n.t(d, cx + rr(d * 1000) * 0.707, cy + rr(d * 1000) * 0.707, 7.2, 'center'); n.end(G, 1.05, 0.9);
+    n.begin(); for (const d of [5, 10, 20]) n.t(d, cx + rr(d * 1000) * 0.707, cy + rr(d * 1000) * 0.707, 7.2, 'center'); n.end(G, 1.05, 0.9);
     // who is there: in reach of the radar with its own shape, beyond it on the rim
     const L = [], far = [], busy = [[cx - 13, cy - 17, cx + 13, cy + 17]]; let foes = 0, friends = 0;
     for (const t of Game.planes) {
       if (t === me || !t.alive || t.wreck) continue; const ally = !!(me.team && t.team === me.team), q = to(t.pos), seen = ally || W.detects(me, t); if (ally) friends++; else if (seen) foes++;
       if (seen && q[2] <= range) { const tf = t.fwd(_b); L.push({ t, x: q[0], y: q[1], d: q[2], ally, a: Math.atan2(tf.x, -tf.z) - yaw, lk: K.t === t }); } else if (q[2] > range) far.push([q, ally, t]);
     }
-    this.apart('hsd', L, 16, 20, cx, cy, 20); for (const q of L) { const h = q.lk ? 13.5 : 8; busy.push([q.x - h, q.y - h, q.x + h, q.y + h]); }
+    this.apart('hsd', L, 16, 23, cx, cy, 20); for (const q of L) { const h = q.lk ? 13.5 : 8; busy.push([q.x - h, q.y - h, q.x + h, q.y + h]); }
     const free = (x0, y0, x1, y1) => { for (const b of busy) if (x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) return false; for (const x of [x0, x1]) for (const y of [y0, y1]) if (Math.hypot(x - cx, y - cy) > R0 - 1) return false; busy.push([x0, y0, x1, y1]); return true; };
     far.sort((a, b) => a[1] - b[1] || a[0][2] - b[0][2]); let k = 0; for (const [q, ally] of far) {
       if (!ally && ++k > 6) continue; const a = Math.atan2(q[1] - cy, q[0] - cx), ca = Math.cos(a), sa = Math.sin(a), r = R0 - 2.5, col = ally ? this.C : this.RED; c.globalAlpha = ally ? 0.6 : k === 1 ? 1 : 0.62; c.fillStyle = col; c.beginPath(); c.moveTo(cx + ca * r, cy + sa * r); for (const w of [2.6, Math.PI, -2.6]) { const z = w === Math.PI ? 3.4 : 7.4; c.lineTo(cx + ca * (r - 7) + Math.cos(a + w) * z * 0.62, cy + sa * (r - 7) + Math.sin(a + w) * z * 0.62); } c.closePath(); c.fill();
@@ -7239,11 +7264,11 @@ const MFD = {
   },
   // fire-control radar: bearing across, range up (the classic B-scope), translucent green with a fine grid
   fcr(c, n, S, me, now) {
-    const G = this.G, P = me.perf, x0 = 20, y0 = 25, w = S - 48, h = S - 62, cx = x0 + w / 2, sc = P.scan || 0.6, rg = 12000, w2 = me.curW(), L = me.lock, X = a => cx + w / 2 * a / sc, Y = d => y0 + h * (1 - d / rg);
+    const G = this.G, P = me.perf, x0 = 20, y0 = 25, w = S - 48, h = S - 62, cx = x0 + w / 2, sc = P.scan || 0.6, rg = P.radar || 25000, w2 = me.curW(), L = me.lock, X = a => cx + w / 2 * a / sc, Y = d => y0 + h * (1 - d / rg);
     this.still('fcr', c, P.scan, (c, n) => {
       const g = c.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, 'rgba(60,180,104,0.2)'); g.addColorStop(1, 'rgba(60,180,104,0.32)'); c.fillStyle = g; c.fillRect(x0, y0, w, h);
-      n.begin(); for (let i = 1; i < 6; i++) { n.l(x0 + w * i / 6, y0, x0 + w * i / 6, y0 + h); n.l(x0, y0 + h * i / 6, x0 + w, y0 + h * i / 6); } n.end('rgba(77,255,134,0.28)', 0.8); n.begin().box(x0, y0, w, h).l(cx, y0, cx, y0 + h).end('rgba(77,255,134,0.75)', 1);
-      n.begin(); for (const d of [4, 8, 12]) n.t(d, x0 + w + 5, Y(d * 1000) + (d === 12 ? 3.5 : 0), 7); n.t('-' + Math.round(sc * RAD) + '°', x0 + 3, y0 + 7, 6.6).t(Math.round(sc * RAD) + '°', x0 + w - 3, y0 + 7, 6.6, 'right').end(G, 1);
+      n.begin(); for (let i = 1; i < 6; i++) { n.l(x0 + w * i / 6, y0, x0 + w * i / 6, y0 + h); if (i < 5) n.l(x0, y0 + h * i / 5, x0 + w, y0 + h * i / 5); } n.end('rgba(77,255,134,0.28)', 0.8); n.begin().box(x0, y0, w, h).l(cx, y0, cx, y0 + h).end('rgba(77,255,134,0.75)', 1);
+      n.begin(); for (const d of [5, 10, 15, 20, 25]) n.t(d, x0 + w + 5, Y(d * 1000) + (d === 25 ? 3.5 : 0), 7); n.t('-' + Math.round(sc * RAD) + '°', x0 + 3, y0 + 7, 6.6).t(Math.round(sc * RAD) + '°', x0 + w - 3, y0 + 7, 6.6, 'right').end(G, 1);
     });
     const right = me.right(_c), up = me.up(_d), bank = Math.atan2(right.y, up.y), pt = Math.asin(clamp(me.fwd(_a).y, -1, 1)), hy = y0 + h / 2 + pt * 70, cb = Math.cos(bank), sb = Math.sin(bank); // small horizon
     n.begin().l(cx - cb * 46, hy - sb * 46, cx - cb * 14, hy - sb * 14).l(cx + cb * 14, hy + sb * 14, cx + cb * 46, hy + sb * 46).end('rgba(89,224,255,0.75)', 1.1);
@@ -7260,7 +7285,7 @@ const MFD = {
     for (const [x, y, s, ally] of tags) { const w = n.width(s, 7) / 2, at = [[x, y + 14], [x, y - 14], [x + 11 + w, y], [x - 11 - w, y]].find(p => p[0] - w > x0 && p[0] + w < S - 28 && !busy.some(b => p[0] - w < b[2] && p[0] + w > b[0] && p[1] - 4 < b[3] && p[1] + 4 > b[1])); if (!at) continue; busy.push([at[0] - w, at[1] - 4, at[0] + w, at[1] + 4]); n.begin().t(s, at[0], at[1], 7, 'center').end(ally ? this.C : G, 1.05); }
     if (w2) { const y = Y(Math.min(rg, w2.m.range)); n.begin().p(x0 - 9, y - 4, x0 - 2, y, x0 - 9, y + 4).l(x0 - 5, y0 + h, x0 - 5, y + 4).end(G, 1.1); }   // reach of the selected missile
     if (T) { const vc = W.closing(me, T[0]); n.begin().t((AC_TAG[T[0].def.id] || [])[1] || '', x0, S - 24, 8).t((T[1] / 1000).toFixed(1) + ' KM', x0, S - 10, 8).t((T[0].pos.y / 1000).toFixed(1) + ' ALT', cx + 6, S - 24, 8, 'center').t(Math.round(vc) + ' M/S', cx + 6, S - 10, 8, 'center').t(L.p < 1 ? 'ACQ' : L.out < 0.12 ? 'TRACK' : 'MEM', S - 12, S - 17, 8, 'right').end(L.locked ? this.W : this.Y, 1.15); }
-    n.begin().t('FCR', 10, 12, 8.5).t(me.head ? 'TWS HMS' : 'TWS HDN', cx, 12, 8.5, 'center').t('12 KM', S - 10, 12, 8.5, 'right').end(G, 1.15);
+    n.begin().t('FCR', 10, 12, 8.5).t(me.head ? 'TWS HMS' : 'TWS HDN', cx, 12, 8.5, 'center').t(rg / 1000 + ' KM', S - 10, 12, 8.5, 'right').end(G, 1.15);
   },
   // where the missiles go in a drawing from above with `k` pixels per metre: at their stations, those side by side at least `w` apart
   stations(vm, k, w) {
@@ -7329,7 +7354,7 @@ function dialFace(c, S, o) {
 function dialNeedle(c, S, a, len, w, col) { const r = S / 2; for (const sh of [1, 0]) { c.save(); c.translate(r + sh * 3, r + sh * 4); c.rotate(a); c.fillStyle = sh ? 'rgba(0,0,0,0.5)' : col || '#f3edd2'; c.beginPath(); c.moveTo(-22, -w); c.lineTo(len * 0.62, -w); c.lineTo(len, 0); c.lineTo(len * 0.62, w); c.lineTo(-22, w); c.closePath(); c.fill(); c.restore(); } c.fillStyle = '#2a2c2e'; c.beginPath(); c.arc(r, r, 11, 0, TAU); c.fill(); }
 function dialGlass(c, S) { const r = S / 2, g = c.createLinearGradient(0, 0, S, S); g.addColorStop(0, 'rgba(255,255,255,0.13)'); g.addColorStop(0.42, 'rgba(255,255,255,0.02)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(r, r, r - 14, 0, TAU); c.fill(); }
 Object.assign(MFD.dials, {
-  asi(c, S, me) { const a0 = 0.62 * Math.PI, a1 = 2.38 * Math.PI, v = me.speed * 3.6; dialFace(c, S, { a0, a1, ticks: 40, maj: 5, num: i => String(i * 2), title: 'AIRSPEED', sub: 'KM/H x10' }); c.strokeStyle = '#d2402f'; c.lineWidth = 6; const lim = a0 + (a1 - a0) * clamp(me.st.vab / 800, 0, 1); c.beginPath(); c.moveTo(S / 2 + Math.cos(lim) * 104, S / 2 + Math.sin(lim) * 104); c.lineTo(S / 2 + Math.cos(lim) * 86, S / 2 + Math.sin(lim) * 86); c.stroke(); dialNeedle(c, S, a0 + (a1 - a0) * clamp(v / 800, 0, 1.02), 84, 5); dialGlass(c, S); },
+  asi(c, S, me) { const a0 = 0.62 * Math.PI, a1 = 2.38 * Math.PI, v = me.speed * 3.6; dialFace(c, S, { a0, a1, ticks: 50, maj: 5, num: i => String(i * 2), title: 'AIRSPEED', sub: 'KM/H x10' }); c.strokeStyle = '#d2402f'; c.lineWidth = 6; const lim = a0 + (a1 - a0) * clamp(me.st.vab * HIGH.k / 1000, 0, 1); c.beginPath(); c.moveTo(S / 2 + Math.cos(lim) * 104, S / 2 + Math.sin(lim) * 104); c.lineTo(S / 2 + Math.cos(lim) * 86, S / 2 + Math.sin(lim) * 86); c.stroke(); dialNeedle(c, S, a0 + (a1 - a0) * clamp(v / 1000, 0, 1.02), 84, 5); dialGlass(c, S); },
   alt(c, S, me) { const h = Math.max(0, me.pos.y); dialFace(c, S, { a0: -Math.PI / 2, a1: 1.5 * Math.PI, ticks: 50, maj: 5, num: i => (i === 50 ? '' : String(i / 5)), title: 'ALTITUDE', sub: 'M x100', ty: S / 2 + 36 }); dialNeedle(c, S, -Math.PI / 2 + (h % 10000) / 10000 * TAU, 52, 7); dialNeedle(c, S, -Math.PI / 2 + (h % 1000) / 1000 * TAU, 88, 5); dialGlass(c, S); },
   hdg(c, S, me) {
     const f = me.fwd(_a), hd = Math.atan2(f.x, -f.z), r = S / 2; dialFace(c, S, {}); c.save(); c.translate(r, r); c.rotate(-hd); c.strokeStyle = c.fillStyle = '#e8e2c6'; for (let i = 0; i < 36; i++) { c.save(); c.rotate(i * 10 * DEG); c.lineWidth = i % 3 ? 2 : 4; c.beginPath(); c.moveTo(0, -r + 22); c.lineTo(0, -r + (i % 3 ? 31 : 38)); c.stroke(); if (i % 3 === 0) { c.font = '700 23px "Saira Condensed", "Arial Narrow", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(i % 9 ? String(i) : 'NESW'[i / 9], 0, -r + 54); } c.restore(); } c.restore();
@@ -7669,7 +7694,7 @@ const HUD = {
     // tapes: speed left, altitude right, heading on top
     const kmh = me.speed * 3.6, alt = me.pos.y, hdg = ((Math.atan2(f.x, -f.z) * RAD) + 360) % 360, xl = F.x - F.w, xr = F.x + F.w, ty = this.inside ? F.y : F.y, half = (this.inside ? 74 : 104) * u;
     const tape = (x, sd, v, min, maj, ppu, lab) => { for (let q = Math.ceil((v - half / ppu) / min) * min; q <= v + half / ppu; q += min) { if (q < 0) continue; const y = ty - (q - v) * ppu, big = Math.abs(q % maj) < 1e-6; n.l(x, y, x + sd * (big ? 11 : 6) * u, y); if (big && Math.abs(y - ty) > 17 * u) n.t(lab(q), x + sd * 15 * u, y, 9.5 * u, sd < 0 ? 'right' : 'left'); } n.p(x - sd * 3 * u, ty, x - sd * 11 * u, ty - 5 * u, x - sd * 11 * u, ty + 5 * u, x - sd * 3 * u, ty); };
-    if (!small) { tape(xl, -1, kmh, 20, 100, 0.52 * u, q => q); tape(xr, 1, alt, 50, 200, 0.26 * u, q => (q / 1000).toFixed(1)); }
+    if (!small) { tape(xl, -1, kmh, 20, 100, 0.52 * u, q => q); tape(xr, 1, alt, 50, 200, 0.26 * u, q => (q / 1000).toFixed(1)); const y = ty - (HIGH.from - alt) * 0.26 * u; if (Math.abs(y - ty) < half) n.l(xr, y, xr + 40 * u, y).p(xr + 33 * u, y - 3 * u, xr + 37 * u, y - 9 * u, xr + 41 * u, y - 3 * u); }   // (from this line upwards the air is fast)
     const big = (small ? 15 : 13.5) * u, bw = 66 * u; n.box(xl - bw - (small ? 0 : 14 * u), ty - 12.5 * u, bw, 25 * u).box(xr + (small ? 0 : 14 * u), ty - 12.5 * u, bw, 25 * u);
     n.t(Math.round(kmh), xl - (small ? 6 : 20) * u, ty, big, 'right').t(Math.round(alt), xr + bw + (small ? -6 : 8) * u, ty, big, 'right');
     this.heading(F.x, F.y - F.h + (this.inside ? 26 * u : small ? 4 : 10), hdg, 25, (small ? 110 : 150) * u, u);
@@ -7681,7 +7706,7 @@ const HUD = {
     this.gMax = Math.max(this.gMax * Math.exp(-this.dt * 0.12), Math.abs(me.g)); const y0 = ty + (small ? 30 : half / u + 22) * u, ls = 17 * u, fs = 10.5 * u, xa = xl - (small ? 0 : 14 * u) - bw, xb = xr + (small ? 0 : 14 * u);
     n.t('G ' + me.g.toFixed(1), xa, ty - (small ? 26 : half / u + 16) * u, fs).t('M ' + (me.speed / 340).toFixed(2), xa, y0, fs); const gl = this.inside ? 0 : 1; if (!small && gl) n.t('MAX ' + this.gMax.toFixed(1), xa, y0 + ls, fs);
     if (w) { const left = me.mslLeft(w.m.type); if (!small) n.t((w.m.type === 'ir' ? 'SRM ' : 'MRM ') + left, xa, y0 + ls * (1 + gl), fs).t(left && Game.canFight() ? 'ARM' : 'SIM', xa, y0 + ls * (2 + gl), fs); }
-    if (alt < 1500) n.t('R ' + Math.round(alt), xb, y0, fs); else n.t('ALT', xb, y0, fs);
+    n.t(alt < 1500 ? 'R ' + Math.round(alt) : alt < HIGH.from ? 'ALT' : 'HI X' + HIGH.k, xb, y0, fs);
     n.t((me.vel.y >= 0 ? '+' : '-') + Math.abs(Math.round(me.vel.y)), xb, ty - (small ? 26 : half / u + 16) * u, fs);
     n.end(g, lw, dk);
     this.ladder(me, f, vx, vy, u, dk);
@@ -7744,7 +7769,7 @@ const HUD = {
   // when the target is gone. at: where it is (x, y, radius); d, v: what is still missing to where it belongs, and how fast that shrinks (a spring: starts and arrives softly; once there it does not lag
   // behind the aircraft at all); r1: radius at the end of the way; g: 0 .. 1 since it set out; sq: 0 ring .. 1 box; w: how far closed; wide: how much larger than the aircraft; c: 0 amber .. 1 green; hit: s since the lock was complete;
   // rest: brightness of the ring in the middle; far: the mouse points further off the nose than the seeker can look; word: is the word (SHOOT ...) below the symbol or at its place on the HUD; fig: distance and closing speed, right (1) or left (-1) of it
-  sk: { key: '', at: [0, 0, 0], d: [0, 0, 0], v: [0, 0, 0], r1: 0, g: 1, a: 0, sq: 0, w: 0.4, wide: 0, c: 0, pale: 0, hit: 9, full: false, rest: 1, far: 0, home: false, col: '#ffcf4a', word: { on: false, a: 0 }, fig: { on: 1, a: 0 } }, nobody: 0,
+  sk: { key: '', at: [0, 0, 0], d: [0, 0, 0], v: [0, 0, 0], r1: 0, g: 1, a: 0, sq: 0, w: 0.4, wide: 0, c: 0, pale: 0, hit: 9, full: false, rest: 1, far: 0, over: 0, home: false, col: '#ffcf4a', word: { on: false, a: 0 }, fig: { on: 1, a: 0 } }, nobody: 0,
   seeker(me, dt) {
     const K = this.sk, L = me.lock, W1 = me.curW(), M = W1 && W1.m, t = M ? L.t : null, u = this.u, P = this.tmp, to = r => 1 - Math.exp(-dt * r), done = !!t && L.p >= 1, lost = done && L.out > 0.12;
     let x = this.bx, y = this.by, r = M ? Math.tan(M.fov0R) * this.ppx : 40 * u, home = this.nose, key = '';
@@ -7771,7 +7796,12 @@ const HUD = {
   // how far the seeker sees: whoever is inside is locked at once. It goes wherever the mouse goes, no button needed; while the keys fly it sits around the nose
   ring(me) {
     const K = this.sk, w = me.curW(), c = this.c, u = this.u; if (!w || !K.home || me.mslLeft(w.m.type) <= 0) return; const mix = (a, b) => Math.round(lerp(a, b, K.far));
-    c.setLineDash([4 * u, 7 * u]); this.pen.begin().arc(K.cx, K.cy, K.cr).end(`rgba(${mix(92, 255)},${mix(255, 207)},${mix(149, 74)},${(lerp(0.8, 0.45, K.far) * K.rest).toFixed(3)})`, 1.3); c.setLineDash([]);
+    c.setLineDash([4 * u, 7 * u]); this.pen.begin().arc(K.cx, K.cy, K.cr).end(`rgba(${mix(92, 255)},${mix(255, 207)},${mix(149, 74)},${(lerp(0.8, 0.45, K.far) * K.rest).toFixed(3)})`, 1.3); c.setLineDash([]); this.beyond(me, K.cx, K.cy + K.cr + 15 * u);
+  },
+  // the radar sees more than twice as far as a missile can be locked: somebody is in the circle, but out of reach
+  beyond(me, x, y) {
+    const K = this.sk, M = me.curW().m, e = me.hms || me.fwd(_e), on = !me.lock.t && Game.planes.some(t => W.foe(me, t) && t.pos.dist(me.pos) > M.range && W.offAngle(me, t, e) < M.fov0R && W.detects(me, t)); K.over = clamp(K.over + this.dt * (on ? 7 : -5), 0, 1);
+    if (K.over > 0.02) { this.c.globalAlpha = K.over; this.pen.begin().t('TOO FAR', x, y, 11 * this.u, 'center').end(this.warn, 1.5 * this.u, 0.45); this.c.globalAlpha = 1; }
   },
   // four parts of a ring (sq = 0) or a box (sq = 1); w: how far they reach towards each other (1: closed)
   clasp(n, x, y, r, sq, w) {
@@ -7800,7 +7830,7 @@ const HUD = {
       r = Math.max(Math.tan(M.fov0R) * this.ppx, 26 * u); c.setLineDash([4 * u, 7 * u]); n.begin().arc(x, y, r).end(far ? 'rgba(255,207,74,0.6)' : `rgba(92,255,149,${(0.85 * Math.max(0.4, this.sk.rest)).toFixed(3)})`, 1.3); c.setLineDash([]);
       n.begin(); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; n.l(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + 8 * u), y + Math.sin(a) * (r + 8 * u)); } n.t('HMS ' + Math.round(off * RAD) + '°/' + Math.round(lim * RAD) + '°', x, y + r + 17 * u, 9.5 * u, 'center').end(far ? this.warn : g, lw * 0.9, dk);
       if (far) this.text(M.type === 'rad' && me.mI > 0 && off < me.def.wI.m.gimR ? (Input.touch ? '按「換彈」改用紅外線彈' : '按 Q 改用紅外線彈') : '離機頭太遠，鎖不到', x, y + r + 35 * u, small ? 11 : 13, this.warn, 'center', 600);
-      if (!small) this.cue(me, now, x, y - r - 17 * u, u);
+      if (!small) { this.cue(me, now, x, y - r - 17 * u, u); this.beyond(me, x, y - r - 17 * u); }
     }
     if (!this.inside || (this.nose && off < 30 * DEG)) return;
     const dx = Math.max(150 * u, r + 40 * u), bw = 62 * u, bh = 24 * u, fs = 10.5 * u, ls = 17 * u, los = ((Math.atan2(S.dir.x, -S.dir.z) * RAD) + 360) % 360; n.begin();
@@ -7842,7 +7872,8 @@ const HUD = {
       const ago = now - me.evaded; if (ago < 1600) warns.push(['飛彈脫鎖', 'EVADED', this.col]);
       if (rwr) { warns.push(rwr === 2 ? ['被鎖定', 'LOCKED', this.foe] : ['被雷達瞄準', 'SPIKE', this.warn]); if (ago > 400) level = rwr; }
     }
-    this.brink = level === 4; const pull = ahead < 30 || (me.pos.y < 120 && me.vel.y < -5); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); more.push('pull'); }
+    const sink = clamp(-me.vel.y / (me.speed || 1), 0, 1), room = me.speed / Math.max(0.05, me.turnRate(me.speed)) * (1 - Math.sqrt(1 - sink * sink)) - me.vel.y * 0.9;   // m it takes to level off, with 0.9 s to react
+    this.brink = level === 4; const pull = ahead < 30 || (me.vel.y < -5 && me.pos.y < Math.max(120, room + 40)); if (pull) { warns.push(['拉起', 'PULL UP', this.foe]); const s = 150 * u; if (blink) n.begin().l(W / 2 - s, H / 2 - s * 0.7, W / 2 + s, H / 2 + s * 0.7).l(W / 2 + s, H / 2 - s * 0.7, W / 2 - s, H / 2 + s * 0.7).end(this.prop ? 'rgba(255,99,83,0.5)' : this.col, 3 * u, 0.2); more.push('pull'); }
     if (me.g > 13) more.push('overg'); if (!UI.paused || Game.kind !== 'practice') AU.warn(level, more);
     if (me.speed < me.perf.vs * 1.05) warns.push(['失速', 'STALL', this.warn]);
     if (me.invUntil > now) warns.push([`重生保護 ${((me.invUntil - now) / 1000).toFixed(1)}`, 'SHIELD', this.col]);
@@ -7975,6 +8006,7 @@ const HUD = {
     }
     if (me.alive) this.drawSeeker(me, now, small); if (me.alive && L.t && !small && !this.eyes && !this.sk.word.on) { this.gap.push(this.slot); busy.push(this.slot); }
     const v = me.alive && !offs.length && !seen.some(q => !q.ally) && W.vector(me, now); if (v) { // nobody found yet: where the ground station has the nearest one
+      if (UI.prefs.hintH > 0 && !UI.toastT && me.pos.y < HIGH.from - 500 && me.invUntil < now - 3000 && R.time > (this.hintAt || 0)) { this.hintAt = R.time + 60; UI.prefs.hintH--; UI.save(); UI.toast(`爬到 ${HIGH.from.toLocaleString('en-US')} 公尺以上，速度會變成 ${HIGH.k} 倍`); }
       const d = me.pos.dist(v.pos); if (R.project(v.pos, P) && P.on) { const x = P.x, y = P.y, r = 5.5 * u; n.begin().p(x, y - r, x + r, y, x, y + r, x - r, y, x, y - r).end('rgba(255,111,95,0.75)', 1.2, 0.3); this.text((d / 1000).toFixed(0) + ' km', x, y + 17 * u, small ? 11 : 11.5 * clamp(u, 0.95, 1.35), 'rgba(255,150,136,0.9)', 'center', 500); busy.push([x - 22 * u, y - r, x + 22 * u, y + 25 * u]); } else this.edgeArrow(v.pos, 'rgba(255,111,95,0.7)', 10 * u, now, false, d);
     }
     this.labels(seen, me, now, small);
@@ -8614,7 +8646,7 @@ const UI = {
       sens: clamp(num(S.sens, 1), 0.3, 2.5), vol: clamp(num(S.vol, 0.7), 0, 1), invert: !!S.invert, scheme: S.scheme === 'keys' ? 'keys' : 'mouse', kmode: ['stick', 'old'].includes(S.kmode) ? S.kmode : 'easy', kinv: S.kinv === undefined ? !!S.invert : !!S.kinv, kaid: S.kaid !== false, karr: !!S.karr,
       quality: this.startLevel(S), gq: 1, lvl: Array.isArray(S.lvl) ? S.lvl : null, fps: !!S.fps, reduceMotion: !!S.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
       pMode: S.pMode === 'tdm' ? 'tdm' : 'ffa', pBots: clamp(num(S.pBots, 3) | 0, 0, 8), pDiff: clamp(num(S.pDiff, 1) | 0, 0, 2), pLim: [5, 10, 20].includes(S.pLim) ? S.pLim : 10,
-      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, hintT: clamp(num(S.hintT, 3) | 0, 0, 3), hintG: clamp(num(S.hintG, 2) | 0, 0, 2), blur: S.blur !== false, dof: S.dof !== false,
+      view: S.view === 1 ? 1 : 0, dist: S.dist === 1 || S.dist === 2 ? S.dist : 0, autoQ: S.autoQ !== false, say: S.say !== false, bayCam: S.bayCam !== false, hintT: clamp(num(S.hintT, 3) | 0, 0, 3), hintG: clamp(num(S.hintG, 2) | 0, 0, 2), hintH: clamp(num(S.hintH, 2) | 0, 0, 2), blur: S.blur !== false, dof: S.dof !== false,
     };
     if (hot && typeof hot === 'object') { if (hot.name) P.name = cleanName(hot.name) || P.name; if (hot.code) P.code = Net.cleanCode(hot.code) || P.code; }
     this.era = P.era; this.tab = P.tab;
@@ -8811,9 +8843,9 @@ const UI = {
     const fig = E('figure'), cv = E('canvas', 'em'), cap = E('figcaption'); cv.width = 640; cv.height = 256; cap.append(E('span', '', '轉向速率（°/秒）與空速（km/h）'), E('span', '', '虛線：過載 G')); fig.append(cv, cap); this.drawEM(cv, d, L);
     el.append(lab, E('h2', '', d.name), E('div', 'en', d.en), tags, M, fig);
     if (d.wR || d.wI) {
-      const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; Shape.show(lc, d, () => this.drawStations(lc, d)); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b, document.createTextNode(`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈・鎖定 ${w.m.lock} 公里・傷害 ${w.m.dmg}・極速 M${+w.m.mach.toFixed(1)}・轉向 ${w.m.turn}°/秒`)); arms.append(q); } box.append(lc, arms); el.append(box);
+      const box = E('div', 'loadout'), lc = E('canvas'), arms = E('div', 'arms'); lc.width = lc.height = 224; Shape.show(lc, d, () => this.drawStations(lc, d)); for (const w of [d.wR, d.wI]) if (w) { const q = E('div'), b = E('b'); b.append(E('em', '', w.n + '×'), document.createTextNode(w.m.name)); q.append(b); [`${w.m.cls}${w.m.type === 'ir' ? '紅外線' : '雷達'}彈`, `鎖定 ${w.m.lock} 公里`, `傷害 ${w.m.dmg}`, `極速 M${+w.m.mach.toFixed(1)}`, `過載 ${w.m.g} G`].forEach((s, i) => q.append(i ? '・' : '', E('span', '', s))); arms.append(q); } box.append(lc, arms); el.append(box);
     }
-    const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
+    const dl = E('dl', 'facts'), facts = [['機砲', st.heat ? `${d.gun}，每秒 ${st.gunRate} 發，連射 ${st.heat.t} 秒會過熱` : d.gun], ['最佳速度', `${fmt(st.vc)} km/h 附近轉得最快`], ['軍用推力', `${fmt(st.vmax)} km/h`], ['高空', `${fmt(HIGH.from)} 公尺以上快 ${HIGH.k} 倍：${jet ? '後燃' : 'WEP'} ${fmt(st.vab * HIGH.k)}、軍用推力 ${fmt(st.vmax * HIGH.k)} km/h`], ['失速', `${fmt(st.vs)} km/h`], [jet ? '後燃器' : 'WEP', `${st.abFuel} 秒，${st.abRegen} 秒回滿`]];
     if (jet) facts.push(['雷達', `${st.radar} 公里，掃描 ±${st.scan}°`], ['頭瞄', '離機頭 ' + [d.wI, d.wR].filter(Boolean).map(w => `${Math.round(W.hmsLimit({ perf: d.perf }, w.m) * RAD)}°（${w.m.type === 'ir' ? '紅外線' : '雷達'}彈）`).join('、') + '內可鎖定'], ['熱焰彈', `一次灑一整排，持續 ${st.flareDur} 秒，冷卻 ${st.flareCd} 秒`]);
     for (const [k, v] of facts) dl.append(E('dt', '', k), E('dd', '', v));
     el.append(dl, E('p', '', d.note + (d.est && !d.note.includes('估計') ? '（數值為估計值）' : '')));
@@ -8938,7 +8970,7 @@ const UI = {
     if (this.next === d) return; this.next = d; const p = this.hangarPlane; if (!p) return; p.color = this.prefs.color; p.setAircraft(d); p.alive = true; p.hp = d.st.hp; p.mR = d.wR ? d.wR.n : 0; p.mI = d.wI ? d.wI.n : 0; HD.want(d.id, true);
     const E = (host, L) => { host.textContent = ''; for (const [n, tx] of L) { if (n) { const e = document.createElement('em'); e.textContent = n; host.append(e); } host.append(tx); } };
     $('nextName').textContent = d.name; E($('nextArms'), d.wR || d.wI ? [d.wR, d.wI].filter(Boolean).map((w, i) => [w.n + '×', w.m.name + (i ? '' : '　')]) : [['', d.gun]]);
-    $('nextStat').textContent = `極速 ${Math.round(d.st.vab).toLocaleString('en-US')} km/h・轉向 ${Math.round(d.st.wb)}°/秒・滾轉 ${Math.round(d.st.roll)}°/秒`;
+    $('nextStat').textContent = `極速 ${Math.round(d.st.vab).toLocaleString('en-US')} km/h（高空 ${Math.round(d.st.vab * HIGH.k).toLocaleString('en-US')}）・轉向 ${Math.round(d.st.wb)}°/秒・滾轉 ${Math.round(d.st.roll)}°/秒`;
   },
   // flight menu: put the chosen aircraft on at once
   swapRow(now) {
@@ -9136,7 +9168,7 @@ const Main = {
     requestAnimationFrame(t => this.frame(t));
     // keep presence flowing while the tab is in the background (rAF stops there)
     this.hiddenTimer = setInterval(() => { if (document.hidden && Game.active && Game.kind === 'online') { const now = performance.now(); Net.tick(now); } }, 250);
-    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, AC_TAG, Shape, Shadow, BEAM, SEEK, BAY, Light, Mat, SH, Keys, Aim };
+    if (window.__DF_TEST__) window.__df = { Game, Net, W, R, CAM, Input, UI, AC_DEFS, AC_BY_ID, MISSILES, WORLD, FX, HUD, Main, V3, Q, AU, Plane, Brain, steerTo, WebNet, perfOf, HD, buildAircraftModel, lockTime, Env, GFX, Post, Clouds, Trails, AO, Cockpit, MFD, AC_TAG, Shape, Shadow, BEAM, SEEK, BAY, HIGH, AI_SKY, Light, Mat, SH, Keys, Aim };
   },
   // phones and tablets: a note with the address, nothing else is loaded
   noPhones() {
